@@ -124,8 +124,16 @@ function examplesServer() {
   return server
 }
 
-/** Answers one MCP request; each request gets its own server, so nothing is kept between them. */
+/**
+ * Answers one MCP request; each request gets its own server, so nothing is kept between them.
+ * Only POST is served: without sessions there's no stream to open on GET or session to end on
+ * DELETE, and the spec lets a server answer both with 405
+ * (https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#listening-for-messages-from-the-server).
+ */
 export const handleMcp = createServerOnlyFn(async (request: Request) => {
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405, headers: { Allow: "POST" } })
+  }
   const server = examplesServer()
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
