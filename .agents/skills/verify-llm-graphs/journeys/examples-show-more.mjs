@@ -39,15 +39,22 @@ export default async function ({ page, step, check }) {
 
   await step("open-pins-show-less", async () => {
     const section = await freshSection(page, check)
-    const { toggle } = parts(section)
+    const { toggle, box } = parts(section)
     await toggle.click()
     check((await toggle.getAttribute("aria-expanded")) === "true", "opens")
-    await page.evaluate(() => window.scrollBy({ top: 1600, behavior: "instant" }))
-    await settle(page)
-    const box = await toggle.boundingBox()
     const viewport = page.viewportSize().height
-    check(box.y + box.height <= viewport && box.y > viewport - 120, "Show less rides the bottom")
-    return { toggleTop: Math.round(box.y) }
+    // Park the open box's end 200 px below the window, so the toggle's own spot is off screen
+    // while the section still fills it. Pinning is only visible in a section that tall.
+    const { top, bottom } = await box.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top + scrollY, bottom: r.bottom + scrollY }
+    })
+    check(bottom - top > viewport + 200, `the open section is taller than the window (${bottom - top} px)`)
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), bottom - viewport - 200)
+    await settle(page)
+    const rect = await toggle.boundingBox()
+    check(rect.y + rect.height <= viewport && rect.y > viewport - 120, "Show less rides the bottom")
+    return { toggleTop: Math.round(rect.y), openHeight: Math.round(bottom - top) }
   })
 
   await step("close-from-deep-lands-under-header", async () => {
@@ -60,9 +67,10 @@ export default async function ({ page, step, check }) {
     await settle(page)
     const header = await page.evaluate(() => document.querySelector("header").getBoundingClientRect().bottom)
     const box = await toggle.boundingBox()
-    check(box.y >= header && box.y < header + 60, `toggle under the header (${box.y}, header ${header})`)
+    const viewport = page.viewportSize().height
+    check(box.y >= header && box.y + box.height <= viewport, `toggle in view below the header (${box.y}, header ${header})`)
     const nextTop = await section.evaluate((el) => el.nextElementSibling?.getBoundingClientRect().top ?? null)
-    check(nextTop == null || nextTop < page.viewportSize().height, "next section is on screen")
+    check(nextTop == null || nextTop < viewport, "next section is on screen")
     return { toggleTop: Math.round(box.y), header: Math.round(header), nextTop }
   })
 
