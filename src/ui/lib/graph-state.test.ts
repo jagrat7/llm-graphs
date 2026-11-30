@@ -72,4 +72,28 @@ describe("ratings-only arenas", () => {
       }
     }
   })
+
+  // HappyHorse-1.1 is Happy Horse 1.1 there, and Nano Banana 2 Lite is Gemini 3.1 Flash Lite Image.
+  it.each([
+    ["artificialAnalysisVideo", "designArenaVideo", "happy-horse-1-1", 1035, 0.9, 191.344],
+    ["artificialAnalysisVideo", "designArenaVideo", "happy-horse-1-0", 1030, 1.4, 201.553],
+    ["artificialAnalysisImage", "designArena", "gemini-3-1-flash-lite-image", 1110, 0.034, 6.147],
+  ] as const)(
+    "plots %s's rating against %s's cost and time for %s",
+    (score, costs, id, rating, cost, seconds) => {
+      for (const [x, metric, value] of [
+        ["cost", "costPerTask", cost],
+        ["duration", "durationSeconds", seconds],
+      ] as const) {
+        const axes = axisSettings({ x, y: "score", ySource: score }, info)
+        const model = offeredVariants(snapshot, axisBindings(axes, info)).find(
+          (candidate) => candidate.model === id,
+        )
+
+        expect(model?.score).toBe(rating)
+        expect(model?.[metric]).toBeCloseTo(value)
+        expect(model?.sources).toMatchObject({ score, [metric]: costs })
+      }
+    },
+  )
 })

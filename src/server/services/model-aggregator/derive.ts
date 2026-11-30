@@ -19,6 +19,7 @@ import {
   keyOfWords,
   matchWords,
   normalizeId,
+  spacingKeyOfWords,
   type MatchContext,
 } from "./match-key"
 import {
@@ -37,6 +38,8 @@ type SourceModel = {
   source: SourceName
   id: string
   key: string
+  /** The key with no word breaks between wordy words, for joining names spaced differently. */
+  spacingKey: string
   /** The key with a trailing snapshot date removed, and that date. */
   datelessKey: string
   date: string | null
@@ -46,7 +49,7 @@ type SourceModel = {
 
 type Cluster = {
   members: Array<SourceModel>
-  joinedBy: "key" | "date"
+  joinedBy: EntryProvenance["joinedBy"]
 }
 
 export type KeyClash = { source: SourceName; key: string; ids: Array<string> }
@@ -79,6 +82,7 @@ function sourceModel(
     source,
     id,
     key: keyOfWords(words),
+    spacingKey: spacingKeyOfWords(words),
     datelessKey: keyOfWords(dateLength > 0 ? words.slice(0, -dateLength) : words),
     date: dateLength > 0 ? words.slice(-dateLength).join("-") : null,
     rows,
@@ -206,6 +210,26 @@ function pairDates(clusters: Array<Cluster>) {
   }
 
   return { paired, unresolved }
+}
+
+/**
+ * Models still apart whose names differ only in where words break, "HappyHorse-1.1" and "Happy
+ * Horse 1.1", join when no source brings two of them. Otherwise they stay apart.
+ */
+function joinSpacing(clusters: Array<Cluster>) {
+  const joined: Array<Cluster> = []
+
+  for (const group of groupBy(clusters, (cluster) => cluster.members[0].spacingKey).values()) {
+    const sources = group.flatMap((cluster) => [...sourcesOf(cluster)])
+    if (group.length === 1 || new Set(sources).size < sources.length) {
+      joined.push(...group)
+      continue
+    }
+
+    joined.push({ members: group.flatMap((cluster) => cluster.members), joinedBy: "spacing" })
+  }
+
+  return joined
 }
 
 function isMetricSource(source: SourceName): source is ProviderName {
@@ -435,7 +459,7 @@ export function aggregateModels(inputs: AggregatorInputs): Derivation {
     }),
   )
   const { paired, unresolved } = pairDates(keyed)
-  const joined = paired
+  const joined = joinSpacing(paired)
     .filter((cluster) => cluster.members.some((member) => isMetricSource(member.source)))
     .map((cluster) => ({ id: entryId(cluster), cluster }))
   const taken = new Set(joined.map(({ id }) => id))

@@ -97,6 +97,11 @@ const CREATORS: Record<string, string> = {
 }
 const TRAILING_INSTRUCT = /^(.+?)[\s-]+instruct$/i
 const BRACKET = /\(([^()]+)\)$/
+/**
+ * Google's image models, which AA lists by nickname with the official name in brackets, as
+ * other sources and models.dev list them: "Nano Banana 2 Lite (Gemini 3.1 Flash Lite Image)".
+ */
+const NICKNAMED = /^Nano Banana\b.*\(([^()]+)\)$/
 /** Inference hosts AA names as a model's creator, though they didn't make it. */
 const HOSTS = new Set(["Fal"])
 
@@ -131,6 +136,8 @@ export function parseArtificialAnalysisArena(body: unknown): ArtificialAnalysisA
  * "HunyuanImage 3.0 Instruct" is HunyuanImage 3.0 (instruct).
  */
 function arenaModel(displayName: string) {
+  const official = NICKNAMED.exec(displayName)?.[1]
+  if (official) return { name: official.trim(), configuration: null }
   const { name, configuration } = designArenaModel(displayName)
   const instruct = TRAILING_INSTRUCT.exec(name)
   if (!instruct) return { name, configuration }

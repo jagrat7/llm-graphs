@@ -75,3 +75,18 @@ export function keyOfWords(words: ReadonlyArray<string>) {
 
   return `${named.join("-")}|${numbered.join("-")}`
 }
+
+/**
+ * The key with adjacent wordy words run together, so a name's spacing doesn't count:
+ * `happyhorse-1-1` and `happy-horse-1-1` share one. Words with digits keep their breaks.
+ */
+export function spacingKeyOfWords(words: ReadonlyArray<string>) {
+  const runs: Array<string> = []
+  let named = false
+  for (const word of words) {
+    if (named && !hasDigit(word)) runs[runs.length - 1] += word
+    else runs.push(word)
+    named = !hasDigit(word)
+  }
+  return keyOfWords(runs)
+}
