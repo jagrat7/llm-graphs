@@ -1,16 +1,19 @@
 import type { RemixiconComponentType } from "@remixicon/react"
 
 import {
+  RiChatVoiceLine,
   RiPuzzleLine,
   RiQuillPenLine,
   RiCodeSSlashLine,
   RiImageLine,
-  RiMicLine,
   RiRobot2Line,
+  RiSpeechToTextLine,
   RiSpeedUpLine,
+  RiTextToSpeechLine,
   RiVideoLine,
 } from "@remixicon/react"
 import { Link } from "@tanstack/react-router"
+import { useEffect, useRef } from "react"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
@@ -34,7 +37,9 @@ const ICONS: Record<CategoryKey, RemixiconComponentType> = {
   speed: RiSpeedUpLine,
   image: RiImageLine,
   video: RiVideoLine,
-  speech: RiMicLine,
+  "text-to-speech": RiTextToSpeechLine,
+  "speech-to-speech": RiChatVoiceLine,
+  "speech-to-text": RiSpeechToTextLine,
 }
 
 export function CategoryIcon({
@@ -80,13 +85,27 @@ export function CategoryTabs({
   only?: ReadonlyArray<CategoryKey>
 }) {
   const info = useProvidersInfo()
+  const row = useRef<HTMLElement>(null)
+
+  // A chip chosen past the row's edge, or opened from a link, is scrolled into view, without
+  // moving the page the way scrollIntoView would.
+  useEffect(() => {
+    const nav = row.current
+    const chip = nav?.querySelector<HTMLElement>("[aria-current=page]")
+    if (nav == null || chip == null) return
+    const start = chip.offsetLeft
+    const end = start + chip.offsetWidth
+    if (start >= nav.scrollLeft && end <= nav.scrollLeft + nav.clientWidth) return
+    nav.scrollLeft = start - (nav.clientWidth - chip.offsetWidth) / 2
+  }, [active])
 
   return (
-    // Only as wide as its chips, so it centres; a phone has no room for every subject on one
-    // line, so there the chips wrap onto a second, centred line.
+    // Only as wide as its chips, so it centres while they fit. Once they don't, the row keeps
+    // one line and scrolls sideways from its first chip, as centring would cut that one off.
     <nav
+      ref={row}
       aria-label={target === "graph" ? "Graphs by category" : "Examples by category"}
-      className="mx-auto mb-5 flex w-fit max-w-full shrink-0 flex-wrap justify-center gap-1 max-sm:mb-3"
+      className="relative mx-auto mb-5 flex w-fit max-w-full shrink-0 gap-1 overflow-x-auto overscroll-x-contain max-sm:mb-3"
     >
       {CATEGORY_GRAPHS.filter((graph) => only == null || only.includes(graph.key)).map((graph) => {
         const search = categoryGraphSearch(graph, info)

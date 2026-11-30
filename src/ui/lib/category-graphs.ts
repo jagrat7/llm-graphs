@@ -28,7 +28,9 @@ export const CATEGORY_GRAPHS = [
 /** Subjects with no benchmark registered yet, shown so a reader knows they are coming. */
 export const UPCOMING_CATEGORIES = [
   { key: "video", label: "Video" },
-  { key: "speech", label: "Speech to text" },
+  { key: "text-to-speech", label: "Text to speech" },
+  { key: "speech-to-speech", label: "Speech to speech" },
+  { key: "speech-to-text", label: "Speech to text" },
 ] as const
 
 /** Every subject the row shows, so each can be given its own mark. */
