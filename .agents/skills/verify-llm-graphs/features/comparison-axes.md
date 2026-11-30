@@ -12,6 +12,7 @@ A reader chooses which metric each axis plots and which benchmark supplies it. T
 - `axes-legacy` upgrades an old token-price link (`x=cost&xSource=artificialAnalysis`) to `x=price`.
 - `axes-unavailable` explains a metric the score benchmark lacks and offers `Compare token price`.
 - `axes-invalid` falls back to defaults for an unknown metric in the URL.
+- `axes-rating-arena` plots a ratings-only arena (Artificial Analysis's image and video arenas) against the cost and time its category's board measures, named under the X axis.
 - `axes-category` opens a subject's chart from its chip in the category row, which keeps one line and scrolls sideways on a phone.
 
 ## How to get to it (user POV)
@@ -38,6 +39,7 @@ Preconditions:
 - **Unknown metric.** Run `llmg page '/?x=bogus&y=score' --name axes-invalid`. `axes.x.metric` is `cost`, the default.
 - **Interactive changes (browser).** Choose a metric from `X-axis metric`, a benchmark from `Y-axis data source`, `Swap the X and Y axes`, `Add Z axis`, then `Remove Z axis and return to the 2D chart`. After each step the URL params match the control, `[data-chart-frame="loaded"]` redraws, and the Z steps animate between 2D and the cube. Choosing `Compare token price` on the unavailable state lands on `x=price`.
 - **Category row (browser).** Run `CHIP=Video SOURCE=designArenaVideo llmg browse category-row.mjs`. On a 390px phone the row is one line wider than it shows and the page doesn't scroll sideways; choosing the chip lands on `ySource=<SOURCE>` with the chip filled and in view, still after a reload. The Examples page's row (`Examples by category`) is checked for one line too.
+- **Rating arena (browser).** Run `SOURCE=artificialAnalysisVideo LABEL='Artificial Analysis Video Arena' CHIP=Video BOARD=designArenaVideo BOARD_LABEL='DesignArena Video' llmg browse rating-arena.mjs`. Choosing the arena from the Video chart keeps X on cost, now via DesignArena Video, draws points with no empty state, and keeps the chip filled; choosing the chip again goes back to DesignArena. `llmg page '/?x=cost&y=score&ySource=artificialAnalysisVideo'` shows the same `via` under each axis.
 - **Proof.** Keep `axes-default` and `axes-source` facts side by side, plus the `axes-unavailable` facts with the recovery action.
 
 ## Gotchas
