@@ -115,7 +115,7 @@ function isCategory(key: string): key is ExampleCategory {
 
 const VERDICTS = {
   output:
-    "The post's own media or a playable link shows an artifact a named AI model produced: an app, game, site, 3D scene, image, video, essay or agent run.",
+    "The post's own media or a playable link shows an artifact a named AI model produced: an app, game, site, 3D scene, image, video, essay, transcript or agent run.",
   pointer:
     "Talks about someone else's output that sits in a quoted post, without showing it itself.",
   roundup: "The head of a thread or list collecting other people's examples.",
