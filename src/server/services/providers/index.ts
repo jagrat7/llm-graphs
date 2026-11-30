@@ -9,7 +9,7 @@ import { FrontierCodeProvider } from "./frontier-code/frontier-code"
 import { ReactBenchProvider } from "./react-bench/react-bench"
 import { SWEBenchProvider } from "./swe-bench/swe-bench"
 import { LiveCodeBenchProvider } from "./live-code-bench/live-code-bench"
-import { DesignArenaProvider } from "./design-arena/design-arena"
+import { DESIGN_ARENA_VIDEO, DesignArenaProvider } from "./design-arena/design-arena"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -47,6 +47,7 @@ const metricSources = {
   sweBench: new SWEBenchProvider(),
   liveCodeBench: new LiveCodeBenchProvider(),
   designArena: new DesignArenaProvider(),
+  designArenaVideo: new DesignArenaProvider(DESIGN_ARENA_VIDEO),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 

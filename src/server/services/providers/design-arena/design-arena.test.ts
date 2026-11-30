@@ -1,5 +1,10 @@
 import { expect, it } from "vitest"
-import { DesignArenaProvider, parseDesignArenaPage } from "./design-arena"
+import {
+  DESIGN_ARENA_VIDEO,
+  DesignArenaProvider,
+  designArenaModel,
+  parseDesignArenaPage,
+} from "./design-arena"
 
 const BOARD = {
   arenaType: "models",
@@ -53,9 +58,33 @@ const REGISTRY = {
   },
 }
 
+const VIDEO_BOARD = {
+  arenaType: "models",
+  category: "video",
+  data: [
+    {
+      modelId: "kling-v4",
+      battles: 2241,
+      winRate: 61.2,
+      elo: 1319,
+      btStdErr: null,
+      avgGenerationTimeMs: 268955,
+      avgCostUsd: 1.175004,
+    },
+    { modelId: "fig", battles: 22126, winRate: 58, elo: 1317, avgGenerationTimeMs: 4668 },
+  ],
+  metadata: { lastUpdateTime: "2026-11-30T12:18:48.103252+00:00" },
+}
+const VIDEO_REGISTRY = {
+  models: {
+    "kling-v4": { displayName: "Kling 4.0", provider: "klingai" },
+    fig: { displayName: "MiniMax H3 Max", provider: "fal" },
+  },
+}
+
 /** The page's flight data, split across script chunks the way Next.js streams it. */
-function page() {
-  const flight = `1f:${JSON.stringify({ boards: [BOARD], subcategoryBoards: [], registry: REGISTRY })}\n`
+function page(boards: Array<unknown> = [BOARD], registry: unknown = REGISTRY) {
+  const flight = `1f:${JSON.stringify({ boards, subcategoryBoards: [], registry })}\n`
   const half = Math.floor(flight.length / 2)
   return [flight.slice(0, half), flight.slice(half)]
     .map((chunk) => `<script>self.__next_f.push(${JSON.stringify([1, chunk])})</script>`)
@@ -88,4 +117,43 @@ it("reads each image model's rating, cost, time and votes, apart from its settin
 
 it("fails when the page no longer carries the image board", () => {
   expect(() => parseDesignArenaPage("<html></html>")).toThrow("DesignArena image board missing")
+})
+
+it("reads the video board, labelling cost and time per video and leaving hosts uncredited", () => {
+  const provider = new DesignArenaProvider(DESIGN_ARENA_VIDEO)
+  const payload = parseDesignArenaPage(page([BOARD, VIDEO_BOARD], VIDEO_REGISTRY), "video")
+  const rows = provider.toMetricRows(payload)
+
+  expect(rows.map((row) => [row.sourceModelId, row.metadata?.creator, row.metrics])).toEqual([
+    [
+      "Kling 4.0",
+      "Kling",
+      { score: 1319, costPerTask: 1.175004, durationSeconds: 268.955, votes: 2241 },
+    ],
+    [
+      "MiniMax H3 Max",
+      null,
+      { score: 1317, costPerTask: null, durationSeconds: 4.668, votes: 22126 },
+    ],
+  ])
+  expect(provider.metrics.costPerTask?.presentation?.unit).toBe("$/video")
+  expect(provider.cacheKey).toBe("llm-scores:source:designArena:video:v1")
+  expect(provider.href).toBe("https://www.designarena.ai/leaderboard?section=video&board=video")
+})
+
+it("keeps a video's tier in its name and its resolution or preset as settings", () => {
+  expect(designArenaModel("MiniMax Hailuo-2.3 (Pro)")).toEqual({
+    name: "MiniMax Hailuo-2.3 Pro",
+    configuration: null,
+  })
+  expect(designArenaModel("P-Video (720p)")).toEqual({ name: "P-Video", configuration: "720p" })
+  expect(designArenaModel("P-Video-2-Pro (Speed)")).toEqual({
+    name: "P-Video-2-Pro",
+    configuration: "speed",
+  })
+  expect(designArenaModel("HeyGen Video 1.0 (1080p, Ultraquality)")).toEqual({
+    name: "HeyGen Video 1.0",
+    configuration: "1080p, ultraquality",
+  })
+  expect(designArenaModel("Kling O3 (Omni)")).toEqual({ name: "Kling O3", configuration: null })
 })

@@ -32,6 +32,17 @@ export const DESIGN_ARENA_IMAGE: DesignArenaBoard = {
     "Ratings from blind, side-by-side human votes between images two anonymous models made from the same prompt.",
 }
 
+/** The text-to-video board; image-to-video and the other video boards are ranked apart. */
+export const DESIGN_ARENA_VIDEO: DesignArenaBoard = {
+  name: "designArenaVideo",
+  board: "video",
+  displayName: "DesignArena Video",
+  category: "video",
+  unit: "video",
+  summary:
+    "Ratings from blind, side-by-side human votes between videos two anonymous models made from the same text prompt.",
+}
+
 function boardPage(board: string) {
   return `https://www.designarena.ai/leaderboard?section=${board}&board=${board}`
 }
@@ -39,7 +50,10 @@ function boardPage(board: string) {
 const FLIGHT_PUSH = "self.__next_f.push("
 const TRAILING_PARENTHETICAL = /^(.+?)\s*\(([^()]+)\)$/
 const NAMED_SETTINGS = /^(?:[a-z]+:\s*[^,]+,?\s*)+$/i
-const RELEASE_STAGE = /^(?:preview|beta|experimental)$/i
+/** Words in brackets that name a distinct release or tier, kept in the model's name. */
+const RELEASE_STAGE = /^(?:preview|beta|experimental|pro|standard|lite)$/i
+/** Bare settings in brackets, such as a video's "(1080p, Ultraquality)" or "(Speed)". */
+const BARE_SETTING = /^(?:\d{3,4}p|cost|quality|speed|ultra ?quality)$/i
 const QUALITY_LEVEL = /^(?:very[ _])?(?:low|medium|high)$|^(?:auto|max)$/i
 /** Labs by DesignArena's provider slug, where the slug isn't the lab's name. */
 const CREATORS: Record<string, string> = {
@@ -52,7 +66,17 @@ const CREATORS: Record<string, string> = {
   alibaba: "Alibaba",
   qwen: "Alibaba",
   klingai: "Kling",
+  lumalabs: "Luma AI",
+  ltx: "Lightricks",
+  heygen: "HeyGen",
+  pika: "Pika",
+  minimax: "MiniMax",
+  pruna: "Pruna AI",
+  ai_forever: "Sber AI",
+  glam: "Glam.ai",
 }
+/** Inference hosts DesignArena names as a model's provider, though they didn't make it. */
+const HOSTS = new Set(["fal"])
 
 const boardRowSchema = z.object({
   modelId: z.string().min(1),
@@ -170,11 +194,15 @@ export function designArenaModel(displayName: string) {
     return { name, configuration: `quality ${inside.replace("_", " ").toLowerCase()}` }
   }
   if (RELEASE_STAGE.test(inside)) return { name: `${name} ${inside}`, configuration: null }
+  const settings = inside.split(",").map((part) => part.trim())
+  if (settings.every((part) => BARE_SETTING.test(part))) {
+    return { name, configuration: settings.join(", ").toLowerCase() }
+  }
   return { name, configuration: null }
 }
 
 function creator(provider: string | null) {
-  if (!provider) return null
+  if (!provider || HOSTS.has(provider)) return null
   return CREATORS[provider] ?? provider
 }
 
