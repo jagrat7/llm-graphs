@@ -6,12 +6,14 @@
  * LABEL, its category chip with CHIP and that chip's default board with BOARD:
  * `SOURCE=artificialAnalysisVideo LABEL='Artificial Analysis Video Arena' CHIP=Video
  * BOARD=designArenaVideo BOARD_LABEL='DesignArena Video' llmg browse rating-arena.mjs`.
+ * X is the chip's X axis, `duration` for a board that measures time but not cost.
  */
 const SOURCE = process.env.SOURCE ?? "artificialAnalysisVideo"
 const LABEL = process.env.LABEL ?? "Artificial Analysis Video Arena"
 const CHIP = process.env.CHIP ?? "Video"
 const BOARD = process.env.BOARD ?? "designArenaVideo"
 const BOARD_LABEL = process.env.BOARD_LABEL ?? "DesignArena Video"
+const X = process.env.X ?? "cost"
 
 export default async function ratingArena({ page, step, check }) {
   const frame = page.locator('[data-chart-frame="loaded"]')
@@ -63,8 +65,8 @@ export default async function ratingArena({ page, step, check }) {
       chipFilled: (await chip.getAttribute("aria-current")) === "page",
     }
   })
-  check(chosen.x === "cost", `X stays on cost, got ${chosen.x}`)
-  check(chosen.marks >= 2, `the arena draws points against cost, got ${chosen.marks}`)
+  check(chosen.x === X, `X stays on ${X}, got ${chosen.x}`)
+  check(chosen.marks >= 2, `the arena draws points against ${X}, got ${chosen.marks}`)
   check(chosen.empty === 0, "no empty state")
   check(chosen.chipFilled, `the ${CHIP} chip stays filled on the arena's chart`)
 
@@ -74,9 +76,9 @@ export default async function ratingArena({ page, step, check }) {
     await box.waitFor({ timeout: 10_000 })
     return { text: (await box.innerText()).replaceAll("\n", " ") }
   })
-  // The rating carries its interval, and the cost names the board it was measured on.
+  // The rating carries its interval, and the cost or time names the board it was measured on.
   check(/Y Preference rating [\d,]+ points \([\d,]+–[\d,]+\)/.test(tooltip.text), "the rating shows its interval")
-  check(tooltip.text.includes(BOARD_LABEL), "the cost credits the board it comes from")
+  check(tooltip.text.includes(BOARD_LABEL), `the ${X} credits the board it comes from`)
 
   await step("phone layout", async () => {
     await page.setViewportSize({ width: 390, height: 844 })
