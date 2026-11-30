@@ -80,7 +80,7 @@ const SEARCH_GAP_MS = 7_000
 const PHRASES = ["one-shot", "built with OR made with", "prompt"]
 
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 2
+const FILTERS_VERSION = 3
 const MIN_LIKES = 5
 const MIN_P_OUTPUT = 0.7
 const MIN_P_SUITABLE = 0.5
