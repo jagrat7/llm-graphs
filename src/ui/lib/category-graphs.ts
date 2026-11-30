@@ -31,13 +31,17 @@ export const CATEGORY_GRAPHS = [
     y: "score",
     x: "duration",
   },
+  {
+    key: "speech-to-text",
+    label: "Speech to text",
+    category: "speech-to-text",
+    y: "score",
+    x: "cost",
+  },
 ] as const satisfies ReadonlyArray<CategoryGraph>
 
 /** Subjects with no benchmark registered yet, shown so a reader knows they are coming. */
-export const UPCOMING_CATEGORIES = [
-  { key: "speech-to-speech", label: "Speech to speech" },
-  { key: "speech-to-text", label: "Speech to text" },
-] as const
+export const UPCOMING_CATEGORIES = [{ key: "speech-to-speech", label: "Speech to speech" }] as const
 
 /** Every subject the row shows, so each can be given its own mark. */
 export type CategoryKey = (typeof CATEGORY_GRAPHS | typeof UPCOMING_CATEGORIES)[number]["key"]

@@ -71,6 +71,11 @@ const CATEGORIES: ReadonlyArray<{
     ],
   },
   {
+    key: "speech-to-text",
+    title: "Speech to text",
+    graphs: [["score", "cost"]],
+  },
+  {
     key: "market",
     title: "Prices, speed and specs",
     graphs: [
