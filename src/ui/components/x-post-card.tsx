@@ -144,7 +144,7 @@ export function XPostCard({
           render={
             <button
               type="button"
-              className="border-border bg-muted hover:border-foreground/40 relative block aspect-(--ratio) w-full cursor-zoom-in overflow-hidden rounded-md border text-left transition-colors"
+              className="border-border bg-muted hover:border-foreground/40 relative block aspect-(--ratio) w-full cursor-pointer overflow-hidden rounded-md border text-left transition-colors"
             />
           }
         >
