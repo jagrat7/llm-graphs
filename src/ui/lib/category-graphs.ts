@@ -32,6 +32,13 @@ export const CATEGORY_GRAPHS = [
     x: "duration",
   },
   {
+    key: "speech-to-speech",
+    label: "Speech to speech",
+    category: "speech-to-speech",
+    y: "score",
+    x: "dynamics",
+  },
+  {
     key: "speech-to-text",
     label: "Speech to text",
     category: "speech-to-text",
@@ -41,7 +48,7 @@ export const CATEGORY_GRAPHS = [
 ] as const satisfies ReadonlyArray<CategoryGraph>
 
 /** Subjects with no benchmark registered yet, shown so a reader knows they are coming. */
-export const UPCOMING_CATEGORIES = [{ key: "speech-to-speech", label: "Speech to speech" }] as const
+export const UPCOMING_CATEGORIES = [] as const
 
 /** Every subject the row shows, so each can be given its own mark. */
 export type CategoryKey = (typeof CATEGORY_GRAPHS | typeof UPCOMING_CATEGORIES)[number]["key"]
@@ -50,23 +57,39 @@ export type CategoryKey = (typeof CATEGORY_GRAPHS | typeof UPCOMING_CATEGORIES)[
 const FOLLOWS_SCORE: ReadonlyArray<Metric> = ["cost", "duration"]
 
 /**
- * The graph's axes, read from the category's most preferred benchmark that publishes both.
- * Null when none does, so a tab never links to an empty chart.
+ * The axes a graph reads: the first of `candidates` that publishes both, or else each axis from
+ * the first that publishes it. Task cost and duration only ever come with their score. Null when
+ * the candidates can't draw it.
+ */
+export function graphSources(
+  y: Metric,
+  x: Metric,
+  candidates: ReadonlyArray<ProviderName>,
+  info: ProvidersInfo,
+): (GraphSearch & { xSource?: ProviderName; ySource: ProviderName }) | null {
+  const publishing = (metric: Metric) =>
+    candidates.filter((candidate) => metricProviders(metric, info).includes(candidate))
+  const both = publishing(y).find((candidate) => publishing(x).includes(candidate))
+  if (both != null) {
+    return { x, y, xSource: FOLLOWS_SCORE.includes(x) ? undefined : both, ySource: both }
+  }
+  const [ySource] = publishing(y)
+  const [xSource] = publishing(x)
+  if (ySource == null || xSource == null || FOLLOWS_SCORE.includes(x)) return null
+
+  return { x, y, xSource, ySource }
+}
+
+/**
+ * The graph's axes, read from the category's most preferred benchmarks.
+ * Null when they can't draw it, so a tab never links to an empty chart.
  */
 export function categoryGraphSearch(graph: CategoryGraph, info: ProvidersInfo): GraphSearch | null {
-  const source = metricProviders(graph.y, info).find(
-    (candidate) =>
-      info.sources[candidate].category === graph.category &&
-      metricProviders(graph.x, info).includes(candidate),
+  const inCategory = [...metricProviders(graph.y, info), ...metricProviders(graph.x, info)].filter(
+    (name) => info.sources[name].category === graph.category,
   )
-  if (source == null) return null
 
-  return {
-    x: graph.x,
-    y: graph.y,
-    xSource: FOLLOWS_SCORE.includes(graph.x) ? undefined : source,
-    ySource: source,
-  }
+  return graphSources(graph.y, graph.x, [...new Set(inCategory)], info)
 }
 
 /**

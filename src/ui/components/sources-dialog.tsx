@@ -9,6 +9,7 @@ import { SourceLogo } from "#/ui/components/source-logo"
 import { Button, buttonVariants } from "#/ui/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "#/ui/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/ui/components/ui/tooltip"
+import { graphSources } from "#/ui/lib/category-graphs"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
@@ -71,6 +72,11 @@ const CATEGORIES: ReadonlyArray<{
     ],
   },
   {
+    key: "speech-to-speech",
+    title: "Speech to speech",
+    graphs: [["score", "dynamics"]],
+  },
+  {
     key: "speech-to-text",
     title: "Speech to text",
     graphs: [["score", "cost"]],
@@ -85,32 +91,19 @@ const CATEGORIES: ReadonlyArray<{
   },
 ]
 
-/** Task cost and duration follow the Score benchmark, so only the other axes name a source. */
-const FOLLOWS_SCORE: ReadonlyArray<Metric> = ["cost", "duration"]
-
 /**
- * A graph the group can draw, read from the first of its benchmarks that publishes both
- * axes. A pair none of them publishes is left out rather than linking to an empty chart.
+ * A graph the group can draw, read from its benchmarks as the category chips read theirs. A
+ * pair none of them publishes is left out rather than linking to an empty chart.
  */
 function groupGraph(
   [y, x]: readonly [Metric, Metric],
   members: ReadonlyArray<ProviderName>,
   info: ProvidersInfo,
 ) {
-  const source = members.find((member) =>
-    [y, x].every((metric) => info.metricProviders[METRIC_CONFIG[metric].dataKey].includes(member)),
-  )
-  if (source == null) return null
+  const search = graphSources(y, x, members, info)
+  if (search == null) return null
 
-  return {
-    label: `${METRIC_CONFIG[y].label} × ${METRIC_CONFIG[x].label}`,
-    search: {
-      x,
-      y,
-      xSource: FOLLOWS_SCORE.includes(x) ? undefined : source,
-      ySource: source,
-    },
-  }
+  return { label: `${METRIC_CONFIG[y].label} × ${METRIC_CONFIG[x].label}`, search }
 }
 
 function SourceEntry({ source }: { source: ProviderName }) {

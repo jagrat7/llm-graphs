@@ -38,3 +38,14 @@ test("a chart no category describes lights no tab", () => {
 
   expect(activeCategoryGraph(axes, info)).toBeNull()
 })
+
+test("speech to speech compares speech reasoning with conversational dynamics", () => {
+  const graph = CATEGORY_GRAPHS.find(({ key }) => key === "speech-to-speech")!
+
+  expect(categoryGraphSearch(graph, info)).toEqual({
+    x: "dynamics",
+    y: "score",
+    xSource: "fullDuplexBench",
+    ySource: "bigBenchAudio",
+  })
+})
