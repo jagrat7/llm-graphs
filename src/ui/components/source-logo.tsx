@@ -13,7 +13,7 @@ type SourceMark =
     }
   | { src: string }
 
-/** Artificial Analysis's mark, shared by its language index and its media arenas. */
+/** Artificial Analysis's mark, shared by its language index, media arenas and speech-to-text board. */
 const ARTIFICIAL_ANALYSIS_MARK: SourceMark = {
   viewBox: "0 0 53 53",
   brand: "#7F4BF3",
@@ -106,6 +106,7 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   artificialAnalysisImage: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisVideo: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisTts: ARTIFICIAL_ANALYSIS_MARK,
+  artificialAnalysisSpeechToText: ARTIFICIAL_ANALYSIS_MARK,
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },
 }
 

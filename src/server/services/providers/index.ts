@@ -20,6 +20,7 @@ import {
   AA_TEXT_TO_VIDEO,
   ArtificialAnalysisArenaProvider,
 } from "./artificial-analysis/media-arena"
+import { ArtificialAnalysisSpeechToTextProvider } from "./artificial-analysis/speech-to-text"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -62,6 +63,7 @@ const metricSources = {
   artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
   artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
   artificialAnalysisTts: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH),
+  artificialAnalysisSpeechToText: new ArtificialAnalysisSpeechToTextProvider(),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 

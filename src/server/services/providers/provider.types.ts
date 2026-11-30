@@ -12,6 +12,7 @@ export type SourceCategory =
   | "image"
   | "video"
   | "text-to-speech"
+  | "speech-to-text"
 
 export type SourceDefinition<TPayload> = {
   readonly name: SourceName | "xPosts"

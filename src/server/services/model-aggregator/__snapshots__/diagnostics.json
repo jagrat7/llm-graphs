@@ -19,6 +19,7 @@
     "artificialAnalysisImage": null,
     "artificialAnalysisVideo": null,
     "artificialAnalysisTts": null,
+    "artificialAnalysisSpeechToText": null,
     "modelsDevListing": null,
     "modelsDev": "2026-10-27T08:36:54.701Z"
   },
@@ -86,6 +87,9 @@
     "artificialAnalysisTts.keyClashes": 0,
     "artificialAnalysisTts.unmatched": 0,
     "artificialAnalysisTts.nearMisses": 0,
+    "artificialAnalysisSpeechToText.keyClashes": 0,
+    "artificialAnalysisSpeechToText.unmatched": 0,
+    "artificialAnalysisSpeechToText.nearMisses": 0,
     "modelsDevListing.keyClashes": 0,
     "modelsDevListing.unmatched": 0,
     "modelsDevListing.nearMisses": 0,
@@ -3469,6 +3473,10 @@
       "unmatched": []
     },
     "artificialAnalysisTts": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "artificialAnalysisSpeechToText": {
       "keyClashes": [],
       "unmatched": []
     },
