@@ -3,15 +3,15 @@ export type ProviderName = import("./index").RegisteredProviderName
 export type SourceName = ProviderName | "modelsDev"
 
 /** What a source is for, which groups it in the sources dialog. */
-export type SourceCategory = "coding" | "agents" | "reasoning" | "preference" | "market"
+export type SourceCategory = "coding" | "agents" | "reasoning" | "preference" | "market" | "image"
 
 export type SourceDefinition<TPayload> = {
-  readonly name: SourceName
+  readonly name: SourceName | "xPosts"
   readonly cacheKey: string
   readonly refreshWindowMs: number
   fetchPayload(): Promise<TPayload>
   /** Reject semantically empty refreshes before replacing a last good snapshot. */
-  validatePayload?(payload: TPayload): void
+  validatePayload?(payload: TPayload, previous?: TPayload): void
 }
 
 /** A source that publishes metrics, and says how each one is calculated from its rows. */
