@@ -14,6 +14,13 @@ import microsoftLogo from "./logos/microsoft.svg?raw"
 import servicenowLogo from "./logos/servicenow.svg?raw"
 import stepfunLogo from "./logos/stepfun.svg?raw"
 import upstageLogo from "./logos/upstage.svg?raw"
+import heygenLogo from "./logos/heygen.svg?raw"
+import klingLogo from "./logos/kling.svg?raw"
+import lightricksLogo from "./logos/lightricks.svg?raw"
+import lumaLogo from "./logos/luma.svg?raw"
+import pikaLogo from "./logos/pika.svg?raw"
+import runwayLogo from "./logos/runway.svg?raw"
+import viduLogo from "./logos/vidu.svg?raw"
 import claudeLogo from "./logos/claude.svg?raw"
 
 export type VendorStyle = {
@@ -38,7 +45,9 @@ export type VendorStyle = {
  * theSVG; logos are theSVG's marks where models.dev has none (Amazon's smile and LG's face are
  * cropped out of their lockups, inclusionAI takes its parent Ant Group's mark); Anthropic and Alibaba take their model's colour (Claude, Qwen). The white brands' tints
  * are OpenAI's old ChatGPT green, a warm gold for xAI and Kimi's blue for Moonshot. A vendor left out
- * keeps the hue hashed from its slug and its models.dev logo.
+ * keeps the hue hashed from its slug and its models.dev logo. Video labs take theSVG's marks, Runway's
+ * lifted off its black tile and HeyGen's traced from the petals in its PNG lockup; Kling, Vidu and
+ * HeyGen take their logos' colours, and Luma its gradient's violet as a tint.
  */
 export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   anthropic: { color: "#D97757", logo: claudeLogo },
@@ -75,4 +84,11 @@ export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   baai: { logo: baaiLogo },
   servicenow: { logo: servicenowLogo },
   "black-forest-labs": { logo: blackForestLabsLogo },
+  kling: { color: "#0DF35E", logo: klingLogo },
+  "luma-ai": { color: "#FFFFFF", tint: "#A78DFF", logo: lumaLogo },
+  pika: { color: "#FFFFFF", logo: pikaLogo },
+  lightricks: { color: "#FFFFFF", logo: lightricksLogo },
+  runway: { color: "#FFFFFF", logo: runwayLogo },
+  vidu: { color: "#22D5FF", logo: viduLogo },
+  heygen: { color: "#7559FF", logo: heygenLogo },
 }
