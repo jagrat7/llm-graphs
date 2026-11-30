@@ -17,8 +17,12 @@ export type DiscoveryModel = {
   name: string
   vendor: string | null
   releaseDate: string | null
-  /** Scored on DesignArena, so its outputs are images whatever Jev calls them. */
-  makesImages: boolean
+  /**
+   * The media its board scores, so its outputs file there whatever Jev calls them. Speech to text
+   * and speech to speech count only for a model no language benchmark scores, as Gemini's posts
+   * aren't transcripts or voice calls.
+   */
+  makes: "image" | "video" | "text-to-speech" | "speech-to-speech" | "speech-to-text" | null
 }
 
 export type DiscoveredPost = {
@@ -36,6 +40,11 @@ type RunSource = "search" | "submitted"
 
 type DiscoveryState = {
   posts: Array<DiscoveredPost>
+  /**
+   * Posts this build can't read, such as one a newer build filed under a category this one
+   * doesn't know. They are written back untouched, so rolling back never loses them.
+   */
+  unreadPosts?: Array<unknown>
   seen: Array<string>
   filters?: number
   blockedPosts: Array<string>
@@ -72,7 +81,7 @@ const SEARCH_GAP_MS = 7_000
 const PHRASES = ["one-shot", "built with OR made with", "prompt"]
 
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 2
+const FILTERS_VERSION = 3
 const MIN_LIKES = 5
 const MIN_P_OUTPUT = 0.7
 const MIN_P_SUITABLE = 0.5
@@ -94,7 +103,19 @@ const CATEGORIES: Record<ExampleCategory, string> = {
   chat: "Writing, conversation, tone.",
   speed: "Shows how fast the model generates.",
   image: "Output of an image-generation model.",
+  video: "Output of a video-generation model.",
+  "text-to-speech": "Speech a text-to-speech model spoke.",
+  "speech-to-speech": "A live voice conversation with a speech-to-speech model.",
+  "speech-to-text": "A transcript a speech-recognition model wrote from audio.",
 }
+/** Categories only a model a media board scores is filed under. */
+const MEDIA: ReadonlyArray<string> = [
+  "image",
+  "video",
+  "text-to-speech",
+  "speech-to-speech",
+  "speech-to-text",
+]
 
 function isCategory(key: string): key is ExampleCategory {
   return key in CATEGORIES
@@ -102,7 +123,7 @@ function isCategory(key: string): key is ExampleCategory {
 
 const VERDICTS = {
   output:
-    "The post's own media or a playable link shows an artifact a named AI model produced: an app, game, site, 3D scene, image, video, essay or agent run.",
+    "The post's own media or a playable link shows an artifact a named AI model produced: an app, game, site, 3D scene, image, video, essay, transcript or agent run.",
   pointer:
     "Talks about someone else's output that sits in a quoted post, without showing it itself.",
   roundup: "The head of a thread or list collecting other people's examples.",
@@ -181,12 +202,12 @@ export function judge(
     null,
   )
   const model = rival && score(rival) >= score(searched) + SWITCH_MARGIN ? rival : searched
-  if (model.makesImages) return { model, category: "image" }
+  if (model.makes) return { model, category: model.makes }
 
   const [category] = Object.entries(screen.categories)
     .toSorted((left, right) => right[1] - left[1])
     .map(([key]) => key)
-    .filter((key) => key !== "image" && isCategory(key))
+    .filter((key) => !MEDIA.includes(key) && isCategory(key))
   return category && isCategory(category) ? { model, category } : null
 }
 
@@ -310,7 +331,18 @@ const postSchema = z.object({
   alt: z.string(),
   model: z.string(),
   modelName: z.string(),
-  category: z.enum(["coding", "agents", "reasoning", "chat", "speed", "image"]),
+  category: z.enum([
+    "coding",
+    "agents",
+    "reasoning",
+    "chat",
+    "speed",
+    "image",
+    "video",
+    "text-to-speech",
+    "speech-to-speech",
+    "speech-to-text",
+  ]),
   likes: z.number(),
   pOutput: z.number(),
   foundAt: z.string(),
@@ -328,7 +360,7 @@ const runSchema = z.object({
 })
 
 const stateSchema = z.object({
-  posts: z.array(postSchema),
+  posts: z.array(z.unknown()),
   seen: z.array(z.string()),
   filters: z.number().optional(),
   blockedPosts: z.array(z.string()).default([]),
@@ -344,18 +376,28 @@ async function readState(): Promise<DiscoveryState> {
   if (!parsed.success) {
     return { posts: [], seen: [], blockedPosts: [], blockedAuthors: [], runs: [] }
   }
+  // One post this build can't read sets only that post aside, never the record and its blocklists.
+  const posts: Array<DiscoveredPost> = []
+  const unreadPosts: Array<unknown> = []
+  for (const raw of parsed.data.posts) {
+    const post = postSchema.safeParse(raw)
+    if (post.success) posts.push(post.data)
+    else unreadPosts.push(raw)
+  }
+  const state = { ...parsed.data, posts, unreadPosts }
   // Posts rejected under older, stricter filters get another look.
-  return parsed.data.filters === FILTERS_VERSION ? parsed.data : { ...parsed.data, seen: [] }
+  return parsed.data.filters === FILTERS_VERSION ? state : { ...state, seen: [] }
 }
 
 /** Applies `change` to the latest state, so a write never drops what another run saved meanwhile. */
 async function updateState(change: (state: DiscoveryState) => DiscoveryState) {
-  const next = change(await readState())
+  const { unreadPosts = [], ...next } = change(await readState())
   cache ??= new SourceCache()
   await cache.writeShared(
     STATE_KEY,
     {
       ...next,
+      posts: [...next.posts, ...unreadPosts],
       seen: next.seen.slice(-MAX_SEEN),
       runs: next.runs.slice(-MAX_RUNS),
       filters: FILTERS_VERSION,

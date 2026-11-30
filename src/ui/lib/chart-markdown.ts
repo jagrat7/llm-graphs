@@ -3,7 +3,7 @@ import type { GraphSearch } from "#/ui/lib/graph-state"
 
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { comparisonModels } from "#/ui/lib/comparison-view"
-import { AXIS_SOURCE_KEY, axisSettings } from "#/ui/lib/graph-state"
+import { AXIS_SOURCE_KEY, axisSettings, scoreSourceOf } from "#/ui/lib/graph-state"
 import { llmsTxt } from "#/ui/lib/llms-txt"
 import { isMetric, isRatioMetric, metricAxisLabel, type Metric } from "#/ui/lib/metrics"
 
@@ -88,9 +88,12 @@ export function chartMarkdown(
           ? `\`${sourceKey}\` is ignored: ${metric} always reads the Score axis's benchmark.`
           : `\`${sourceKey}=${rawSource}\` isn't a source of \`${metric}\`, so the chart reads ${info.displayNames[source]} instead.`,
       )
-    const from = followsScore
-      ? `${info.displayNames[source]}, the Score axis's benchmark`
-      : `${info.displayNames[source]} (\`${sourceKey}=${source}\`)`
+    const scoreSource = scoreSourceOf(axes)
+    const from = !followsScore
+      ? `${info.displayNames[source]} (\`${sourceKey}=${source}\`)`
+      : source === scoreSource || scoreSource == null
+        ? `${info.displayNames[source]}, the Score axis's benchmark`
+        : `${info.displayNames[source]}, as the Score axis's benchmark measures no ${metric}`
 
     const scale = data.scales[axis] === "log" ? ", on a log scale" : ""
 

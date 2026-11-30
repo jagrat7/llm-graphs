@@ -14,6 +14,15 @@
     "sweBench": null,
     "liveCodeBench": null,
     "designArena": null,
+    "designArenaVideo": null,
+    "designArenaTts": null,
+    "artificialAnalysisImage": null,
+    "artificialAnalysisVideo": null,
+    "artificialAnalysisTts": null,
+    "artificialAnalysisSpeechToText": null,
+    "bigBenchAudio": null,
+    "fullDuplexBench": null,
+    "tauVoice": null,
     "modelsDevListing": null,
     "modelsDev": "2026-10-27T08:36:54.701Z"
   },
@@ -66,6 +75,33 @@
     "designArena.keyClashes": 0,
     "designArena.unmatched": 0,
     "designArena.nearMisses": 0,
+    "designArenaVideo.keyClashes": 0,
+    "designArenaVideo.unmatched": 0,
+    "designArenaVideo.nearMisses": 0,
+    "designArenaTts.keyClashes": 0,
+    "designArenaTts.unmatched": 0,
+    "designArenaTts.nearMisses": 0,
+    "artificialAnalysisImage.keyClashes": 0,
+    "artificialAnalysisImage.unmatched": 0,
+    "artificialAnalysisImage.nearMisses": 0,
+    "artificialAnalysisVideo.keyClashes": 0,
+    "artificialAnalysisVideo.unmatched": 0,
+    "artificialAnalysisVideo.nearMisses": 0,
+    "artificialAnalysisTts.keyClashes": 0,
+    "artificialAnalysisTts.unmatched": 0,
+    "artificialAnalysisTts.nearMisses": 0,
+    "artificialAnalysisSpeechToText.keyClashes": 0,
+    "artificialAnalysisSpeechToText.unmatched": 0,
+    "artificialAnalysisSpeechToText.nearMisses": 0,
+    "bigBenchAudio.keyClashes": 0,
+    "bigBenchAudio.unmatched": 0,
+    "bigBenchAudio.nearMisses": 0,
+    "fullDuplexBench.keyClashes": 0,
+    "fullDuplexBench.unmatched": 0,
+    "fullDuplexBench.nearMisses": 0,
+    "tauVoice.keyClashes": 0,
+    "tauVoice.unmatched": 0,
+    "tauVoice.nearMisses": 0,
     "modelsDevListing.keyClashes": 0,
     "modelsDevListing.unmatched": 0,
     "modelsDevListing.nearMisses": 0,
@@ -3429,6 +3465,42 @@
       "unmatched": []
     },
     "designArena": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "designArenaVideo": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "designArenaTts": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "artificialAnalysisImage": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "artificialAnalysisVideo": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "artificialAnalysisTts": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "artificialAnalysisSpeechToText": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "bigBenchAudio": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "fullDuplexBench": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "tauVoice": {
       "keyClashes": [],
       "unmatched": []
     },

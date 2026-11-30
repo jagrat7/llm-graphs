@@ -3,7 +3,17 @@ export type ProviderName = import("./index").RegisteredProviderName
 export type SourceName = ProviderName | "modelsDev"
 
 /** What a source is for, which groups it in the sources dialog. */
-export type SourceCategory = "coding" | "agents" | "reasoning" | "preference" | "market" | "image"
+export type SourceCategory =
+  | "coding"
+  | "agents"
+  | "reasoning"
+  | "preference"
+  | "market"
+  | "image"
+  | "video"
+  | "text-to-speech"
+  | "speech-to-speech"
+  | "speech-to-text"
 
 export type SourceDefinition<TPayload> = {
   readonly name: SourceName | "xPosts"
@@ -26,6 +36,8 @@ export type MetricSource<TPayload, TRow> = SourceDefinition<TPayload> & {
   readonly category: SourceCategory
   /** One sentence on what the benchmark measures, for the credit card. */
   readonly summary: string
+  /** For a source with no task cost or duration of its own, the source its charts read them from. */
+  readonly taskCostsFrom?: ProviderName
   readonly metrics: MetricReaders<TRow>
   readMetrics(row: TRow): MetricValues
   /** Splits each row's model id from its reasoning effort, for the aggregator to join. */
@@ -43,6 +55,8 @@ export type ProvidersInfo = {
       publisher: string
       category: SourceCategory
       summary: string
+      /** Where its charts read task cost and duration, when it publishes neither. */
+      taskCostsFrom?: ProviderName
     }
   >
   presentation: Record<ProviderName, Partial<Record<MetricKey, MetricPresentation>>>
@@ -76,6 +90,7 @@ export const METRIC_KEYS = [
   "votes",
   "horizon80Hours",
   "averageTaskScore",
+  "conversationalDynamics",
 ] as const
 
 export type MetricKey = (typeof METRIC_KEYS)[number]

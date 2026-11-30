@@ -19,12 +19,28 @@ import reactBenchFixture from "./fixtures/react-bench.json"
 import sweBenchFixture from "./fixtures/swe-bench.json"
 import liveCodeBenchFixture from "./fixtures/live-code-bench.json"
 import designArenaFixture from "./fixtures/design-arena.json"
+import designArenaVideoFixture from "./fixtures/design-arena-video.json"
+import designArenaTtsFixture from "./fixtures/design-arena-tts.json"
+import aaTextToImageFixture from "./fixtures/aa-text-to-image.json"
+import aaTextToVideoFixture from "./fixtures/aa-text-to-video.json"
+import aaTextToSpeechFixture from "./fixtures/aa-text-to-speech.json"
+import artificialAnalysisSpeechToTextFixture from "./fixtures/artificial-analysis-speech-to-text.json"
+import artificialAnalysisSpeechToSpeechFixture from "./fixtures/artificial-analysis-speech-to-speech.json"
 import { catalogInput, metricSourceInput } from "./inputs"
 
 export const fixtures = {
   sweBench: sweBenchFixture,
   liveCodeBench: liveCodeBenchFixture,
   designArena: designArenaFixture,
+  designArenaVideo: designArenaVideoFixture,
+  designArenaTts: designArenaTtsFixture,
+  artificialAnalysisImage: aaTextToImageFixture,
+  artificialAnalysisVideo: aaTextToVideoFixture,
+  artificialAnalysisTts: aaTextToSpeechFixture,
+  artificialAnalysisSpeechToText: artificialAnalysisSpeechToTextFixture,
+  bigBenchAudio: artificialAnalysisSpeechToSpeechFixture,
+  fullDuplexBench: artificialAnalysisSpeechToSpeechFixture,
+  tauVoice: artificialAnalysisSpeechToSpeechFixture,
   cursorBench: cursorBenchFixture,
   frontierCode: frontierCodeFixture,
   reactBench: reactBenchFixture,
@@ -59,6 +75,27 @@ export function allFixtureInputs(): AggregatorInputs {
     metricSourceInput(ProvidersService.metricSources.sweBench, fixtures.sweBench),
     metricSourceInput(ProvidersService.metricSources.liveCodeBench, fixtures.liveCodeBench),
     metricSourceInput(ProvidersService.metricSources.designArena, fixtures.designArena),
+    metricSourceInput(ProvidersService.metricSources.designArenaVideo, fixtures.designArenaVideo),
+    metricSourceInput(ProvidersService.metricSources.designArenaTts, fixtures.designArenaTts),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisImage,
+      fixtures.artificialAnalysisImage,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisVideo,
+      fixtures.artificialAnalysisVideo,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisTts,
+      fixtures.artificialAnalysisTts,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisSpeechToText,
+      fixtures.artificialAnalysisSpeechToText,
+    ),
+    metricSourceInput(ProvidersService.metricSources.bigBenchAudio, fixtures.bigBenchAudio),
+    metricSourceInput(ProvidersService.metricSources.fullDuplexBench, fixtures.fullDuplexBench),
+    metricSourceInput(ProvidersService.metricSources.tauVoice, fixtures.tauVoice),
     metricSourceInput(ProvidersService.metricSources.cursorBench, fixtures.cursorBench),
     metricSourceInput(ProvidersService.metricSources.frontierCode, fixtures.frontierCode),
     metricSourceInput(ProvidersService.metricSources.reactBench, fixtures.reactBench),

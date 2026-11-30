@@ -1,0 +1,525 @@
+{
+  "fetchedAt": "2026-11-30T08:30:00.000Z",
+  "payload": {
+    "rows": [
+      {
+        "id": "3e50297e-753b-482b-b9c3-a982d88e5548",
+        "name": "Nova 2.0 Sonic",
+        "slug": "nova-sonic-2-0",
+        "model_creator": {
+          "name": "Amazon"
+        },
+        "bba_score": 0.88,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "ba10c26d-50da-4899-86bd-c3c18bee4841",
+        "name": "Phonic 1 (High)",
+        "slug": "phonic-1-high",
+        "model_creator": {
+          "name": "Phonic"
+        },
+        "bba_score": 0.99,
+        "fdb_score": null,
+        "tau_voice_score": 0.86
+      },
+      {
+        "id": "38a1cac4-afbe-4854-a2ba-3529ee58ad45",
+        "name": "Gemini 3.8 Live",
+        "slug": "walkie-talkie",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": 0.92,
+        "fdb_score": 0.96,
+        "tau_voice_score": 0.36
+      },
+      {
+        "id": "b5e9b179-8846-40f6-b0f3-d09097f9a96a",
+        "name": "Qwen Audio 3.0 Realtime Flash",
+        "slug": "qwen-audio-3-0-realtime-flash",
+        "model_creator": {
+          "name": "Alibaba"
+        },
+        "bba_score": 0.96,
+        "fdb_score": 0.97,
+        "tau_voice_score": 0.28
+      },
+      {
+        "id": "7a4916ce-2869-4c69-aaa2-ade89eac494f",
+        "name": "GPT-Realtime-2.1 High",
+        "slug": "gpt-realtime-2-1-high",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.96,
+        "fdb_score": 0.96,
+        "tau_voice_score": 0.36
+      },
+      {
+        "id": "121a6c7b-e1a8-43a0-9d30-87e256bca373",
+        "name": "GPT-Realtime-2.1 Mini Minimal",
+        "slug": "gpt-realtime-2-1-mini-minimal",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.63,
+        "fdb_score": 0.92,
+        "tau_voice_score": 0.24
+      },
+      {
+        "id": "f4d17d8a-0223-478c-beec-8b2c7ff0ac1c",
+        "name": "GPT-Realtime-2.1 Mini High",
+        "slug": "gpt-realtime-2-1-mini-high",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.75,
+        "fdb_score": 0.92,
+        "tau_voice_score": 0.29
+      },
+      {
+        "id": "64c3fb9e-dd65-428a-a397-591134557e27",
+        "name": "Gemini 3.8 Live Extended Thinking (High)",
+        "slug": "bright-chatter-high",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": null,
+        "fdb_score": null,
+        "tau_voice_score": 0.65
+      },
+      {
+        "id": "eead24bb-ad0b-45be-b0ab-7b16381c2daf",
+        "name": "GPT 4o audio chatcompletions",
+        "slug": "4o-audio-chatcompletions",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.54,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "534d564b-7aee-48f5-a918-38781c4eef37",
+        "name": "Gemini 2.5 Flash Native Audio Dialog",
+        "slug": "gemini-2-5-flash-native-audio-dialog",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": 0.69,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "1cef3aa9-5c86-410c-ad74-66f2b50901cb",
+        "name": "Step-Audio R1.1 (Realtime)",
+        "slug": "step-audio-r1-async",
+        "model_creator": {
+          "name": "StepFun"
+        },
+        "bba_score": 0.98,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "783efa91-a38c-49b8-aa80-6321d4ac9ca1",
+        "name": "Gemini 2.5 Flash Native Audio Dialog Thinking",
+        "slug": "gemini-2-5-flash-native-audio-dialog-thinking",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": 0.91,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "68ce64b6-1461-48c5-90b9-5318f969bea5",
+        "name": "PersonaPlex",
+        "slug": "personaplex-7b-v1",
+        "model_creator": {
+          "name": "NVIDIA"
+        },
+        "bba_score": 0.19,
+        "fdb_score": 0.91,
+        "tau_voice_score": null
+      },
+      {
+        "id": "db545ba6-dcb7-4fc1-b2ee-06ecce28d9a1",
+        "name": "GPT-Realtime-1.5",
+        "slug": "gpt-realtime-1-5",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.81,
+        "fdb_score": 0.96,
+        "tau_voice_score": 0.3
+      },
+      {
+        "id": "e1f98bde-27b5-4143-b983-813c93e16eac",
+        "name": "GPT-4o mini Realtime (Dec '24)",
+        "slug": "gpt-4o-mini-realtime-dec-2024",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.69,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "9037857a-ff57-42c9-91b4-485f0dbdf005",
+        "name": "GPT-Live-1 (Sol, low)",
+        "slug": "gpt-live-1-diamond-alpha-sol-low",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.89,
+        "fdb_score": 0.97,
+        "tau_voice_score": 0.75
+      },
+      {
+        "id": "07c7220d-6974-4533-9c7b-f5b8f05c5afd",
+        "name": "Gemini 3.1 Flash Audio Preview (Mar 2026) - Minimal",
+        "slug": "gemini-3-1-flash-audio-preview-mar-2026-minimal",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": 0.71,
+        "fdb_score": null,
+        "tau_voice_score": 0.23
+      },
+      {
+        "id": "4e562227-4f14-41e0-a257-cb7fc8a92c74",
+        "name": "Higgs Realtime",
+        "slug": "higgs-realtime",
+        "model_creator": {
+          "name": "Boson AI"
+        },
+        "bba_score": 0.69,
+        "fdb_score": 0.93,
+        "tau_voice_score": 0.19
+      },
+      {
+        "id": "4db76486-bf77-4afc-bb90-d14f960898bc",
+        "name": "GPT-Live-1 (Astra, medium)",
+        "slug": "gpt-live-1-diamond-alpha-astra-medium",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.9,
+        "fdb_score": 0.95,
+        "tau_voice_score": 0.8
+      },
+      {
+        "id": "6ebbe117-2639-49a5-ab54-5ebc59903735",
+        "name": "StepAudio 3 Realtime",
+        "slug": "stepaudio-3-realtime",
+        "model_creator": {
+          "name": "StepFun"
+        },
+        "bba_score": 1,
+        "fdb_score": 0.99,
+        "tau_voice_score": null
+      },
+      {
+        "id": "cfb3e397-d937-4e61-aa71-647299156b53",
+        "name": "Phonic 1.1 (High)",
+        "slug": "phonic-1-1-high",
+        "model_creator": {
+          "name": "Phonic"
+        },
+        "bba_score": 0.99,
+        "fdb_score": null,
+        "tau_voice_score": 0.87
+      },
+      {
+        "id": "6ea9257f-c9f6-4789-be83-3d90c49f1c86",
+        "name": "GPT-5 (ChatGPT)",
+        "slug": "gpt-5-chatgpt",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": null,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "25d46ae8-c606-49f6-b844-846d441b27c8",
+        "name": "Raon SpeechChat",
+        "slug": "raon-speechchat",
+        "model_creator": {
+          "name": "Krafton"
+        },
+        "bba_score": 0.57,
+        "fdb_score": 0.86,
+        "tau_voice_score": null
+      },
+      {
+        "id": "8e7f29a2-1316-4b1c-8ba5-a729bf589bdb",
+        "name": "Eleven Realtime v1 Max",
+        "slug": "eleven-realtime-v1-max",
+        "model_creator": {
+          "name": "ElevenLabs"
+        },
+        "bba_score": 0.99,
+        "fdb_score": 0.94,
+        "tau_voice_score": 0.58
+      },
+      {
+        "id": "b47058e4-4daa-4027-9544-012da741dc2a",
+        "name": "Grok Voice 3.0",
+        "slug": "grok-voice-3-0",
+        "model_creator": {
+          "name": "SpaceXAI"
+        },
+        "bba_score": 0.98,
+        "fdb_score": 0.97,
+        "tau_voice_score": 0.67
+      },
+      {
+        "id": "eb149ab8-c4ed-4b96-87a5-07d1caf6f3bb",
+        "name": "GPT Realtime Mini (Oct 2025)",
+        "slug": "gpt-realtime-mini-oct-25",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.64,
+        "fdb_score": 0.96,
+        "tau_voice_score": 0.21
+      },
+      {
+        "id": "e2f93453-5793-446c-add6-2b97c370e0f7",
+        "name": "Ming-3.0-audio-flash",
+        "slug": "ming-3-0-audio-flash",
+        "model_creator": {
+          "name": "Ant Group"
+        },
+        "bba_score": 1,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "35eb07d8-832c-4483-97af-c5acff809414",
+        "name": "Gemini 3.1 Flash Audio Preview (Mar 2026) - High",
+        "slug": "gemini-3-1-flash-audio-preview-mar-2026-high",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": 0.97,
+        "fdb_score": null,
+        "tau_voice_score": 0.32
+      },
+      {
+        "id": "63268f9e-9b6b-42b4-93f1-c98081522e1a",
+        "name": "GPT-Realtime-2.1 Minimal",
+        "slug": "gpt-realtime-2-1-minimal",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.87,
+        "fdb_score": 0.93,
+        "tau_voice_score": 0.29
+      },
+      {
+        "id": "c3d8614d-465c-42cf-b8a0-ca434a84c953",
+        "name": "GPT Realtime (Aug 2025)",
+        "slug": "gpt-realtime-aug-25",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.83,
+        "fdb_score": 0.94,
+        "tau_voice_score": 0.28
+      },
+      {
+        "id": "62e7db61-ca85-4d6a-a672-8be58febaca3",
+        "name": "Qwen3.5 Omni Plus Realtime",
+        "slug": "qwen-3-5-omni-plus-realtime",
+        "model_creator": {
+          "name": "Alibaba"
+        },
+        "bba_score": 0.99,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "3bb2967d-6a98-4109-b6ef-539d51c0aba2",
+        "name": "Qwen3.5 Omni Flash Realtime",
+        "slug": "qwen-3-5-omni-flash-realtime",
+        "model_creator": {
+          "name": "Alibaba"
+        },
+        "bba_score": 0.59,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "0af0e3ee-57c7-4f3b-bf90-77e4d0b13f00",
+        "name": "FLM-Audio",
+        "slug": "flm-audio",
+        "model_creator": {
+          "name": "Cofe AI"
+        },
+        "bba_score": 0.16,
+        "fdb_score": 0.62,
+        "tau_voice_score": null
+      },
+      {
+        "id": "f0385007-f4b3-4d58-aa7c-f9532c972d2f",
+        "name": "Moshi",
+        "slug": "moshi",
+        "model_creator": {
+          "name": "Kyutai"
+        },
+        "bba_score": 0.04,
+        "fdb_score": 0.61,
+        "tau_voice_score": null
+      },
+      {
+        "id": "0498a1aa-41a0-48d9-9775-34bb24cca99b",
+        "name": "Freeze-Omni",
+        "slug": "freeze-omni",
+        "model_creator": {
+          "name": "VITA-MLLM"
+        },
+        "bba_score": 0.33,
+        "fdb_score": 0.59,
+        "tau_voice_score": null
+      },
+      {
+        "id": "9e27b911-89cf-4d56-b49d-1fb964e27531",
+        "name": "Gemini 2.5 Flash Native Audio Preview (Sep 2025)",
+        "slug": "gemini-2-5-flash-native-audio-preview-sep-2025",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": null,
+        "fdb_score": 0.3,
+        "tau_voice_score": null
+      },
+      {
+        "id": "836f822d-ebb7-4ac2-87fb-412bbc531189",
+        "name": "Gemini 2.5 Flash Native Audio Preview (Dec 2025)",
+        "slug": "gemini-2-5-flash-native-audio-preview-dec-2025",
+        "model_creator": {
+          "name": "Google"
+        },
+        "bba_score": null,
+        "fdb_score": 0.44,
+        "tau_voice_score": 0.23
+      },
+      {
+        "id": "d82b466a-19a5-4557-83e8-bfb412121204",
+        "name": "Nemotron 3 VoiceChat (V1)",
+        "slug": "nemotron-voicechat",
+        "model_creator": {
+          "name": "NVIDIA"
+        },
+        "bba_score": 0.27,
+        "fdb_score": 0.53,
+        "tau_voice_score": null
+      },
+      {
+        "id": "f4030cd7-f5b5-4eeb-90e5-4a8b4e69ab03",
+        "name": "Qwen3 Omni 30B A3B Instruct (Realtime)",
+        "slug": "qwen3-omni-30b-a3b-instruct-realtime",
+        "model_creator": {
+          "name": "Alibaba"
+        },
+        "bba_score": 0.57,
+        "fdb_score": null,
+        "tau_voice_score": null
+      },
+      {
+        "id": "2908fe10-a17c-4f56-a05b-c5348e8a8701",
+        "name": "GPT-4o Realtime (Dec 2024)",
+        "slug": "gpt-4o-realtime-dec-2024",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": null,
+        "fdb_score": 0.9,
+        "tau_voice_score": 0.28
+      },
+      {
+        "id": "afbeb1c3-63a5-4746-ba17-16f2034f4546",
+        "name": "Qwen3 Omni 30B A3B Instruct",
+        "slug": "qwen3-omni-30b-a3b-instruct",
+        "model_creator": {
+          "name": "Alibaba"
+        },
+        "bba_score": 0.59,
+        "fdb_score": 0.73,
+        "tau_voice_score": null
+      },
+      {
+        "id": "95efc3a2-6a67-4c4d-bd62-284403a4552f",
+        "name": "GPT-Realtime-2 High",
+        "slug": "gpt-realtime-2-high",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.97,
+        "fdb_score": 0.95,
+        "tau_voice_score": 0.34
+      },
+      {
+        "id": "8cc86d62-5111-4cde-8905-ea60917c9a11",
+        "name": "GPT-Realtime-2 Minimal",
+        "slug": "gpt-realtime-2-minimal",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.72,
+        "fdb_score": 0.96,
+        "tau_voice_score": 0.3
+      },
+      {
+        "id": "d0658e30-d2b8-4e49-937d-b2f98db70ec2",
+        "name": "GPT-Realtime-2 Medium",
+        "slug": "gpt-realtime-2-medium",
+        "model_creator": {
+          "name": "OpenAI"
+        },
+        "bba_score": 0.93,
+        "fdb_score": 0.95,
+        "tau_voice_score": 0.37
+      },
+      {
+        "id": "6c9e382a-149e-411f-b501-eed4c9cfc043",
+        "name": "Deepslate Opal",
+        "slug": "deepslate-opal",
+        "model_creator": {
+          "name": "Deepslate"
+        },
+        "bba_score": 0.85,
+        "fdb_score": 0.86,
+        "tau_voice_score": 0.18
+      },
+      {
+        "id": "dd1d2d0a-833a-445f-92eb-9e7c5a4040d0",
+        "name": "Qwen Audio 3.0 Realtime Plus",
+        "slug": "qwen-audio-3-0-realtime-plus",
+        "model_creator": {
+          "name": "Alibaba"
+        },
+        "bba_score": 0.99,
+        "fdb_score": 0.98,
+        "tau_voice_score": 0.6
+      },
+      {
+        "id": "6a0eabd0-acfc-4ece-8ca4-39957c1ca34c",
+        "name": "Eleven Realtime v1 Mini",
+        "slug": "eleven-realtime-v1-mini",
+        "model_creator": {
+          "name": "ElevenLabs"
+        },
+        "bba_score": 0.76,
+        "fdb_score": 0.96,
+        "tau_voice_score": 0.54
+      }
+    ],
+    "dropped": []
+  }
+}

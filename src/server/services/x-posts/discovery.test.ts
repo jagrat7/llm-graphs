@@ -1,4 +1,7 @@
 import { expect, it } from "vitest"
+import { z } from "zod"
+
+import { SourceCache } from "../cache/cache"
 
 import {
   discoveryStats,
@@ -13,7 +16,7 @@ import {
 const NOW = Date.parse("2026-11-26T06:00:00.000Z")
 
 function model(id: string, name: string, releaseDate: string, extra: Partial<DiscoveryModel> = {}) {
-  return { id, name, vendor: "openai", releaseDate, makesImages: false, ...extra }
+  return { id, name, vendor: "openai", releaseDate, makes: null, ...extra }
 }
 
 const astra = model("gpt-6-2-astra", "GPT-6.2 Astra", "2026-11-17")
@@ -67,8 +70,35 @@ it("moves a post to the version it really shows", () => {
 })
 
 it("files an image model's output as image", () => {
-  const banana = model("nano-banana-2-1", "Nano Banana 2.1", "2026-10-01", { makesImages: true })
+  const banana = model("nano-banana-2-1", "Nano Banana 2.1", "2026-10-01", { makes: "image" })
   expect(judge(sure, banana, [])?.category).toBe("image")
+})
+
+it("files a video model's output as video", () => {
+  const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
+  expect(judge(sure, veo, [])?.category).toBe("video")
+})
+
+it("never files a text model's output as video", () => {
+  const clip = { ...sure, categories: { video: 0.7, coding: 0.3 } }
+  expect(judge(clip, astra, [])?.category).toBe("coding")
+})
+
+it("files a text-to-speech model's output as text to speech", () => {
+  const octave = model("hume-octave-2", "Hume Octave 2", "2026-10-01", { makes: "text-to-speech" })
+  expect(judge(sure, octave, [])?.category).toBe("text-to-speech")
+})
+
+it("files a voice model's output as speech to speech", () => {
+  const voice = model("gpt-realtime-2-1", "GPT-Realtime-2.1", "2026-10-01", {
+    makes: "speech-to-speech",
+  })
+  expect(judge(sure, voice, [])?.category).toBe("speech-to-speech")
+})
+
+it("files a transcription model's output as speech to text", () => {
+  const scribe = model("scribe-v3", "Scribe v3", "2026-11-10", { makes: "speech-to-text" })
+  expect(judge(sure, scribe, [])?.category).toBe("speech-to-text")
 })
 
 it("keeps the searched model when another version only edges it", () => {
@@ -105,4 +135,38 @@ it("blocks and unblocks posts and authors", async () => {
   await setBlocked({ author: "spammer" }, false)
   expect((await discoveryStats()).blockedAuthors).toEqual([])
   await expect(setBlocked({ post: "not a post" }, true)).rejects.toThrow("Not a post id or link")
+})
+
+it("keeps a post it can't read, and its blocklists, through a write", async () => {
+  const key = "llm-scores:x-posts:discovered:v1"
+  const known = {
+    url: "https://x.com/someone/status/2059000000000000002",
+    alt: "",
+    model: "veo-3-1",
+    modelName: "Veo 3.1",
+    category: "video",
+    likes: 10,
+    pOutput: 0.9,
+    foundAt: "2026-11-30T00:00:00.000Z",
+  }
+  // A newer build filed this under a category this one doesn't know.
+  const newer = {
+    ...known,
+    url: "https://x.com/someone/status/2059000000000000003",
+    category: "music",
+  }
+  const cache = new SourceCache()
+  await cache.writeShared(
+    key,
+    { posts: [known, newer], seen: [], blockedPosts: [], blockedAuthors: ["kept"], runs: [] },
+    60,
+  )
+
+  await setBlocked({ author: "another" }, true)
+
+  expect(await discoveryStats()).toMatchObject({ blockedAuthors: ["kept", "another"] })
+  const stored = z
+    .object({ posts: z.array(z.object({ url: z.string() })) })
+    .parse(await cache.readShared(key))
+  expect(stored.posts.map((post) => post.url)).toEqual([known.url, newer.url])
 })

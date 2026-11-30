@@ -9,7 +9,24 @@ import { FrontierCodeProvider } from "./frontier-code/frontier-code"
 import { ReactBenchProvider } from "./react-bench/react-bench"
 import { SWEBenchProvider } from "./swe-bench/swe-bench"
 import { LiveCodeBenchProvider } from "./live-code-bench/live-code-bench"
-import { DesignArenaProvider } from "./design-arena/design-arena"
+import {
+  DESIGN_ARENA_TTS,
+  DESIGN_ARENA_VIDEO,
+  DesignArenaProvider,
+} from "./design-arena/design-arena"
+import {
+  AA_TEXT_TO_IMAGE,
+  AA_TEXT_TO_SPEECH,
+  AA_TEXT_TO_VIDEO,
+  ArtificialAnalysisArenaProvider,
+} from "./artificial-analysis/media-arena"
+import { ArtificialAnalysisSpeechToTextProvider } from "./artificial-analysis/speech-to-text"
+import {
+  ArtificialAnalysisSpeechProvider,
+  BIG_BENCH_AUDIO,
+  FULL_DUPLEX_BENCH,
+  TAU_VOICE,
+} from "./artificial-analysis/speech-to-speech"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -47,10 +64,27 @@ const metricSources = {
   sweBench: new SWEBenchProvider(),
   liveCodeBench: new LiveCodeBenchProvider(),
   designArena: new DesignArenaProvider(),
+  designArenaVideo: new DesignArenaProvider(DESIGN_ARENA_VIDEO),
+  designArenaTts: new DesignArenaProvider(DESIGN_ARENA_TTS),
+  artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
+  artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
+  artificialAnalysisTts: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH),
+  artificialAnalysisSpeechToText: new ArtificialAnalysisSpeechToTextProvider(),
+  bigBenchAudio: new ArtificialAnalysisSpeechProvider(BIG_BENCH_AUDIO),
+  fullDuplexBench: new ArtificialAnalysisSpeechProvider(FULL_DUPLEX_BENCH),
+  tauVoice: new ArtificialAnalysisSpeechProvider(TAU_VOICE),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 
 export type RegisteredProviderName = keyof typeof metricSources
+
+/** Where a ratings-only source's charts read task cost and duration, if it names one. */
+function taskCosts(name: ProviderName) {
+  const source = metricSources[name]
+  return source instanceof ArtificialAnalysisArenaProvider && source.taskCostsFrom
+    ? { taskCostsFrom: source.taskCostsFrom }
+    : {}
+}
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the registry defines this union
 const names = Object.keys(metricSources) as Array<ProviderName>
@@ -82,6 +116,7 @@ export const ProvidersService = {
         publisher: metricSources[name].publisher,
         category: metricSources[name].category,
         summary: metricSources[name].summary,
+        ...taskCosts(name),
       })),
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- all metric keys are populated
       metricProviders: Object.fromEntries(

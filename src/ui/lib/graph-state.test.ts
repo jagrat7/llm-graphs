@@ -2,8 +2,18 @@ import { describe, expect, it } from "vitest"
 
 import type { GraphSearch } from "#/ui/lib/graph-state"
 
+import { aggregateModels } from "#/server/services/model-aggregator/derive"
+import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
-import { axisSettings, shareSources, upgradeLegacySearch } from "#/ui/lib/graph-state"
+import {
+  axisBindings,
+  axisSettings,
+  compatibleComparison,
+  hasMeaningfulComparison,
+  shareSources,
+  upgradeLegacySearch,
+} from "#/ui/lib/graph-state"
+import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
 
@@ -37,5 +47,29 @@ describe("shared link sources", () => {
     expect(upgradeLegacySearch({ x: "cost", xSource: "artificialAnalysis", y: "score" }).x).toBe(
       "price",
     )
+  })
+})
+
+describe("ratings-only arenas", () => {
+  const { snapshot } = aggregateModels(allFixtureInputs())
+
+  it.each([
+    ["artificialAnalysisImage", "designArena"],
+    ["artificialAnalysisVideo", "designArenaVideo"],
+  ])("plots %s's rating against what %s measures, never an empty chart", (score, costs) => {
+    for (const x of ["cost", "duration"] as const) {
+      const search: GraphSearch = { x, y: "score", ySource: score }
+      const axes = axisSettings(search, info)
+
+      expect(axes.y.source).toBe(score)
+      expect(axes.x.source).toBe(costs)
+      expect(compatibleComparison(search, info, snapshot)).toEqual(search)
+      expect(hasMeaningfulComparison(search, info, snapshot)).toBe(true)
+      // Every point's rating is the arena's own, and its cost the board's: two sources, no diagonal.
+      for (const model of offeredVariants(snapshot, axisBindings(axes, info))) {
+        expect(model.sources.score).toBe(score)
+        expect(model.sources[x === "cost" ? "costPerTask" : "durationSeconds"]).toBe(costs)
+      }
+    }
   })
 })

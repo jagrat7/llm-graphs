@@ -1,15 +1,72 @@
 import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, parseRows } from "../utils"
-import type { MetricReaders, MetricRow, MetricSource, SourcePayload } from "../provider.types"
+import type {
+  MetricReaders,
+  MetricRow,
+  MetricSource,
+  ProviderName,
+  SourceCategory,
+  SourcePayload,
+} from "../provider.types"
 
-const BOARD = "image"
-const PAGE = `https://www.designarena.ai/leaderboard?section=${BOARD}&board=${BOARD}`
+/** One DesignArena leaderboard, read the same way whatever its models make. */
+export type DesignArenaBoard = {
+  readonly name: ProviderName
+  /** The board's slug in DesignArena's URLs and page data. */
+  readonly board: string
+  readonly displayName: string
+  readonly category: SourceCategory
+  /** What one generation makes, as its costs and times are labelled: "image", "video". */
+  readonly unit: string
+  readonly summary: string
+  /** False for a board that prices nothing, so it offers no cost axis. */
+  readonly priced?: boolean
+}
+
+export const DESIGN_ARENA_IMAGE: DesignArenaBoard = {
+  name: "designArena",
+  board: "image",
+  displayName: "DesignArena Image",
+  category: "image",
+  unit: "image",
+  summary:
+    "Ratings from blind, side-by-side human votes between images two anonymous models made from the same prompt.",
+}
+
+/** The text-to-video board; image-to-video and the other video boards are ranked apart. */
+export const DESIGN_ARENA_VIDEO: DesignArenaBoard = {
+  name: "designArenaVideo",
+  board: "video",
+  displayName: "DesignArena Video",
+  category: "video",
+  unit: "video",
+  summary:
+    "Ratings from blind, side-by-side human votes between videos two anonymous models made from the same text prompt.",
+}
+
+export const DESIGN_ARENA_TTS: DesignArenaBoard = {
+  name: "designArenaTts",
+  board: "tts",
+  displayName: "DesignArena Text to Speech",
+  category: "text-to-speech",
+  unit: "clip",
+  summary:
+    "Ratings from blind, side-by-side human votes between clips two anonymous models spoke from the same text.",
+  priced: false,
+}
+
+function boardPage(board: string) {
+  return `https://www.designarena.ai/leaderboard?section=${board}&board=${board}`
+}
 /** How the page streams its React flight data, one call per script element. */
 const FLIGHT_PUSH = "self.__next_f.push("
 const TRAILING_PARENTHETICAL = /^(.+?)\s*\(([^()]+)\)$/
 const NAMED_SETTINGS = /^(?:[a-z]+:\s*[^,]+,?\s*)+$/i
-const RELEASE_STAGE = /^(?:preview|beta|experimental)$/i
+/** Words in brackets that name a distinct release or tier, kept in the model's name. */
+const RELEASE_STAGE = /^(?:preview|beta|experimental|pro|standard|lite)$/i
+/** Bare settings in brackets, such as a video's "(1080p, Ultraquality)" or "(Speed)". */
+const BARE_SETTING = /^(?:\d{3,4}p|cost|quality|speed|ultra ?quality)$/i
 const QUALITY_LEVEL = /^(?:very[ _])?(?:low|medium|high)$|^(?:auto|max)$/i
 /** Labs by DesignArena's provider slug, where the slug isn't the lab's name. */
 const CREATORS: Record<string, string> = {
@@ -22,7 +79,30 @@ const CREATORS: Record<string, string> = {
   alibaba: "Alibaba",
   qwen: "Alibaba",
   klingai: "Kling",
+  lumalabs: "Luma AI",
+  ltx: "Lightricks",
+  heygen: "HeyGen",
+  pika: "Pika",
+  minimax: "MiniMax",
+  pruna: "Pruna AI",
+  ai_forever: "Sber AI",
+  glam: "Glam.ai",
+  elevenlabs: "ElevenLabs",
+  cartesia: "Cartesia",
+  hume: "Hume AI",
+  inworld: "Inworld AI",
+  smallestai: "Smallest.ai",
+  murf: "Murf AI",
+  kokoro: "hexgrad",
+  chatterbox: "Resemble AI",
+  deepgram: "Deepgram",
+  maya: "Maya Research",
+  rumik: "Rumik",
+  hithink: "HiThink",
+  kalpa: "Kalpa",
 }
+/** Inference hosts DesignArena names as a model's provider, though they didn't make it. */
+const HOSTS = new Set(["fal"])
 
 const boardRowSchema = z.object({
   modelId: z.string().min(1),
@@ -80,14 +160,17 @@ function objectAt(text: string, start: number): unknown {
 }
 
 /**
- * Read the image board and its model registry from the React flight data the leaderboard page
+ * Read a board and its model registry from the React flight data the leaderboard page
  * server-renders, without running the site's JavaScript.
  */
-export function parseDesignArenaPage(html: string): DesignArenaPayload {
+export function parseDesignArenaPage(
+  html: string,
+  board = DESIGN_ARENA_IMAGE.board,
+): DesignArenaPayload {
   const text = flightText(html)
-  const boardAt = text.indexOf(`{"arenaType":"models","category":"${BOARD}"`)
-  if (boardAt < 0) throw new Error(`DesignArena ${BOARD} board missing`)
-  const board = z
+  const boardAt = text.indexOf(`{"arenaType":"models","category":"${board}"`)
+  if (boardAt < 0) throw new Error(`DesignArena ${board} board missing`)
+  const rows = z
     .object({
       data: z.array(z.unknown()).min(1),
       metadata: z.object({ lastUpdateTime: z.string().nullish() }).nullish(),
@@ -105,11 +188,11 @@ export function parseDesignArenaPage(html: string): DesignArenaPayload {
       return parsed.success ? [[id, parsed.data] as const] : []
     }),
   )
-  const updatedAt = board.metadata?.lastUpdateTime ?? null
+  const updatedAt = rows.metadata?.lastUpdateTime ?? null
 
   return parseRows(
     "DesignArena",
-    board.data.map((row) => {
+    rows.data.map((row) => {
       const id = row != null && typeof row === "object" ? Reflect.get(row, "modelId") : null
       const model = typeof id === "string" ? registry.get(id) : undefined
       return model && row != null && typeof row === "object"
@@ -137,11 +220,15 @@ export function designArenaModel(displayName: string) {
     return { name, configuration: `quality ${inside.replace("_", " ").toLowerCase()}` }
   }
   if (RELEASE_STAGE.test(inside)) return { name: `${name} ${inside}`, configuration: null }
+  const settings = inside.split(",").map((part) => part.trim())
+  if (settings.every((part) => BARE_SETTING.test(part))) {
+    return { name, configuration: settings.join(", ").toLowerCase() }
+  }
   return { name, configuration: null }
 }
 
 function creator(provider: string | null) {
-  if (!provider) return null
+  if (!provider || HOSTS.has(provider)) return null
   return CREATORS[provider] ?? provider
 }
 
@@ -149,45 +236,60 @@ export class DesignArenaProvider
   extends MetricProvider<DesignArenaRow>
   implements MetricSource<DesignArenaPayload, DesignArenaRow>
 {
-  readonly name = "designArena"
-  readonly displayName = "DesignArena Image"
-  readonly href = PAGE
+  readonly name: ProviderName
+  readonly displayName: string
+  readonly href: string
   readonly abbreviation = "DA"
   readonly publisher = "Intelligence"
-  readonly category = "image"
-  readonly summary =
-    "Ratings from blind, side-by-side human votes between images two anonymous models made from the same prompt."
-  readonly cacheKey = `llm-scores:source:designArena:${BOARD}:v1`
+  readonly category: SourceCategory
+  readonly summary: string
+  readonly cacheKey: string
   readonly refreshWindowMs = 6 * 60 * 60 * 1000
-  readonly metrics: MetricReaders<DesignArenaRow> = {
-    score: {
-      read: (row) => row.elo,
-      presentation: { label: "Preference rating", unit: "points", format: "number" },
-      note: "DesignArena image board; blind human preference, not pass rate",
-      describe: (row) => ({
-        ...this.describe(row),
-        ...(row.btStdErr
-          ? { interval: { low: row.elo - row.btStdErr, high: row.elo + row.btStdErr } }
-          : {}),
-      }),
-    },
-    costPerTask: {
-      read: (row) => row.avgCostUsd ?? null,
-      presentation: { label: "Cost per image", unit: "$/image", format: "currency" },
-      note: "DesignArena; mean cost of one image",
-      describe: (row) => this.describe(row),
-    },
-    durationSeconds: {
-      read: (row) => (row.avgGenerationTimeMs == null ? null : row.avgGenerationTimeMs / 1000),
-      presentation: { label: "Time per image", unit: "s", format: "number" },
-      note: "DesignArena; mean time to generate one image",
-      describe: (row) => this.describe(row),
-    },
-    votes: {
-      read: (row) => row.battles,
-      presentation: { label: "Vote count", unit: "votes", format: "integer" },
-      note: "Votes for this DesignArena model; evidence volume, not model quality",
-    },
+  readonly metrics: MetricReaders<DesignArenaRow>
+
+  constructor(private readonly board: DesignArenaBoard = DESIGN_ARENA_IMAGE) {
+    super()
+    const { unit } = board
+    this.name = board.name
+    this.displayName = board.displayName
+    this.href = boardPage(board.board)
+    this.category = board.category
+    this.summary = board.summary
+    this.cacheKey = `llm-scores:source:designArena:${board.board}:v1`
+    this.metrics = {
+      score: {
+        read: (row) => row.elo,
+        presentation: { label: "Preference rating", unit: "points", format: "number" },
+        note: `DesignArena ${board.board} board; blind human preference, not pass rate`,
+        describe: (row) => ({
+          ...this.describe(row),
+          ...(row.btStdErr
+            ? { interval: { low: row.elo - row.btStdErr, high: row.elo + row.btStdErr } }
+            : {}),
+        }),
+      },
+      ...(board.priced === false
+        ? {}
+        : {
+            costPerTask: {
+              read: (row: DesignArenaRow) => row.avgCostUsd ?? null,
+              presentation: { label: `Cost per ${unit}`, unit: `$/${unit}`, format: "currency" },
+              note: `DesignArena; mean cost of one ${unit}`,
+              describe: (row: DesignArenaRow) => this.describe(row),
+            },
+          }),
+      durationSeconds: {
+        read: (row) => (row.avgGenerationTimeMs == null ? null : row.avgGenerationTimeMs / 1000),
+        presentation: { label: `Time per ${unit}`, unit: "s", format: "number" },
+        note: `DesignArena; mean time to generate one ${unit}`,
+        describe: (row) => this.describe(row),
+      },
+      votes: {
+        read: (row) => row.battles,
+        presentation: { label: "Vote count", unit: "votes", format: "integer" },
+        note: "Votes for this DesignArena model; evidence volume, not model quality",
+      },
+    }
   }
   private describe(row: DesignArenaRow) {
     return {
@@ -202,7 +304,7 @@ export class DesignArenaProvider
       return {
         sourceModelId: name,
         rawId: row.modelId,
-        // Image models don't reason and have one setting, so there's no effort to tag.
+        // Media models don't reason and have one setting, so there's no effort to tag.
         mode: "off",
         level: "default",
         ...(configuration ? { configuration } : {}),
@@ -215,7 +317,8 @@ export class DesignArenaProvider
   }
   async fetchPayload(): Promise<DesignArenaPayload> {
     return parseDesignArenaPage(
-      await (await fetchOk(this.displayName, PAGE, { timeoutMs: 20_000 })).text(),
+      await (await fetchOk(this.displayName, this.href, { timeoutMs: 20_000 })).text(),
+      this.board.board,
     )
   }
 }

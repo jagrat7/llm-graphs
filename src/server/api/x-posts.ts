@@ -57,7 +57,40 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
   const benchmarked = new Set(
     Object.values(variants).flatMap((rows) => rows.map((row) => row.entryId)),
   )
-  const makesImages = new Set(variants.designArena.map((row) => row.entryId))
+  // A transcriber or voice agent is scored on its speech board and nowhere else: a multimodal
+  // model such as Gemini is scored on language benchmarks too, and its posts aren't transcripts
+  // or voice calls.
+  const transcribers = new Set<string>()
+  const voiceModels = new Set<string>()
+  const scoredElsewhere = new Set<string>()
+  for (const name of ProvidersService.names) {
+    if (name === "modelsDevListing") continue // A price listing, not a benchmark.
+    const { category } = ProvidersService.metricSources[name]
+    const models =
+      category === "speech-to-text"
+        ? transcribers
+        : category === "speech-to-speech"
+          ? voiceModels
+          : scoredElsewhere
+    for (const row of variants[name]) models.add(row.entryId)
+  }
+  const only = (ids: Set<string>, makes: "speech-to-text" | "speech-to-speech") =>
+    [...ids].filter((id) => !scoredElsewhere.has(id)).map((id) => [id, makes] as const)
+  // A model on several arenas is filed under image first, then video, then text to speech, then
+  // speech to speech, then speech to text.
+  const makes = new Map<string, DiscoveryModel["makes"]>([
+    ...only(transcribers, "speech-to-text"),
+    ...only(voiceModels, "speech-to-speech"),
+    ...[...variants.designArenaTts, ...variants.artificialAnalysisTts].map(
+      (row) => [row.entryId, "text-to-speech"] as const,
+    ),
+    ...[...variants.designArenaVideo, ...variants.artificialAnalysisVideo].map(
+      (row) => [row.entryId, "video"] as const,
+    ),
+    ...[...variants.designArena, ...variants.artificialAnalysisImage].map(
+      (row) => [row.entryId, "image"] as const,
+    ),
+  ])
 
   return entries.flatMap((entry) =>
     benchmarked.has(entry.id)
@@ -67,7 +100,7 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
             name: entry.name,
             vendor: entry.vendor,
             releaseDate: entry.releaseDate,
-            makesImages: makesImages.has(entry.id),
+            makes: makes.get(entry.id) ?? null,
           },
         ]
       : [],

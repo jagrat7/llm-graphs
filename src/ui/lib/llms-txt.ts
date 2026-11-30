@@ -44,7 +44,7 @@ function metricLines(info: ProvidersInfo) {
     const name = metric === "score" ? label : metricAxisLabel(metric, null, info)
     const direction = better == null ? "" : `, ${better} is better`
     const sources = FOLLOWS_SCORE.has(metric)
-      ? "always the Score axis's benchmark"
+      ? "always the Score axis's benchmark, or the one it names when it measures none"
       : metricProviders(metric, info)
           .map((source) => `\`${source}\``)
           .join(", ")
