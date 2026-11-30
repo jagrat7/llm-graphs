@@ -18,6 +18,7 @@
     "designArenaTts": null,
     "artificialAnalysisImage": null,
     "artificialAnalysisVideo": null,
+    "artificialAnalysisTts": null,
     "modelsDevListing": null,
     "modelsDev": "2026-10-27T08:36:54.701Z"
   },
@@ -82,6 +83,9 @@
     "artificialAnalysisVideo.keyClashes": 0,
     "artificialAnalysisVideo.unmatched": 0,
     "artificialAnalysisVideo.nearMisses": 0,
+    "artificialAnalysisTts.keyClashes": 0,
+    "artificialAnalysisTts.unmatched": 0,
+    "artificialAnalysisTts.nearMisses": 0,
     "modelsDevListing.keyClashes": 0,
     "modelsDevListing.unmatched": 0,
     "modelsDevListing.nearMisses": 0,
@@ -3461,6 +3465,10 @@
       "unmatched": []
     },
     "artificialAnalysisVideo": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "artificialAnalysisTts": {
       "keyClashes": [],
       "unmatched": []
     },

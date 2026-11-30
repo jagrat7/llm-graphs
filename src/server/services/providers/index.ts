@@ -16,6 +16,7 @@ import {
 } from "./design-arena/design-arena"
 import {
   AA_TEXT_TO_IMAGE,
+  AA_TEXT_TO_SPEECH,
   AA_TEXT_TO_VIDEO,
   ArtificialAnalysisArenaProvider,
 } from "./artificial-analysis/media-arena"
@@ -60,6 +61,7 @@ const metricSources = {
   designArenaTts: new DesignArenaProvider(DESIGN_ARENA_TTS),
   artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
   artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
+  artificialAnalysisTts: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 

@@ -4,6 +4,7 @@ import imageFixture from "../../model-aggregator/fixtures/aa-text-to-image.json"
 import videoFixture from "../../model-aggregator/fixtures/aa-text-to-video.json"
 import {
   AA_TEXT_TO_IMAGE,
+  AA_TEXT_TO_SPEECH,
   AA_TEXT_TO_VIDEO,
   ArtificialAnalysisArenaProvider,
   parseArtificialAnalysisArena,
@@ -71,4 +72,44 @@ it("keeps a model listed twice apart by the setting in its name", () => {
   expect(settings(videos, "Runway Gen-4.5")).toEqual(["720p"])
   const keys = images.map((row) => `${row.sourceModelId}/${row.configuration ?? ""}`)
   expect(new Set(keys).size).toBe(keys.length)
+})
+
+function arenaRow(name: string, creator: string) {
+  return {
+    id: name,
+    name,
+    slug: name.toLowerCase().replaceAll(" ", "-"),
+    model_creator: { name: creator },
+    elo: 1100,
+    ci_95: 10,
+  }
+}
+
+it("names speech models as the other sources do, and borrows time per clip", () => {
+  const speech = new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH)
+  const rows = speech.toMetricRows(
+    parseArtificialAnalysisArena({
+      data: [
+        arenaRow("Sonic 3.6", "Cartesia"),
+        arenaRow("Octave 2", "Hume AI"),
+        arenaRow("Murf Speech Gen 2", "Murf AI"),
+        arenaRow("Gemini 2.5 Pro (Dec 2025)", "Google"),
+        arenaRow("Gemini 3.8 Flash TTS", "Google"),
+        arenaRow("Eleven v3", "ElevenLabs"),
+        arenaRow("Realtime TTS-2", "Inworld"),
+      ],
+    }),
+  )
+
+  expect(rows.map((entry) => [entry.sourceModelId, entry.metadata?.creator])).toEqual([
+    ["Cartesia Sonic 3.6", "Cartesia"],
+    ["Hume Octave 2", "Hume AI"],
+    ["Murf Speech Gen 2", "Murf AI"],
+    ["Gemini 2.5 Pro TTS", "Google"],
+    ["Gemini 3.8 Flash TTS", "Google"],
+    ["Eleven v3", "ElevenLabs"],
+    ["Realtime TTS-2", "Inworld AI"],
+  ])
+  expect(speech.taskCostsFrom).toBe("designArenaTts")
+  expect(speech.href).toBe("https://artificialanalysis.ai/text-to-speech/arena")
 })

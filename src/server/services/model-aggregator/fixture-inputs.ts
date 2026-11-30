@@ -23,6 +23,7 @@ import designArenaVideoFixture from "./fixtures/design-arena-video.json"
 import designArenaTtsFixture from "./fixtures/design-arena-tts.json"
 import aaTextToImageFixture from "./fixtures/aa-text-to-image.json"
 import aaTextToVideoFixture from "./fixtures/aa-text-to-video.json"
+import aaTextToSpeechFixture from "./fixtures/aa-text-to-speech.json"
 import { catalogInput, metricSourceInput } from "./inputs"
 
 export const fixtures = {
@@ -33,6 +34,7 @@ export const fixtures = {
   designArenaTts: designArenaTtsFixture,
   artificialAnalysisImage: aaTextToImageFixture,
   artificialAnalysisVideo: aaTextToVideoFixture,
+  artificialAnalysisTts: aaTextToSpeechFixture,
   cursorBench: cursorBenchFixture,
   frontierCode: frontierCodeFixture,
   reactBench: reactBenchFixture,
@@ -76,6 +78,10 @@ export function allFixtureInputs(): AggregatorInputs {
     metricSourceInput(
       ProvidersService.metricSources.artificialAnalysisVideo,
       fixtures.artificialAnalysisVideo,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisTts,
+      fixtures.artificialAnalysisTts,
     ),
     metricSourceInput(ProvidersService.metricSources.cursorBench, fixtures.cursorBench),
     metricSourceInput(ProvidersService.metricSources.frontierCode, fixtures.frontierCode),

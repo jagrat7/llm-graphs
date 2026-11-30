@@ -29,6 +29,8 @@ export type ArtificialAnalysisArena = {
    * which measures the same subject. Left out, the arena has no chart of rating against cost.
    */
   readonly taskCostsFrom?: ProviderName
+  /** The name other sources know a model by, where the arena's own differs. */
+  readonly rename?: (name: string, lab: string | null) => string
 }
 
 export const AA_TEXT_TO_IMAGE: ArtificialAnalysisArena = {
@@ -53,6 +55,33 @@ export const AA_TEXT_TO_VIDEO: ArtificialAnalysisArena = {
   taskCostsFrom: "designArenaVideo",
 }
 
+/** Speech labs the arena leaves out of their models' names, though other sources include them. */
+const SPEECH_LABS_IN_NAMES: Record<string, string> = {
+  Cartesia: "Cartesia",
+  MiniMax: "MiniMax",
+  "Hume AI": "Hume",
+  "Murf AI": "Murf",
+  Deepgram: "Deepgram",
+}
+
+export const AA_TEXT_TO_SPEECH: ArtificialAnalysisArena = {
+  name: "artificialAnalysisTts",
+  arena: "text-to-speech",
+  displayName: "Artificial Analysis Speech Arena",
+  category: "text-to-speech",
+  unit: "clip",
+  summary:
+    "Ratings from blind votes in Artificial Analysis's arena, where people pick the better of two clips spoken from the same text.",
+  taskCostsFrom: "designArenaTts",
+  // "Sonic 3.6" is Cartesia Sonic 3.6 elsewhere, and every Gemini here is its TTS model, not the
+  // chat model "Gemini 2.5 Pro" names on its own.
+  rename: (name, lab) => {
+    const prefix = lab ? SPEECH_LABS_IN_NAMES[lab] : undefined
+    const named = prefix && !name.startsWith(prefix) ? `${prefix} ${name}` : name
+    return /^Gemini\b/.test(named) && !/\bTTS\b/.test(named) ? `${named} TTS` : named
+  },
+}
+
 /** AA's lab names, where they differ from the names other sources give the same lab. */
 const CREATORS: Record<string, string> = {
   KlingAI: "Kling",
@@ -62,6 +91,9 @@ const CREATORS: Record<string, string> = {
   "Alibaba-ATH": "Alibaba",
   SpaceXAI: "xAI",
   "Microsoft AI": "Microsoft",
+  Inworld: "Inworld AI",
+  Hithink: "HiThink",
+  Kokoro: "hexgrad",
 }
 const TRAILING_INSTRUCT = /^(.+?)[\s-]+instruct$/i
 const BRACKET = /\(([^()]+)\)$/
@@ -152,7 +184,10 @@ export class ArtificialAnalysisArenaProvider
     }
   }
   toMetricRows(payload: ArtificialAnalysisArenaPayload): Array<MetricRow> {
-    const parsed = payload.rows.map((row) => ({ row, ...arenaModel(row.name) }))
+    const parsed = payload.rows.map((row) => {
+      const { name, configuration } = arenaModel(row.name)
+      return { row, name: this.arena.rename?.(name, row.creator) ?? name, configuration }
+    })
     const runs = new Map<string, number>()
     for (const { name, configuration } of parsed) {
       const key = `${name}\u0000${configuration ?? ""}`
