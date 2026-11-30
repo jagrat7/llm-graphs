@@ -55,6 +55,14 @@ const CATEGORIES: ReadonlyArray<{
     ],
   },
   {
+    key: "video",
+    title: "Video generation",
+    graphs: [
+      ["score", "cost"],
+      ["score", "duration"],
+    ],
+  },
+  {
     key: "market",
     title: "Prices, speed and specs",
     graphs: [
