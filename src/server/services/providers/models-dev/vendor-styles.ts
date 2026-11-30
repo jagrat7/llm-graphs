@@ -35,6 +35,16 @@ import murfLogo from "./logos/murf-ai.svg?raw"
 import resembleLogo from "./logos/resemble-ai.svg?raw"
 import rumikLogo from "./logos/rumik.svg?raw"
 import smallestLogo from "./logos/smallest-ai.svg?raw"
+import assemblyaiLogo from "./logos/assemblyai.svg?raw"
+import chinaTelecomLogo from "./logos/china-telecom.svg?raw"
+import gladiaLogo from "./logos/gladia.svg?raw"
+import gradiumLogo from "./logos/gradium.svg?raw"
+import modulateLogo from "./logos/modulate.svg?raw"
+import reson8Logo from "./logos/reson8.svg?raw"
+import revLogo from "./logos/rev-ai.svg?raw"
+import sonioxLogo from "./logos/soniox.svg?raw"
+import speechmaticsLogo from "./logos/speechmatics.svg?raw"
+import zoomLogo from "./logos/zoom.svg?raw"
 
 export type VendorStyle = {
   /**
@@ -64,7 +74,11 @@ export type VendorStyle = {
  * svgl's Hume mark, theSVG's ElevenLabs and Deepgram, and otherwise their own sites' icons:
  * Cartesia's and Maya Research's glyphs lifted off their favicon tiles, and traced from raster
  * the marks of Inworld, Resemble (its waveform), Smallest.ai, Murf, Rumik, Kalpa, HiThink (the
- * cards of its RoyalFlush brand) and hexgrad (its Hugging Face avatar, for Kokoro).
+ * cards of its RoyalFlush brand) and hexgrad (its Hugging Face avatar, for Kokoro). Transcription
+ * labs take theSVG's AssemblyAI, Gladia's site mark off its tile, Gradium's site monogram, and
+ * Artificial Analysis's Soniox,
+ * Modulate and Reson8; Rev, Speechmatics, Zoom and TeleAI (China Telecom) are traced to one colour.
+ * Their colours come from each mark's own file.
  */
 export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   anthropic: { color: "#D97757", logo: claudeLogo },
@@ -121,4 +135,16 @@ export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   "resemble-ai": { color: "#58D3AE", logo: resembleLogo },
   rumik: { color: "#FFFFFF", logo: rumikLogo },
   "smallest-ai": { color: "#06443D", logo: smallestLogo },
+  assemblyai: { color: "#2545D3", logo: assemblyaiLogo },
+  speechmatics: { color: "#0D3C48", logo: speechmaticsLogo },
+  "rev-ai": { logo: revLogo },
+  gladia: { logo: gladiaLogo },
+  soniox: { color: "#263971", logo: sonioxLogo },
+  modulate: { color: "#FA3D4B", logo: modulateLogo },
+  reson8: { color: "#476CFF", logo: reson8Logo },
+  "china-telecom-ai": { color: "#00479D", logo: chinaTelecomLogo },
+  zoom: { color: "#0B5CFF", logo: zoomLogo },
+  gradium: { logo: gradiumLogo },
+  // Artificial Analysis names the lab "Inworld"; DesignArena's slug is inworld-ai.
+  inworld: { color: "#FFFFFF", logo: inworldLogo },
 }
