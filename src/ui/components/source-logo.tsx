@@ -13,6 +13,18 @@ type SourceMark =
     }
   | { src: string }
 
+/** Artificial Analysis's mark, shared by its language index and its media arenas. */
+const ARTIFICIAL_ANALYSIS_MARK: SourceMark = {
+  viewBox: "0 0 53 53",
+  brand: "#7F4BF3",
+  paths: [
+    "M46.2194 52.8201H52.8194V39.6101H46.2194H39.6094V52.8201H46.2194Z",
+    "M26.41 0L13.2 13.2H0V26.41H19.81L33.01 13.2H39.61V0H26.41Z",
+    "M26.41 26.4099L13.2 39.6099H0V52.8199H19.81L33.01 39.6099H39.61V26.4099H26.41Z",
+    "M52.8194 26.41V13.2H46.2194H39.6094V26.41H46.2194H52.8194Z",
+  ],
+}
+
 /** DesignArena's mark, which every one of its boards shares. */
 const DESIGN_ARENA_MARK: SourceMark = {
   viewBox: "-11.5 -44.5 203 203",
@@ -30,16 +42,7 @@ const DESIGN_ARENA_MARK: SourceMark = {
  * Trademarks belong to their owners.
  */
 const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
-  artificialAnalysis: {
-    viewBox: "0 0 53 53",
-    brand: "#7F4BF3",
-    paths: [
-      "M46.2194 52.8201H52.8194V39.6101H46.2194H39.6094V52.8201H46.2194Z",
-      "M26.41 0L13.2 13.2H0V26.41H19.81L33.01 13.2H39.61V0H26.41Z",
-      "M26.41 26.4099L13.2 39.6099H0V52.8199H19.81L33.01 39.6099H39.61V26.4099H26.41Z",
-      "M52.8194 26.41V13.2H46.2194H39.6094V26.41H46.2194H52.8194Z",
-    ],
-  },
+  artificialAnalysis: ARTIFICIAL_ANALYSIS_MARK,
   deepswe: {
     viewBox: "0 0 51 51",
     // datacurve.ai: #0A0A0A (light) / off-white (dark)
@@ -99,6 +102,8 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   liveCodeBench: { src: "/benchmarks/live-code-bench.svg" },
   designArena: DESIGN_ARENA_MARK,
   designArenaVideo: DESIGN_ARENA_MARK,
+  artificialAnalysisImage: ARTIFICIAL_ANALYSIS_MARK,
+  artificialAnalysisVideo: ARTIFICIAL_ANALYSIS_MARK,
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },
 }
 

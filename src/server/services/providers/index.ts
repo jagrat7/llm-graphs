@@ -10,6 +10,11 @@ import { ReactBenchProvider } from "./react-bench/react-bench"
 import { SWEBenchProvider } from "./swe-bench/swe-bench"
 import { LiveCodeBenchProvider } from "./live-code-bench/live-code-bench"
 import { DESIGN_ARENA_VIDEO, DesignArenaProvider } from "./design-arena/design-arena"
+import {
+  AA_TEXT_TO_IMAGE,
+  AA_TEXT_TO_VIDEO,
+  ArtificialAnalysisArenaProvider,
+} from "./artificial-analysis/media-arena"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -48,10 +53,20 @@ const metricSources = {
   liveCodeBench: new LiveCodeBenchProvider(),
   designArena: new DesignArenaProvider(),
   designArenaVideo: new DesignArenaProvider(DESIGN_ARENA_VIDEO),
+  artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
+  artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 
 export type RegisteredProviderName = keyof typeof metricSources
+
+/** Where a ratings-only source's charts read task cost and duration, if it names one. */
+function taskCosts(name: ProviderName) {
+  const source = metricSources[name]
+  return source instanceof ArtificialAnalysisArenaProvider && source.taskCostsFrom
+    ? { taskCostsFrom: source.taskCostsFrom }
+    : {}
+}
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the registry defines this union
 const names = Object.keys(metricSources) as Array<ProviderName>
@@ -83,6 +98,7 @@ export const ProvidersService = {
         publisher: metricSources[name].publisher,
         category: metricSources[name].category,
         summary: metricSources[name].summary,
+        ...taskCosts(name),
       })),
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- all metric keys are populated
       metricProviders: Object.fromEntries(

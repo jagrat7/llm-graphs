@@ -27,6 +27,17 @@ describe("provider metadata", () => {
     expect(formatMetric(0.003, "price")).toBe("$0.003")
   })
 
+  it("reads a ratings-only arena's cost and time from the board it names, never from itself", () => {
+    for (const metric of ["cost", "duration"] as const) {
+      expect(resolveSource(metric, undefined, info, "artificialAnalysisVideo")).toBe(
+        "designArenaVideo",
+      )
+      expect(resolveSource(metric, undefined, info, "artificialAnalysisImage")).toBe("designArena")
+      expect(resolveSource(metric, undefined, info, "designArenaVideo")).toBe("designArenaVideo")
+    }
+    expect(metricProviders("cost", info)).not.toContain("artificialAnalysisVideo")
+  })
+
   it("resolves URL sources against the chosen metric after metadata loads", () => {
     expect(resolveSource("price", "artificialAnalysis", info)).toBe("artificialAnalysis")
     expect(resolveSource("score", "artificialAnalysis", info)).toBe("artificialAnalysis")

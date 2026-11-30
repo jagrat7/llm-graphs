@@ -20,6 +20,8 @@ import sweBenchFixture from "./fixtures/swe-bench.json"
 import liveCodeBenchFixture from "./fixtures/live-code-bench.json"
 import designArenaFixture from "./fixtures/design-arena.json"
 import designArenaVideoFixture from "./fixtures/design-arena-video.json"
+import aaTextToImageFixture from "./fixtures/aa-text-to-image.json"
+import aaTextToVideoFixture from "./fixtures/aa-text-to-video.json"
 import { catalogInput, metricSourceInput } from "./inputs"
 
 export const fixtures = {
@@ -27,6 +29,8 @@ export const fixtures = {
   liveCodeBench: liveCodeBenchFixture,
   designArena: designArenaFixture,
   designArenaVideo: designArenaVideoFixture,
+  artificialAnalysisImage: aaTextToImageFixture,
+  artificialAnalysisVideo: aaTextToVideoFixture,
   cursorBench: cursorBenchFixture,
   frontierCode: frontierCodeFixture,
   reactBench: reactBenchFixture,
@@ -62,6 +66,14 @@ export function allFixtureInputs(): AggregatorInputs {
     metricSourceInput(ProvidersService.metricSources.liveCodeBench, fixtures.liveCodeBench),
     metricSourceInput(ProvidersService.metricSources.designArena, fixtures.designArena),
     metricSourceInput(ProvidersService.metricSources.designArenaVideo, fixtures.designArenaVideo),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisImage,
+      fixtures.artificialAnalysisImage,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.artificialAnalysisVideo,
+      fixtures.artificialAnalysisVideo,
+    ),
     metricSourceInput(ProvidersService.metricSources.cursorBench, fixtures.cursorBench),
     metricSourceInput(ProvidersService.metricSources.frontierCode, fixtures.frontierCode),
     metricSourceInput(ProvidersService.metricSources.reactBench, fixtures.reactBench),
