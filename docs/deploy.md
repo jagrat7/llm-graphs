@@ -46,7 +46,7 @@ A preview gets a domain only if the production service has a generated Railway d
 
 ## Daily discovery
 
-The `discover-cron` function runs [`scripts/discover-cron.ts`](../scripts/discover-cron.ts) at 06:00 UTC. It calls `GET /api/x-posts/discover` with `Authorization: Bearer $CRON_SECRET` over the private network (`llm-graphs.railway.internal:8080`), so the public proxy's 5-minute idle limit doesn't apply. It does nothing outside the `production` environment, and exits non-zero when discovery fails, which Railway shows as a failed run.
+The `discover-cron` function runs [`scripts/discover-cron.ts`](../scripts/discover-cron.ts) at 06:00 UTC. It calls `GET /api/x-posts/discover` with `Authorization: Bearer $CRON_SECRET` over the private network (`llm-graphs.railway.internal:8080`), so the public proxy's 5-minute idle limit doesn't apply. It does nothing outside the `production` environment, and exits non-zero when discovery fails, which Railway shows as a failed run. The endpoint answers 502 when no search succeeds, as with a revoked Firecrawl key.
 
 The function's code is copied into Railway when `.railway/railway.ts` is applied, so a change to the script needs `railway config apply`.
 
@@ -64,4 +64,4 @@ The function's code is copied into Railway when `.railway/railway.ts` is applied
 - **No CDN in front.** Railway's CDN is off unless turned on, so every request reaches the server, which answers the snapshot and `/llms.txt` from memory. The `CDN-Cache-Control` headers do nothing here. Railway's optional CDN reads `Cache-Control`'s `s-maxage` instead.
 - **Requests in flight during a redeploy are cut.** Railway stops the old container straight away, and Railpack's image sets `CI=true`, which turns off the server's graceful shutdown.
 - **Proxy limits:** a request is closed after 15 minutes, or after 5 minutes with no data.
-- **TLS ends at Railway's edge.** The server sees plain HTTP, so links built from the request use `X-Forwarded-Proto`.
+- **TLS ends at Railway's edge.** The server sees plain HTTP, so a Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to every request's URL. Links built from the request, and TanStack Start's same-origin check on server functions, then see `https://`.

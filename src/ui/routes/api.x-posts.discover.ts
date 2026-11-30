@@ -17,7 +17,8 @@ export const Route = createFileRoute("/api/x-posts/discover")({
         console.info(
           `[x-posts] discovery: ${report.searches} searches, ${report.candidates} new posts, ${report.screened} screened, ${report.accepted.length} accepted, ${report.errors.length} errors`,
         )
-        return Response.json(report)
+        const everySearchFailed = report.searches === 0 && report.errors.length > 0
+        return Response.json(report, { status: everySearchFailed ? 502 : 200 })
       },
     },
   },
