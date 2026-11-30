@@ -36,6 +36,11 @@ type RunSource = "search" | "submitted"
 
 type DiscoveryState = {
   posts: Array<DiscoveredPost>
+  /**
+   * Posts this build can't read, such as one a newer build filed under a category this one
+   * doesn't know. They are written back untouched, so rolling back never loses them.
+   */
+  unreadPosts?: Array<unknown>
   seen: Array<string>
   filters?: number
   blockedPosts: Array<string>
@@ -331,7 +336,7 @@ const runSchema = z.object({
 })
 
 const stateSchema = z.object({
-  posts: z.array(postSchema),
+  posts: z.array(z.unknown()),
   seen: z.array(z.string()),
   filters: z.number().optional(),
   blockedPosts: z.array(z.string()).default([]),
@@ -347,18 +352,28 @@ async function readState(): Promise<DiscoveryState> {
   if (!parsed.success) {
     return { posts: [], seen: [], blockedPosts: [], blockedAuthors: [], runs: [] }
   }
+  // One post this build can't read sets only that post aside, never the record and its blocklists.
+  const posts: Array<DiscoveredPost> = []
+  const unreadPosts: Array<unknown> = []
+  for (const raw of parsed.data.posts) {
+    const post = postSchema.safeParse(raw)
+    if (post.success) posts.push(post.data)
+    else unreadPosts.push(raw)
+  }
+  const state = { ...parsed.data, posts, unreadPosts }
   // Posts rejected under older, stricter filters get another look.
-  return parsed.data.filters === FILTERS_VERSION ? parsed.data : { ...parsed.data, seen: [] }
+  return parsed.data.filters === FILTERS_VERSION ? state : { ...state, seen: [] }
 }
 
 /** Applies `change` to the latest state, so a write never drops what another run saved meanwhile. */
 async function updateState(change: (state: DiscoveryState) => DiscoveryState) {
-  const next = change(await readState())
+  const { unreadPosts = [], ...next } = change(await readState())
   cache ??= new SourceCache()
   await cache.writeShared(
     STATE_KEY,
     {
       ...next,
+      posts: [...next.posts, ...unreadPosts],
       seen: next.seen.slice(-MAX_SEEN),
       runs: next.runs.slice(-MAX_RUNS),
       filters: FILTERS_VERSION,

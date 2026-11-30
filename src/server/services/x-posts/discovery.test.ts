@@ -1,4 +1,7 @@
 import { expect, it } from "vitest"
+import { z } from "zod"
+
+import { SourceCache } from "../cache/cache"
 
 import {
   discoveryStats,
@@ -115,4 +118,38 @@ it("blocks and unblocks posts and authors", async () => {
   await setBlocked({ author: "spammer" }, false)
   expect((await discoveryStats()).blockedAuthors).toEqual([])
   await expect(setBlocked({ post: "not a post" }, true)).rejects.toThrow("Not a post id or link")
+})
+
+it("keeps a post it can't read, and its blocklists, through a write", async () => {
+  const key = "llm-scores:x-posts:discovered:v1"
+  const known = {
+    url: "https://x.com/someone/status/2059000000000000002",
+    alt: "",
+    model: "veo-3-1",
+    modelName: "Veo 3.1",
+    category: "video",
+    likes: 10,
+    pOutput: 0.9,
+    foundAt: "2026-11-30T00:00:00.000Z",
+  }
+  // A newer build filed this under a category this one doesn't know.
+  const newer = {
+    ...known,
+    url: "https://x.com/someone/status/2059000000000000003",
+    category: "music",
+  }
+  const cache = new SourceCache()
+  await cache.writeShared(
+    key,
+    { posts: [known, newer], seen: [], blockedPosts: [], blockedAuthors: ["kept"], runs: [] },
+    60,
+  )
+
+  await setBlocked({ author: "another" }, true)
+
+  expect(await discoveryStats()).toMatchObject({ blockedAuthors: ["kept", "another"] })
+  const stored = z
+    .object({ posts: z.array(z.object({ url: z.string() })) })
+    .parse(await cache.readShared(key))
+  expect(stored.posts.map((post) => post.url)).toEqual([known.url, newer.url])
 })
