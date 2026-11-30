@@ -217,7 +217,10 @@ export function metricProviders(metric: Metric, info: ProvidersInfo) {
   return info.metricProviders[METRIC_CONFIG[metric].dataKey]
 }
 
-/** Task cost always describes the Score benchmark; other metrics choose their own source. */
+/**
+ * Task cost describes the Score benchmark, or, when that benchmark rates without measuring cost,
+ * the source it names for its costs. Other metrics choose their own source.
+ */
 export function resolveSource(
   metric: Metric,
   source: string | undefined,
@@ -225,7 +228,12 @@ export function resolveSource(
   scoreSource?: ProviderName | null,
 ): ProviderName {
   if (metric === "cost" || metric === "duration") {
-    if (scoreSource != null) return scoreSource
+    if (scoreSource != null) {
+      const borrowed = info.sources[scoreSource].taskCostsFrom
+      return borrowed != null && !metricProviders(metric, info).includes(scoreSource)
+        ? borrowed
+        : scoreSource
+    }
     // Without a score axis, cost and duration share the first benchmark that publishes both,
     // so a chart of one against the other compares the same runs.
     const durations = metricProviders("duration", info)
