@@ -89,6 +89,9 @@ function effortWord(word: string) {
   return isKnownLevel(level) && level !== "max" ? level : null
 }
 
+/** A word AA writes into a voice model's name when the run thinks before it answers. */
+const THINKING = /\b(?:thinking|reasoning)\b/i
+
 function unwrapParentheticals(name: string) {
   return name.replaceAll(/\s*\(([^()]*)\)/g, " $1").trim()
 }
@@ -96,7 +99,8 @@ function unwrapParentheticals(name: string) {
 /**
  * Splits an AA speech-to-speech row into its model and the effort it ran at. The level is
  * peeled off the name and the slug together, so "GPT-Realtime-2 Minimal" and "… High" share
- * one model's effort curve. A row without one runs at its only setting.
+ * one model's effort curve. A row without one runs at its only setting, which reasons when its
+ * name says Thinking and is otherwise not stated either way.
  */
 export function speechModel(row: Pick<SpeechToSpeechRow, "name" | "slug">) {
   const variant = VARIANT_AND_LEVEL.exec(row.name)
@@ -112,7 +116,7 @@ export function speechModel(row: Pick<SpeechToSpeechRow, "name" | "slug">) {
     return {
       name: unwrapParentheticals(row.name),
       sourceModelId: row.slug,
-      mode: "off",
+      mode: THINKING.test(row.name) ? "on" : "unknown",
       level: "default",
     } as const
   }

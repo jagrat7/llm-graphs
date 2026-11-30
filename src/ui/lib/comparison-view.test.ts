@@ -36,3 +36,23 @@ describe("comparison slice", () => {
     expect(Object.keys(slice.snapshot.logos).length).toBeLessThanOrEqual(picks.length)
   })
 })
+
+describe("a saved DesignArena pick", () => {
+  // Artificial Analysis spells it "Seedream 5.0 Lite", which sorts before DesignArena's spelling.
+  const picks = ["seedream-lite-5-0"]
+
+  it.each(["designArena", "artificialAnalysisImage"] as const)(
+    "still loads on %s's chart once both arenas list the model",
+    (ySource) => {
+      const picked = { x: "cost", y: "score", ySource } as const
+      const slice = comparisonSlice(snapshot, info, picked, picks, settings)
+      const { models } = comparisonModels(slice.snapshot, info, picked, settings)
+
+      expect(snapshot.variants.designArena.some((row) => row.entryId === picks[0])).toBe(true)
+      expect(
+        snapshot.variants.artificialAnalysisImage.some((row) => row.entryId === picks[0]),
+      ).toBe(true)
+      expect(models.map((model) => model.model)).toEqual(picks)
+    },
+  )
+})

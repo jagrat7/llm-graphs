@@ -4,6 +4,7 @@ import { aggregateModels, type Derivation, withoutUnlabeledRuns } from "./derive
 import { buildDiagnostics } from "./diagnostics"
 import { type MetricRow, ProvidersService } from "../providers"
 import { allFixtureInputs, fixtureInputs, fixtures } from "./fixture-inputs"
+import type { MetricSourceInput } from "./model-aggregator.types"
 
 const derivation = aggregateModels(fixtureInputs())
 const { snapshot } = derivation
@@ -295,6 +296,60 @@ describe("models.dev listing", () => {
 
     expect(ids.toSorted()).toEqual(["kimi-k2-instruct", "moonshotai-kimi-k2"])
     expect(buildDiagnostics(all).failures.duplicateEntryIds).toEqual([])
+  })
+})
+
+describe("media arenas join their cost boards' models", () => {
+  const all = aggregateModels(allFixtureInputs())
+  const joined = (id: string) => all.provenance.find((candidate) => candidate.id === id)
+
+  it("keeps DesignArena's Seedream Lite 5.0 id once Artificial Analysis lists it too", () => {
+    expect(joined("seedream-lite-5-0")?.members).toEqual([
+      { source: "artificialAnalysisImage", id: "Seedream 5.0 Lite" },
+      { source: "designArena", id: "Seedream Lite 5.0" },
+    ])
+    expect(joined("seedream-5-0-lite")).toBeUndefined()
+  })
+
+  it("joins HappyHorse-1.1 to Happy Horse 1.1, since only its spacing differs", () => {
+    expect(joined("happy-horse-1-1")).toMatchObject({
+      joinedBy: "spacing",
+      members: [
+        { source: "artificialAnalysisVideo", id: "HappyHorse-1.1" },
+        { source: "designArenaVideo", id: "Happy Horse 1.1" },
+      ],
+    })
+    expect(joined("happyhorse-1-1")).toBeUndefined()
+  })
+
+  it("files Nano Banana 2 Lite under the Gemini name it gives in brackets", () => {
+    expect(joined("gemini-3-1-flash-lite-image")?.members).toContainEqual({
+      source: "artificialAnalysisImage",
+      id: "Gemini 3.1 Flash Lite Image",
+    })
+  })
+
+  it("leaves names spaced differently apart when one source lists two of them", () => {
+    const row = (sourceModelId: string): MetricRow => ({
+      ...metricRow("off", "default"),
+      sourceModelId,
+      rawId: sourceModelId,
+    })
+    const input = (name: MetricSourceInput["name"], ids: Array<string>): MetricSourceInput => ({
+      name,
+      fetchedAt: null,
+      rows: ids.map(row),
+      dropped: [],
+    })
+    const { provenance: apart } = aggregateModels({
+      metricSources: [
+        input("designArenaVideo", ["Happy Horse 9", "Happyhorse 9"]),
+        input("artificialAnalysisVideo", ["HappyHorse-9"]),
+      ],
+      catalog: { fetchedAt: null, payload: null },
+    })
+
+    expect(apart.every((candidate) => candidate.joinedBy !== "spacing")).toBe(true)
   })
 })
 

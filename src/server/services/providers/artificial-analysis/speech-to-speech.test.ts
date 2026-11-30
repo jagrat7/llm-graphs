@@ -1,9 +1,11 @@
 import { expect, it } from "vitest"
 
+import fixture from "../../model-aggregator/fixtures/artificial-analysis-speech-to-speech.json"
 import {
   ArtificialAnalysisSpeechProvider,
   BIG_BENCH_AUDIO,
   FULL_DUPLEX_BENCH,
+  TAU_VOICE,
   speechModel,
   type SpeechToSpeechRow,
 } from "./speech-to-speech"
@@ -78,5 +80,38 @@ it("lists only the models a benchmark scored, as percentages", () => {
   ).toEqual([
     ["gpt-realtime-2", 95],
     ["moshi", 61],
+  ])
+})
+
+it("reads a Thinking run as reasoning, and leaves a run that states neither mode unknown", () => {
+  const reasoning = new ArtificialAnalysisSpeechProvider(BIG_BENCH_AUDIO).toMetricRows(
+    fixture.payload,
+  )
+  const run = (id: string) => reasoning.find((entry) => entry.sourceModelId === id)
+
+  expect(run("gemini-2-5-flash-native-audio-dialog-thinking")).toMatchObject({
+    mode: "on",
+    level: "default",
+    metrics: { score: 91 },
+  })
+  expect(run("gemini-2-5-flash-native-audio-dialog")).toMatchObject({
+    mode: "unknown",
+    level: "default",
+  })
+  expect(run("gpt-realtime-2")).toMatchObject({ mode: "on", level: "high" })
+})
+
+it("joins one upstream run across the voice benchmarks", () => {
+  const runs = [BIG_BENCH_AUDIO, FULL_DUPLEX_BENCH, TAU_VOICE].map((benchmark) =>
+    new ArtificialAnalysisSpeechProvider(benchmark)
+      .toMetricRows(fixture.payload)
+      .filter((entry) => entry.sourceModelId === "eleven-realtime-v1-max")
+      .map((entry) => `${entry.sourceModelId}/${entry.mode}/${entry.level}`),
+  )
+
+  expect(runs).toEqual([
+    ["eleven-realtime-v1-max/unknown/default"],
+    ["eleven-realtime-v1-max/unknown/default"],
+    ["eleven-realtime-v1-max/unknown/default"],
   ])
 })

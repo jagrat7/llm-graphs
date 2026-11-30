@@ -76,6 +76,9 @@ export type EntryProvenance = {
   metadataFrom: MetadataSource
   vendorRule: VendorRule
   creator: string | null
-  /** How the members were joined: one shared key, or a dated/undated pair. */
-  joinedBy: "key" | "date"
+  /**
+   * How the members were joined: one shared key, a dated/undated pair, or names that differ
+   * only in where words break ("HappyHorse" and "Happy Horse").
+   */
+  joinedBy: "key" | "date" | "spacing"
 }

@@ -79,11 +79,14 @@ const metricSources = {
 export type RegisteredProviderName = keyof typeof metricSources
 
 /** Where a ratings-only source's charts read task cost and duration, if it names one. */
-function taskCosts(name: ProviderName) {
+function taskCostsFrom(name: ProviderName) {
   const source = metricSources[name]
-  return source instanceof ArtificialAnalysisArenaProvider && source.taskCostsFrom
-    ? { taskCostsFrom: source.taskCostsFrom }
-    : {}
+  return source instanceof ArtificialAnalysisArenaProvider ? source.taskCostsFrom : undefined
+}
+
+function taskCosts(name: ProviderName) {
+  const board = taskCostsFrom(name)
+  return board ? { taskCostsFrom: board } : {}
 }
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the registry defines this union
@@ -99,6 +102,7 @@ export const ProvidersService = {
   catalog: new ModelsDevProvider(),
   names,
   record,
+  taskCostsFrom,
   providersFor(metric: MetricKey): Array<ProviderName> {
     return (
       ProvidersService.names
