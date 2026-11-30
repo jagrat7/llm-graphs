@@ -1,6 +1,13 @@
 export type ExamplePost = { url: string; alt: string }
 
-export type ExampleCategory = "coding" | "agents" | "reasoning" | "chat" | "speed" | "image"
+export type ExampleCategory =
+  | "coding"
+  | "agents"
+  | "reasoning"
+  | "chat"
+  | "speed"
+  | "image"
+  | "video"
 
 export type ModelExamples = {
   label: string

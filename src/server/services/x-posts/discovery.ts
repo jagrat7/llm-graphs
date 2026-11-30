@@ -17,8 +17,8 @@ export type DiscoveryModel = {
   name: string
   vendor: string | null
   releaseDate: string | null
-  /** Scored on DesignArena, so its outputs are images whatever Jev calls them. */
-  makesImages: boolean
+  /** The media its DesignArena board scores, so its outputs file there whatever Jev calls them. */
+  makes: "image" | "video" | null
 }
 
 export type DiscoveredPost = {
@@ -94,7 +94,10 @@ const CATEGORIES: Record<ExampleCategory, string> = {
   chat: "Writing, conversation, tone.",
   speed: "Shows how fast the model generates.",
   image: "Output of an image-generation model.",
+  video: "Output of a video-generation model.",
 }
+/** Categories only a model DesignArena scores is filed under. */
+const MEDIA: ReadonlyArray<string> = ["image", "video"]
 
 function isCategory(key: string): key is ExampleCategory {
   return key in CATEGORIES
@@ -181,12 +184,12 @@ export function judge(
     null,
   )
   const model = rival && score(rival) >= score(searched) + SWITCH_MARGIN ? rival : searched
-  if (model.makesImages) return { model, category: "image" }
+  if (model.makes) return { model, category: model.makes }
 
   const [category] = Object.entries(screen.categories)
     .toSorted((left, right) => right[1] - left[1])
     .map(([key]) => key)
-    .filter((key) => key !== "image" && isCategory(key))
+    .filter((key) => !MEDIA.includes(key) && isCategory(key))
   return category && isCategory(category) ? { model, category } : null
 }
 
@@ -310,7 +313,7 @@ const postSchema = z.object({
   alt: z.string(),
   model: z.string(),
   modelName: z.string(),
-  category: z.enum(["coding", "agents", "reasoning", "chat", "speed", "image"]),
+  category: z.enum(["coding", "agents", "reasoning", "chat", "speed", "image", "video"]),
   likes: z.number(),
   pOutput: z.number(),
   foundAt: z.string(),

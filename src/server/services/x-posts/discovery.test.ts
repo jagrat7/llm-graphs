@@ -13,7 +13,7 @@ import {
 const NOW = Date.parse("2026-11-26T06:00:00.000Z")
 
 function model(id: string, name: string, releaseDate: string, extra: Partial<DiscoveryModel> = {}) {
-  return { id, name, vendor: "openai", releaseDate, makesImages: false, ...extra }
+  return { id, name, vendor: "openai", releaseDate, makes: null, ...extra }
 }
 
 const astra = model("gpt-6-2-astra", "GPT-6.2 Astra", "2026-11-17")
@@ -67,8 +67,18 @@ it("moves a post to the version it really shows", () => {
 })
 
 it("files an image model's output as image", () => {
-  const banana = model("nano-banana-2-1", "Nano Banana 2.1", "2026-10-01", { makesImages: true })
+  const banana = model("nano-banana-2-1", "Nano Banana 2.1", "2026-10-01", { makes: "image" })
   expect(judge(sure, banana, [])?.category).toBe("image")
+})
+
+it("files a video model's output as video", () => {
+  const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
+  expect(judge(sure, veo, [])?.category).toBe("video")
+})
+
+it("never files a text model's output as video", () => {
+  const clip = { ...sure, categories: { video: 0.7, coding: 0.3 } }
+  expect(judge(clip, astra, [])?.category).toBe("coding")
 })
 
 it("keeps the searched model when another version only edges it", () => {
