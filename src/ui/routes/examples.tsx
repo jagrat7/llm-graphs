@@ -11,6 +11,7 @@ import { DataState } from "#/ui/components/data-state"
 import { ModelLogo } from "#/ui/components/model-logo"
 import { ModelPicker } from "#/ui/components/model-picker"
 import { PageShell } from "#/ui/components/page-shell"
+import { ShowMore } from "#/ui/components/show-more"
 import { SourceLogo } from "#/ui/components/source-logo"
 import { buttonVariants } from "#/ui/components/ui/button"
 import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
@@ -256,17 +257,19 @@ function CategoryExamples({
             ))}
         </ul>
       </div>
-      <div className={X_POST_ROW_CLASS}>
-        {groups.flatMap((group) =>
-          group.posts.flatMap((id) => {
-            const post = posts.get(id)
+      <ShowMore>
+        <div className={X_POST_ROW_CLASS}>
+          {groups.flatMap((group) =>
+            group.posts.flatMap((id) => {
+              const post = posts.get(id)
 
-            return post
-              ? [<XPostCard key={id} post={post} models={shownModels(group, models)} />]
-              : []
-          }),
-        )}
-      </div>
+              return post
+                ? [<XPostCard key={id} post={post} models={shownModels(group, models)} />]
+                : []
+            }),
+          )}
+        </div>
+      </ShowMore>
     </section>
   )
 }
