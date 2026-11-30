@@ -57,7 +57,7 @@ export default async function ({ page, step, check }) {
     return { toggleTop: Math.round(rect.y), openHeight: Math.round(bottom - top) }
   })
 
-  await step("close-from-deep-lands-under-header", async () => {
+  await step("close-from-deep-keeps-toggle-in-view", async () => {
     const id = await page
       .locator("section", { has: page.getByRole("button", { name: "Show less" }) })
       .getAttribute("aria-labelledby")
@@ -83,6 +83,22 @@ export default async function ({ page, step, check }) {
     await settle(page)
     const after = await page.evaluate(() => scrollY)
     check(Math.abs(after - before) < 2, `no jump (${before} -> ${after})`)
+  })
+
+  await step("close-behind-header-moves-under-it", async () => {
+    const section = await freshSection(page, check)
+    const { toggle } = parts(section)
+    const closedTop = await toggle.evaluate((el) => el.getBoundingClientRect().top + scrollY)
+    await toggle.click()
+    // Scroll so the closed toggle would sit 20 px from the top, behind the sticky header.
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), closedTop - 20)
+    await settle(page)
+    await toggle.click()
+    await settle(page)
+    const header = await page.evaluate(() => document.querySelector("header").getBoundingClientRect().bottom)
+    const rect = await toggle.boundingBox()
+    check(rect.y >= header && rect.y <= header + 40, `toggle moved just under the header (${rect.y}, header ${header})`)
+    return { toggleTop: Math.round(rect.y), header: Math.round(header) }
   })
 
   await step("tab-past-the-cap-opens", async () => {
