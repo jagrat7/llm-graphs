@@ -15,6 +15,8 @@ const HOST_MODEL_LISTS = ["defaultSelected", "hostModels"]
  * lab itself writes it: Deepgram's Nova-3 would otherwise be filed under Amazon's Nova.
  */
 const LAB_LED_NAMES: ReadonlySet<string> = new Set(["Deepgram"])
+/** Model names AA shortens on this board, spelled as its language board and the lab spell them. */
+const ALIASES: Record<string, string> = { "Gemini 2.5 Lite": "Gemini 2.5 Flash-Lite" }
 
 const hostModelSchema = z
   .object({
@@ -85,16 +87,25 @@ function valueAt(text: string, start: number): unknown {
 export function parseSpeechToTextPage(html: string): SpeechToTextPayload {
   const text = flightText(html)
   const byId = new Map<string, unknown>()
+  const unnamed: Array<unknown> = []
   for (const list of HOST_MODEL_LISTS) {
     const at = text.indexOf(`"${list}":[`)
     if (at < 0) throw new Error(`Artificial Analysis speech-to-text ${list} missing`)
     const rows = z.array(z.unknown()).parse(valueAt(text, at + list.length + 3))
     for (const row of rows) {
+      // A "$…" string refers back to a row the default selection already holds.
+      if (typeof row === "string" && row.startsWith("$")) continue
       const id = row != null && typeof row === "object" ? Reflect.get(row, "id") : null
-      if (typeof id === "string" && !byId.has(id)) byId.set(id, row)
+      if (typeof id !== "string") unnamed.push(row)
+      else if (!byId.has(id)) byId.set(id, row)
     }
   }
-  return parseRows("Artificial Analysis Speech to Text", [...byId.values()], hostModelSchema, "id")
+  return parseRows(
+    "Artificial Analysis Speech to Text",
+    [...byId.values(), ...unnamed],
+    hostModelSchema,
+    "id",
+  )
 }
 
 /**
@@ -106,7 +117,8 @@ export function speechToTextModel(model: string, creator: string) {
   const named = model.toLowerCase().endsWith(suffix.toLowerCase())
     ? model.slice(0, -suffix.length)
     : model
-  const led = LAB_LED_NAMES.has(creator) ? `${creator} ${named}` : named
+  const canonical = ALIASES[named] ?? named
+  const led = LAB_LED_NAMES.has(creator) ? `${creator} ${canonical}` : canonical
   const { level } = parseNameEffort(led)
   if (level == null) return { name: led, level: null }
   return { name: led.replace(/\s*\([^()]*\)\s*$/, ""), level }

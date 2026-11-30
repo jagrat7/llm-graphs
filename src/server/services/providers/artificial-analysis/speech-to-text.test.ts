@@ -77,6 +77,7 @@ function page() {
         WIZPER,
         TOGETHER,
         { id: "broken", displayName: "Broken" },
+        { displayName: "Nameless" },
       ],
     },
   )}\n`
@@ -105,7 +106,11 @@ it("reads every host model from both lists, once each", () => {
     pricePer1kMinutes: 3.333333,
     wer: 0.0195,
   })
-  expect(payload.dropped).toEqual([expect.objectContaining({ id: "broken" })])
+  // Malformed rows, with an id or without one, are reported rather than skipped.
+  expect(payload.dropped).toEqual([
+    expect.objectContaining({ id: "broken" }),
+    expect.objectContaining({ id: null }),
+  ])
 })
 
 it("refuses a page without its host-model lists", () => {
@@ -123,6 +128,10 @@ it("drops the creator suffix and splits a stated effort off the name", () => {
   })
   expect(speechToTextModel("Nova-3, Deepgram", "Deepgram")).toEqual({
     name: "Deepgram Nova-3",
+    level: null,
+  })
+  expect(speechToTextModel("Gemini 2.5 Lite, Google", "Google")).toEqual({
+    name: "Gemini 2.5 Flash-Lite",
     level: null,
   })
   expect(speechToTextModel("Cloud Speech-To-Text (Chirp), Google", "Google")).toEqual({

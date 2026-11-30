@@ -341,3 +341,19 @@ function snapshotText({ snapshot: result, provenance: sources }: Derivation) {
 
   return `${lines.join("\n")}\n`
 }
+
+describe("speech to text joins its models' other sources", () => {
+  const all = aggregateModels(allFixtureInputs()).snapshot
+  const entryOf = (source: "artificialAnalysis" | "artificialAnalysisSpeechToText", id: string) =>
+    all.variants[source].find((variant) => variant.entryId === id)?.entryId
+
+  it('files AA\'s "Gemini 2.5 Lite" transcription under Gemini 2.5 Flash-Lite', () => {
+    expect(entryOf("artificialAnalysisSpeechToText", "gemini-2-5-flash-lite")).toBeDefined()
+    expect(entryOf("artificialAnalysis", "gemini-2-5-flash-lite")).toBeDefined()
+    expect(all.entries.some((entry) => entry.id === "gemini-2-5-lite")).toBe(false)
+  })
+
+  it("files Deepgram's Nova under Deepgram, not Amazon's Nova", () => {
+    expect(all.entries.find((entry) => entry.id === "deepgram-nova-3")?.vendor).toBe("deepgram")
+  })
+})
