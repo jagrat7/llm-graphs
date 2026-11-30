@@ -97,8 +97,13 @@ export default async function ({ page, step, check }) {
     await settle(page)
     const header = await page.evaluate(() => document.querySelector("header").getBoundingClientRect().bottom)
     const rect = await toggle.boundingBox()
-    check(rect.y >= header && rect.y <= header + 40, `toggle moved just under the header (${rect.y}, header ${header})`)
-    return { toggleTop: Math.round(rect.y), header: Math.round(header) }
+    // Near the end of the page the browser can't scroll far enough to line the toggle up.
+    const atEnd = await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1)
+    check(
+      rect.y >= header && (rect.y <= header + 40 || atEnd),
+      `toggle moved under the header (${rect.y}, header ${header}, page end ${atEnd})`,
+    )
+    return { toggleTop: Math.round(rect.y), header: Math.round(header), atEnd }
   })
 
   await step("tab-past-the-cap-opens", async () => {
