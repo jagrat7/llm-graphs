@@ -12,6 +12,7 @@ A reader chooses which metric each axis plots and which benchmark supplies it. T
 - `axes-legacy` upgrades an old token-price link (`x=cost&xSource=artificialAnalysis`) to `x=price`.
 - `axes-unavailable` explains a metric the score benchmark lacks and offers `Compare token price`.
 - `axes-invalid` falls back to defaults for an unknown metric in the URL.
+- `axes-category` opens a subject's chart from its chip in the category row, which keeps one line and scrolls sideways on a phone.
 
 ## How to get to it (user POV)
 
@@ -20,6 +21,7 @@ A reader chooses which metric each axis plots and which benchmark supplies it. T
 - Choose `Swap the X and Y axes` between two rows.
 - Choose `Remove Z axis and return to the 2D chart`.
 - Open a link carrying `x`, `y`, `z`, and `*Source` params.
+- Choose a chip in the category row above the controls (`Graphs by category`).
 
 ## Driving it with llmg
 
@@ -35,6 +37,7 @@ Preconditions:
 - **Unavailable metric.** Run `llmg page '/?x=duration&y=score&ySource=artificialAnalysis' --name axes-unavailable`. `emptyState` is `Task duration unavailable for this score benchmark`, `emptyActions` is `["Compare token price"]`, and `models.count` is 0.
 - **Unknown metric.** Run `llmg page '/?x=bogus&y=score' --name axes-invalid`. `axes.x.metric` is `cost`, the default.
 - **Interactive changes (browser).** Choose a metric from `X-axis metric`, a benchmark from `Y-axis data source`, `Swap the X and Y axes`, `Add Z axis`, then `Remove Z axis and return to the 2D chart`. After each step the URL params match the control, `[data-chart-frame="loaded"]` redraws, and the Z steps animate between 2D and the cube. Choosing `Compare token price` on the unavailable state lands on `x=price`.
+- **Category row (browser).** Run `CHIP=Video SOURCE=designArenaVideo llmg browse category-row.mjs`. On a 390px phone the row is one line wider than it shows and the page doesn't scroll sideways; choosing the chip lands on `ySource=<SOURCE>` with the chip filled and in view, still after a reload. The Examples page's row (`Examples by category`) is checked for one line too.
 - **Proof.** Keep `axes-default` and `axes-source` facts side by side, plus the `axes-unavailable` facts with the recovery action.
 
 ## Gotchas
@@ -42,4 +45,5 @@ Preconditions:
 - Task cost and Task duration have no source select. They always read the score axis's benchmark, so `axes.x.source` is null and only `via` names it.
 - Changing a metric in the browser drops that axis's `*Source` param. A link that sets both keeps both.
 - Votes come from Arena. When doctor lists `arena` as empty (the 403 from this machine), `x=votes` shows `No models have all selected metrics` instead of a chart. Report that as blocked by the source, not as an axes bug.
+- The Examples row lists only subjects with posts, and posts live in Redis, which `up` blanks. In an isolated run that row is empty, so check it with posts on a deployment.
 - The server only renders the 3D fallback. The cube itself, its morph, and the `Chart points` group exist only in a browser.
