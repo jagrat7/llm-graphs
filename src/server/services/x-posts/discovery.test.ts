@@ -84,6 +84,11 @@ it("never files a text model's output as video", () => {
   expect(judge(clip, astra, [])?.category).toBe("coding")
 })
 
+it("files a text-to-speech model's output as text to speech", () => {
+  const octave = model("hume-octave-2", "Hume Octave 2", "2026-10-01", { makes: "text-to-speech" })
+  expect(judge(sure, octave, [])?.category).toBe("text-to-speech")
+})
+
 it("keeps the searched model when another version only edges it", () => {
   const close = { ...sure, models: { "gpt-6-2-astra": 0.2, "gpt-6-astra": 0.25 } }
   expect(judge(close, astra, [oldAstra])?.model.id).toBe("gpt-6-2-astra")

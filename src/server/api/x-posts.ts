@@ -57,8 +57,9 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
   const benchmarked = new Set(
     Object.values(variants).flatMap((rows) => rows.map((row) => row.entryId)),
   )
-  // A model on an image and a video arena both is filed under image, the first one scored.
+  // A model on several arenas is filed under image first, then video, then text to speech.
   const makes = new Map<string, DiscoveryModel["makes"]>([
+    ...variants.designArenaTts.map((row) => [row.entryId, "text-to-speech"] as const),
     ...[...variants.designArenaVideo, ...variants.artificialAnalysisVideo].map(
       (row) => [row.entryId, "video"] as const,
     ),

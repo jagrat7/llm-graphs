@@ -8,6 +8,7 @@ export type ExampleCategory =
   | "speed"
   | "image"
   | "video"
+  | "text-to-speech"
 
 export type ModelExamples = {
   label: string

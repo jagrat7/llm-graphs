@@ -18,7 +18,7 @@ export type DiscoveryModel = {
   vendor: string | null
   releaseDate: string | null
   /** The media its DesignArena board scores, so its outputs file there whatever Jev calls them. */
-  makes: "image" | "video" | null
+  makes: "image" | "video" | "text-to-speech" | null
 }
 
 export type DiscoveredPost = {
@@ -100,9 +100,10 @@ const CATEGORIES: Record<ExampleCategory, string> = {
   speed: "Shows how fast the model generates.",
   image: "Output of an image-generation model.",
   video: "Output of a video-generation model.",
+  "text-to-speech": "Speech a text-to-speech model spoke.",
 }
 /** Categories only a model DesignArena scores is filed under. */
-const MEDIA: ReadonlyArray<string> = ["image", "video"]
+const MEDIA: ReadonlyArray<string> = ["image", "video", "text-to-speech"]
 
 function isCategory(key: string): key is ExampleCategory {
   return key in CATEGORIES
@@ -318,7 +319,16 @@ const postSchema = z.object({
   alt: z.string(),
   model: z.string(),
   modelName: z.string(),
-  category: z.enum(["coding", "agents", "reasoning", "chat", "speed", "image", "video"]),
+  category: z.enum([
+    "coding",
+    "agents",
+    "reasoning",
+    "chat",
+    "speed",
+    "image",
+    "video",
+    "text-to-speech",
+  ]),
   likes: z.number(),
   pOutput: z.number(),
   foundAt: z.string(),

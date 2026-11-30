@@ -7,7 +7,16 @@ import { XPostsService } from "../services/x-posts"
 import { discoveryModels } from "./x-posts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const CATEGORIES = ["coding", "agents", "reasoning", "chat", "speed", "image", "video"] as const
+const CATEGORIES = [
+  "coding",
+  "agents",
+  "reasoning",
+  "chat",
+  "speed",
+  "image",
+  "video",
+  "text-to-speech",
+] as const
 
 const reply = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 1) }],
