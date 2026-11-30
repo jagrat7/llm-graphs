@@ -212,12 +212,23 @@ function isMetricSource(source: SourceName): source is ProviderName {
   return source !== "modelsDev"
 }
 
+/** A rating arena that borrows its cost board's measurements, when that board lists the model too. */
+function defersToBoard(source: ProviderName, sources: ReadonlySet<SourceName>) {
+  const board = ProvidersService.taskCostsFrom(source)
+  return board != null && sources.has(board)
+}
+
+/**
+ * The catalog's spelling, else the first metric source spelling. A rating arena's spelling
+ * yields to its cost board's, so an arena joining a board's model never renames it.
+ */
 function entryId(cluster: Cluster) {
   const catalogMember = cluster.members.find((member) => member.catalog)
   if (catalogMember) return normalizeId(catalogMember.id)
 
+  const sources = sourcesOf(cluster)
   return cluster.members
-    .filter((member) => isMetricSource(member.source))
+    .filter((member) => isMetricSource(member.source) && !defersToBoard(member.source, sources))
     .map((member) => normalizeId(member.id))
     .toSorted()[0]
 }

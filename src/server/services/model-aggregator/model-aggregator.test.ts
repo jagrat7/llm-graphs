@@ -298,6 +298,19 @@ describe("models.dev listing", () => {
   })
 })
 
+describe("media arenas join their cost boards' models", () => {
+  const all = aggregateModels(allFixtureInputs())
+  const joined = (id: string) => all.provenance.find((candidate) => candidate.id === id)
+
+  it("keeps DesignArena's Seedream Lite 5.0 id once Artificial Analysis lists it too", () => {
+    expect(joined("seedream-lite-5-0")?.members).toEqual([
+      { source: "artificialAnalysisImage", id: "Seedream 5.0 Lite" },
+      { source: "designArena", id: "Seedream Lite 5.0" },
+    ])
+    expect(joined("seedream-5-0-lite")).toBeUndefined()
+  })
+})
+
 function metricRow(mode: MetricRow["mode"], level: string, configuration?: string): MetricRow {
   return {
     sourceModelId: "m",
