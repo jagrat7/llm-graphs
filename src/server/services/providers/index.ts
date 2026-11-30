@@ -21,6 +21,12 @@ import {
   ArtificialAnalysisArenaProvider,
 } from "./artificial-analysis/media-arena"
 import { ArtificialAnalysisSpeechToTextProvider } from "./artificial-analysis/speech-to-text"
+import {
+  ArtificialAnalysisSpeechProvider,
+  BIG_BENCH_AUDIO,
+  FULL_DUPLEX_BENCH,
+  TAU_VOICE,
+} from "./artificial-analysis/speech-to-speech"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -64,6 +70,9 @@ const metricSources = {
   artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
   artificialAnalysisTts: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH),
   artificialAnalysisSpeechToText: new ArtificialAnalysisSpeechToTextProvider(),
+  bigBenchAudio: new ArtificialAnalysisSpeechProvider(BIG_BENCH_AUDIO),
+  fullDuplexBench: new ArtificialAnalysisSpeechProvider(FULL_DUPLEX_BENCH),
+  tauVoice: new ArtificialAnalysisSpeechProvider(TAU_VOICE),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 

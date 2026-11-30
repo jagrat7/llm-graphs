@@ -20,6 +20,9 @@
     "artificialAnalysisVideo": null,
     "artificialAnalysisTts": null,
     "artificialAnalysisSpeechToText": null,
+    "bigBenchAudio": null,
+    "fullDuplexBench": null,
+    "tauVoice": null,
     "modelsDevListing": null,
     "modelsDev": "2026-10-27T08:36:54.701Z"
   },
@@ -90,6 +93,15 @@
     "artificialAnalysisSpeechToText.keyClashes": 0,
     "artificialAnalysisSpeechToText.unmatched": 0,
     "artificialAnalysisSpeechToText.nearMisses": 0,
+    "bigBenchAudio.keyClashes": 0,
+    "bigBenchAudio.unmatched": 0,
+    "bigBenchAudio.nearMisses": 0,
+    "fullDuplexBench.keyClashes": 0,
+    "fullDuplexBench.unmatched": 0,
+    "fullDuplexBench.nearMisses": 0,
+    "tauVoice.keyClashes": 0,
+    "tauVoice.unmatched": 0,
+    "tauVoice.nearMisses": 0,
     "modelsDevListing.keyClashes": 0,
     "modelsDevListing.unmatched": 0,
     "modelsDevListing.nearMisses": 0,
@@ -3477,6 +3489,18 @@
       "unmatched": []
     },
     "artificialAnalysisSpeechToText": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "bigBenchAudio": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "fullDuplexBench": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "tauVoice": {
       "keyClashes": [],
       "unmatched": []
     },

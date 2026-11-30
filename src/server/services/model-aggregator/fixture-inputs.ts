@@ -25,6 +25,7 @@ import aaTextToImageFixture from "./fixtures/aa-text-to-image.json"
 import aaTextToVideoFixture from "./fixtures/aa-text-to-video.json"
 import aaTextToSpeechFixture from "./fixtures/aa-text-to-speech.json"
 import artificialAnalysisSpeechToTextFixture from "./fixtures/artificial-analysis-speech-to-text.json"
+import artificialAnalysisSpeechToSpeechFixture from "./fixtures/artificial-analysis-speech-to-speech.json"
 import { catalogInput, metricSourceInput } from "./inputs"
 
 export const fixtures = {
@@ -37,6 +38,9 @@ export const fixtures = {
   artificialAnalysisVideo: aaTextToVideoFixture,
   artificialAnalysisTts: aaTextToSpeechFixture,
   artificialAnalysisSpeechToText: artificialAnalysisSpeechToTextFixture,
+  bigBenchAudio: artificialAnalysisSpeechToSpeechFixture,
+  fullDuplexBench: artificialAnalysisSpeechToSpeechFixture,
+  tauVoice: artificialAnalysisSpeechToSpeechFixture,
   cursorBench: cursorBenchFixture,
   frontierCode: frontierCodeFixture,
   reactBench: reactBenchFixture,
@@ -89,6 +93,9 @@ export function allFixtureInputs(): AggregatorInputs {
       ProvidersService.metricSources.artificialAnalysisSpeechToText,
       fixtures.artificialAnalysisSpeechToText,
     ),
+    metricSourceInput(ProvidersService.metricSources.bigBenchAudio, fixtures.bigBenchAudio),
+    metricSourceInput(ProvidersService.metricSources.fullDuplexBench, fixtures.fullDuplexBench),
+    metricSourceInput(ProvidersService.metricSources.tauVoice, fixtures.tauVoice),
     metricSourceInput(ProvidersService.metricSources.cursorBench, fixtures.cursorBench),
     metricSourceInput(ProvidersService.metricSources.frontierCode, fixtures.frontierCode),
     metricSourceInput(ProvidersService.metricSources.reactBench, fixtures.reactBench),

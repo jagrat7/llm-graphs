@@ -107,6 +107,9 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   artificialAnalysisVideo: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisTts: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisSpeechToText: ARTIFICIAL_ANALYSIS_MARK,
+  bigBenchAudio: ARTIFICIAL_ANALYSIS_MARK,
+  fullDuplexBench: ARTIFICIAL_ANALYSIS_MARK,
+  tauVoice: ARTIFICIAL_ANALYSIS_MARK,
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },
 }
 

@@ -13,6 +13,7 @@ export const METRICS = [
   "votes",
   "horizon80",
   "taskScore",
+  "dynamics",
 ] as const
 
 export type Metric = (typeof METRICS)[number]
@@ -125,6 +126,14 @@ export const METRIC_CONFIG: Record<
     unit: "%",
     dataKey: "averageTaskScore",
     format: "percent",
+  },
+  dynamics: {
+    label: "Conversational dynamics",
+    shortLabel: "Conversation %",
+    unit: "%",
+    dataKey: "conversationalDynamics",
+    format: "percent",
+    better: "higher",
   },
 }
 
