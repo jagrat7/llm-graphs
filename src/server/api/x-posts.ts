@@ -57,10 +57,14 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
   const benchmarked = new Set(
     Object.values(variants).flatMap((rows) => rows.map((row) => row.entryId)),
   )
-  // A model on both boards is filed under image, the board it was first scored on.
+  // A model on an image and a video arena both is filed under image, the first one scored.
   const makes = new Map<string, DiscoveryModel["makes"]>([
-    ...variants.designArenaVideo.map((row) => [row.entryId, "video"] as const),
-    ...variants.designArena.map((row) => [row.entryId, "image"] as const),
+    ...[...variants.designArenaVideo, ...variants.artificialAnalysisVideo].map(
+      (row) => [row.entryId, "video"] as const,
+    ),
+    ...[...variants.designArena, ...variants.artificialAnalysisImage].map(
+      (row) => [row.entryId, "image"] as const,
+    ),
   ])
 
   return entries.flatMap((entry) =>
