@@ -18,9 +18,10 @@ export default async function vendorLogos({ page, step, check }) {
   })
   check(light.logos > 0, "the chart draws vendor logos")
 
-  await step("dark theme", async () => {
+  const dark = await step("dark theme", async () => {
     await page.getByRole("button", { name: "Switch to dark theme" }).click()
     await page.waitForTimeout(1500)
     return { logos: await logos.count() }
   })
+  check(dark.logos === light.logos, `dark theme draws all ${light.logos} logos, got ${dark.logos}`)
 }
