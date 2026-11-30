@@ -16,6 +16,7 @@ const CATEGORIES = [
   "image",
   "video",
   "text-to-speech",
+  "speech-to-text",
 ] as const
 
 const reply = (value: unknown) => ({

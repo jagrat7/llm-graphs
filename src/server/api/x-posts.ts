@@ -57,8 +57,21 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
   const benchmarked = new Set(
     Object.values(variants).flatMap((rows) => rows.map((row) => row.entryId)),
   )
-  // A model on several arenas is filed under image first, then video, then text to speech.
+  // A transcriber is scored on a speech-to-text board and nowhere else: a multimodal model such as
+  // Gemini is scored on language benchmarks too, and its posts aren't transcripts.
+  const transcribers = new Set<string>()
+  const scoredElsewhere = new Set<string>()
+  for (const name of ProvidersService.names) {
+    if (name === "modelsDevListing") continue // A price listing, not a benchmark.
+    const speech = ProvidersService.metricSources[name].category === "speech-to-text"
+    for (const row of variants[name]) (speech ? transcribers : scoredElsewhere).add(row.entryId)
+  }
+  // A model on several arenas is filed under image first, then video, then text to speech, then
+  // speech to text.
   const makes = new Map<string, DiscoveryModel["makes"]>([
+    ...[...transcribers]
+      .filter((id) => !scoredElsewhere.has(id))
+      .map((id) => [id, "speech-to-text"] as const),
     ...[...variants.designArenaTts, ...variants.artificialAnalysisTts].map(
       (row) => [row.entryId, "text-to-speech"] as const,
     ),
