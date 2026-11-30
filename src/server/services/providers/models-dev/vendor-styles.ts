@@ -1,3 +1,10 @@
+import bosonAiLogo from "./logos/boson-ai.svg?raw"
+import cofeAiLogo from "./logos/cofe-ai.svg?raw"
+import deepslateLogo from "./logos/deepslate.svg?raw"
+import kraftonLogo from "./logos/krafton.svg?raw"
+import kyutaiLogo from "./logos/kyutai.svg?raw"
+import phonicLogo from "./logos/phonic.svg?raw"
+import vitaMllmLogo from "./logos/vita-mllm.svg?raw"
 import ai2Logo from "./logos/ai2.svg?raw"
 import amazonLogo from "./logos/amazon.svg?raw"
 import antGroupLogo from "./logos/ant-group.svg?raw"
@@ -78,7 +85,9 @@ export type VendorStyle = {
  * labs take theSVG's AssemblyAI, Gladia's site mark off its tile, Gradium's site monogram, and
  * Artificial Analysis's Soniox,
  * Modulate and Reson8; Rev, Speechmatics, Zoom and TeleAI (China Telecom) are traced to one colour.
- * Their colours come from each mark's own file.
+ * Their colours come from each mark's own file. Voice-agent labs take their own sites' marks,
+ * Kyutai's cut from its wordmark, and Deepslate's, Cofe AI's and VITA-MLLM's traced from their
+ * raster icons; Ant Group's own slug takes the mark inclusionAI already uses.
  */
 export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   anthropic: { color: "#D97757", logo: claudeLogo },
@@ -147,4 +156,12 @@ export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   gradium: { logo: gradiumLogo },
   // Artificial Analysis names the lab "Inworld"; DesignArena's slug is inworld-ai.
   inworld: { color: "#FFFFFF", logo: inworldLogo },
+  "ant-group": { logo: antGroupLogo },
+  kyutai: { color: "#39F2AE", logo: kyutaiLogo },
+  phonic: { color: "#FE531D", logo: phonicLogo },
+  "boson-ai": { color: "#17B726", logo: bosonAiLogo },
+  deepslate: { color: "#FFFFFF", logo: deepslateLogo },
+  krafton: { color: "#F14038", logo: kraftonLogo },
+  "cofe-ai": { color: "#D69D15", logo: cofeAiLogo },
+  "vita-mllm": { color: "#EDA239", logo: vitaMllmLogo },
 }
