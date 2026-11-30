@@ -20,6 +20,9 @@ const CATEGORIES = [
   "speech-to-text",
 ] as const
 
+/** The kinds of media a model can make, as discovery files its posts. */
+const MEDIA = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"] as const
+
 const reply = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 1) }],
 })
@@ -31,7 +34,7 @@ function examplesServer() {
     "list_models",
     {
       description:
-        "Benchmarked models released recently, newest first, with how many example posts each has. Use an id from here for submit_posts.",
+        "Benchmarked models released recently, newest first, with how many example posts each has. Use an id from here for submit_posts. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
       inputSchema: {
         withinDays: z
           .number()
@@ -39,11 +42,15 @@ function examplesServer() {
           .positive()
           .max(3650)
           .default(120)
-          .describe("Released within this many days"),
+          .describe("Released within this many days. Ignored with `makes`."),
+        makes: z
+          .enum(MEDIA)
+          .optional()
+          .describe("Only models that make this media, whatever their release date"),
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ withinDays }) => {
+    async ({ withinDays, makes }) => {
       const [models, stats] = await Promise.all([discoveryModels(), XPostsService.stats()])
       const kept = new Map(stats.models.map((entry) => [entry.model, entry]))
       const now = Date.now()
@@ -55,8 +62,17 @@ function examplesServer() {
             kept: kept.get(model.id)?.kept ?? 0,
             shown: kept.get(model.id)?.shown ?? 0,
           }))
-          .filter((model) => Number.isFinite(model.ageDays) && model.ageDays <= withinDays)
-          .toSorted((left, right) => left.ageDays - right.ageDays),
+          .filter((model) =>
+            makes == null
+              ? Number.isFinite(model.ageDays) && model.ageDays <= withinDays
+              : model.makes === makes,
+          )
+          // Undated models after dated ones, so the newest still come first.
+          .toSorted(
+            (left, right) =>
+              (Number.isFinite(left.ageDays) ? left.ageDays : Infinity) -
+              (Number.isFinite(right.ageDays) ? right.ageDays : Infinity),
+          ),
       )
     },
   )
