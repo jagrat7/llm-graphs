@@ -1,5 +1,6 @@
 import { expect, it } from "vitest"
 import {
+  DESIGN_ARENA_TTS,
   DESIGN_ARENA_VIDEO,
   DesignArenaProvider,
   designArenaModel,
@@ -156,4 +157,23 @@ it("keeps a video's tier in its name and its resolution or preset as settings", 
     configuration: "1080p, ultraquality",
   })
   expect(designArenaModel("Kling O3 (Omni)")).toEqual({ name: "Kling O3", configuration: null })
+})
+
+it("reads a board that prices nothing without offering a cost axis", () => {
+  const tts = {
+    ...BOARD,
+    category: "tts",
+    data: BOARD.data.map((row) => ({ ...row, avgCostUsd: null })),
+  }
+  const provider = new DesignArenaProvider(DESIGN_ARENA_TTS)
+  const payload = parseDesignArenaPage(page([BOARD, tts]), "tts")
+
+  expect(provider.metrics.costPerTask).toBeUndefined()
+  expect(() => provider.validatePayload(payload)).not.toThrow()
+  expect(provider.toMetricRows(payload)[0].metrics).toEqual({
+    score: 1451,
+    durationSeconds: 25.553,
+    votes: 14799,
+  })
+  expect(provider.metrics.durationSeconds?.presentation?.label).toBe("Time per clip")
 })

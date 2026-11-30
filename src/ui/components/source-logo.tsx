@@ -102,6 +102,7 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   liveCodeBench: { src: "/benchmarks/live-code-bench.svg" },
   designArena: DESIGN_ARENA_MARK,
   designArenaVideo: DESIGN_ARENA_MARK,
+  designArenaTts: DESIGN_ARENA_MARK,
   artificialAnalysisImage: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisVideo: ARTIFICIAL_ANALYSIS_MARK,
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },

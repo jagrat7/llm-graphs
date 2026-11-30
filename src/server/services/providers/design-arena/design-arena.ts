@@ -20,6 +20,8 @@ export type DesignArenaBoard = {
   /** What one generation makes, as its costs and times are labelled: "image", "video". */
   readonly unit: string
   readonly summary: string
+  /** False for a board that prices nothing, so it offers no cost axis. */
+  readonly priced?: boolean
 }
 
 export const DESIGN_ARENA_IMAGE: DesignArenaBoard = {
@@ -41,6 +43,17 @@ export const DESIGN_ARENA_VIDEO: DesignArenaBoard = {
   unit: "video",
   summary:
     "Ratings from blind, side-by-side human votes between videos two anonymous models made from the same text prompt.",
+}
+
+export const DESIGN_ARENA_TTS: DesignArenaBoard = {
+  name: "designArenaTts",
+  board: "tts",
+  displayName: "DesignArena Text to Speech",
+  category: "text-to-speech",
+  unit: "clip",
+  summary:
+    "Ratings from blind, side-by-side human votes between clips two anonymous models spoke from the same text.",
+  priced: false,
 }
 
 function boardPage(board: string) {
@@ -74,6 +87,19 @@ const CREATORS: Record<string, string> = {
   pruna: "Pruna AI",
   ai_forever: "Sber AI",
   glam: "Glam.ai",
+  elevenlabs: "ElevenLabs",
+  cartesia: "Cartesia",
+  hume: "Hume AI",
+  inworld: "Inworld AI",
+  smallestai: "Smallest.ai",
+  murf: "Murf AI",
+  kokoro: "hexgrad",
+  chatterbox: "Resemble AI",
+  deepgram: "Deepgram",
+  maya: "Maya Research",
+  rumik: "Rumik",
+  hithink: "HiThink",
+  kalpa: "Kalpa",
 }
 /** Inference hosts DesignArena names as a model's provider, though they didn't make it. */
 const HOSTS = new Set(["fal"])
@@ -242,12 +268,16 @@ export class DesignArenaProvider
             : {}),
         }),
       },
-      costPerTask: {
-        read: (row) => row.avgCostUsd ?? null,
-        presentation: { label: `Cost per ${unit}`, unit: `$/${unit}`, format: "currency" },
-        note: `DesignArena; mean cost of one ${unit}`,
-        describe: (row) => this.describe(row),
-      },
+      ...(board.priced === false
+        ? {}
+        : {
+            costPerTask: {
+              read: (row: DesignArenaRow) => row.avgCostUsd ?? null,
+              presentation: { label: `Cost per ${unit}`, unit: `$/${unit}`, format: "currency" },
+              note: `DesignArena; mean cost of one ${unit}`,
+              describe: (row: DesignArenaRow) => this.describe(row),
+            },
+          }),
       durationSeconds: {
         read: (row) => (row.avgGenerationTimeMs == null ? null : row.avgGenerationTimeMs / 1000),
         presentation: { label: `Time per ${unit}`, unit: "s", format: "number" },

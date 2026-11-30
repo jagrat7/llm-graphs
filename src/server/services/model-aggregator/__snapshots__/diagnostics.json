@@ -15,6 +15,7 @@
     "liveCodeBench": null,
     "designArena": null,
     "designArenaVideo": null,
+    "designArenaTts": null,
     "artificialAnalysisImage": null,
     "artificialAnalysisVideo": null,
     "modelsDevListing": null,
@@ -72,6 +73,9 @@
     "designArenaVideo.keyClashes": 0,
     "designArenaVideo.unmatched": 0,
     "designArenaVideo.nearMisses": 0,
+    "designArenaTts.keyClashes": 0,
+    "designArenaTts.unmatched": 0,
+    "designArenaTts.nearMisses": 0,
     "artificialAnalysisImage.keyClashes": 0,
     "artificialAnalysisImage.unmatched": 0,
     "artificialAnalysisImage.nearMisses": 0,
@@ -3445,6 +3449,10 @@
       "unmatched": []
     },
     "designArenaVideo": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "designArenaTts": {
       "keyClashes": [],
       "unmatched": []
     },

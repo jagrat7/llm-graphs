@@ -9,7 +9,11 @@ import { FrontierCodeProvider } from "./frontier-code/frontier-code"
 import { ReactBenchProvider } from "./react-bench/react-bench"
 import { SWEBenchProvider } from "./swe-bench/swe-bench"
 import { LiveCodeBenchProvider } from "./live-code-bench/live-code-bench"
-import { DESIGN_ARENA_VIDEO, DesignArenaProvider } from "./design-arena/design-arena"
+import {
+  DESIGN_ARENA_TTS,
+  DESIGN_ARENA_VIDEO,
+  DesignArenaProvider,
+} from "./design-arena/design-arena"
 import {
   AA_TEXT_TO_IMAGE,
   AA_TEXT_TO_VIDEO,
@@ -53,6 +57,7 @@ const metricSources = {
   liveCodeBench: new LiveCodeBenchProvider(),
   designArena: new DesignArenaProvider(),
   designArenaVideo: new DesignArenaProvider(DESIGN_ARENA_VIDEO),
+  designArenaTts: new DesignArenaProvider(DESIGN_ARENA_TTS),
   artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
   artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
   modelsDevListing: new ModelsDevListingProvider(),
