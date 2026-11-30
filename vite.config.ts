@@ -17,6 +17,7 @@ const config = defineConfig({
   plugins: [
     devtools(),
     nitro({
+      preset: process.env.VERCEL ? "vercel" : "node-server",
       rollupConfig: { external: [/^@sentry\//] },
       vercel: {
         config: { version: 3, crons: [{ path: "/api/x-posts/discover", schedule: "0 6 * * *" }] },

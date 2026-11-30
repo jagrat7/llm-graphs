@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as ExamplesRouteImport } from './routes/examples'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiModelsDiagnosticsRouteImport } from './routes/api.models.diagnostics'
 import { Route as ApiModelsSnapshotRouteImport } from './routes/api.models.snapshot'
@@ -36,6 +37,11 @@ const ExamplesRoute = ExamplesRouteImport.update({
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   id: '/llms.txt',
   path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
@@ -64,6 +70,7 @@ export interface FileRoutesByFullPath {
   '/design': typeof DesignRoute
   '/examples': typeof ExamplesRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/models/diagnostics': typeof ApiModelsDiagnosticsRoute
   '/api/models/snapshot': typeof ApiModelsSnapshotRoute
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/design': typeof DesignRoute
   '/examples': typeof ExamplesRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/models/diagnostics': typeof ApiModelsDiagnosticsRoute
   '/api/models/snapshot': typeof ApiModelsSnapshotRoute
@@ -85,6 +93,7 @@ export interface FileRoutesById {
   '/design': typeof DesignRoute
   '/examples': typeof ExamplesRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/models/diagnostics': typeof ApiModelsDiagnosticsRoute
   '/api/models/snapshot': typeof ApiModelsSnapshotRoute
@@ -97,6 +106,7 @@ export interface FileRouteTypes {
     | '/design'
     | '/examples'
     | '/llms.txt'
+    | '/api/health'
     | '/api/mcp'
     | '/api/models/diagnostics'
     | '/api/models/snapshot'
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/design'
     | '/examples'
     | '/llms.txt'
+    | '/api/health'
     | '/api/mcp'
     | '/api/models/diagnostics'
     | '/api/models/snapshot'
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/design'
     | '/examples'
     | '/llms.txt'
+    | '/api/health'
     | '/api/mcp'
     | '/api/models/diagnostics'
     | '/api/models/snapshot'
@@ -128,6 +140,7 @@ export interface RootRouteChildren {
   DesignRoute: typeof DesignRoute
   ExamplesRoute: typeof ExamplesRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiModelsDiagnosticsRoute: typeof ApiModelsDiagnosticsRoute
   ApiModelsSnapshotRoute: typeof ApiModelsSnapshotRoute
@@ -162,6 +175,13 @@ declare module '@tanstack/react-router' {
       path: '/llms.txt'
       fullPath: '/llms.txt'
       preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mcp': {
@@ -200,6 +220,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesignRoute: DesignRoute,
   ExamplesRoute: ExamplesRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
+  ApiHealthRoute: ApiHealthRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiModelsDiagnosticsRoute: ApiModelsDiagnosticsRoute,
   ApiModelsSnapshotRoute: ApiModelsSnapshotRoute,
