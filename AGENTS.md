@@ -19,7 +19,7 @@
 
 ## Adding examples
 
-- When asked to add example posts, get them from the user's own browser (the `ardia` skill, signed in to X) or from links the user gives you. Don't call Firecrawl or any other search API yourself: Firecrawl's free credits belong to the daily search (`/api/x-posts/discover`).
-- Search X at a human pace, a few searches at a time. X suspends accounts that look automated.
+- When asked to add example posts, user usally means get them from the user's own browser or from links the user gives you. User will ask for Firecrawl or any other search API, if they need it
+- Search X at a random human pace, a few searches at a time. X suspends accounts that look automated.
 - Add posts with the `llm-graphs-examples` MCP: `list_models` for the model id, then `submit_posts`, which takes up to 100 links per call for one model. Send calls one at a time, because each call rewrites the same Redis key.
-- Afterwards, open anything Jev kept with `pOutput` under 0.8 and `block` what isn't a model's real output (news, tips, guides).
+
