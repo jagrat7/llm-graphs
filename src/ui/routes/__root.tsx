@@ -8,7 +8,6 @@ import {
   useRouterState,
 } from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
-import { Analytics } from "@vercel/analytics/react"
 
 import AppHeader from "#/ui/components/app-header"
 import { VariantBar } from "#/ui/dev/variants"
@@ -34,6 +33,8 @@ const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getIte
 // Watchtower (self-hosted Umami) page views, only in builds given a website ID. Counts paths
 // alone, since the chart's controls live in the query.
 const WATCHTOWER_ID = import.meta.env.VITE_WATCHTOWER_WEBSITE_ID
+const WATCHTOWER_SCRIPT_URL =
+  import.meta.env.VITE_WATCHTOWER_SCRIPT_URL || "https://watchtower.jr7.dev/script.js"
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   // Settings come from the request's cookie, so the server renders with this reader's own.
@@ -86,7 +87,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     scripts: WATCHTOWER_ID
       ? [
           {
-            src: "https://watchtower-mu-seven.vercel.app/script.js",
+            src: WATCHTOWER_SCRIPT_URL,
             defer: true,
             "data-website-id": WATCHTOWER_ID,
             "data-exclude-search": "true",
@@ -133,8 +134,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           ]}
         />
         {import.meta.env.DEV ? <VariantBar /> : null}
-        {/* Vite gives the browser no NODE_ENV, so name the mode: dev logs page views, a build sends them. */}
-        <Analytics mode={import.meta.env.DEV ? "development" : "production"} />
         <Scripts />
       </body>
     </html>
