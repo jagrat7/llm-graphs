@@ -121,6 +121,9 @@ function examplesServer() {
     async () => reply(await XPostsService.stats()),
   )
 
+  // McpServer advertises tools.listChanged once a tool is registered, which tells clients to
+  // listen on a GET stream this stateless server doesn't keep.
+  server.server.registerCapabilities({ tools: { listChanged: false } })
   return server
 }
 
