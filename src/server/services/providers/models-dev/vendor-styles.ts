@@ -22,6 +22,19 @@ import pikaLogo from "./logos/pika.svg?raw"
 import runwayLogo from "./logos/runway.svg?raw"
 import viduLogo from "./logos/vidu.svg?raw"
 import claudeLogo from "./logos/claude.svg?raw"
+import cartesiaLogo from "./logos/cartesia.svg?raw"
+import deepgramLogo from "./logos/deepgram.svg?raw"
+import elevenlabsLogo from "./logos/elevenlabs.svg?raw"
+import hexgradLogo from "./logos/hexgrad.svg?raw"
+import hithinkLogo from "./logos/hithink.svg?raw"
+import humeLogo from "./logos/hume-ai.svg?raw"
+import inworldLogo from "./logos/inworld-ai.svg?raw"
+import kalpaLogo from "./logos/kalpa.svg?raw"
+import mayaResearchLogo from "./logos/maya-research.svg?raw"
+import murfLogo from "./logos/murf-ai.svg?raw"
+import resembleLogo from "./logos/resemble-ai.svg?raw"
+import rumikLogo from "./logos/rumik.svg?raw"
+import smallestLogo from "./logos/smallest-ai.svg?raw"
 
 export type VendorStyle = {
   /**
@@ -47,7 +60,11 @@ export type VendorStyle = {
  * are OpenAI's old ChatGPT green, a warm gold for xAI and Kimi's blue for Moonshot. A vendor left out
  * keeps the hue hashed from its slug and its models.dev logo. Video labs take theSVG's marks, Runway's
  * lifted off its black tile and HeyGen's traced from the petals in its PNG lockup; Kling, Vidu and
- * HeyGen take their logos' colours, and Luma its gradient's violet as a tint.
+ * HeyGen take their logos' colours, and Luma its gradient's violet as a tint. Speech labs take
+ * svgl's Hume mark, theSVG's ElevenLabs and Deepgram, and otherwise their own sites' icons:
+ * Cartesia's and Maya Research's glyphs lifted off their favicon tiles, and traced from raster
+ * the marks of Inworld, Resemble (its waveform), Smallest.ai, Murf, Rumik, Kalpa, HiThink (the
+ * cards of its RoyalFlush brand) and hexgrad (its Hugging Face avatar, for Kokoro).
  */
 export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   anthropic: { color: "#D97757", logo: claudeLogo },
@@ -91,4 +108,17 @@ export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   runway: { color: "#FFFFFF", logo: runwayLogo },
   vidu: { color: "#22D5FF", logo: viduLogo },
   heygen: { color: "#7559FF", logo: heygenLogo },
+  cartesia: { color: "#309D4B", logo: cartesiaLogo },
+  deepgram: { color: "#E042FF", logo: deepgramLogo },
+  elevenlabs: { color: "#FFFFFF", logo: elevenlabsLogo },
+  hexgrad: { color: "#FFFFFF", logo: hexgradLogo },
+  hithink: { color: "#FF4A58", logo: hithinkLogo },
+  "hume-ai": { color: "#D54BDC", logo: humeLogo },
+  "inworld-ai": { color: "#FFFFFF", logo: inworldLogo },
+  kalpa: { color: "#C13B2A", logo: kalpaLogo },
+  "maya-research": { color: "#3FA80E", logo: mayaResearchLogo },
+  "murf-ai": { color: "#BC41D2", logo: murfLogo },
+  "resemble-ai": { color: "#58D3AE", logo: resembleLogo },
+  rumik: { color: "#FFFFFF", logo: rumikLogo },
+  "smallest-ai": { color: "#06443D", logo: smallestLogo },
 }
