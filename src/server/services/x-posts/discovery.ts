@@ -19,9 +19,10 @@ export type DiscoveryModel = {
   releaseDate: string | null
   /**
    * The media its board scores, so its outputs file there whatever Jev calls them. Speech to text
-   * counts only for a model no language benchmark scores, as Gemini's posts aren't transcripts.
+   * and speech to speech count only for a model no language benchmark scores, as Gemini's posts
+   * aren't transcripts or voice calls.
    */
-  makes: "image" | "video" | "text-to-speech" | "speech-to-text" | null
+  makes: "image" | "video" | "text-to-speech" | "speech-to-speech" | "speech-to-text" | null
 }
 
 export type DiscoveredPost = {
@@ -104,10 +105,17 @@ const CATEGORIES: Record<ExampleCategory, string> = {
   image: "Output of an image-generation model.",
   video: "Output of a video-generation model.",
   "text-to-speech": "Speech a text-to-speech model spoke.",
+  "speech-to-speech": "A live voice conversation with a speech-to-speech model.",
   "speech-to-text": "A transcript a speech-recognition model wrote from audio.",
 }
 /** Categories only a model a media board scores is filed under. */
-const MEDIA: ReadonlyArray<string> = ["image", "video", "text-to-speech", "speech-to-text"]
+const MEDIA: ReadonlyArray<string> = [
+  "image",
+  "video",
+  "text-to-speech",
+  "speech-to-speech",
+  "speech-to-text",
+]
 
 function isCategory(key: string): key is ExampleCategory {
   return key in CATEGORIES
@@ -332,6 +340,7 @@ const postSchema = z.object({
     "image",
     "video",
     "text-to-speech",
+    "speech-to-speech",
     "speech-to-text",
   ]),
   likes: z.number(),

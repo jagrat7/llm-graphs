@@ -9,6 +9,7 @@ export type ExampleCategory =
   | "image"
   | "video"
   | "text-to-speech"
+  | "speech-to-speech"
   | "speech-to-text"
 
 export type ModelExamples = {

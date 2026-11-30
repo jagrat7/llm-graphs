@@ -89,6 +89,13 @@ it("files a text-to-speech model's output as text to speech", () => {
   expect(judge(sure, octave, [])?.category).toBe("text-to-speech")
 })
 
+it("files a voice model's output as speech to speech", () => {
+  const voice = model("gpt-realtime-2-1", "GPT-Realtime-2.1", "2026-10-01", {
+    makes: "speech-to-speech",
+  })
+  expect(judge(sure, voice, [])?.category).toBe("speech-to-speech")
+})
+
 it("files a transcription model's output as speech to text", () => {
   const scribe = model("scribe-v3", "Scribe v3", "2026-11-10", { makes: "speech-to-text" })
   expect(judge(sure, scribe, [])?.category).toBe("speech-to-text")
