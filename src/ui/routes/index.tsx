@@ -45,7 +45,6 @@ import {
 import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "#/ui/lib/category-graphs"
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { chartMarkdown, prefersMarkdown } from "#/ui/lib/chart-markdown"
-import { publicOrigin } from "#/ui/lib/public-origin"
 import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
 import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
@@ -181,12 +180,9 @@ export const Route = createFileRoute("/")({
         const [info, snapshot] = await Promise.all([api.providers.info(), api.models.snapshot()])
         const search = parseCompareSearch(defaultParseSearch(url.search))
 
-        return new Response(
-          chartMarkdown(info, snapshot, search, url.searchParams, publicOrigin(request)),
-          {
-            headers: { "Content-Type": "text/markdown; charset=utf-8", Vary: "Accept" },
-          },
-        )
+        return new Response(chartMarkdown(info, snapshot, search, url.searchParams, url.origin), {
+          headers: { "Content-Type": "text/markdown; charset=utf-8", Vary: "Accept" },
+        })
       },
     },
   },
