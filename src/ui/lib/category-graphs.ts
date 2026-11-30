@@ -24,11 +24,17 @@ export const CATEGORY_GRAPHS = [
   { key: "speed", label: "Speed", category: "market", y: "speed", x: "price" },
   { key: "image", label: "Image", category: "image", y: "score", x: "cost" },
   { key: "video", label: "Video", category: "video", y: "score", x: "cost" },
+  {
+    key: "text-to-speech",
+    label: "Text to speech",
+    category: "text-to-speech",
+    y: "score",
+    x: "duration",
+  },
 ] as const satisfies ReadonlyArray<CategoryGraph>
 
 /** Subjects with no benchmark registered yet, shown so a reader knows they are coming. */
 export const UPCOMING_CATEGORIES = [
-  { key: "text-to-speech", label: "Text to speech" },
   { key: "speech-to-speech", label: "Speech to speech" },
   { key: "speech-to-text", label: "Speech to text" },
 ] as const

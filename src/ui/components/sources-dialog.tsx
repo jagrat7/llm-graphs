@@ -63,6 +63,14 @@ const CATEGORIES: ReadonlyArray<{
     ],
   },
   {
+    key: "text-to-speech",
+    title: "Text to speech",
+    graphs: [
+      ["score", "duration"],
+      ["score", "votes"],
+    ],
+  },
+  {
     key: "market",
     title: "Prices, speed and specs",
     graphs: [
