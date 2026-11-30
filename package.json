@@ -76,6 +76,7 @@
     "jsdom": "^28.1.0",
     "oxfmt": "^0.61.0",
     "oxlint": "^1.94.0",
+    "railway": "3.19.1",
     "tsrs": "^7.1.0-beta.tsrs2",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",

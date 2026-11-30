@@ -1,5 +1,5 @@
 {
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", ".railway/*.ts"],
   "exclude": ["node_modules", "docs/launch-video-remotion"],
   "compilerOptions": {
     "target": "ES2022",
