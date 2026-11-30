@@ -1,4 +1,11 @@
-import { useId, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react"
+import {
+  useId,
+  useState,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  type UIEvent,
+} from "react"
 import { flushSync } from "react-dom"
 
 import { RiArrowDownSLine, RiArrowUpSLine } from "@remixicon/react"
@@ -6,11 +13,12 @@ import { RiArrowDownSLine, RiArrowUpSLine } from "@remixicon/react"
 import { Button } from "#/ui/components/ui/button"
 import { cn } from "#/ui/lib/utils"
 
+const CAP_CLASS = "max-h-[min(44rem,80dvh)]"
 const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])"
 
 /** Caps its content at a set height with a faded edge and a toggle that opens the rest. Open, the
     toggle rides the bottom of the screen; closing from deep inside brings the toggle up under the
-    header, with whatever follows right below it. */
+    header, with whatever follows right below it. Tabbing or finding text past the cap opens it. */
 export function ShowMore({
   children,
   className,
@@ -22,31 +30,39 @@ export function ShowMore({
   const id = useId()
   const [open, setOpen] = useState(false)
   const [clipped, setClipped] = useState(false)
-  const cap = useRef(0)
 
-  // React 19 runs the returned cleanup instead of calling the ref with null.
+  // React 19 runs the returned cleanup instead of calling the ref with null. The cap is read off
+  // a hidden element with the same height classes, so it stays current while the box is open.
   function watch(node: HTMLDivElement) {
-    const content = node.firstElementChild
+    const [cap, box] = node.children
+    const content = box?.firstElementChild
     const observer = new ResizeObserver(() => {
-      const height = content?.getBoundingClientRect().height ?? 0
-      // Open, the box has no cap to read, so it keeps the one it had when closed.
-      if (node.dataset.open !== "true") cap.current = node.clientHeight
-      setClipped(height > cap.current + 1)
+      const limit = cap?.getBoundingClientRect().height ?? Infinity
+      setClipped((content?.getBoundingClientRect().height ?? 0) > limit + 1)
     })
-    observer.observe(node)
-    if (content) observer.observe(content)
+    for (const element of [cap, content]) if (element) observer.observe(element)
     return () => observer.disconnect()
   }
 
+  function expand(after?: () => void) {
+    flushSync(() => setOpen(true))
+    after?.()
+  }
+
+  // A browser that won't scroll the closed box to a focused control.
   function revealFocus(event: FocusEvent<HTMLDivElement>) {
     const target = event.target
-    if (
-      open ||
-      target.getBoundingClientRect().bottom <= event.currentTarget.getBoundingClientRect().bottom
-    )
-      return
-    flushSync(() => setOpen(true))
-    target.scrollIntoView({ block: "nearest", behavior: "instant" })
+    const edge = event.currentTarget.getBoundingClientRect().bottom
+    if (open || target.getBoundingClientRect().bottom <= edge) return
+    expand(() => target.scrollIntoView({ block: "nearest", behavior: "instant" }))
+  }
+
+  // Focus and find-in-page scroll the closed box to what they reach. Open it and move the page
+  // by the same amount, so that match stays where the browser put it.
+  function revealScrolled(event: UIEvent<HTMLDivElement>) {
+    const shift = event.currentTarget.scrollTop
+    if (open || shift === 0) return
+    expand(() => window.scrollBy({ top: shift, behavior: "instant" }))
   }
 
   function toggle(event: MouseEvent<HTMLButtonElement>) {
@@ -55,12 +71,12 @@ export function ShowMore({
 
     if (!open) {
       const edge = box?.getBoundingClientRect().bottom ?? Infinity
-      flushSync(() => setOpen(true))
-      // A keyboard press (no click count) moves on to the first post that was hidden.
-      if (event.detail === 0) {
-        const hidden = [...(box?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
-        hidden.find((control) => control.getBoundingClientRect().bottom > edge)?.focus()
-      }
+      // A keyboard press (no click count) moves on to the first control that was hidden.
+      expand(() => {
+        if (event.detail !== 0) return
+        const controls = [...(box?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
+        controls.find((control) => control.getBoundingClientRect().bottom > edge)?.focus()
+      })
       return
     }
 
@@ -73,16 +89,24 @@ export function ShowMore({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={watch} className="flex flex-col gap-4">
       <div
-        ref={watch}
+        aria-hidden="true"
+        className={cn(
+          CAP_CLASS,
+          className,
+          "pointer-events-none invisible fixed top-0 h-[999rem] w-0",
+        )}
+      />
+      <div
         id={id}
         data-open={open}
         onFocus={revealFocus}
+        onScroll={revealScrolled}
         className={cn(
-          "max-h-[min(44rem,80dvh)]",
+          CAP_CLASS,
           className,
-          open ? "max-h-none" : "overflow-clip",
+          open ? "max-h-none" : "overflow-hidden",
           !open &&
             clipped &&
             "[mask-image:linear-gradient(to_bottom,black_calc(100%-8rem),transparent)]",

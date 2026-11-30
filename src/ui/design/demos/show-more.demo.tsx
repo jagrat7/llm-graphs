@@ -12,7 +12,12 @@ function Tiles({ count }: { count: number }) {
   return (
     <div className="flex flex-wrap gap-3">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="bg-muted border-border h-20 w-28 rounded-md border" />
+        <button
+          key={index}
+          type="button"
+          aria-label={`Tile ${index + 1}`}
+          className="bg-muted border-border focus-visible:ring-ring/30 h-20 w-28 rounded-md border outline-none focus-visible:ring-2"
+        />
       ))}
     </div>
   )
