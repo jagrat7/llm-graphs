@@ -52,7 +52,7 @@ async function seededStore() {
   return store
 }
 
-/** Work the services handed off to run after the response, as Vercel's `waitUntil` keeps alive. */
+/** Work the services handed off to run after the response. */
 const background: Array<Promise<unknown>> = []
 
 /** Waits for every hand-off, including any a finished one started. */

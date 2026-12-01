@@ -1,5 +1,4 @@
-import { waitUntil } from "@vercel/functions"
-
+import { runInBackground } from "../background"
 import { SourceCache } from "../cache/cache"
 import {
   discover,
@@ -25,7 +24,7 @@ async function refresh() {
 export const XPostsService = {
   async examples() {
     cache ??= new SourceCache()
-    return (await cache.read(xPostsSource, waitUntil))?.payload ?? null
+    return (await cache.read(xPostsSource, runInBackground))?.payload ?? null
   },
 
   /** Finds new example posts on X, then refreshes the examples so they show. */

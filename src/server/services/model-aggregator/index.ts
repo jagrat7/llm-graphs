@@ -1,8 +1,7 @@
-import { waitUntil } from "@vercel/functions"
-
 import type { MetricSource, SourceDefinition, SourcePayload } from "../providers"
 import type { AggregatorInputs, ModelSnapshot } from "./model-aggregator.types"
 
+import { runInBackground } from "../background"
 import { SourceCache } from "../cache/cache"
 import { ProvidersService } from "../providers"
 import { aggregateModels, type Derivation } from "./derive"
@@ -72,8 +71,7 @@ export class ModelAggregatorService {
     private readonly now: () => number = Date.now,
     /** Off in dev, so each restart doesn't leave its own copy in Redis for a week. */
     private readonly shareBuilt: boolean = !import.meta.env.DEV,
-    /** Keeps the instance alive for work the response doesn't wait on. */
-    private readonly background: (task: Promise<unknown>) => void = waitUntil,
+    private readonly background: (task: Promise<unknown>) => void = runInBackground,
   ) {}
 
   async getSnapshot(): Promise<ModelSnapshot> {

@@ -17,6 +17,9 @@ const config = defineConfig({
   plugins: [
     devtools(),
     nitro({
+      handlers: [
+        { route: "/**", middleware: true, handler: "./src/server/middleware/forwarded-proto.ts" },
+      ],
       rollupConfig: { external: [/^@sentry\//] },
       vercel: {
         config: { version: 3, crons: [{ path: "/api/x-posts/discover", schedule: "0 6 * * *" }] },
