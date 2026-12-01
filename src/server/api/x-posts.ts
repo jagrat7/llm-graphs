@@ -107,7 +107,7 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
   )
 })
 
-/** Searches X for new examples of every benchmarked model. Run daily by the cron route. */
+/** Searches X for new examples of every benchmarked model. Run daily through the discover route. */
 export const discoverPosts = createServerOnlyFn(async () =>
   XPostsService.discover(await discoveryModels()),
 )
