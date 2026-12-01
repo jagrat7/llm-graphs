@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { parseEmbed, postId, xPostsSource, type XPostsPayload } from "./x-posts"
+import { leadMedia, parseEmbed, postId, xPostsSource, type XPostsPayload } from "./x-posts"
 
 it("reads a post from X's embed data without its trailing media link", () => {
   const post = parseEmbed({
@@ -47,6 +47,84 @@ it("reads a post from X's embed data without its trailing media link", () => {
       },
     ],
   })
+})
+
+const quoted = {
+  id_str: "2001810875485950383",
+  text: "Gemini flaunting in Tamil at Devhouse SF! https://t.co/PKuL5sT0d1",
+  display_text_range: [0, 41],
+  created_at: "2025-12-19T00:24:39.000Z",
+  favorite_count: 14,
+  user: {
+    name: "Dhanush",
+    screen_name: "geeky_dan",
+    profile_image_url_https: "https://pbs.twimg.com/profile_images/2/b_normal.jpg",
+  },
+  mediaDetails: [
+    {
+      type: "video",
+      media_url_https: "https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg",
+      original_info: { width: 3840, height: 2160 },
+      video_info: {
+        duration_millis: 42000,
+        variants: [
+          { content_type: "video/mp4", bitrate: 2176000, url: "https://video.twimg.com/a.mp4" },
+        ],
+      },
+    },
+  ],
+}
+
+function quotePost(media: Array<unknown>, quotedTweet: unknown) {
+  return parseEmbed({
+    id_str: "2001830523711426644",
+    text: "Demo below showing Gemini Live speaking Tamil: https://t.co/x",
+    display_text_range: [0, 46],
+    created_at: "2025-12-19T01:42:43.000Z",
+    favorite_count: 70,
+    user: {
+      name: "Paige",
+      screen_name: "DynamicWebPaige",
+      profile_image_url_https: "https://pbs.twimg.com/a.jpg",
+    },
+    mediaDetails: media,
+    quoted_tweet: quotedTweet,
+  })
+}
+
+it("reads the post a quote post quotes, and leads with its media when the quote has none", () => {
+  const post = quotePost([], quoted)
+
+  expect(post.quote).toMatchObject({
+    url: "https://x.com/geeky_dan/status/2001810875485950383",
+    text: "Gemini flaunting in Tamil at Devhouse SF!",
+    author: {
+      handle: "geeky_dan",
+      avatarUrl: "https://pbs.twimg.com/profile_images/2/b_bigger.jpg",
+    },
+    media: [{ kind: "video", videoUrl: "https://video.twimg.com/a.mp4", durationMs: 42000 }],
+  })
+  expect(leadMedia(post)).toEqual(post.quote?.media)
+})
+
+it("leads with a quote post's own media when it has some", () => {
+  const selfie = {
+    type: "photo",
+    media_url_https: "https://pbs.twimg.com/media/selfie.jpg",
+    original_info: { width: 1200, height: 900 },
+  }
+  const post = quotePost([selfie], quoted)
+
+  expect(leadMedia(post).map((media) => media.previewUrl)).toEqual([
+    "https://pbs.twimg.com/media/selfie.jpg",
+  ])
+})
+
+it("keeps a post whose quoted post X can't show", () => {
+  const post = quotePost([], { __typename: "TweetTombstone" })
+
+  expect(post.quote).toBeNull()
+  expect(post.text).toBe("Demo below showing Gemini Live speaking Tamil:")
 })
 
 it("only takes links to posts on x.com", () => {
