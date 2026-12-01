@@ -4,7 +4,8 @@ node_modules
 .nitro
 .tanstack
 .verify
-.env
+.env*
+!.env.example
 .agents
 .claude
 .codex
