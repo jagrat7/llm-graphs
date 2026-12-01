@@ -19,7 +19,7 @@ Variables, on the service. Railway passes them to the build too, which is where 
 | `PORT=8080`                                          | Copied                                                                  |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Copied: previews share production's cache                               |
 | `AA_API_KEY`                                         | Copied, or the Artificial Analysis source is missing                    |
-| `CRON_SECRET`                                        | Copied, and unused: the cron skips previews                             |
+| `CRON_SECRET`                                        | Copied, and unused: discovery skips previews                            |
 | `MCP_SECRET`                                         | Seal it: the MCP writes to production's examples                        |
 | `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`              | Seal them: discovery writes to production's examples and spends credits |
 | `VITE_WATCHTOWER_WEBSITE_ID`                         | Seal it, so previews don't count page views                             |
@@ -33,17 +33,9 @@ With PR environments on (Project Settings → Environments), each PR gets its ow
 
 ## Daily discovery
 
-A second service, `discover-cron`, calls discovery at 06:00 UTC over the private network, so the public proxy's 5-minute idle limit doesn't apply:
+A Nitro [scheduled task](https://nitro.build/docs/tasks#scheduled-tasks), [`x-posts-discover.ts`](../src/server/tasks/x-posts-discover.ts), runs at 06:00 UTC inside the web server (`scheduledTasks` in `vite.config.ts`). It calls `/api/x-posts/discover` in-process with `CRON_SECRET`, so there's no second service and no network hop. It does nothing outside production, so previews and local servers never search. The run's summary, or the error when every search fails, is in the `llm-graphs` service logs. On Vercel, Nitro turns the same schedule into a Vercel cron.
 
-- **Source:** Docker image `curlimages/curl:8.17.0`. **Cron schedule:** `0 6 * * *`. **Restart:** never. Region Virginia.
-- **Variables:** `CRON_SECRET=${{llm-graphs.CRON_SECRET}}` and `DISCOVER_URL=http://${{llm-graphs.RAILWAY_PRIVATE_DOMAIN}}:${{llm-graphs.PORT}}/api/x-posts/discover`.
-- **Start command:**
-
-  ```sh
-  sh -c '[ "$RAILWAY_ENVIRONMENT_NAME" = production ] || exit 0; for try in 1 2 3 4 5; do curl -sS --fail-with-body --max-time 840 -H "Authorization: Bearer $CRON_SECRET" "$DISCOVER_URL"; code=$?; [ $code -eq 6 ] || [ $code -eq 7 ] || exit $code; echo "retrying in 3s"; sleep 3; done; exit $code'
-  ```
-
-It does nothing outside production. It retries only while the private hostname doesn't resolve or connect yet, which can happen just after a container starts, so discovery never runs twice. Railway shows a failed run when discovery fails; the endpoint answers 502 when no search succeeds.
+If a deploy is in progress at 06:00, that day's run is skipped. The MCP's `run_discovery` tool runs it by hand.
 
 ## Cost guardrails
 

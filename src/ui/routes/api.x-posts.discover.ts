@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { env } from "#/env"
 import { discoverPosts } from "#/server/api/x-posts"
 
-/** Called daily by Railway's `discover-cron` service with `Authorization: Bearer $CRON_SECRET`. */
+/** Called daily by the `x-posts:discover` Nitro task, and by hand, with `Authorization: Bearer $CRON_SECRET`. */
 export const Route = createFileRoute("/api/x-posts/discover")({
   server: {
     handlers: {

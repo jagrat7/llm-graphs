@@ -3,6 +3,7 @@ import { devtools } from "@tanstack/devtools-vite"
 import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { nitro } from "nitro/vite"
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite"
 
 /**
@@ -21,9 +22,13 @@ const config = defineConfig({
         { route: "/**", middleware: true, handler: "./src/server/middleware/forwarded-proto.ts" },
       ],
       rollupConfig: { external: [/^@sentry\//] },
-      vercel: {
-        config: { version: 3, crons: [{ path: "/api/x-posts/discover", schedule: "0 6 * * *" }] },
+      experimental: { tasks: true },
+      tasks: {
+        "x-posts:discover": {
+          handler: fileURLToPath(new URL("src/server/tasks/x-posts-discover.ts", import.meta.url)),
+        },
       },
+      scheduledTasks: { "0 6 * * *": ["x-posts:discover"] },
     }),
     tailwindcss(),
     tanstackStart({
