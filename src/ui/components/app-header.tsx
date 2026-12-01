@@ -1,4 +1,4 @@
-import { RiLineChartLine, RiTwitterXLine } from "@remixicon/react"
+import { RiChatQuoteLine, RiLineChartLine } from "@remixicon/react"
 import { Link } from "@tanstack/react-router"
 
 import { buttonVariants } from "#/ui/components/ui/button"
@@ -40,7 +40,7 @@ export default function AppHeader() {
             <span className="max-sm:sr-only">Graphs</span>
           </Link>
           <Link to="/examples" className={NAV_LINK_CLASS}>
-            <RiTwitterXLine aria-hidden="true" />
+            <RiChatQuoteLine aria-hidden="true" />
             <span className="max-sm:sr-only">Examples</span>
           </Link>
         </nav>

@@ -1,6 +1,8 @@
 import type { RemixiconComponentType } from "@remixicon/react"
 
 import {
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
   RiChatVoiceLine,
   RiPuzzleLine,
   RiQuillPenLine,
@@ -13,10 +15,11 @@ import {
   RiVideoLine,
 } from "@remixicon/react"
 import { Link } from "@tanstack/react-router"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
+import { buttonVariants } from "#/ui/components/ui/button"
 import { CATEGORY_GRAPHS, categoryGraphSearch, UPCOMING_CATEGORIES } from "#/ui/lib/category-graphs"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
@@ -86,6 +89,32 @@ export function CategoryTabs({
 }) {
   const info = useProvidersInfo()
   const row = useRef<HTMLElement>(null)
+  const [hidden, setHidden] = useState({ before: false, after: false })
+
+  function measure(nav: HTMLElement) {
+    const before = nav.scrollLeft > 1
+    const after = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1
+    setHidden((previous) =>
+      previous.before === before && previous.after === after ? previous : { before, after },
+    )
+  }
+
+  // React 19 runs the returned cleanup instead of calling the ref with null.
+  function watch(nav: HTMLElement) {
+    row.current = nav
+    const observer = new ResizeObserver(() => measure(nav))
+    observer.observe(nav)
+    for (const chip of nav.children) observer.observe(chip)
+    return () => {
+      observer.disconnect()
+      row.current = null
+    }
+  }
+
+  function page(direction: 1 | -1) {
+    const nav = row.current
+    nav?.scrollBy({ left: direction * nav.clientWidth * 0.8, behavior: "smooth" })
+  }
 
   // A chip chosen past the row's edge, or opened from a link, is scrolled into view, without
   // moving the page the way scrollIntoView would.
@@ -102,82 +131,132 @@ export function CategoryTabs({
   return (
     // Only as wide as its chips, so it centres while they fit. Once they don't, the row keeps
     // one line and scrolls sideways from its first chip, as centring would cut that one off.
-    <nav
-      ref={row}
-      aria-label={target === "graph" ? "Graphs by category" : "Examples by category"}
-      className="relative mx-auto mb-5 flex w-fit max-w-full shrink-0 gap-1 overflow-x-auto overscroll-x-contain max-sm:mb-3"
-    >
-      {CATEGORY_GRAPHS.filter((graph) => only == null || only.includes(graph.key)).map((graph) => {
-        const search = categoryGraphSearch(graph, info)
-        const content = <ChipContent category={graph.key} label={graph.label} />
+    <div className="relative mx-auto mb-5 w-fit max-w-full shrink-0 max-sm:mb-3">
+      <nav
+        ref={watch}
+        onScroll={(event) => measure(event.currentTarget)}
+        aria-label={target === "graph" ? "Graphs by category" : "Examples by category"}
+        className="no-scrollbar flex gap-1 overflow-x-auto overscroll-x-contain"
+      >
+        {CATEGORY_GRAPHS.filter((graph) => only == null || only.includes(graph.key)).map(
+          (graph) => {
+            const search = categoryGraphSearch(graph, info)
+            const content = <ChipContent category={graph.key} label={graph.label} />
 
-        if ((target === "graph" && search == null) || unavailable.includes(graph.key)) {
-          return (
-            <span
-              key={graph.key}
-              aria-disabled="true"
-              title="No results right now"
-              className={cn(TAB_CLASS, "text-muted-foreground/60")}
-            >
-              {content}
-            </span>
-          )
-        }
+            if ((target === "graph" && search == null) || unavailable.includes(graph.key)) {
+              return (
+                <span
+                  key={graph.key}
+                  aria-disabled="true"
+                  title="No results right now"
+                  className={cn(TAB_CLASS, "text-muted-foreground/60")}
+                >
+                  {content}
+                </span>
+              )
+            }
 
-        const chipClass = cn(
-          TAB_CLASS,
-          "text-muted-foreground hover:text-foreground transition-colors",
-          "aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground",
-        )
+            const chipClass = cn(
+              TAB_CLASS,
+              "text-muted-foreground hover:text-foreground transition-colors",
+              "aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground",
+            )
 
-        if (target === "examples" || search == null) {
-          return (
-            <Link
-              key={graph.key}
-              to="/examples"
-              search={(previous) => ({
-                ...previous,
-                category: graph.key === active ? undefined : graph.key,
-              })}
-              resetScroll={false}
-              aria-current={graph.key === active ? "page" : undefined}
-              className={chipClass}
-            >
-              {content}
-            </Link>
-          )
-        }
+            if (target === "examples" || search == null) {
+              return (
+                <Link
+                  key={graph.key}
+                  to="/examples"
+                  search={(previous) => ({
+                    ...previous,
+                    category: graph.key === active ? undefined : graph.key,
+                  })}
+                  resetScroll={false}
+                  aria-current={graph.key === active ? "page" : undefined}
+                  className={chipClass}
+                >
+                  {content}
+                </Link>
+              )
+            }
 
-        return (
-          <Link
-            key={graph.key}
-            to="/"
-            // The subject's own models, not the last chart's: a pinned list is dropped, so the
-            // reader's saved picks apply, or the benchmark's defaults when none has results.
-            search={(previous) => ({
-              ...previous,
-              ...search,
-              z: undefined,
-              zSource: undefined,
-              models: undefined,
-            })}
-            state={{ graphShortcut: true }}
-            resetScroll={false}
-            // The router marks a link "page" itself when the URL matches it exactly; this keeps
-            // the same mark once the reader has adjusted the chart within the subject.
-            aria-current={graph.key === active ? "page" : undefined}
-            className={chipClass}
+            return (
+              <Link
+                key={graph.key}
+                to="/"
+                // The subject's own models, not the last chart's: a pinned list is dropped, so the
+                // reader's saved picks apply, or the benchmark's defaults when none has results.
+                search={(previous) => ({
+                  ...previous,
+                  ...search,
+                  z: undefined,
+                  zSource: undefined,
+                  models: undefined,
+                })}
+                state={{ graphShortcut: true }}
+                resetScroll={false}
+                // The router marks a link "page" itself when the URL matches it exactly; this keeps
+                // the same mark once the reader has adjusted the chart within the subject.
+                aria-current={graph.key === active ? "page" : undefined}
+                className={chipClass}
+              >
+                {content}
+              </Link>
+            )
+          },
+        )}
+        {(only == null ? UPCOMING_CATEGORIES : []).map(({ key, label }) => (
+          <span
+            key={key}
+            aria-disabled="true"
+            className={cn(TAB_CLASS, "text-muted-foreground/60")}
           >
-            {content}
-          </Link>
-        )
-      })}
-      {(only == null ? UPCOMING_CATEGORIES : []).map(({ key, label }) => (
-        <span key={key} aria-disabled="true" className={cn(TAB_CLASS, "text-muted-foreground/60")}>
-          <ChipContent category={key} label={label} />
-          <span className="border-border text-2xs rounded-sm border border-dashed px-1">soon</span>
-        </span>
-      ))}
-    </nav>
+            <ChipContent category={key} label={label} />
+            <span className="border-border text-2xs rounded-sm border border-dashed px-1">
+              soon
+            </span>
+          </span>
+        ))}
+      </nav>
+      {hidden.before && <PageButton direction={-1} onPage={page} />}
+      {hidden.after && <PageButton direction={1} onPage={page} />}
+    </div>
+  )
+}
+
+/**
+ * Pages the row toward the chips past its edge, over a fade so the cut chip reads as more to
+ * come. Keyboard focus already scrolls the row to each chip, so the button stays out of the tab
+ * order.
+ */
+function PageButton({
+  direction,
+  onPage,
+}: {
+  direction: 1 | -1
+  onPage: (direction: 1 | -1) => void
+}) {
+  const Icon = direction === 1 ? RiArrowRightSLine : RiArrowLeftSLine
+
+  return (
+    <div
+      className={cn(
+        "from-background pointer-events-none absolute inset-y-0 flex items-center from-60% to-transparent",
+        direction === 1 ? "right-0 bg-linear-to-l pl-6" : "left-0 bg-linear-to-r pr-6",
+      )}
+    >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={() => onPage(direction)}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon-lg" }),
+          "text-muted-foreground pointer-events-auto",
+        )}
+      >
+        <Icon />
+      </button>
+    </div>
   )
 }

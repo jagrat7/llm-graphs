@@ -19,9 +19,6 @@ export type CategoryGraph = {
 export const CATEGORY_GRAPHS = [
   { key: "coding", label: "Coding", category: "coding", y: "score", x: "cost" },
   { key: "agents", label: "Automation", category: "agents", y: "score", x: "cost" },
-  { key: "reasoning", label: "Puzzles", category: "reasoning", y: "score", x: "cost" },
-  { key: "chat", label: "Writing", category: "preference", y: "score", x: "votes" },
-  { key: "speed", label: "Speed", category: "market", y: "speed", x: "price" },
   { key: "image", label: "Image", category: "image", y: "score", x: "cost" },
   { key: "video", label: "Video", category: "video", y: "score", x: "cost" },
   {
@@ -45,6 +42,9 @@ export const CATEGORY_GRAPHS = [
     y: "score",
     x: "cost",
   },
+  { key: "reasoning", label: "Puzzles", category: "reasoning", y: "score", x: "cost" },
+  { key: "chat", label: "Writing", category: "preference", y: "score", x: "votes" },
+  { key: "speed", label: "Speed", category: "market", y: "speed", x: "price" },
 ] as const satisfies ReadonlyArray<CategoryGraph>
 
 /** Subjects with no benchmark registered yet, shown so a reader knows they are coming. */
