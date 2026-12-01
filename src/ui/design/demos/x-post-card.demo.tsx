@@ -42,7 +42,7 @@ const author = {
   avatarUrl: "https://pbs.twimg.com/profile_images/2021291774556372992/FMt8YoVI_bigger.jpg",
 }
 
-function post(id: string, text: string, media: XPost["media"]): XPost {
+function post(id: string, text: string, media: XPost["media"], quote: XPost | null = null): XPost {
   return {
     id,
     url: `https://x.com/${author.handle}/status/${id}`,
@@ -51,6 +51,7 @@ function post(id: string, text: string, media: XPost["media"]): XPost {
     postedAt: "2026-09-08T19:11:04.000Z",
     likes: 2905,
     media,
+    quote,
   }
 }
 
@@ -86,6 +87,26 @@ const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
     models: [UNLISTED],
   },
   { post: post("5", "A post with no media shows its text on the plate.", []), models: [FABLE] },
+  {
+    post: post(
+      "6",
+      "A quote post shows the post it quotes, whose media leads when it has none of its own.",
+      [],
+      post("60", "The output itself, posted by someone else.", [
+        { ...wide, kind: "video", durationMs: 42000 },
+      ]),
+    ),
+    models: [FABLE],
+  },
+  {
+    post: post(
+      "7",
+      "With media of its own, the quoted post's media sits inside the quote.",
+      [photo],
+      post("70", "The demo this post points to.", [{ ...wide, kind: "video", durationMs: 9000 }]),
+    ),
+    models: [ASTRA],
+  },
 ]
 
 export default function XPostCardDemo() {

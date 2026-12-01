@@ -9,6 +9,7 @@ The Examples page (`/examples`) shows real outputs people posted on X, grouped b
 - `examples-close` lands the toggle under the header when closed from deep inside, and doesn't scroll when closed near the top **(browser)**.
 - `examples-keyboard` opens the section when Tab or a Find-style scroll reaches a post past the cap, and moves focus into the revealed posts when Show more is pressed from the keyboard **(browser)**.
 - `examples-post-cursor` shows the pointing hand over a post's cover and badges, and over its links **(browser: [`examples-post-cursor.mjs`](../journeys/examples-post-cursor.mjs))**.
+- `examples-quote-post` shows a quote post's quoted post inside it, on the card and in the preview: its author, text and media, with the quoted media leading when the post has none of its own, and the card's quote opening the preview **(browser: [`examples-quote-post.mjs`](../journeys/examples-quote-post.mjs))**.
 - `examples-live-cap` drops the toggle when a model filter makes an open section fit, and brings it back when a shorter window lowers the cap **(browser)**.
 
 ## How to get to it (user POV)
@@ -22,7 +23,7 @@ Preconditions:
 
 - `llmg up` runs with an in-memory store, so the page starts with no posts. Send post links for a model to the run's own MCP until a section overflows: `curl -X POST <url>/api/mcp -H "Authorization: Bearer $MCP_SECRET" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_posts","arguments":{"model":"<id>","posts":["<x.com status link>", ...]}}}'`. Each call screens the posts with Jev and takes about a minute for 100.
 
-- **Everything above (browser).** Run `llmg browse examples-show-more.mjs` and `llmg browse examples-post-cursor.mjs`. Every step checks its own result; `result.json` records pass or fail.
+- **Everything above (browser).** Run `llmg browse examples-show-more.mjs`, `llmg browse examples-post-cursor.mjs` and, after submitting a quote post, `llmg browse examples-quote-post.mjs`. Every step checks its own result; `result.json` records pass or fail.
 
 ## Gotchas
 

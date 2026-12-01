@@ -28,6 +28,7 @@ import { cn } from "#/ui/lib/utils"
 
 export type PostModel = Pick<PickableModel, "displayName" | "logoUrl" | "chartColor">
 
+type Quote = NonNullable<XPost["quote"]>
 type Media = XPost["media"][number]
 type RatioStyle = CSSProperties & { "--ratio": number }
 
@@ -87,6 +88,22 @@ export function PostModels({
   )
 }
 
+function PlayBadge({ media, timed = true }: { media: Media; timed?: boolean }) {
+  if (media.kind === "photo") return null
+  return (
+    <span className={BADGE_CLASS}>
+      <RiPlayFill aria-hidden="true" className="size-3" />
+      {!timed
+        ? null
+        : media.kind === "gif"
+          ? "GIF"
+          : media.durationMs
+            ? clock(media.durationMs)
+            : null}
+    </span>
+  )
+}
+
 function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
   const className = "block max-h-[calc(100dvh-2rem)] w-full object-contain"
   const style = { aspectRatio: `${media.width} / ${media.height}` }
@@ -118,6 +135,90 @@ function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
   )
 }
 
+function QuoteAuthor({ quote }: { quote: Quote }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+      <img
+        src={quote.author.avatarUrl}
+        alt=""
+        loading="lazy"
+        className="size-4 shrink-0 rounded-full"
+      />
+      <span className="truncate font-medium">{quote.author.name}</span>
+      <span className="text-muted-foreground flex-1 truncate">@{quote.author.handle}</span>
+    </span>
+  )
+}
+
+const QUOTE_CLASS = "border-border flex min-w-0 flex-col gap-1.5 rounded-md border text-left"
+
+function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
+  const [cover] = showMedia ? quote.media : []
+
+  return (
+    <DialogTrigger
+      render={
+        <button
+          type="button"
+          className={cn(
+            QUOTE_CLASS,
+            "hover:border-foreground/40 text-2xs cursor-pointer flex-row items-start gap-2 p-1.5 transition-colors",
+          )}
+        />
+      }
+    >
+      {cover ? (
+        <span className="relative size-12 shrink-0 overflow-hidden rounded-sm">
+          <img
+            src={cover.previewUrl}
+            alt={cover.alt ?? ""}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+          <span className="absolute bottom-0.5 left-0.5 flex">
+            <PlayBadge media={cover} timed={false} />
+          </span>
+        </span>
+      ) : null}
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <QuoteAuthor quote={quote} />
+        <span className="text-muted-foreground line-clamp-2 wrap-anywhere">{quote.text}</span>
+      </span>
+    </DialogTrigger>
+  )
+}
+
+function PreviewQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
+  return (
+    <div className={cn(QUOTE_CLASS, "text-control overflow-hidden")}>
+      <div className="flex items-center gap-2 px-3 pt-2.5">
+        <QuoteAuthor quote={quote} />
+        <a
+          href={quote.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`@${quote.author.handle}'s post on X, opens in a new tab`}
+          className="text-muted-foreground hover:text-foreground shrink-0 rounded-sm"
+        >
+          <RiArrowRightUpLine aria-hidden="true" className="size-3.5" />
+        </a>
+      </div>
+      {quote.text ? (
+        <p className="text-field px-3 wrap-anywhere whitespace-pre-line">{quote.text}</p>
+      ) : null}
+      {showMedia && quote.media.length > 0 ? (
+        <div className="bg-muted border-border mt-1 flex flex-col gap-px border-t">
+          {quote.media.map((media, index) => (
+            <PostMedia key={`${index}:${media.previewUrl}`} media={media} autoPlay={false} />
+          ))}
+        </div>
+      ) : (
+        <span className="h-1" />
+      )}
+    </div>
+  )
+}
+
 export function XPostCard({
   post,
   models,
@@ -127,7 +228,10 @@ export function XPostCard({
   models: ReadonlyArray<PostModel>
   className?: string
 }) {
-  const [cover, ...more] = post.media
+  const quote = post.quote ?? null
+  const media = post.media.length > 0 ? post.media : (quote?.media ?? [])
+  const quoteLeads = media !== post.media
+  const [cover, ...more] = media
   const style: RatioStyle = { "--ratio": plateRatio(cover) }
   const credit = `@${post.author.handle}`
 
@@ -159,16 +263,11 @@ export function XPostCard({
             <span className="text-field line-clamp-6 p-3">{post.text}</span>
           )}
           <span className="absolute bottom-1.5 left-1.5 flex gap-1">
-            {cover && cover.kind !== "photo" ? (
-              <span className={BADGE_CLASS}>
-                <RiPlayFill aria-hidden="true" className="size-3" />
-                {cover.kind === "gif" ? "GIF" : cover.durationMs ? clock(cover.durationMs) : null}
-              </span>
-            ) : null}
+            {cover ? <PlayBadge media={cover} /> : null}
             {more.length > 0 ? (
               <span className={BADGE_CLASS}>
                 <RiStackLine aria-hidden="true" className="size-3" />
-                {post.media.length}
+                {media.length}
               </span>
             ) : null}
           </span>
@@ -179,12 +278,12 @@ export function XPostCard({
               <PostModels models={models} />
             </DialogTitle>
           </DialogHeader>
-          {post.media.length > 0 ? (
+          {media.length > 0 ? (
             <div className="border-border bg-muted flex shrink-0 flex-col gap-px max-lg:border-y lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:overflow-y-auto lg:border-r">
-              {post.media.map((media, index) => (
+              {media.map((item, index) => (
                 <PostMedia
-                  key={`${index}:${media.previewUrl}`}
-                  media={media}
+                  key={`${index}:${item.previewUrl}`}
+                  media={item}
                   autoPlay={index === 0}
                 />
               ))}
@@ -194,6 +293,7 @@ export function XPostCard({
             <DialogDescription className="text-field text-foreground wrap-anywhere whitespace-pre-line">
               {post.text}
             </DialogDescription>
+            {quote ? <PreviewQuote quote={quote} showMedia={!quoteLeads} /> : null}
             <div className="text-control flex items-center gap-2">
               <img
                 src={post.author.avatarUrl}
@@ -230,26 +330,27 @@ export function XPostCard({
             </a>
           </div>
         </DialogContent>
+        <figcaption className="flex min-w-0 flex-col gap-1">
+          <PostModels models={models} className="text-field font-medium" />
+          {cover ? (
+            <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
+              {post.text}
+            </p>
+          ) : null}
+          {quote ? <CardQuote quote={quote} showMedia={!quoteLeads} /> : null}
+          <a
+            href={post.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`${credit} on X, opens in a new tab`}
+            className="text-muted-foreground hover:text-foreground text-2xs flex min-h-5 items-center gap-1 self-start rounded-sm"
+          >
+            <RiTwitterXLine aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">{credit}</span>
+            <RiArrowRightUpLine aria-hidden="true" className="size-3 shrink-0" />
+          </a>
+        </figcaption>
       </Dialog>
-      <figcaption className="flex min-w-0 flex-col gap-1">
-        <PostModels models={models} className="text-field font-medium" />
-        {cover ? (
-          <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
-            {post.text}
-          </p>
-        ) : null}
-        <a
-          href={post.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`${credit} on X, opens in a new tab`}
-          className="text-muted-foreground hover:text-foreground text-2xs flex min-h-5 items-center gap-1 self-start rounded-sm"
-        >
-          <RiTwitterXLine aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate">{credit}</span>
-          <RiArrowRightUpLine aria-hidden="true" className="size-3 shrink-0" />
-        </a>
-      </figcaption>
     </figure>
   )
 }

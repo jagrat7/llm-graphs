@@ -37,7 +37,7 @@ function videoUrl(variants: VideoVariants = []) {
   return (fitting ?? files.at(-1))?.url ?? null
 }
 
-const embedSchema = z.object({
+const postSchema = z.object({
   id_str: z.string(),
   text: z.string(),
   display_text_range: z.tuple([z.number().int(), z.number().int()]),
@@ -51,7 +51,11 @@ const embedSchema = z.object({
   mediaDetails: z.array(mediaSchema).default([]),
 })
 
-export type XPost = {
+const embedSchema = postSchema.extend({
+  quoted_tweet: postSchema.optional().catch(undefined),
+})
+
+export type XPostBody = {
   id: string
   url: string
   author: { name: string; handle: string; avatarUrl: string }
@@ -67,6 +71,11 @@ export type XPost = {
     videoUrl: string | null
     durationMs: number | null
   }>
+}
+
+export type XPost = XPostBody & {
+  /** Absent from posts stored before quotes were read, until the next refresh. */
+  quote?: XPostBody | null
 }
 
 export type XPostsPayload = {
@@ -86,8 +95,7 @@ export function embedToken(id: string) {
   return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "")
 }
 
-export function parseEmbed(raw: unknown): XPost {
-  const embed = embedSchema.parse(raw)
+function readPost(embed: z.infer<typeof postSchema>): XPostBody {
   const [start, end] = embed.display_text_range
   const handle = embed.user.screen_name
 
@@ -114,6 +122,16 @@ export function parseEmbed(raw: unknown): XPost {
   }
 }
 
+export function parseEmbed(raw: unknown): XPost {
+  const embed = embedSchema.parse(raw)
+  return { ...readPost(embed), quote: embed.quoted_tweet ? readPost(embed.quoted_tweet) : null }
+}
+
+/** The media a post leads with: its own, or the post it quotes when it has none. */
+export function leadMedia(post: XPost) {
+  return post.media.length > 0 ? post.media : (post.quote?.media ?? [])
+}
+
 export async function loadPost(id: string): Promise<XPost> {
   const response = await fetchOk("X", `${EMBED_DATA}?id=${id}&token=${embedToken(id)}&lang=en`, {
     timeoutMs: 10_000,
@@ -121,10 +139,15 @@ export async function loadPost(id: string): Promise<XPost> {
   return parseEmbed(await response.json())
 }
 
-async function fetchPost({ url, alt }: ExamplePost): Promise<XPost> {
-  const post = await loadPost(postId(url))
+function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
   const [cover, ...rest] = post.media
   return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
+}
+
+async function fetchPost({ url, alt }: ExamplePost): Promise<XPost> {
+  const post = await loadPost(postId(url))
+  if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
+  return { ...post, quote: withCoverAlt(post.quote, alt) }
 }
 
 export async function fetchExamples(

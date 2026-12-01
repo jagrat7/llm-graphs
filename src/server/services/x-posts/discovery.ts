@@ -10,7 +10,7 @@ import {
   type ExampleCategory,
   type ModelExamples,
 } from "./examples"
-import { loadPost, type XPost } from "./x-posts"
+import { leadMedia, loadPost, type XPost, type XPostBody } from "./x-posts"
 
 export type DiscoveryModel = {
   id: string
@@ -81,7 +81,7 @@ const SEARCH_GAP_MS = 7_000
 const PHRASES = ["one-shot", "built with OR made with", "prompt"]
 
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 3
+const FILTERS_VERSION = 4
 const MIN_LIKES = 5
 const MIN_P_OUTPUT = 0.7
 const MIN_P_SUITABLE = 0.5
@@ -123,14 +123,14 @@ function isCategory(key: string): key is ExampleCategory {
 
 const VERDICTS = {
   output:
-    "The post's own media or a playable link shows an artifact a named AI model produced: an app, game, site, 3D scene, image, video, essay, transcript or agent run.",
-  pointer:
-    "Talks about someone else's output that sits in a quoted post, without showing it itself.",
+    "The post's media, the media of the post it quotes, or a playable link shows an artifact a named AI model produced: an app, game, site, 3D scene, image, video, essay, transcript, voice demo or agent run.",
+  pointer: "Talks about an output that neither its media nor a quoted post's media shows.",
   roundup: "The head of a thread or list collecting other people's examples.",
   announcement: "A lab's launch, availability, pricing, brand film or docs.",
   benchmark: "A leaderboard, chart, score table or eval result.",
   news: "A news recap, rumour, leak or infographic about a model.",
-  other: "Opinion, guide, article link, tutorial, complaint, meme or anything else.",
+  other:
+    "Opinion, guide, article link, tutorial, complaint, meme, photos of people, events or swag, or anything else.",
 }
 
 /** Newest models daily, the next two months weekly, older ones not at all. */
@@ -211,21 +211,33 @@ export function judge(
   return category && isCategory(category) ? { model, category } : null
 }
 
-function describe(post: XPost) {
+function describeMedia(post: XPostBody) {
   const media = post.media
     .map((item) => `${item.kind}${item.alt ? ` alt="${item.alt.slice(0, 200)}"` : ""}`)
     .join("; ")
-  return [
+  return media || "none"
+}
+
+function describe(post: XPost) {
+  const lines = [
     "An X post, a candidate for a gallery of real AI model outputs.",
     `author: @${post.author.handle} (${post.author.name})`,
     `posted: ${post.postedAt.slice(0, 10)}  likes: ${post.likes}`,
-    `media: ${media || "none"}`,
+    `media: ${describeMedia(post)}`,
     `text: """${post.text.slice(0, 1200)}"""`,
-  ].join("\n")
+  ]
+  if (post.quote) {
+    lines.push(
+      `It quotes a post by @${post.quote.author.handle} (${post.quote.author.name}), shown inside it.`,
+      `quoted media: ${describeMedia(post.quote)}`,
+      `quoted text: """${post.quote.text.slice(0, 1200)}"""`,
+    )
+  }
+  return lines.join("\n")
 }
 
 /** X's own resize that fits Jev's limits, or null when none does. */
-function coverForJev(post: XPost) {
+function coverForJev(post: XPostBody) {
   const cover = post.media[0]
   if (!cover) return null
   for (const [name, longest] of [
@@ -247,8 +259,12 @@ async function screenPost(
   searched: DiscoveryModel,
   family: ReadonlyArray<DiscoveryModel>,
 ): Promise<Screen> {
-  const cover = coverForJev(post)
-  const placeholder = crypto.randomUUID()
+  const covers = [
+    { label: "cover image", image: coverForJev(post) },
+    { label: "quoted post's cover image", image: post.quote ? coverForJev(post.quote) : null },
+  ].flatMap(({ label, image }) =>
+    image ? [{ label, image, placeholder: crypto.randomUUID() }] : [],
+  )
   const questions: Record<string, unknown> = {
     verdict: { type: "choice", instructions: "What is this post?", criteria: VERDICTS },
     category: {
@@ -271,13 +287,21 @@ async function screenPost(
 
   const request: Record<string, unknown> = {
     model: "jev-latest",
-    state: cover ? `${describe(post)}\ncover image: ${placeholder}` : describe(post),
+    state: [
+      describe(post),
+      ...covers.map(({ label, placeholder }) => `${label}: ${placeholder}`),
+    ].join("\n"),
     questions,
   }
-  if (cover) {
-    const image = await fetchOk("X media", cover.url, { timeoutMs: 10_000 })
-    const data = Buffer.from(await image.arrayBuffer()).toString("base64")
-    request.assets = { [placeholder]: { type: "image", format: cover.format, data_base64: data } }
+  if (covers.length > 0) {
+    const assets = await Promise.all(
+      covers.map(async ({ image, placeholder }) => {
+        const response = await fetchOk("X media", image.url, { timeoutMs: 10_000 })
+        const data = Buffer.from(await response.arrayBuffer()).toString("base64")
+        return [placeholder, { type: "image", format: image.format, data_base64: data }] as const
+      }),
+    )
+    request.assets = Object.fromEntries(assets)
   }
 
   const response = await fetchOk("Jev", JEV_URL, {
@@ -286,7 +310,7 @@ async function screenPost(
     headers: {
       Authorization: `Bearer ${env.TYPESAFE_API_KEY}`,
       "Content-Type": "application/json",
-      ...(cover ? { "TypeSafe-Danger-Zone-Images": "true" } : {}),
+      ...(covers.length > 0 ? { "TypeSafe-Danger-Zone-Images": "true" } : {}),
     },
     body: JSON.stringify(request),
   })
@@ -515,7 +539,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       return
     }
     if (
-      post.media.length === 0 ||
+      leadMedia(post).length === 0 ||
       (!checked && post.likes < MIN_LIKES) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
       blocked.authors.has(post.author.handle.toLowerCase())
@@ -527,7 +551,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     if (checked) {
       report.accepted.push({
         url: post.url,
-        alt: post.media[0]?.alt ?? `Output from ${model.name}`,
+        alt: leadMedia(post)[0]?.alt ?? `Output from ${model.name}`,
         model: model.id,
         modelName: model.name,
         category: checked.category,
@@ -543,7 +567,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       if (!verdict) return
       report.accepted.push({
         url: post.url,
-        alt: post.media[0]?.alt ?? `Output from ${verdict.model.name}`,
+        alt: leadMedia(post)[0]?.alt ?? `Output from ${verdict.model.name}`,
         model: verdict.model.id,
         modelName: verdict.model.name,
         category: verdict.category,
