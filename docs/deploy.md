@@ -1,67 +1,57 @@
 # Deploying
 
-Production is <https://llm-graphs.jr7.dev>, served by Railway: one project, `llm-graphs`, in the Virginia region (`us-east4-eqdc4a`), next to the Upstash Redis database in AWS `us-east-1`.
+Production is <https://llm-graphs.jr7.dev>, served by Railway: one project, `llm-graphs`, in the Virginia region, next to the Upstash Redis database in AWS `us-east-1`.
 
-## How a deploy runs
+A push to `main` that touches a watched path deploys. Railpack runs `bun install --frozen-lockfile` and `bun run build`, which produces a Nitro `node-server` in `.output/`. The container starts `bun run start` on `PORT`, and Railway moves traffic over once `GET /api/health` answers 200. `.dockerignore` keeps the agent folders out of the build: their skill symlinks break Railpack's copy step.
 
-1. A push to `main` touches a watched path (`src/`, `public/`, `package.json`, `bun.lock`, the Vite, TypeScript and router configs, `.dockerignore`). Docs-only commits don't deploy.
-2. Railpack builds the image: `bun install --frozen-lockfile`, then `bun run build`, which produces a Nitro `node-server` in `.output/`. Bun's version comes from `packageManager` in `package.json`, Node's from `engines.node`.
-3. The container starts `bun run start` (`node .output/server/index.mjs`), listening on `PORT` (8080).
-4. Railway sends traffic to the new deployment once `GET /api/health` answers 200, then stops the old one.
+## Settings
 
-`.dockerignore` keeps the agent folders (`.agents/`, `.claude/`, `.codex/`, `.devin/`) and `docs/` out of the build. The skill folders are symlinks, and Railpack fails copying them over the lockfiles it finds inside.
+Set in the Railway dashboard. The `llm-graphs` service, under Settings:
 
-Every Railway setting lives in [`.railway/railway.ts`](../.railway/railway.ts): source, watch paths, healthcheck, region, resource limits, the custom domain and the cron function. Railway doesn't read it during deploys. Apply a change with the [Railway CLI](https://docs.railway.com/cli):
+- **Source:** `jagrat7/llm-graphs`, branch `main`. Watch paths `src/**`, `public/**`, `package.json`, `bun.lock`, `vite.config.ts`, `tsconfig.json`, `tsr.config.json`, `.dockerignore`.
+- **Deploy:** healthcheck `/api/health`, timeout 60 s. Region Virginia. Restart on failure, 10 retries. Limits 1 vCPU, 1 GB.
+- **Networking:** `llm-graphs.jr7.dev` and a generated `*.up.railway.app` domain, both on port 8080.
 
-```bash
-railway link            # once: project llm-graphs, environment production
-railway config plan     # shows what would change; reads only
-railway config apply
-```
+Variables, on the service. Railway passes them to the build too, which is where `VITE_` ones are read:
 
-The plan must not delete a variable. Every variable the app reads is listed there with `preserve()`, which keeps the value set in Railway.
+| Name                                                 | PR environments                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `PORT=8080`                                          | Copied                                                                  |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Copied: previews share production's cache                               |
+| `AA_API_KEY`                                         | Copied, or the Artificial Analysis source is missing                    |
+| `CRON_SECRET`                                        | Copied, and unused: the cron skips previews                             |
+| `MCP_SECRET`                                         | Seal it: the MCP writes to production's examples                        |
+| `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`              | Seal them: discovery writes to production's examples and spends credits |
+| `VITE_WATCHTOWER_WEBSITE_ID`                         | Seal it, so previews don't count page views                             |
+| `VITE_WATCHTOWER_SCRIPT_URL`                         | Optional; defaults to `https://watchtower.jr7.dev/script.js`            |
 
-## Variables
-
-Set in the `llm-graphs` service. Railway passes them to the build as well, which is where `VITE_` variables are read.
-
-| Name                                                 | Production | PR environments                                                                     |
-| ---------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------- |
-| `PORT`                                               | `8080`     | Copied                                                                              |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Yes        | Copied: previews share production's cache                                           |
-| `AA_API_KEY`                                         | Yes        | Copied, or the Artificial Analysis source is missing                                |
-| `VITE_WATCHTOWER_WEBSITE_ID`                         | Yes        | Seal it, so previews don't count page views                                         |
-| `MCP_SECRET`                                         | Yes        | Seal it: the MCP writes to production's examples                                    |
-| `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`              | Yes        | Seal them: discovery and screening write to production's examples and cost credits |
-| `CRON_SECRET`                                        | Yes        | Copied, and unused: the cron skips previews                                         |
-| `VITE_WATCHTOWER_SCRIPT_URL`                         | Optional   | Defaults to `https://watchtower.jr7.dev/script.js`                                  |
-
-PR environments copy the production environment's variables, except [sealed](https://docs.railway.com/variables#sealed-variables) ones. A sealed variable still reaches production's builds and deployments, so sealing is how a preview goes without one; it can't be unsealed later. Without `MCP_SECRET` a preview's MCP answers 503.
+[Sealed](https://docs.railway.com/variables#sealed-variables) variables still reach production but aren't copied into PR environments. Sealing can't be undone.
 
 ## Previews
 
-PR environments replace Vercel's per-branch previews. With them on (Project Settings → Environments), opening a PR in this repository creates an environment with its own copy of the service, built from the PR's branch, on a generated `*.up.railway.app` domain. Railway's bot links it in the PR. Merging or closing the PR deletes the environment.
-
-A preview gets a domain only if the production service has a generated Railway domain as well as `llm-graphs.jr7.dev` (Settings → Networking → Generate Domain). Previews bill for the RAM and CPU they use while open, about $0.10 a day each at idle.
+With PR environments on (Project Settings → Environments), each PR gets its own copy of the service on a `*.up.railway.app` domain, linked in the PR by Railway's bot and deleted on merge or close. Previews only get a domain while production has a generated one.
 
 ## Daily discovery
 
-The `discover-cron` function runs [`scripts/discover-cron.ts`](../scripts/discover-cron.ts) at 06:00 UTC. It calls `GET /api/x-posts/discover` with `Authorization: Bearer $CRON_SECRET` over the private network (`llm-graphs.railway.internal:8080`), so the public proxy's 5-minute idle limit doesn't apply. It does nothing outside the `production` environment, and exits non-zero when discovery fails, which Railway shows as a failed run. The endpoint answers 502 when no search succeeds, as with a revoked Firecrawl key.
+A second service, `discover-cron`, calls discovery at 06:00 UTC over the private network, so the public proxy's 5-minute idle limit doesn't apply:
 
-The function's code is copied into Railway when `.railway/railway.ts` is applied, so a change to the script needs `railway config apply`.
+- **Source:** Docker image `curlimages/curl:8.17.0`. **Cron schedule:** `0 6 * * *`. **Restart:** never. Region Virginia.
+- **Variables:** `CRON_SECRET=${{llm-graphs.CRON_SECRET}}` and `DISCOVER_URL=http://${{llm-graphs.RAILWAY_PRIVATE_DOMAIN}}:${{llm-graphs.PORT}}/api/x-posts/discover`.
+- **Start command:**
+
+  ```sh
+  sh -c '[ "$RAILWAY_ENVIRONMENT_NAME" = production ] || exit 0; for try in 1 2 3 4 5; do curl -sS --fail-with-body --max-time 840 -H "Authorization: Bearer $CRON_SECRET" "$DISCOVER_URL"; code=$?; [ $code -eq 6 ] || [ $code -eq 7 ] || exit $code; echo "retrying in 3s"; sleep 3; done; exit $code'
+  ```
+
+It does nothing outside production. It retries only while the private hostname doesn't resolve or connect yet, which can happen just after a container starts, so discovery never runs twice. Railway shows a failed run when discovery fails; the endpoint answers 502 when no search succeeds.
 
 ## Cost guardrails
 
-- **Per service:** the web service is capped at 1 vCPU and 1 GB, the cron function at 1 vCPU and 512 MB (`limitOverride` in `.railway/railway.ts`; Settings → Deploy in the dashboard). The server uses about 250–300 MB once warm and almost no CPU at idle: around $3–4 a month at Hobby prices, inside the plan's $5 of usage.
-- **Workspace:** Workspace → Usage → Set Usage Limits. A custom email alert at $10 and a hard limit at $25. The hard limit covers every project in the workspace, and reaching it takes them all offline until it's raised.
-
-## The examples MCP
-
-`https://llm-graphs.jr7.dev/api/mcp`, with `Authorization: Bearer $MCP_SECRET`. It speaks Streamable HTTP over POST and answers GET and DELETE with 405, so no client holds a stream open.
+The server uses about 250–300 MB and almost no CPU at idle: around $3–4 a month, inside Hobby's $5 of usage. Under Workspace → Usage → Set Usage Limits, keep an email alert at $10 and a hard limit at $25. The hard limit covers every project in the workspace and takes them all offline when reached.
 
 ## Differences from Vercel
 
-- **No CDN in front.** Railway's CDN is off unless turned on, so every request reaches the server, which answers the snapshot and `/llms.txt` from memory. The `CDN-Cache-Control` headers do nothing here. Railway's optional CDN reads `Cache-Control`'s `s-maxage` instead.
-- **Requests in flight during a redeploy are cut.** Railway stops the old container straight away, and Railpack's image sets `CI=true`, which turns off the server's graceful shutdown.
-- **Proxy limits:** a request is closed after 15 minutes, or after 5 minutes with no data.
-- **TLS ends at Railway's edge.** The server sees plain HTTP, so a Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to every request's URL. Links built from the request, and TanStack Start's same-origin check on server functions, then see `https://`.
+- **The examples MCP** is at `https://llm-graphs.jr7.dev/api/mcp`, with `Authorization: Bearer $MCP_SECRET`.
+- **No CDN.** Every request reaches the server, which answers the snapshot and `/llms.txt` from memory. The `CDN-Cache-Control` headers do nothing here.
+- **TLS ends at Railway's edge.** A Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to each request's URL, so links and TanStack Start's same-origin check see `https://`.
+- **Requests in flight during a redeploy are cut**, and the proxy closes a request after 15 minutes, or after 5 with no data.
