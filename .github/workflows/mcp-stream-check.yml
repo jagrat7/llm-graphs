@@ -1,0 +1,34 @@
+name: MCP stream check
+
+# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mcp-stream-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mcp-stream-check:
+    name: MCP holds no connection open
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+        env:
+          NITRO_PRESET: node-server
+      - run: bun run test:mcp

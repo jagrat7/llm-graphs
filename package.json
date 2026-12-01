@@ -16,7 +16,8 @@
     "lint:fix": "oxlint --fix .",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
-    "fixtures:models": "bun dev/refresh-model-fixtures.ts"
+    "fixtures:models": "bun dev/refresh-model-fixtures.ts",
+    "test:mcp": "vitest run --config dev/mcp-stream-check/vitest.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
