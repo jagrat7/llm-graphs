@@ -479,14 +479,20 @@ function limited(limit: number) {
   }
 }
 
-/** Loads, filters and screens each post it hasn't seen, then saves the sure outputs. */
-async function screening(source: RunSource, now: number) {
-  if (!env.TYPESAFE_API_KEY) throw new Error("TYPESAFE_API_KEY is needed to screen posts")
+/**
+ * Loads, filters and screens each post it hasn't seen, then saves the sure outputs. A `checked`
+ * run keeps posts an agent already judged as `checked.category` without asking Jev or counting
+ * likes, including ones Jev turned down before.
+ */
+async function screening(source: RunSource, now: number, checked?: { category: ExampleCategory }) {
+  if (!checked && !env.TYPESAFE_API_KEY) {
+    throw new Error("TYPESAFE_API_KEY is needed to screen posts")
+  }
 
   const state = await readState()
   const blocked = blocklist(state)
   const known = new Set([
-    ...state.seen,
+    ...(checked ? [] : state.seen),
     ...state.posts.map((post) => idOf(post.url)),
     ...blocked.posts,
   ])
@@ -510,7 +516,7 @@ async function screening(source: RunSource, now: number) {
     }
     if (
       post.media.length === 0 ||
-      post.likes < MIN_LIKES ||
+      (!checked && post.likes < MIN_LIKES) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
       blocked.authors.has(post.author.handle.toLowerCase())
     ) {
@@ -518,6 +524,19 @@ async function screening(source: RunSource, now: number) {
     }
 
     report.screened++
+    if (checked) {
+      report.accepted.push({
+        url: post.url,
+        alt: post.media[0]?.alt ?? `Output from ${model.name}`,
+        model: model.id,
+        modelName: model.name,
+        category: checked.category,
+        likes: post.likes,
+        pOutput: 1,
+        foundAt: new Date(now).toISOString(),
+      })
+      return
+    }
     try {
       const screened = await screenPost(post, model, family)
       const verdict = judge(screened, model, family)
@@ -606,19 +625,29 @@ export function toPostId(input: string) {
   return POST_LINK.exec(trimmed)?.[1] ?? null
 }
 
+export type SubmitOptions = {
+  /** The agent checked each post shows the model's real output, so Jev and the like minimum don't apply. */
+  checked?: boolean
+  /** Where a checked post files when the model makes no media. */
+  category?: ExampleCategory
+}
+
 /** Screens posts someone found for `modelId`, keeping the sure outputs like a search would. */
 export async function submit(
   posts: ReadonlyArray<string>,
   modelId: string,
   models: ReadonlyArray<DiscoveryModel>,
+  { checked = false, category }: SubmitOptions = {},
   now = Date.now(),
 ) {
   const model = models.find((candidate) => candidate.id === modelId)
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
+  const filed = model.makes ?? category
+  if (checked && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
   const ids = [...new Set(posts.map(toPostId))]
   const valid = ids.filter((id): id is string => id != null)
 
-  const run = await screening("submitted", now)
+  const run = await screening("submitted", now, checked && filed ? { category: filed } : undefined)
   run.offer(valid, model, siblings(model, models))
   const report = await run.finish(model.id)
   return {

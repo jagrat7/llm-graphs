@@ -1,4 +1,4 @@
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 import { z } from "zod"
 
 import { SourceCache } from "../cache/cache"
@@ -9,9 +9,33 @@ import {
   scheduledSearches,
   setBlocked,
   siblings,
+  submit,
   toPostId,
   type DiscoveryModel,
 } from "./discovery"
+
+vi.mock("./x-posts", async (original) => ({
+  ...(await original<typeof import("./x-posts")>()),
+  loadPost: async (id: string) => ({
+    id,
+    url: `https://x.com/someone/status/${id}`,
+    author: { name: "Someone", handle: "someone", avatarUrl: "" },
+    text: "",
+    postedAt: "2026-11-20T00:00:00.000Z",
+    likes: 2,
+    media: [
+      {
+        kind: "video",
+        previewUrl: "",
+        width: 1280,
+        height: 720,
+        alt: null,
+        videoUrl: null,
+        durationMs: null,
+      },
+    ],
+  }),
+}))
 
 const NOW = Date.parse("2026-11-26T06:00:00.000Z")
 
@@ -169,4 +193,23 @@ it("keeps a post it can't read, and its blocklists, through a write", async () =
     .object({ posts: z.array(z.object({ url: z.string() })) })
     .parse(await cache.readShared(key))
   expect(stored.posts.map((post) => post.url)).toEqual([known.url, newer.url])
+})
+
+it("keeps a post an agent checked without Jev or the like minimum, even one Jev turned down", async () => {
+  const id = "2059000000000000004"
+  const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
+  await new SourceCache().writeShared(
+    "llm-scores:x-posts:discovered:v1",
+    { posts: [], seen: [id], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    60,
+  )
+
+  // No TYPESAFE_API_KEY here, so asking Jev would throw.
+  const report = await submit([id], veo.id, [veo], { checked: true })
+  expect(report).toMatchObject({ alreadySeen: 0, screened: 1 })
+  expect(report.accepted).toMatchObject([{ model: "veo-3-1", category: "video", pOutput: 1 }])
+
+  await expect(submit([id], astra.id, [astra], { checked: true })).rejects.toThrow(
+    "Give a category",
+  )
 })

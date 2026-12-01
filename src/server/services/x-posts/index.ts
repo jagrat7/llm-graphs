@@ -10,6 +10,7 @@ import {
   type BlockTarget,
   type DiscoveryModel,
   type PostFilter,
+  type SubmitOptions,
 } from "./discovery"
 import { xPostsSource } from "./x-posts"
 
@@ -39,8 +40,9 @@ export const XPostsService = {
     posts: ReadonlyArray<string>,
     modelId: string,
     models: ReadonlyArray<DiscoveryModel>,
+    options?: SubmitOptions,
   ) {
-    const report = await submit(posts, modelId, models)
+    const report = await submit(posts, modelId, models, options)
     if (report.accepted.length > 0) await refresh()
     return report
   },
