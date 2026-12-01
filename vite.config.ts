@@ -17,7 +17,6 @@ const config = defineConfig({
   plugins: [
     devtools(),
     nitro({
-      preset: process.env.VERCEL ? "vercel" : "node-server",
       handlers: [
         { route: "/**", middleware: true, handler: "./src/server/middleware/forwarded-proto.ts" },
       ],
