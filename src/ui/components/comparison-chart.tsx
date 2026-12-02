@@ -36,6 +36,7 @@ import {
 import { PARETO_STYLE } from "#/ui/lib/chart-marks"
 import { barDefinition, barsMinWidth } from "#/ui/lib/bar-definition"
 import { drawnFrontier } from "#/ui/lib/pareto"
+import { quadrantDefinition } from "#/ui/lib/quadrant-definition"
 import { scatterDefinition } from "#/ui/lib/scatter-definition"
 import { useSetting } from "#/ui/lib/settings"
 import { stackedAxis } from "#/ui/lib/stacking"
@@ -133,7 +134,7 @@ function describeQuadrant(data: PlotData) {
   const x = METRIC_CONFIG[data.metrics.x!].ends
   const y = METRIC_CONFIG[data.metrics.y!].ends
 
-  return `Both axes also cross in the middle of the plot, splitting it into quadrants: left is ${x.low.toLowerCase()}, right is ${x.high.toLowerCase()}, up is ${y.high.toLowerCase()}, down is ${y.low.toLowerCase()}.`
+  return `Both axes cross in the middle of the plot, splitting it into quadrants: left is ${x.low.toLowerCase()}, right is ${x.high.toLowerCase()}, up is ${y.high.toLowerCase()}, down is ${y.low.toLowerCase()}.`
 }
 
 /** A highlighted model wins over the frontier's emphasis, so the description says which fades. */
@@ -409,11 +410,10 @@ export function ComparisonChart({
       data.series.find((series) => series.points[0]?.model.model === lit)?.label ?? null
 
     return {
-      definition: scatterDefinition(data, {
+      definition: (view === "quadrant" ? quadrantDefinition : scatterDefinition)(data, {
         ...options,
         frontier: frontierOn,
         paperGrid,
-        quadrant: view === "quadrant",
       }),
       label: describePlot(data),
       description: [
@@ -515,7 +515,7 @@ export function ComparisonChart({
           className={`absolute inset-0 ${minWidth == null ? "" : "overflow-x-auto overflow-y-hidden"}`}
         >
           <Chart
-            // The quadrant is the scatter with a cross on it, so it animates in rather than remounting.
+            // The quadrant plots the scatter's points, so it animates in rather than remounting.
             key={view === "bars" ? "bars" : "scatter"}
             definition={definition}
             ariaLabel={plot.label}
