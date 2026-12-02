@@ -1,3 +1,6 @@
+import { RiArrowRightLine, RiChatQuoteLine } from "@remixicon/react"
+import { Link } from "@tanstack/react-router"
+
 import type { Metric } from "#/ui/lib/metrics"
 import type { PlotAxis, PlotPoint } from "#/ui/lib/comparison-plot-data"
 
@@ -14,11 +17,14 @@ import { cn } from "#/ui/lib/utils"
 export function PointDetails({
   axes,
   className,
+  examples = 0,
   metrics,
   point,
 }: {
   axes: ReadonlyArray<PlotAxis>
   className?: string
+  /** How many posts on X the examples page has for this model. */
+  examples?: number
   metrics: Record<PlotAxis, Metric | null>
   point: PlotPoint
 }) {
@@ -118,6 +124,20 @@ export function PointDetails({
         })}
       </dl>
       {sharedUpdate ? <p className="text-muted-foreground mt-2">Updated {sharedUpdate}</p> : null}
+      {examples > 0 ? (
+        <Link
+          to="/examples"
+          search={{ models: [point.model.model] }}
+          className="text-muted-foreground hover:text-foreground border-border/40 -mx-2.5 mt-2 -mb-2.5 flex items-center gap-1.5 rounded-b-md border-t px-2.5 py-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
+          <RiChatQuoteLine aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>
+            <span className={COUNT_TEXT_CLASS}>{examples}</span>{" "}
+            {examples === 1 ? "example" : "examples"}
+          </span>
+          <RiArrowRightLine aria-hidden="true" className="ms-auto size-3.5 shrink-0" />
+        </Link>
+      ) : null}
     </div>
   )
 }

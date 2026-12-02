@@ -531,6 +531,7 @@ export function barDefinition(
     info,
     logoClass,
     sources,
+    pinnable = false,
   }: {
     /** The axis whose metric is shared by every effort of a model. */
     flat: "x" | "y"
@@ -538,6 +539,7 @@ export function barDefinition(
     info: ProvidersInfo
     logoClass: Map<string, string>
     sources: Record<"x" | "y", ProviderName | null>
+    pinnable?: boolean
   },
 ) {
   const spread = flat === "x" ? "y" : "x"
@@ -601,6 +603,6 @@ export function barDefinition(
     focusRing: false,
     maxFocusDistance: 0,
     svgAnimation: true,
-    tooltip: chartTooltip(data, sources, info),
+    tooltip: chartTooltip(data, sources, info, pinnable),
   })
 }

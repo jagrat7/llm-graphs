@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/ui/components/ui/dialog"
+import { CHART_TOOLBAR_BUTTON_CLASS } from "#/ui/lib/layout-styles"
 import { cn } from "#/ui/lib/utils"
 
 /** Where people ask for importing; a prefilled issue, so asking takes one click. */
@@ -21,15 +22,7 @@ export function ChartImportButton({ className }: { className?: string }) {
     <Dialog>
       <DialogTrigger
         render={
-          // Styled as the share menu's trigger, so the two read as one toolbar.
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cn(
-              "text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!",
-              className,
-            )}
-          />
+          <Button variant="ghost" size="sm" className={cn(CHART_TOOLBAR_BUTTON_CLASS, className)} />
         }
       >
         <RiDownload2Line aria-hidden="true" />

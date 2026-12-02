@@ -18,6 +18,14 @@ export const CHART_TOOLBAR_CONTROLS_CLASS =
   "flex flex-wrap items-center gap-2 max-sm:basis-full max-sm:justify-center"
 export const CHART_TOOLBAR_ACTIONS_CLASS =
   "ml-auto flex items-center gap-2 max-sm:order-first max-sm:ml-0 max-sm:basis-full max-sm:justify-center"
+/**
+ * Grey and bare at rest, as a toolbar toggle is when off; hover and an open menu take the fill
+ * and full ink a toggle has when on. A toggle has no border, so neither does this, and its icon
+ * is the height of their swatches. The hover fill is `!` so it also beats the ghost variant's
+ * dark-only one.
+ */
+export const CHART_TOOLBAR_BUTTON_CLASS =
+  "text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
 export const TABLE_WIDTH_CLASS = "w-full min-w-[52rem]"
 /**
  * Every leaderboard cell, heading row included, shared with its skeleton so the loading

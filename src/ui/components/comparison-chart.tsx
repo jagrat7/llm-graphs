@@ -1,17 +1,21 @@
+import { RiChatQuoteLine } from "@remixicon/react"
 import { createChartRuntime } from "@tanstack/charts"
 import { renderChartSvg } from "@tanstack/charts/svg"
 import { Chart } from "@tanstack/charts/react/tooltip"
+import { Link } from "@tanstack/react-router"
 import { useId, useMemo, useRef, useState } from "react"
 
 import type { ChartDefinition, ChartSize, ChartTextMeasurer } from "@tanstack/charts"
 import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
 import type { Model } from "#/ui/lib/model-view"
+import type { ChartExamples } from "#/ui/lib/examples"
 
 import { ChartImportButton } from "#/ui/components/chart-import-button"
 import { ChartShareMenu } from "#/ui/components/chart-share-menu"
 import { DataState } from "#/ui/components/data-state"
 import { PointDetails } from "#/ui/components/point-details"
+import { buttonVariants } from "#/ui/components/ui/button"
 import { Toggle } from "#/ui/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "#/ui/components/ui/toggle-group"
 import { isRatioMetric, metricPresentation } from "#/ui/lib/metrics"
@@ -29,6 +33,7 @@ import {
 } from "#/ui/lib/comparison-plot-data"
 import {
   CHART_FRAME_CLASS,
+  CHART_TOOLBAR_BUTTON_CLASS,
   CHART_TOOLBAR_CLASS,
   CHART_TOOLBAR_ACTIONS_CLASS,
   CHART_TOOLBAR_CONTROLS_CLASS,
@@ -40,6 +45,7 @@ import { scatterDefinition } from "#/ui/lib/scatter-definition"
 import { useSetting } from "#/ui/lib/settings"
 import { stackedAxis } from "#/ui/lib/stacking"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
+import { cn } from "#/ui/lib/utils"
 
 /**
  * Vendor logos are drawn as model-coloured rects masked by the logo, so they read in
@@ -81,6 +87,21 @@ function LogoMasks({ logoClass }: { logoClass: Map<string, string> }) {
 }
 
 type ChartView = "bars" | "scatter"
+
+/**
+ * The chart's own keydown listener, native on its container, takes Enter as "toggle the pin"
+ * and prevents its default even when it comes from a link in the pinned card (its click
+ * listener does skip the card), so Enter on the card's link would never follow it.
+ */
+function keepEnterInCard(card: HTMLDivElement) {
+  card.addEventListener("keydown", stopEnter)
+
+  return () => card.removeEventListener("keydown", stopEnter)
+}
+
+function stopEnter(event: KeyboardEvent) {
+  if (event.key === "Enter") event.stopPropagation()
+}
 
 /**
  * The plot laid out afresh at the shared image's size rather than the screen's. It is
@@ -271,6 +292,7 @@ export function ComparisonChart({
   getShareLink,
   logMetrics,
   onLogMetricChange,
+  examples,
 }: {
   models: Array<Model>
   sources: Record<"x" | "y", ProviderName | null>
@@ -283,6 +305,7 @@ export function ComparisonChart({
   /** Metrics the reader put on a log scale; every other axis is linear. */
   logMetrics: ReadonlyArray<Metric>
   onLogMetricChange: (metric: Metric, log: boolean) => void
+  examples?: ChartExamples
 }) {
   const info = useProvidersInfo()
   const frameRef = useRef<HTMLDivElement>(null)
@@ -333,10 +356,11 @@ export function ComparisonChart({
   const [paperGrid] = useSetting("paperGrid")
   const hasFrontier = frontier.length > 0
   const showFrontier = hasFrontier && frontierOn
+  const pinnable = examples != null
   // Everything the bar view and the scatter draw differently, decided in one place.
   const plot = useMemo(() => {
     const plotSources = { x: xSource, y: ySource }
-    const options = { highlight: lit, info, logoClass, sources: plotSources }
+    const options = { highlight: lit, info, logoClass, sources: plotSources, pinnable }
 
     if (view === "bars" && flat != null) {
       return {
@@ -378,6 +402,7 @@ export function ComparisonChart({
     paperGrid,
     showFrontier,
     frontier,
+    pinnable,
   ])
   const { definition, minWidth } = plot
 
@@ -411,6 +436,20 @@ export function ComparisonChart({
           )}
         </div>
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>
+          {examples ? (
+            <Link
+              to="/examples"
+              search={examples.search}
+              aria-label="Examples of these models"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                CHART_TOOLBAR_BUTTON_CLASS,
+              )}
+            >
+              <RiChatQuoteLine aria-hidden="true" />
+              Examples
+            </Link>
+          ) : null}
           <ChartImportButton />
           <ChartShareMenu
             data={data}
@@ -455,8 +494,17 @@ export function ComparisonChart({
               const point = focusedPoint(points, primaryPoint)
 
               return point ? (
-                <div className={CHART_TOOLTIP_CARD_CLASS} style={{ width: CHART_TOOLTIP_WIDTH }}>
-                  <PointDetails axes={data.axes} metrics={data.metrics} point={point} />
+                <div
+                  ref={keepEnterInCard}
+                  className={CHART_TOOLTIP_CARD_CLASS}
+                  style={{ width: CHART_TOOLTIP_WIDTH }}
+                >
+                  <PointDetails
+                    axes={data.axes}
+                    metrics={data.metrics}
+                    point={point}
+                    examples={examples?.countByModel.get(point.model.model)}
+                  />
                 </div>
               ) : null
             }}

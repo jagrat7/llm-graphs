@@ -45,6 +45,7 @@ import {
 import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "#/ui/lib/category-graphs"
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { chartMarkdown, prefersMarkdown } from "#/ui/lib/chart-markdown"
+import { chartExamples, examplesQuery, postsByModel } from "#/ui/lib/examples"
 import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
 import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
@@ -214,6 +215,7 @@ function ComparePage() {
   const { savedPicks, slice } = Route.useLoaderData()
   // Starts once the page has hydrated: the server never fetches it, so it stays out of the HTML.
   const { data: snapshot, isError } = useQuery(snapshotQuery)
+  const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const [settings, setSettings] = useSettings()
   const { hiddenProviders, vendorLogos, logScale } = settings
   // Changing an axis source re-filters the whole snapshot; nothing is refetched. Until it
@@ -430,6 +432,12 @@ function ComparePage() {
   const highlight =
     highlightedModel != null && selected.includes(highlightedModel) ? highlightedModel : null
   const controlsDisabled = !data
+  const category = activeCategoryGraph(axes, info)
+  const examples = chartExamples(
+    examplePosts,
+    selectedModels.map((model) => model.model),
+    category,
+  )
   const picker = (
     <ModelPicker
       models={data?.models ?? []}
@@ -560,6 +568,7 @@ function ComparePage() {
                 onExitComplete={handleExitComplete}
                 getShareLink={shareLink}
                 logMetrics={logMetrics}
+                examples={examples}
               />
             </ChartChunkErrorBoundary>
           ) : (
@@ -575,6 +584,7 @@ function ComparePage() {
                 getShareLink={shareLink}
                 logMetrics={logMetrics}
                 onLogMetricChange={setLogMetric}
+                examples={examples}
               />
             </ClientOnly>
           )}
