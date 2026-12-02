@@ -7,6 +7,7 @@ import {
   type PostModel,
 } from "#/ui/components/x-post-card"
 import { vendorColor } from "#/ui/lib/model-view"
+import { cn } from "#/ui/lib/utils"
 
 import { Row, Rows, type DemoMeta } from "../demo"
 
@@ -112,7 +113,7 @@ const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
 export default function XPostCardDemo() {
   return (
     <Rows>
-      <Row label="plates" className={`${X_POST_ROW_CLASS} items-start sm:[--row:7rem]`}>
+      <Row label="plates" className={cn(X_POST_ROW_CLASS, "block sm:columns-[10rem]")}>
         {CARDS.map((card) => (
           <XPostCard key={card.post.id} {...card} />
         ))}

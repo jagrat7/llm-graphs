@@ -32,9 +32,9 @@ type Quote = NonNullable<XPost["quote"]>
 type Media = XPost["media"][number]
 type RatioStyle = CSSProperties & { "--ratio": number }
 
-export const X_POST_ROW_CLASS = "flex flex-wrap gap-x-3 gap-y-6 [--row:8.5rem] sm:[--row:14rem]"
+export const X_POST_ROW_CLASS = "columns-2 gap-x-3 sm:columns-[14rem]"
 
-const RATIO_RANGE = [3 / 4, 2.2] as const
+const TALLEST_RATIO = 9 / 16
 const TEXT_RATIO = 4 / 3
 const BADGE_CLASS = cn(
   COUNT_TEXT_CLASS,
@@ -43,7 +43,7 @@ const BADGE_CLASS = cn(
 
 function plateRatio(cover: Media | undefined) {
   if (!cover) return TEXT_RATIO
-  return Math.min(RATIO_RANGE[1], Math.max(RATIO_RANGE[0], cover.width / cover.height))
+  return Math.max(TALLEST_RATIO, cover.width / cover.height)
 }
 
 function clock(durationMs: number) {
@@ -238,10 +238,7 @@ export function XPostCard({
   return (
     <figure
       style={style}
-      className={cn(
-        "flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col gap-2 sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]",
-        className,
-      )}
+      className={cn("mb-6 flex min-w-0 break-inside-avoid flex-col gap-2", className)}
     >
       <Dialog>
         <DialogTrigger
@@ -257,7 +254,7 @@ export function XPostCard({
               src={cover.previewUrl}
               alt={cover.alt ?? ""}
               loading="lazy"
-              className="size-full object-cover object-top"
+              className="size-full object-contain"
             />
           ) : (
             <span className="text-field line-clamp-6 p-3">{post.text}</span>
