@@ -142,6 +142,8 @@ const TOOLTIP_RISE = 56
 const TOOLTIP_SAFE_BOTTOM = 190
 /** Pixels a click may travel and still not be an orbit drag: three-fiber's own miss threshold. */
 const MAX_CLICK_TRAVEL = 2
+/** How long a card with a link stays after the pointer leaves its point, to be reached. */
+const CARD_REACH_MS = 300
 
 function viewPosition(view: SphericalView, target = new THREE.Vector3()) {
   const horizontal = view.radius * Math.cos(view.pitch)
@@ -1125,6 +1127,8 @@ export function ComparisonChart3D({
   const frameReader = useRef<FrameReaderFn | null>(null)
   const labelNodes = useRef<Array<HTMLElement | null>>([])
   const tooltipCard = useRef<HTMLDivElement>(null)
+  const leaveTimer = useRef<number | undefined>(undefined)
+  const pinnedByHover = useRef(false)
   const controlsRef = useRef<PlotControls>(null)
   const { x: xSource, y: ySource, z: zSource } = sources
   const scaleOf = (metric: Metric): AxisScale => (logMetrics.includes(metric) ? "log" : "linear")
@@ -1230,6 +1234,8 @@ export function ComparisonChart3D({
   }, [data, info, metrics, positions, showPointLabels, sources])
 
   const activePoint = activeId == null ? null : (data.pointById.get(activeId) ?? null)
+  const activeExamples =
+    activePoint == null ? undefined : examples?.countByModel.get(activePoint.model.model)
 
   useEffect(() => setWebgl(supportsWebGL()), [])
 
@@ -1264,10 +1270,17 @@ export function ComparisonChart3D({
   )
 
   function hover(id: string | null) {
-    if (!pinned) setActiveId(id)
+    if (pinned) return
+    window.clearTimeout(leaveTimer.current)
+    if (id == null && activeExamples != null) {
+      leaveTimer.current = window.setTimeout(() => setActiveId(null), CARD_REACH_MS)
+      return
+    }
+    setActiveId(id)
   }
 
   function pick(id: string) {
+    pinnedByHover.current = false
     setActiveId(id)
     setPinned(examples != null && !(pinned && activeId === id))
   }
@@ -1515,14 +1528,26 @@ export function ComparisonChart3D({
               ref={tooltipCard}
               role={pinned ? "dialog" : undefined}
               aria-label={pinned ? activePoint?.label : undefined}
-              inert={!pinned}
+              inert={!pinned && activeExamples == null}
               onKeyDown={(event) => {
                 if (event.key === "Escape" && activePoint) focusPoint(activePoint.index)
+              }}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== "mouse" || pinned || activeExamples == null) return
+                window.clearTimeout(leaveTimer.current)
+                pinnedByHover.current = true
+                setPinned(true)
+              }}
+              onPointerLeave={() => {
+                if (!pinned || !pinnedByHover.current) return
+                pinnedByHover.current = false
+                setPinned(false)
+                setActiveId(null)
               }}
               className={cn(
                 "absolute top-0 left-0 opacity-0 will-change-transform",
                 CHART_TOOLTIP_CLASS,
-                pinned && "pointer-events-auto",
+                (pinned || activeExamples != null) && "pointer-events-auto",
               )}
               style={{ width: CHART_TOOLTIP_WIDTH }}
             >
@@ -1531,7 +1556,7 @@ export function ComparisonChart3D({
                   axes={data.axes}
                   metrics={data.metrics}
                   point={activePoint}
-                  examples={examples?.countByModel.get(activePoint.model.model)}
+                  examples={activeExamples}
                 />
               ) : null}
             </div>
