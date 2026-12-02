@@ -9,12 +9,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/ui/components/ui/dialog"
+import { REPO_URL } from "#/ui/lib/app-meta"
 import { CHART_TOOLBAR_BUTTON_CLASS } from "#/ui/lib/layout-styles"
 import { cn } from "#/ui/lib/utils"
 
 /** Where people ask for importing; a prefilled issue, so asking takes one click. */
-const IMPORT_FEATURE_REQUEST_URL =
-  "https://github.com/jagrat7/llm-graphs/issues/new?title=Import%20charts"
+const IMPORT_FEATURE_REQUEST_URL = `${REPO_URL}/issues/new?title=Import%20charts`
 
 /** The chart's import button, beside Share. Importing isn't built yet, so it only says so. */
 export function ChartImportButton({ className }: { className?: string }) {
