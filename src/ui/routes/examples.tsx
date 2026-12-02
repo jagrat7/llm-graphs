@@ -192,7 +192,7 @@ function CategoryExamples({
   return (
     <section
       aria-labelledby={headingId}
-      className="border-border/60 grid gap-x-10 gap-y-4 border-t py-6 lg:grid-cols-[15rem_minmax(0,1fr)]"
+      className="border-border/60 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 border-t py-6 lg:grid-cols-[15rem_minmax(0,1fr)]"
     >
       <div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
         <div className="flex items-center gap-2">

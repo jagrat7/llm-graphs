@@ -32,7 +32,7 @@ type Quote = NonNullable<XPost["quote"]>
 type Media = XPost["media"][number]
 type RatioStyle = CSSProperties & { "--ratio": number }
 
-export const X_POST_ROW_CLASS = "columns-2 gap-x-3 sm:columns-[14rem]"
+export const X_POST_ROW_CLASS = "gap-x-3 sm:columns-2 2xl:columns-3"
 
 const TALLEST_RATIO = 9 / 16
 const TEXT_RATIO = 4 / 3
