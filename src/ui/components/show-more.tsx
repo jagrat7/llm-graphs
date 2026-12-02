@@ -24,7 +24,7 @@ export function ShowMore({
   className,
 }: {
   children: ReactNode
-  /** Sets the closed height, as `max-h-*`, and the faded edge's length, as `[--fade:*]`. */
+  /** Sets the closed height, as `max-h-*`. */
   className?: string
 }) {
   const id = useId()
@@ -109,7 +109,7 @@ export function ShowMore({
           open ? "max-h-none" : "overflow-hidden",
           !open &&
             clipped &&
-            "[mask-image:linear-gradient(to_bottom,black_calc(100%-var(--fade,8rem)),transparent)]",
+            "[mask-image:linear-gradient(to_bottom,black_calc(100%-8rem),transparent)]",
         )}
       >
         <div>{children}</div>

@@ -208,7 +208,7 @@ function CategoryExamples({
           ) : null}
         </div>
         {source ? (
-          <p className="text-muted-foreground text-control mt-3 flex flex-wrap justify-between gap-x-3 gap-y-0.5">
+          <p className="text-muted-foreground text-control mt-3 flex flex-wrap justify-between gap-x-3 gap-y-0.5 max-sm:hidden">
             <span className="flex items-center gap-1.5">
               <SourceLogo source={source} className="size-3" />
               {sourceLabel(source, info)}
@@ -216,45 +216,41 @@ function CategoryExamples({
             {metricAxisLabel(graph.y, source, info)}
           </p>
         ) : null}
-        <ShowMore className="-mx-1.5 mt-1 max-h-[calc(3.5*var(--control-md))] [--fade:var(--control-md)] lg:max-h-none">
-          <ul className="grid gap-x-6 sm:max-lg:grid-cols-2">
-            {ranked
-              .toSorted(
-                (left, right) => (reading(right) ?? -Infinity) - (reading(left) ?? -Infinity),
-              )
-              .map((model) => (
-                <li key={model.model}>
-                  <Link
-                    to="/examples"
-                    search={(previous) => {
-                      const next = picked.includes(model.model)
-                        ? picked.filter((id) => id !== model.model)
-                        : [...picked, model.model]
+        <ul className="-mx-1.5 mt-1 grid gap-x-6 max-sm:hidden sm:max-lg:grid-cols-2">
+          {ranked
+            .toSorted((left, right) => (reading(right) ?? -Infinity) - (reading(left) ?? -Infinity))
+            .map((model) => (
+              <li key={model.model}>
+                <Link
+                  to="/examples"
+                  search={(previous) => {
+                    const next = picked.includes(model.model)
+                      ? picked.filter((id) => id !== model.model)
+                      : [...picked, model.model]
 
-                      return { ...previous, models: next.length > 0 ? next : undefined }
-                    }}
-                    replace
-                    resetScroll={false}
-                    aria-current={picked.includes(model.model) ? "page" : undefined}
-                    className={cn(
-                      CHECK_ROW_CLASS,
-                      "aria-[current=page]:bg-foreground/10 -outline-offset-2 transition-colors",
-                    )}
-                  >
-                    <ModelLogo
-                      logoUrl={model.logoUrl}
-                      color={model.chartColor}
-                      className="size-3.5"
-                    />
-                    <span className="truncate">{model.displayName}</span>
-                    <span className={cn(COUNT_TEXT_CLASS, "ms-auto shrink-0")}>
-                      {formatMetric(reading(model), graph.y, source, info)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        </ShowMore>
+                    return { ...previous, models: next.length > 0 ? next : undefined }
+                  }}
+                  replace
+                  resetScroll={false}
+                  aria-current={picked.includes(model.model) ? "page" : undefined}
+                  className={cn(
+                    CHECK_ROW_CLASS,
+                    "aria-[current=page]:bg-foreground/10 -outline-offset-2 transition-colors",
+                  )}
+                >
+                  <ModelLogo
+                    logoUrl={model.logoUrl}
+                    color={model.chartColor}
+                    className="size-3.5"
+                  />
+                  <span className="truncate">{model.displayName}</span>
+                  <span className={cn(COUNT_TEXT_CLASS, "ms-auto shrink-0")}>
+                    {formatMetric(reading(model), graph.y, source, info)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+        </ul>
       </div>
       <ShowMore>
         <div className={X_POST_ROW_CLASS}>
