@@ -23,6 +23,7 @@ import { axisDescription, barAxisDescription } from "#/ui/lib/chart-axes"
 import { CHART_EXPORT_DEFS_ATTRIBUTE, SHARE_PLOT_SIZE, svgPlotImage } from "#/ui/lib/chart-image"
 import { CHART_TOOLTIP_CARD_CLASS, CHART_TOOLTIP_WIDTH } from "#/ui/lib/chart-styles"
 import { useChartTextMeasurer } from "#/ui/lib/chart-text"
+import { createCardBridge } from "#/ui/lib/chart-card-bridge"
 import { focusedPoint } from "#/ui/lib/chart-tooltip"
 import {
   buildPlotData,
@@ -309,6 +310,7 @@ export function ComparisonChart({
 }) {
   const info = useProvidersInfo()
   const frameRef = useRef<HTMLDivElement>(null)
+  const [{ attachPlot, attachCard }] = useState(createCardBridge)
   const measureText = useChartTextMeasurer()
   const logoPrefix = `chart-logo-${useId().replaceAll(/[^a-zA-Z0-9]/g, "")}`
   const { x: xSource, y: ySource } = sources
@@ -478,6 +480,7 @@ export function ComparisonChart({
           sideways through them rather than squeezing every bar to a hairline. */}
       <div data-slot="chart-plot" className="relative min-h-0 flex-1">
         <div
+          ref={attachPlot}
           data-slot="chart-scroll"
           className={`absolute inset-0 ${minWidth == null ? "" : "overflow-x-auto overflow-y-hidden"}`}
         >
@@ -495,7 +498,15 @@ export function ComparisonChart({
 
               return point ? (
                 <div
-                  ref={keepEnterInCard}
+                  ref={(card: HTMLDivElement) => {
+                    const releaseEnter = keepEnterInCard(card)
+                    const detach = attachCard(card)
+
+                    return () => {
+                      releaseEnter()
+                      detach()
+                    }
+                  }}
                   className={CHART_TOOLTIP_CARD_CLASS}
                   style={{ width: CHART_TOOLTIP_WIDTH }}
                 >
