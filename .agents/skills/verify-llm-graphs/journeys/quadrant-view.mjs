@@ -1,7 +1,7 @@
 /**
  * The quadrant view: a `view=quadrant` link opens the scatter with both axes crossed in the
- * middle and each metric's plain words at the tips. Goes back to the plain scatter and into
- * the quadrant again through the Chart view switch, checking the link follows, then flips the
+ * middle and each metric's plain words at the tips. Turns the toolbar's Quadrant toggle off and
+ * on again, checking the link follows, then flips the
  * theme, downloads the share image, and loads the link on a phone. Override the chart with
  * QUERY, e.g. `QUERY='x=price&y=score' llmg browse quadrant-view.mjs`.
  */
@@ -9,7 +9,7 @@ const QUERY = process.env.QUERY ?? "x=cost&y=score&ySource=designArenaVideo&log=
 
 export default async function quadrantView({ page, step, check, saveDownload }) {
   const frame = page.locator('[data-chart-frame="loaded"]')
-  const view = page.getByRole("group", { name: "Chart view" })
+  const toggle = frame.getByRole("button", { name: "Quadrant", exact: true })
   const words = frame.locator('text[data-ts-key*="quadrant-"]')
   const rules = frame.locator('line[data-ts-key*="quadrant-"]')
   const link = `/?${QUERY}&view=quadrant`
@@ -26,7 +26,7 @@ export default async function quadrantView({ page, step, check, saveDownload }) 
     await open()
     return {
       url: page.url(),
-      pressed: await view.getByRole("button", { name: "Quadrant" }).getAttribute("aria-pressed"),
+      pressed: await toggle.getAttribute("aria-pressed"),
       words: await readWords(),
       rules: await rules.count(),
       description: await frame.locator("svg.ts-chart desc").textContent(),
@@ -37,16 +37,21 @@ export default async function quadrantView({ page, step, check, saveDownload }) 
   check(opened.rules === 2, "both axes cross the plot")
   check(opened.description.includes("quadrants"), "the description says the plot is split")
 
-  const plain = await step("switch to the scatter", async () => {
-    await view.getByRole("button", { name: "Scatter" }).click()
+  const plain = await step("turn the quadrant off", async () => {
+    await toggle.click()
     await page.waitForTimeout(900)
-    return { url: page.url(), words: await words.count() }
+    return {
+      url: page.url(),
+      pressed: await toggle.getAttribute("aria-pressed"),
+      words: await words.count(),
+    }
   })
+  check(plain.pressed === "false", "the toggle reads off")
   check(!plain.url.includes("view=quadrant"), "the plain scatter drops view from the link")
   check(plain.words === 0, "the plain scatter has no cross")
 
-  const again = await step("back to the quadrant", async () => {
-    await view.getByRole("button", { name: "Quadrant" }).click()
+  const again = await step("turn the quadrant back on", async () => {
+    await toggle.click()
     await words.first().waitFor({ timeout: 10_000 })
     await page.waitForTimeout(900)
     return { url: page.url(), words: await readWords() }
@@ -54,8 +59,8 @@ export default async function quadrantView({ page, step, check, saveDownload }) 
   check(again.url.includes("view=quadrant"), "choosing the quadrant writes it into the link")
 
   await step("dark theme", async () => {
-    const toggle = page.getByRole("button", { name: "Switch to dark theme" })
-    if (await toggle.count()) await toggle.click()
+    const theme = page.getByRole("button", { name: "Switch to dark theme" })
+    if (await theme.count()) await theme.click()
     await page.waitForTimeout(800)
     return { dark: await page.evaluate(() => document.documentElement.classList.contains("dark")) }
   })

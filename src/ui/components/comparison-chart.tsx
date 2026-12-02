@@ -151,7 +151,7 @@ function describeFrontier(frontier: Array<PlotPoint>, highlighted: string | null
  * toggle's muted default, so their state reads at a glance.
  */
 const TOOLBAR_TOGGLE_CLASS =
-  "text-muted-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground gap-1.5"
+  "text-muted-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground gap-1.5 max-sm:gap-1 max-sm:px-1.5"
 /** Swatches stay dim until their toggle is on. */
 const TOOLBAR_SWATCH_CLASS =
   "size-auto overflow-visible opacity-40 transition-opacity group-aria-pressed/toggle:opacity-100"
@@ -242,20 +242,54 @@ function LogToggle({
   )
 }
 
+/** Two axes crossing at their middles, an arrowhead at each tip, as the quadrant draws them. */
+const QUADRANT_SWATCH =
+  "M2 6.5 H18 M10 1 V12 M4 4.75 L2 6.5 L4 8.25 M16 4.75 L18 6.5 L16 8.25 M8.25 3 L10 1 L11.75 3 M8.25 10 L10 12 L11.75 10"
+
+/** Draws the scatter's axes crossing in the middle, with each metric's words at the tips. */
+function QuadrantToggle({
+  pressed,
+  onPressedChange,
+}: {
+  pressed: boolean
+  onPressedChange: (pressed: boolean) => void
+}) {
+  return (
+    <Toggle
+      size="sm"
+      pressed={pressed}
+      onPressedChange={(next) => onPressedChange(next)}
+      className={TOOLBAR_TOGGLE_CLASS}
+    >
+      <svg
+        aria-hidden="true"
+        width="20"
+        height="13"
+        viewBox="0 0 20 13"
+        className={TOOLBAR_SWATCH_CLASS}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.25}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={QUADRANT_SWATCH} />
+      </svg>
+      Quadrant
+    </Toggle>
+  )
+}
+
 /**
- * The graph types: the scatter, the scatter as quadrants, and bars where stacked efforts
- * leave one axis flat. The bar view's axis title already says how groups are sorted, so the
- * switch stays bare.
+ * Lets the reader go back to the scatter when stacked efforts default to bars. The
+ * bar view's axis title already says how groups are sorted, so the switch stays bare.
  */
-function ChartViewSwitch({
+function StackedViewSwitch({
   view,
-  bars,
   onChange,
 }: {
-  view: ChartView
-  /** Whether the bar view is on offer. */
-  bars: boolean
-  onChange: (view: ChartView) => void
+  view: PairView
+  onChange: (view: PairView) => void
 }) {
   return (
     <ToggleGroup
@@ -267,12 +301,11 @@ function ChartViewSwitch({
       onValueChange={(values) => {
         const next = values[0]
 
-        if (next === "bars" || next === "scatter" || next === "quadrant") onChange(next)
+        if (next === "bars" || next === "scatter") onChange(next)
       }}
     >
-      {bars && <ToggleGroupItem value="bars">Bars</ToggleGroupItem>}
+      <ToggleGroupItem value="bars">Bars</ToggleGroupItem>
       <ToggleGroupItem value="scatter">Scatter</ToggleGroupItem>
-      <ToggleGroupItem value="quadrant">Quadrant</ToggleGroupItem>
     </ToggleGroup>
   )
 }
@@ -421,7 +454,8 @@ export function ComparisonChart({
     >
       <LogoMasks logoClass={logoClass} />
       <div className={CHART_TOOLBAR_CLASS}>
-        <div className={CHART_TOOLBAR_CONTROLS_CLASS}>
+        {/* Tighter on a phone, so the frontier, a log switch and the quadrant share one row. */}
+        <div className={`${CHART_TOOLBAR_CONTROLS_CLASS} max-sm:gap-1`}>
           {hasFrontier && <FrontierToggle pressed={frontierOn} onPressedChange={setFrontierOn} />}
           {plot.logAxes.map((axis) => (
             <LogToggle
@@ -431,17 +465,22 @@ export function ComparisonChart({
               onPressedChange={(next) => onLogMetricChange(data.metrics[axis]!, next)}
             />
           ))}
-          <ChartViewSwitch
-            view={view}
-            bars={flat != null}
-            onChange={(next) => {
-              setChoices((previous) => ({
-                ...previous,
-                [metricsKey]: next === "bars" ? "bars" : "scatter",
-              }))
-              onQuadrantChange?.(next === "quadrant")
-            }}
-          />
+          {view !== "bars" && (
+            <QuadrantToggle
+              pressed={view === "quadrant"}
+              onPressedChange={(next) => onQuadrantChange?.(next)}
+            />
+          )}
+          {flat != null && (
+            <StackedViewSwitch
+              view={pairView}
+              onChange={(next) => {
+                setChoices((previous) => ({ ...previous, [metricsKey]: next }))
+                // Bars have no numeric axes to cross, so leaving for them ends the quadrant.
+                if (next === "bars") onQuadrantChange?.(false)
+              }}
+            />
+          )}
         </div>
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>
           <ChartImportButton />

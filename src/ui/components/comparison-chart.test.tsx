@@ -432,7 +432,7 @@ describe("quadrant view", () => {
   it("draws no cross on the plain scatter", () => {
     const { container } = renderQuadrant()
 
-    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("false")
     expect(cross(container)).toHaveLength(0)
     expect(description(container)).not.toContain("quadrants")
   })
@@ -444,7 +444,9 @@ describe("quadrant view", () => {
     expect(onChange).toHaveBeenLastCalledWith(true)
     expect(cross(container)).not.toHaveLength(0)
 
-    await act(async () => fireEvent.click(viewButton("Scatter")))
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("true")
+
+    await act(async () => fireEvent.click(viewButton("Quadrant")))
     expect(onChange).toHaveBeenLastCalledWith(false)
     // The cross fades out with the chart's transition before it leaves the SVG.
     await settle()
@@ -534,15 +536,24 @@ describe("stacked runs", () => {
     expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
   })
 
-  it("offers the scatter and quadrant but no bars when efforts spread along both axes", () => {
+  it("offers no view switch but the quadrant when efforts spread along both axes", () => {
     renderPriced("cost")
 
-    expect(screen.getByRole("group", { name: "Chart view" })).toBeTruthy()
-    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
-    expect(screen.queryByRole("button", { name: "Bars" })).toBeNull()
+    expect(screen.queryByRole("group", { name: "Chart view" })).toBeNull()
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("false")
   })
 
-  it("opens a quadrant link on the quadrant, though stacked efforts default to bars", () => {
+  it("hides the quadrant toggle in the bar view", async () => {
+    renderPriced()
+
+    expect(screen.queryByRole("button", { name: "Quadrant" })).toBeNull()
+
+    await act(async () => fireEvent.click(viewButton("Scatter")))
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("false")
+  })
+
+  it("opens a quadrant link on the quadrant, and ends it on picking bars", async () => {
+    const onQuadrantChange = vi.fn()
     const client = new QueryClient()
     client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
     render(
@@ -555,11 +566,17 @@ describe("stacked runs", () => {
           logMetrics={[]}
           onLogMetricChange={() => {}}
           quadrant
+          onQuadrantChange={onQuadrantChange}
         />
       </QueryClientProvider>,
     )
 
+    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
     expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("true")
+
+    await act(async () => fireEvent.click(viewButton("Bars")))
+    expect(onQuadrantChange).toHaveBeenLastCalledWith(false)
+    expect(screen.queryByRole("button", { name: "Quadrant" })).toBeNull()
   })
 
   it("offers no log switch while bars stand on zero", async () => {
