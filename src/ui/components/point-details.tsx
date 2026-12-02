@@ -24,9 +24,6 @@ export function PointDetails({
 }) {
   const info = useProvidersInfo()
   const effort = point.model.effort === "default" ? null : point.model.effort
-  const displayedDetails = new Set<string>(
-    point.model.configuration ? [point.model.configuration] : [],
-  )
   // One "Updated" line for the card only when every row carries the same date. A row
   // with no date counts too: otherwise another row's date would read as covering it.
   const rowDates = axes.flatMap((axis) => {
@@ -68,9 +65,6 @@ export function PointDetails({
           const abbreviation = source == null ? null : info.sources[source].abbreviation
           const measurement = point.model.measurements?.[METRIC_CONFIG[metric].dataKey]
           const presentation = metricPresentation(metric, source, info)
-          const detail = measurement?.detail
-          const showDetail = detail != null && !displayedDetails.has(detail)
-          if (detail) displayedDetails.add(detail)
 
           return (
             <div
@@ -114,9 +108,6 @@ export function PointDetails({
                   <span className="text-muted-foreground font-normal">{abbreviation}</span>
                 ) : null}
               </dd>
-              {showDetail ? (
-                <dd className="text-muted-foreground wrap-anywhere">{detail}</dd>
-              ) : null}
               {measurement?.updatedAt && sharedUpdate == null ? (
                 <dd className="text-muted-foreground">
                   Updated {measurement.updatedAt.slice(0, 10)}
