@@ -65,22 +65,17 @@ const photo: XPost["media"][number] = {
   videoUrl: null,
   durationMs: null,
 }
-const wide = { ...photo, width: 2560, height: 1440 }
 
 const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
   { post: post("1", "A photo the model made.", [photo]), models: [ASTRA] },
   {
     post: post("2", "A video opens in the viewer and plays there.", [
-      { ...wide, kind: "video", durationMs: 16068 },
+      { ...photo, kind: "video", durationMs: 16068 },
     ]),
     models: [FABLE],
   },
   {
-    post: post("3", "A comparison names every model it shows, and a wide plate takes more room.", [
-      wide,
-      photo,
-      photo,
-    ]),
+    post: post("3", "A comparison names every model it shows.", [photo, photo, photo]),
     models: [ASTRA, FABLE],
   },
   {
@@ -94,7 +89,7 @@ const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
       "A quote post shows the post it quotes, whose media leads when it has none of its own.",
       [],
       post("60", "The output itself, posted by someone else.", [
-        { ...wide, kind: "video", durationMs: 42000 },
+        { ...photo, kind: "video", durationMs: 42000 },
       ]),
     ),
     models: [FABLE],
@@ -104,7 +99,7 @@ const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
       "7",
       "With media of its own, the quoted post's media sits inside the quote.",
       [photo],
-      post("70", "The demo this post points to.", [{ ...wide, kind: "video", durationMs: 9000 }]),
+      post("70", "The demo this post points to.", [{ ...photo, kind: "video", durationMs: 9000 }]),
     ),
     models: [ASTRA],
   },
