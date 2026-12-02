@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react"
-
 import {
   RiArrowRightUpLine,
   RiHeart3Line,
@@ -30,21 +28,13 @@ export type PostModel = Pick<PickableModel, "displayName" | "logoUrl" | "chartCo
 
 type Quote = NonNullable<XPost["quote"]>
 type Media = XPost["media"][number]
-type RatioStyle = CSSProperties & { "--ratio": number }
 
-export const X_POST_ROW_CLASS = "gap-x-3 sm:columns-2 2xl:columns-3"
+export const X_POST_ROW_CLASS = "grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-2 2xl:grid-cols-3"
 
-const TALLEST_RATIO = 9 / 16
-const TEXT_RATIO = 4 / 3
 const BADGE_CLASS = cn(
   COUNT_TEXT_CLASS,
   "bg-background/85 text-foreground flex h-5 items-center gap-1 rounded-sm px-1.5 text-2xs backdrop-blur-sm",
 )
-
-function plateRatio(cover: Media | undefined) {
-  if (!cover) return TEXT_RATIO
-  return Math.max(TALLEST_RATIO, cover.width / cover.height)
-}
 
 function clock(durationMs: number) {
   const seconds = Math.round(durationMs / 1000)
@@ -232,20 +222,16 @@ export function XPostCard({
   const media = post.media.length > 0 ? post.media : (quote?.media ?? [])
   const quoteLeads = media !== post.media
   const [cover, ...more] = media
-  const style: RatioStyle = { "--ratio": plateRatio(cover) }
   const credit = `@${post.author.handle}`
 
   return (
-    <figure
-      style={style}
-      className={cn("mb-6 flex min-w-0 break-inside-avoid flex-col gap-2", className)}
-    >
+    <figure className={cn("flex min-w-0 flex-col gap-2", className)}>
       <Dialog>
         <DialogTrigger
           render={
             <button
               type="button"
-              className="border-border bg-muted hover:border-foreground/40 relative block aspect-(--ratio) w-full cursor-pointer overflow-hidden rounded-md border text-left transition-colors"
+              className="border-border bg-muted hover:border-foreground/40 relative block aspect-video w-full cursor-pointer overflow-hidden rounded-md border text-left transition-colors"
             />
           }
         >

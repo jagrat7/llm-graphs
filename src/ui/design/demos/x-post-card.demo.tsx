@@ -108,7 +108,7 @@ const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
 export default function XPostCardDemo() {
   return (
     <Rows>
-      <Row label="plates" className={cn(X_POST_ROW_CLASS, "block sm:columns-[10rem]")}>
+      <Row label="plates" className={cn(X_POST_ROW_CLASS, "items-stretch sm:grid-cols-3")}>
         {CARDS.map((card) => (
           <XPostCard key={card.post.id} {...card} />
         ))}
