@@ -1,20 +1,22 @@
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
-import { RiDragMove2Line } from "@remixicon/react"
+import { RiChatQuoteLine, RiDragMove2Line } from "@remixicon/react"
 import { OrbitControls } from "@react-three/drei"
 import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber"
+import { Link } from "@tanstack/react-router"
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
 
 import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
 import type { Model } from "#/ui/lib/model-view"
+import type { ChartExamples } from "#/ui/lib/examples"
 import type { AxisScale, PlotAxis, PlotData } from "#/ui/lib/comparison-plot-data"
 
 import { ChartImportButton } from "#/ui/components/chart-import-button"
 import { ChartShareMenu } from "#/ui/components/chart-share-menu"
 import { DataState } from "#/ui/components/data-state"
 import { PointDetails } from "#/ui/components/point-details"
-import { Button } from "#/ui/components/ui/button"
+import { Button, buttonVariants } from "#/ui/components/ui/button"
 import {
   CHART_ACTIVE_SCALE,
   CHART_AXIS_TITLE_SIZE,
@@ -36,6 +38,7 @@ import {
 } from "#/ui/lib/comparison-plot-data"
 import {
   CHART_FRAME_CLASS,
+  CHART_TOOLBAR_BUTTON_CLASS,
   CHART_TOOLBAR_CLASS,
   CHART_TOOLBAR_ACTIONS_CLASS,
   CHART_TOOLBAR_CONTROLS_CLASS,
@@ -137,6 +140,8 @@ const POINT_LABEL_MIN_WIDTH = 640
 /** Lifts the card so it sits beside the point rather than under the cursor. */
 const TOOLTIP_RISE = 56
 const TOOLTIP_SAFE_BOTTOM = 190
+/** Pixels a click may travel and still not be an orbit drag: three-fiber's own miss threshold. */
+const MAX_CLICK_TRAVEL = 2
 
 function viewPosition(view: SphericalView, target = new THREE.Vector3()) {
   const horizontal = view.radius * Math.cos(view.pitch)
@@ -451,14 +456,16 @@ function PlotPoints({
   haloColor,
   resolveColor,
   scene,
-  onActivate,
+  onHover,
+  onPick,
 }: {
   data: PlotData
   positions: Array<THREE.Vector3>
   haloColor: string
   resolveColor: (value: string) => string
   scene: React.RefObject<SceneRefs>
-  onActivate: (id: string | null) => void
+  onHover: (id: string | null) => void
+  onPick: (id: string) => void
 }) {
   const meshesRef = useRef<Array<THREE.Object3D | null>>([])
   const haloRef = useRef<THREE.Mesh>(null)
@@ -629,15 +636,15 @@ function PlotPoints({
           onPointerOver: (event: { stopPropagation: () => void }) => {
             event.stopPropagation()
             document.body.style.cursor = "pointer"
-            onActivate(point.id)
+            onHover(point.id)
           },
           onPointerOut: () => {
             document.body.style.cursor = ""
-            onActivate(null)
+            onHover(null)
           },
-          onClick: (event: { stopPropagation: () => void }) => {
+          onClick: (event: { stopPropagation: () => void; delta: number }) => {
             event.stopPropagation()
-            onActivate(point.id)
+            if (event.delta <= MAX_CLICK_TRAVEL) onPick(point.id)
           },
         }
         const ref = (node: THREE.Object3D | null) => {
@@ -1078,6 +1085,10 @@ function TooltipAnchor({
   return null
 }
 
+function focusPoint(index: number) {
+  document.querySelector<HTMLButtonElement>(`[data-plot-3d-point="${index}"]`)?.focus()
+}
+
 export function ComparisonChart3D({
   models,
   metrics,
@@ -1086,6 +1097,7 @@ export function ComparisonChart3D({
   onExitComplete,
   getShareLink,
   logMetrics = [],
+  examples,
 }: {
   models: Array<Model>
   metrics: Record<"x" | "y" | "z", Metric>
@@ -1096,12 +1108,14 @@ export function ComparisonChart3D({
   getShareLink?: () => string
   /** Metrics the link puts on a log scale; every other axis is linear. */
   logMetrics?: ReadonlyArray<Metric>
+  examples?: ChartExamples
 }) {
   const info = useProvidersInfo()
   const reduceMotion = useReducedMotion()
   const { colors, resolve } = useThemeColors()
   const [paperGrid] = useSetting("paperGrid")
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [pinned, setPinned] = useState(false)
   const [preset, setPreset] = useState({ name: "Perspective", nonce: 0 })
   const [webgl, setWebgl] = useState<boolean | null>(null)
   const [showPointLabels, setShowPointLabels] = useState(true)
@@ -1249,7 +1263,22 @@ export function ComparisonChart3D({
     [],
   )
 
+  function hover(id: string | null) {
+    if (!pinned) setActiveId(id)
+  }
+
+  function pick(id: string) {
+    setActiveId(id)
+    setPinned(examples != null && !(pinned && activeId === id))
+  }
+
   function handlePointKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key === "Escape" && pinned) {
+      event.preventDefault()
+      setPinned(false)
+      return
+    }
+
     const direction = ["ArrowRight", "ArrowDown"].includes(event.key)
       ? 1
       : ["ArrowLeft", "ArrowUp"].includes(event.key)
@@ -1259,9 +1288,7 @@ export function ComparisonChart3D({
     if (direction === 0) return
 
     event.preventDefault()
-    const nextIndex = (index + direction + data.points.length) % data.points.length
-
-    document.querySelector<HTMLButtonElement>(`[data-plot-3d-point="${nextIndex}"]`)?.focus()
+    focusPoint((index + direction + data.points.length) % data.points.length)
   }
 
   if (data.points.length === 0) {
@@ -1301,6 +1328,20 @@ export function ComparisonChart3D({
           ))}
         </div>
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>
+          {examples ? (
+            <Link
+              to="/examples"
+              search={examples.search}
+              aria-label="Examples of these models"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                CHART_TOOLBAR_BUTTON_CLASS,
+              )}
+            >
+              <RiChatQuoteLine aria-hidden="true" />
+              Examples
+            </Link>
+          ) : null}
           <ChartImportButton />
           <ChartShareMenu
             data={data}
@@ -1318,12 +1359,27 @@ export function ComparisonChart3D({
         <RiDragMove2Line aria-hidden="true" className="size-3.5" />
         Drag to rotate · scroll to zoom
       </p>
-      <div
-        ref={plotRef}
-        role="img"
-        aria-label={describePlot(data)}
-        className="relative min-h-0 w-full flex-1 touch-none select-none"
-      >
+      <div className="sr-only" role="group" aria-label="Chart points">
+        {data.points.map((point) => (
+          <button
+            key={point.id}
+            type="button"
+            tabIndex={point.index === 0 ? 0 : -1}
+            data-plot-3d-point={point.index}
+            aria-label={`${point.label}, ${AXES.map((axis) => `${metricPresentation(metrics[axis], sources[axis], info).label} ${formatMetric(point.values[axis], metrics[axis], sources[axis], info)}`).join(", ")}`}
+            onFocus={() => {
+              setActiveId(point.id)
+              setPinned(false)
+            }}
+            onClick={() => pick(point.id)}
+            onKeyDown={(event) => handlePointKeyDown(event, point.index)}
+          >
+            {point.label}
+          </button>
+        ))}
+      </div>
+
+      <div ref={plotRef} className="relative min-h-0 w-full flex-1 touch-none select-none">
         {webgl === false ? (
           <div className="text-muted-foreground text-field absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
             <p>3D rendering is unavailable on this device.</p>
@@ -1362,7 +1418,12 @@ export function ComparisonChart3D({
               // comes from the page's flex column, which a percentage can't resolve against.
               style={{ position: "absolute", inset: 0 }}
               className="cursor-grab active:cursor-grabbing"
-              onPointerMissed={() => setActiveId(null)}
+              role="img"
+              aria-label={describePlot(data)}
+              onPointerMissed={() => {
+                setActiveId(null)
+                setPinned(false)
+              }}
             >
               <PlotFrame
                 borderColor={colors.border}
@@ -1378,7 +1439,8 @@ export function ComparisonChart3D({
                 haloColor={colors.ring}
                 resolveColor={resolve}
                 scene={sceneRef}
-                onActivate={setActiveId}
+                onHover={hover}
+                onPick={pick}
               />
               <LabelProjector items={labelItems} nodes={labelNodes} scene={sceneRef} />
               <TooltipAnchor
@@ -1451,33 +1513,30 @@ export function ComparisonChart3D({
 
             <div
               ref={tooltipCard}
-              aria-hidden={activePoint == null}
-              className={`absolute top-0 left-0 opacity-0 will-change-transform ${CHART_TOOLTIP_CLASS}`}
+              role={pinned ? "dialog" : undefined}
+              aria-label={pinned ? activePoint?.label : undefined}
+              inert={!pinned}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && activePoint) focusPoint(activePoint.index)
+              }}
+              className={cn(
+                "absolute top-0 left-0 opacity-0 will-change-transform",
+                CHART_TOOLTIP_CLASS,
+                pinned && "pointer-events-auto",
+              )}
               style={{ width: CHART_TOOLTIP_WIDTH }}
             >
               {activePoint ? (
-                <PointDetails axes={data.axes} metrics={data.metrics} point={activePoint} />
+                <PointDetails
+                  axes={data.axes}
+                  metrics={data.metrics}
+                  point={activePoint}
+                  examples={examples?.countByModel.get(activePoint.model.model)}
+                />
               ) : null}
             </div>
           </>
         ) : null}
-      </div>
-
-      <div className="sr-only" role="group" aria-label="Chart points">
-        {data.points.map((point) => (
-          <button
-            key={point.id}
-            type="button"
-            tabIndex={point.index === 0 ? 0 : -1}
-            data-plot-3d-point={point.index}
-            aria-label={`${point.label}, ${AXES.map((axis) => `${metricPresentation(metrics[axis], sources[axis], info).label} ${formatMetric(point.values[axis], metrics[axis], sources[axis], info)}`).join(", ")}`}
-            onFocus={() => setActiveId(point.id)}
-            onClick={() => setActiveId(point.id)}
-            onKeyDown={(event) => handlePointKeyDown(event, point.index)}
-          >
-            {point.label}
-          </button>
-        ))}
       </div>
 
       <p aria-live="polite" className="sr-only">

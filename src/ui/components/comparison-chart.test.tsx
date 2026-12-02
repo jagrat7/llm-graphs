@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { Metric } from "#/ui/lib/metrics"
+import type { ChartExamples } from "#/ui/lib/examples"
 import type { Model } from "#/ui/lib/model-view"
 
 import { ProvidersService } from "#/server/services/providers"
@@ -85,6 +92,50 @@ function renderChart(
       />
     </QueryClientProvider>,
   )
+}
+
+async function renderChartWithExamples(examples: ChartExamples | undefined) {
+  const client = new QueryClient()
+  client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+  const chart = (
+    <ComparisonChart
+      models={models}
+      sources={{ x: "deepswe", y: "deepswe" }}
+      xMetric="cost"
+      yMetric="score"
+      logMetrics={[]}
+      onLogMetricChange={() => {}}
+      examples={examples}
+    />
+  )
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => chart }),
+    history: createMemoryHistory(),
+  })
+  const view = render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+
+  await screen.findByRole("button", { name: "Pareto frontier" })
+
+  return view
+}
+
+function linkSearch(link: HTMLElement) {
+  const target = new URL(link.getAttribute("href")!, "http://localhost")
+
+  return {
+    pathname: target.pathname,
+    category: target.searchParams.get("category"),
+    models: JSON.parse(target.searchParams.get("models") ?? "null"),
+  }
+}
+
+const alphaExamples: ChartExamples = {
+  countByModel: new Map([["alpha", 12]]),
+  search: { category: "coding", models: ["alpha"] },
 }
 
 /** Keyboard focus walks points in pixel order: alpha low, alpha high, beta. */
@@ -370,6 +421,94 @@ describe("comparison chart", () => {
     expect(opacities("gamma")).toEqual(opacities())
   })
 })
+
+describe("comparison chart examples", () => {
+  it("links the toolbar to the charted models' examples", async () => {
+    await renderChartWithExamples(alphaExamples)
+
+    expect(linkSearch(screen.getByRole("link", { name: "Examples of these models" }))).toEqual({
+      pathname: "/examples",
+      category: "coding",
+      models: ["alpha"],
+    })
+  })
+
+  it("offers no way to examples without them", async () => {
+    const { container } = await renderChartWithExamples(undefined)
+    const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
+
+    expect(screen.queryByRole("link", { name: "Examples of these models" })).toBeNull()
+
+    await focusPoint(svg, 1)
+    await act(async () => {
+      svg.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    })
+
+    expect(document.querySelector<HTMLElement>(".ts-chart-tooltip")?.dataset.sticky).not.toBe(
+      "true",
+    )
+    expect(document.querySelector(".ts-chart-tooltip a")).toBeNull()
+  })
+
+  it("pins the card on Enter, so Tab reaches its link to the model's examples", async () => {
+    const { container } = await renderChartWithExamples(alphaExamples)
+    const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
+
+    await focusPoint(svg, 1)
+
+    const tooltip = document.querySelector<HTMLElement>(".ts-chart-tooltip")!
+    const body = tooltip.querySelector<HTMLElement>(".ts-chart-tooltip__body")!
+
+    expect(body.hasAttribute("inert")).toBe(true)
+
+    await act(async () => {
+      svg.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    })
+
+    const link = tooltip.querySelector<HTMLAnchorElement>("a")!
+
+    expect(tooltip.dataset.sticky).toBe("true")
+    expect(tooltip.getAttribute("role")).toBe("dialog")
+    expect(body.hasAttribute("inert")).toBe(false)
+    expect(link.textContent).toBe("12 examples")
+    expect(linkSearch(link)).toEqual({ pathname: "/examples", category: null, models: ["alpha"] })
+    expect(svg.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("keeps a pinned card open while the pointer travels to it, until a click elsewhere", async () => {
+    const { container } = await renderChartWithExamples(alphaExamples)
+    const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
+    const [, , width, height] = svg.getAttribute("viewBox")!.split(" ").map(Number)
+    svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width, height })
+    const point = marker(container, "alpha-on-high")
+    const [x, y] = [Number(point.getAttribute("cx")), Number(point.getAttribute("cy"))]
+    const pointer = (type: string, clientX: number, clientY: number) =>
+      act(async () => {
+        svg.dispatchEvent(
+          new PointerEvent(type, { clientX, clientY, bubbles: true, pointerType: "mouse" }),
+        )
+      })
+    const click = (clientX: number, clientY: number) =>
+      act(async () => {
+        svg.dispatchEvent(new MouseEvent("click", { clientX, clientY, bubbles: true }))
+      })
+
+    await pointer("pointermove", x, y)
+    await click(x, y)
+
+    expect(tooltip()?.dataset.sticky).toBe("true")
+
+    await pointer("pointermove", x + 60, y + 60)
+
+    expect(tooltipText()).toContain("12 examples")
+
+    await click(x + 60, y + 60)
+
+    expect(tooltip()?.hidden).toBe(true)
+  })
+})
+
+const tooltip = () => document.querySelector<HTMLElement>(".ts-chart-tooltip")
 
 /** The tooltip body's text, wherever the chart's tooltip portal put it. */
 const tooltipText = () => document.querySelector(".ts-chart-tooltip__body")?.textContent ?? ""

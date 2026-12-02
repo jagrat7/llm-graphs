@@ -43,6 +43,7 @@ export function scatterDefinition(
     sources,
     frontier = true,
     paperGrid = true,
+    pinnable = false,
   }: {
     highlight: string | null
     info: ProvidersInfo
@@ -52,6 +53,7 @@ export function scatterDefinition(
     frontier?: boolean
     /** Whether to rule graph paper between the gridlines. */
     paperGrid?: boolean
+    pinnable?: boolean
   },
 ) {
   const xMetric = data.metrics.x!
@@ -117,6 +119,6 @@ export function scatterDefinition(
     // Inspect only what is under the pointer: a marker's own dot or logo box, no reach.
     maxFocusDistance: 0,
     svgAnimation: true,
-    tooltip: chartTooltip(data, sources, info),
+    tooltip: chartTooltip(data, sources, info, pinnable),
   })
 }

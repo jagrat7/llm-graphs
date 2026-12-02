@@ -1,0 +1,58 @@
+import { queryOptions } from "@tanstack/react-query"
+
+import type { CategoryKey } from "#/ui/lib/category-graphs"
+
+import { api, type ModelExamples } from "#/server/api"
+
+export const examplesQuery = queryOptions({
+  queryKey: ["x-posts", "examples"],
+  queryFn: () => api.xPosts.examples(),
+  staleTime: 5 * 60 * 1000,
+})
+
+type ModelPosts = { posts: ReadonlySet<string>; categories: ReadonlySet<string> }
+
+/** Each model's distinct posts, counted as the examples page lists them, and their categories. */
+export function postsByModel(examples: ModelExamples | null): ReadonlyMap<string, ModelPosts> {
+  const byModel = new Map<string, { posts: Set<string>; categories: Set<string> }>()
+
+  for (const group of examples?.groups ?? []) {
+    if (group.posts.length === 0) continue
+
+    for (const model of group.models) {
+      const entry = byModel.get(model) ?? { posts: new Set(), categories: new Set() }
+
+      for (const post of group.posts) entry.posts.add(post)
+      entry.categories.add(group.category)
+      byModel.set(model, entry)
+    }
+  }
+
+  return byModel
+}
+
+export type ChartExamples = {
+  countByModel: ReadonlyMap<string, number>
+  search: { category?: CategoryKey; models: Array<string> }
+}
+
+export function chartExamples(
+  posts: ReadonlyMap<string, ModelPosts> | undefined,
+  modelIds: ReadonlyArray<string>,
+  category: CategoryKey | null,
+): ChartExamples | undefined {
+  const models = [...new Set(modelIds)].filter((id) => posts?.has(id))
+
+  if (posts == null || models.length === 0) return undefined
+
+  return {
+    countByModel: new Map(models.map((id) => [id, posts.get(id)!.posts.size])),
+    search: {
+      category:
+        category != null && models.some((id) => posts.get(id)!.categories.has(category))
+          ? category
+          : undefined,
+      models,
+    },
+  }
+}

@@ -53,16 +53,19 @@ export function focusedPoint(
   return (points.find((candidate) => candidate.key === primaryPoint?.key) ?? points[0])?.datum
 }
 
-/** Shared tooltip behaviour for every 2D comparison view. */
+/**
+ * Shared tooltip behaviour for every 2D comparison view. A pinnable card stays put on click,
+ * tap or Enter and takes the pointer and keyboard, so a link in it can be followed.
+ */
 export function chartTooltip(
   data: PlotData,
   sources: Record<"x" | "y", ProviderName | null>,
   info: ProvidersInfo,
+  pinnable = false,
 ) {
   return {
     use: tooltip,
-    // Inspection follows focus only; the old chart never pinned a card on click or Enter.
-    sticky: false,
+    sticky: pinnable,
     content: (points: ReadonlyArray<ChartPoint<PlotPoint>>, { primaryPoint }) => {
       const point = focusedPoint(points, primaryPoint)
 

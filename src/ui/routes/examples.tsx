@@ -1,11 +1,11 @@
 import { RiLineChartLine } from "@remixicon/react"
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
+import { useSuspenseQuery } from "@tanstack/react-query"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
 
 import type { PickableModel } from "#/ui/lib/model-view"
 
-import { api, type ModelExamples, type XPost } from "#/server/api"
+import type { ModelExamples, XPost } from "#/server/api"
 import { CategoryIcon, CategoryTabs } from "#/ui/components/category-tabs"
 import { DataState } from "#/ui/components/data-state"
 import { ModelLogo } from "#/ui/components/model-logo"
@@ -17,6 +17,7 @@ import { buttonVariants } from "#/ui/components/ui/button"
 import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
 import { APP_NAME } from "#/ui/lib/app-meta"
 import { CATEGORY_GRAPHS, categoryGraphSearch, type CategoryKey } from "#/ui/lib/category-graphs"
+import { examplesQuery } from "#/ui/lib/examples"
 import { axisSettings } from "#/ui/lib/graph-state"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
 import { formatMetric, METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
@@ -25,12 +26,6 @@ import { sourceLabel } from "#/ui/lib/sources"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
-
-const examplesQuery = queryOptions({
-  queryKey: ["x-posts", "examples"],
-  queryFn: () => api.xPosts.examples(),
-  staleTime: 5 * 60 * 1000,
-})
 
 const CATEGORY_KEYS: ReadonlyArray<string> = CATEGORY_GRAPHS.map((graph) => graph.key)
 
