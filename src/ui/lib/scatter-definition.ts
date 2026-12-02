@@ -11,12 +11,13 @@ import {
   paperRulingsMark,
   paretoFrontierMark,
   pointGuidesMark,
+  quadrantMark,
 } from "#/ui/lib/chart-marks"
 import { CHART_GRID_MINOR_OPACITY, CHART_GRID_OPACITY, CHART_THEME } from "#/ui/lib/chart-styles"
 import { axisPresentation } from "#/ui/lib/chart-axes"
 import { chartTooltip } from "#/ui/lib/chart-tooltip"
 import { metricTicks, padDomain } from "#/ui/lib/comparison-plot-data"
-import { formatMetric, metricAxisLabel } from "#/ui/lib/metrics"
+import { formatMetric, METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
 import { drawnFrontier } from "#/ui/lib/pareto"
 
 const DOMAIN_PAD = 0.08
@@ -32,7 +33,8 @@ const FOCUS_RING_RADIUS = 13
  * The 2D comparison as a TanStack Charts definition: dashed guides to both axes for the
  * active point, the Pareto frontier when the metrics trade off and the reader has it on,
  * each model's effort run, then the model names on top. A drawn frontier mutes every
- * variant off it.
+ * variant off it. The quadrant view crosses both axes again in the middle of the plot,
+ * with each metric's plain words at the tips.
  */
 export function scatterDefinition(
   data: PlotData,
@@ -43,6 +45,7 @@ export function scatterDefinition(
     sources,
     frontier = true,
     paperGrid = true,
+    quadrant = false,
   }: {
     highlight: string | null
     info: ProvidersInfo
@@ -52,6 +55,8 @@ export function scatterDefinition(
     frontier?: boolean
     /** Whether to rule graph paper between the gridlines. */
     paperGrid?: boolean
+    /** Whether to draw the quadrant view's cross and axis words. */
+    quadrant?: boolean
   },
 ) {
   const xMetric = data.metrics.x!
@@ -77,16 +82,18 @@ export function scatterDefinition(
     data.scales[axis] === "log" ? scaleLog().domain([min, max]) : scaleLinear().domain([min, max])
   const front = frontier ? drawnFrontier(data) : []
   const onFront = front.length > 0 ? new Set(front.map((point) => point.id)) : undefined
+  const ends = quadrant ? { x: METRIC_CONFIG[xMetric].ends, y: METRIC_CONFIG[yMetric].ends } : null
 
   return defineChart({
     marks: [
       paperRulingsMark(paperGrid),
+      quadrantMark(ends),
       pointGuidesMark(data),
       // Always present, empty when hidden or when the metrics do not trade off, so the
       // marks after it keep their keys and animate across either change.
       paretoFrontierMark(data, front),
       modelRunsMark(data, { highlight, frontier: onFront, logoClass }),
-      modelLabelsMark(data, { highlight, frontier: onFront }),
+      modelLabelsMark(data, { highlight, frontier: onFront }, ends),
     ],
     scales: {
       x: {

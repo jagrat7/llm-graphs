@@ -13,6 +13,7 @@ import type { PlotData, PlotPoint, PlotSeries } from "#/ui/lib/comparison-plot-d
 
 import {
   CHART_ACTIVE_SCALE,
+  CHART_AXIS_TITLE_SIZE,
   CHART_RULING_CLASS,
   CHART_RULING_OPACITY,
   CHART_TRANSITION_MS,
@@ -21,7 +22,9 @@ import { minorRulings } from "#/ui/lib/paper-rulings"
 import {
   LABEL_EFFORT_SIZE,
   LABEL_NAME_SIZE,
+  LABEL_WIDTH_RATIO,
   placeSeriesLabels,
+  type LabelBounds,
   type LabelPosition,
 } from "#/ui/lib/plot-labels"
 
@@ -263,7 +266,11 @@ export function modelRunsMark(
  * One name per model, placed beside a free side of one of its markers. Labels are
  * decorative: the markers own focus, and each label fades with its run.
  */
-export function modelLabelsMark(data: PlotData, emphasis: Emphasis) {
+export function modelLabelsMark(
+  data: PlotData,
+  emphasis: Emphasis,
+  quadrant: QuadrantEnds | null = null,
+) {
   return createMark<PlotPoint, number, number>(({ markIndex }) => {
     const id = `model-labels-${markIndex}`
 
@@ -283,6 +290,7 @@ export function modelLabelsMark(data: PlotData, emphasis: Emphasis) {
             bottom: chart.y + chart.height,
           },
           markerHalf,
+          quadrant == null ? [] : quadrantLayout(chart, quadrant).words.map((word) => word.box),
         )
         const nodes = placed.flatMap((label): Array<SceneLabel> => {
           const series = seriesByKey.get(label.key)
@@ -521,6 +529,184 @@ export function paretoFrontierMark(data: PlotData, frontier: ReadonlyArray<PlotP
                   points,
                   style: { fill: "none", lineCap: "round", lineJoin: "round", ...PARETO_STYLE },
                 },
+              ],
+            },
+          ],
+        }
+      },
+    }
+  })
+}
+
+/** The words at the four tips of the quadrant view's cross: each axis's low and high end. */
+export type QuadrantEnds = Record<"x" | "y", { low: string; high: string }>
+
+const QUADRANT_WORD_SIZE = CHART_AXIS_TITLE_SIZE
+/** The words' own class: they keep the point labels' halo, but stay on a phone. */
+const CHART_QUADRANT_LABEL_CLASS = "chart-quadrant-label"
+/** Space between a word and the line or plot edge it sits against. */
+const QUADRANT_WORD_INSET = 8
+/** How far an arrowhead's barbs reach back along the axis, and out to either side. */
+const QUADRANT_ARROW_LENGTH = 7
+const QUADRANT_ARROW_SPREAD = 4
+const QUADRANT_AXIS_STYLE = {
+  stroke: "var(--foreground)",
+  strokeOpacity: 0.6,
+  strokeWidth: 1.25,
+} as const
+
+type QuadrantWord = {
+  key: string
+  text: string
+  x: number
+  y: number
+  anchor: "start" | "end"
+  box: LabelBounds
+}
+
+/**
+ * Where the cross and its words sit: the axes meet in the middle of the plot, the vertical
+ * axis's words hang beside its top and bottom, and the horizontal axis's ride above its ends.
+ */
+export function quadrantLayout(
+  chart: { x: number; y: number; width: number; height: number },
+  ends: QuadrantEnds,
+) {
+  const centerX = chart.x + chart.width / 2
+  const centerY = chart.y + chart.height / 2
+  const inset = QUADRANT_WORD_INSET
+  const size = QUADRANT_WORD_SIZE
+  const word = (
+    key: string,
+    text: string,
+    x: number,
+    y: number,
+    anchor: "start" | "end",
+  ): QuadrantWord => {
+    const width = text.length * size * LABEL_WIDTH_RATIO
+    const left = anchor === "start" ? x : x - width
+
+    return {
+      key,
+      text,
+      x,
+      y,
+      anchor,
+      box: { left, right: left + width, top: y - size, bottom: y + 3 },
+    }
+  }
+
+  return {
+    centerX,
+    centerY,
+    words: [
+      word("up", ends.y.high, centerX + inset, chart.y + size + 2, "start"),
+      word("down", ends.y.low, centerX + inset, chart.y + chart.height - inset, "start"),
+      word("left", ends.x.low, chart.x + inset, centerY - inset, "start"),
+      word("right", ends.x.high, chart.x + chart.width - inset, centerY - inset, "end"),
+    ],
+  }
+}
+
+/**
+ * The quadrant view's cross: both axes drawn again through the middle of the plot, with an
+ * arrowhead and a plain word at each tip, so each corner reads as a kind of model before any tick does.
+ * Off, it draws nothing but stays in the chart, so the marks after it keep their keys.
+ */
+export function quadrantMark(ends: QuadrantEnds | null) {
+  return createMark<PlotPoint, number, number>(({ markIndex }) => {
+    const id = `quadrant-${markIndex}`
+
+    return {
+      id,
+      channels: {
+        x: { scale: "x", values: [] },
+        y: { scale: "y", values: [] },
+      },
+      render({ chart }) {
+        if (ends == null) return { nodes: [] }
+
+        const { centerX, centerY, words } = quadrantLayout(chart, ends)
+        const reach = QUADRANT_ARROW_LENGTH
+        const spread = QUADRANT_ARROW_SPREAD
+        const right = chart.x + chart.width
+        const bottom = chart.y + chart.height
+        // Drawn as polylines rather than arrow glyphs, which fall back to a smaller font.
+        const arrows: Record<string, ReadonlyArray<readonly [number, number]>> = {
+          up: [
+            [centerX - spread, chart.y + reach],
+            [centerX, chart.y],
+            [centerX + spread, chart.y + reach],
+          ],
+          down: [
+            [centerX - spread, bottom - reach],
+            [centerX, bottom],
+            [centerX + spread, bottom - reach],
+          ],
+          left: [
+            [chart.x + reach, centerY - spread],
+            [chart.x, centerY],
+            [chart.x + reach, centerY + spread],
+          ],
+          right: [
+            [right - reach, centerY - spread],
+            [right, centerY],
+            [right - reach, centerY + spread],
+          ],
+        }
+
+        return {
+          nodes: [
+            {
+              kind: "group",
+              key: id,
+              ariaHidden: true,
+              children: [
+                {
+                  kind: "rule",
+                  key: `${id}:x`,
+                  x1: chart.x,
+                  y1: centerY,
+                  x2: chart.x + chart.width,
+                  y2: centerY,
+                  style: QUADRANT_AXIS_STYLE,
+                },
+                {
+                  kind: "rule",
+                  key: `${id}:y`,
+                  x1: centerX,
+                  y1: chart.y,
+                  x2: centerX,
+                  y2: chart.y + chart.height,
+                  style: QUADRANT_AXIS_STYLE,
+                },
+                ...Object.entries(arrows).map(
+                  ([tip, points]): SceneNode => ({
+                    kind: "polyline",
+                    key: `${id}:arrow:${tip}`,
+                    points,
+                    style: {
+                      ...QUADRANT_AXIS_STYLE,
+                      fill: "none",
+                      lineCap: "round",
+                      lineJoin: "round",
+                    },
+                  }),
+                ),
+                ...words.map(
+                  (word): SceneLabel => ({
+                    kind: "label",
+                    key: `${id}:${word.key}`,
+                    className: CHART_QUADRANT_LABEL_CLASS,
+                    x: word.x,
+                    y: word.y,
+                    text: word.text,
+                    anchor: word.anchor,
+                    fontSize: QUADRANT_WORD_SIZE,
+                    fontWeight: 600,
+                    style: { fill: "var(--foreground)" },
+                  }),
+                ),
               ],
             },
           ],

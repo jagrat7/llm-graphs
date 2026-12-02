@@ -103,7 +103,7 @@ async function settle() {
 }
 
 function marker(container: HTMLElement, id: string) {
-  const node = container.querySelector(`[data-ts-key="model-runs-3:${id}"]`)
+  const node = container.querySelector(`[data-ts-key="model-runs-4:${id}"]`)
 
   expect(node).not.toBeNull()
 
@@ -158,7 +158,7 @@ describe("comparison chart", () => {
     const [x, y] = [Number(point.getAttribute("cx")), Number(point.getAttribute("cy"))]
     // Every point's pair is pre-rendered; focus only flips which pair is visible.
     const guides = [
-      ...container.querySelectorAll('line[data-ts-key^="point-guides-1:"][visibility="visible"]'),
+      ...container.querySelectorAll('line[data-ts-key^="point-guides-2:"][visibility="visible"]'),
     ]
     const toYAxis = guides.find((line) => line.getAttribute("data-ts-key")?.endsWith("to-y-axis"))
     const toXAxis = guides.find((line) => line.getAttribute("data-ts-key")?.endsWith("to-x-axis"))
@@ -248,8 +248,8 @@ describe("comparison chart", () => {
     expect(Number(marker(container, "beta-unknown-unknown").getAttribute("opacity"))).toBeLessThan(
       1,
     )
-    expect(opacity('[data-ts-key="model-labels-4:alpha:name"]')).toBe(1)
-    expect(opacity('[data-ts-key="model-labels-4:beta:name"]')).toBeLessThan(1)
+    expect(opacity('[data-ts-key="model-labels-5:alpha:name"]')).toBe(1)
+    expect(opacity('[data-ts-key="model-labels-5:beta:name"]')).toBeLessThan(1)
   })
 
   it("keeps the full axis notes in the chart's accessible description", () => {
@@ -265,7 +265,7 @@ describe("comparison chart", () => {
   it("hides the Pareto frontier until the reader toggles it on, and back off", async () => {
     const { container } = renderChart()
     const toggle = screen.getByRole("button", { name: "Pareto frontier" })
-    const curve = () => container.querySelector('[data-ts-key="pareto-frontier-2:line"]')
+    const curve = () => container.querySelector('[data-ts-key="pareto-frontier-3:line"]')
     const description = () => container.querySelector("svg.ts-chart desc")?.textContent ?? ""
     // Beta sits off the frontier, so it is muted while the frontier shows.
     const beta = () => Number(marker(container, "beta-unknown-unknown").getAttribute("opacity"))
@@ -371,6 +371,87 @@ describe("comparison chart", () => {
   })
 })
 
+describe("quadrant view", () => {
+  /** Holds the quadrant choice the way the page does, in place of the link. */
+  function QuadrantHarness({
+    initial = false,
+    onChange,
+  }: {
+    initial?: boolean
+    onChange: (quadrant: boolean) => void
+  }) {
+    const [quadrant, setQuadrant] = useState(initial)
+
+    return (
+      <ComparisonChart
+        models={models}
+        sources={{ x: "deepswe", y: "deepswe" }}
+        xMetric="cost"
+        yMetric="score"
+        logMetrics={[]}
+        onLogMetricChange={() => {}}
+        quadrant={quadrant}
+        onQuadrantChange={(next) => {
+          setQuadrant(next)
+          onChange(next)
+        }}
+      />
+    )
+  }
+
+  function renderQuadrant(initial = false) {
+    const client = new QueryClient()
+    client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+    const onChange = vi.fn()
+    const view = render(
+      <QueryClientProvider client={client}>
+        <QuadrantHarness initial={initial} onChange={onChange} />
+      </QueryClientProvider>,
+    )
+
+    return { ...view, onChange }
+  }
+
+  const cross = (container: HTMLElement) =>
+    container.querySelectorAll('[data-ts-key^="quadrant-1:"]')
+  const description = (container: HTMLElement) =>
+    container.querySelector("svg.ts-chart desc")?.textContent ?? ""
+
+  it("crosses both axes in the middle and names each tip in the metric's words", () => {
+    const { container } = renderQuadrant(true)
+    const words = Array.from(
+      container.querySelectorAll('text[data-ts-key^="quadrant-1:"]'),
+      (node) => node.textContent?.trim(),
+    )
+
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("true")
+    expect(words).toEqual(["Higher score", "Lower score", "Cheaper", "Pricier"])
+    expect(description(container)).toContain("left is cheaper, right is pricier")
+  })
+
+  it("draws no cross on the plain scatter", () => {
+    const { container } = renderQuadrant()
+
+    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
+    expect(cross(container)).toHaveLength(0)
+    expect(description(container)).not.toContain("quadrants")
+  })
+
+  it("asks the page to keep the choice in the link, both ways", async () => {
+    const { container, onChange } = renderQuadrant()
+
+    await act(async () => fireEvent.click(viewButton("Quadrant")))
+    expect(onChange).toHaveBeenLastCalledWith(true)
+    expect(cross(container)).not.toHaveLength(0)
+
+    await act(async () => fireEvent.click(viewButton("Scatter")))
+    expect(onChange).toHaveBeenLastCalledWith(false)
+    // The cross fades out with the chart's transition before it leaves the SVG.
+    await settle()
+    expect(cross(container)).toHaveLength(0)
+  })
+})
+
 /** The tooltip body's text, wherever the chart's tooltip portal put it. */
 const tooltipText = () => document.querySelector(".ts-chart-tooltip__body")?.textContent ?? ""
 
@@ -453,10 +534,32 @@ describe("stacked runs", () => {
     expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
   })
 
-  it("offers no view switch when efforts spread along both axes", () => {
+  it("offers the scatter and quadrant but no bars when efforts spread along both axes", () => {
     renderPriced("cost")
 
-    expect(screen.queryByRole("group", { name: "Chart view" })).toBeNull()
+    expect(screen.getByRole("group", { name: "Chart view" })).toBeTruthy()
+    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
+    expect(screen.queryByRole("button", { name: "Bars" })).toBeNull()
+  })
+
+  it("opens a quadrant link on the quadrant, though stacked efforts default to bars", () => {
+    const client = new QueryClient()
+    client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+    render(
+      <QueryClientProvider client={client}>
+        <ComparisonChart
+          models={priced}
+          sources={{ x: "artificialAnalysis", y: "deepswe" }}
+          xMetric="price"
+          yMetric="score"
+          logMetrics={[]}
+          onLogMetricChange={() => {}}
+          quadrant
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("true")
   })
 
   it("offers no log switch while bars stand on zero", async () => {

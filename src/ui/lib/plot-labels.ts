@@ -163,24 +163,29 @@ export function placeSeriesLabels(
   positions: Map<string, LabelPosition>,
   bounds: LabelBounds,
   markerHalf: (point: PlotPoint) => number,
+  /** Boxes the chart has already written in, such as the quadrant view's axis words. */
+  obstacles: ReadonlyArray<LabelBounds> = [],
 ) {
   const placed: Array<PlacedLabel> = []
   // Markers are seeded as occupied so a name never lands on another model's logo or dot.
-  const taken: Array<LabelBounds> = data.points.flatMap((point) => {
-    const position = positions.get(point.id)
-    if (!position) return []
+  const taken: Array<LabelBounds> = [...obstacles]
+  taken.push(
+    ...data.points.flatMap((point) => {
+      const position = positions.get(point.id)
+      if (!position) return []
 
-    const half = markerHalf(point)
+      const half = markerHalf(point)
 
-    return [
-      {
-        left: position.x - half,
-        right: position.x + half,
-        top: position.y - half,
-        bottom: position.y + half,
-      },
-    ]
-  })
+      return [
+        {
+          left: position.x - half,
+          right: position.x + half,
+          top: position.y - half,
+          bottom: position.y + half,
+        },
+      ]
+    }),
+  )
   const fits = (box: LabelBounds) =>
     box.left >= bounds.left &&
     box.right <= bounds.right &&

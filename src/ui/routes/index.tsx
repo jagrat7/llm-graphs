@@ -162,6 +162,8 @@ const compareSearchSchema = z.object({
   log: metricListSchema,
   /** Metrics kept linear for a reader whose settings put every axis on log. */
   linear: metricListSchema,
+  /** A graph type other than the plain scatter; only the quadrant view lives in the link. */
+  view: z.catch(z.optional(z.enum(["quadrant"])), undefined),
 })
 
 function parseCompareSearch(search: Record<string, unknown>) {
@@ -575,6 +577,10 @@ function ComparePage() {
                 getShareLink={shareLink}
                 logMetrics={logMetrics}
                 onLogMetricChange={setLogMetric}
+                quadrant={search.view === "quadrant"}
+                onQuadrantChange={(quadrant) =>
+                  updateSearch({ view: quadrant ? "quadrant" : undefined })
+                }
               />
             </ClientOnly>
           )}

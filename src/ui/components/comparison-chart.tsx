@@ -14,7 +14,7 @@ import { DataState } from "#/ui/components/data-state"
 import { PointDetails } from "#/ui/components/point-details"
 import { Toggle } from "#/ui/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "#/ui/components/ui/toggle-group"
-import { isRatioMetric, metricPresentation } from "#/ui/lib/metrics"
+import { isRatioMetric, METRIC_CONFIG, metricPresentation } from "#/ui/lib/metrics"
 import { axisDescription, barAxisDescription } from "#/ui/lib/chart-axes"
 import { CHART_EXPORT_DEFS_ATTRIBUTE, SHARE_PLOT_SIZE, svgPlotImage } from "#/ui/lib/chart-image"
 import { CHART_TOOLTIP_CARD_CLASS, CHART_TOOLTIP_WIDTH } from "#/ui/lib/chart-styles"
@@ -80,7 +80,9 @@ function LogoMasks({ logoClass }: { logoClass: Map<string, string> }) {
   )
 }
 
-type ChartView = "bars" | "scatter"
+type ChartView = "bars" | "scatter" | "quadrant"
+/** What a pair of metrics remembers: the quadrant is a way of drawing the scatter. */
+type PairView = Exclude<ChartView, "quadrant">
 
 /**
  * The plot laid out afresh at the shared image's size rather than the screen's. It is
@@ -124,6 +126,14 @@ function describeBars(data: PlotData) {
   const groupNoun = data.series.length === 1 ? "group" : "groups"
 
   return `Bar chart of ${data.modelCount} ${modelNoun} in ${data.series.length} ${groupNoun}, one per model configuration, with one bar per effort sized by the varying metric. Use arrow keys to move between bars.`
+}
+
+/** Says where the cross sits and which way each tip points, as the words on it do. */
+function describeQuadrant(data: PlotData) {
+  const x = METRIC_CONFIG[data.metrics.x!].ends
+  const y = METRIC_CONFIG[data.metrics.y!].ends
+
+  return `Both axes also cross in the middle of the plot, splitting it into quadrants: left is ${x.low.toLowerCase()}, right is ${x.high.toLowerCase()}, up is ${y.high.toLowerCase()}, down is ${y.low.toLowerCase()}.`
 }
 
 /** A highlighted model wins over the frontier's emphasis, so the description says which fades. */
@@ -233,14 +243,18 @@ function LogToggle({
 }
 
 /**
- * Lets the reader go back to the scatter when stacked efforts default to bars. The
- * bar view's axis title already says how groups are sorted, so the switch stays bare.
+ * The graph types: the scatter, the scatter as quadrants, and bars where stacked efforts
+ * leave one axis flat. The bar view's axis title already says how groups are sorted, so the
+ * switch stays bare.
  */
-function StackedViewSwitch({
+function ChartViewSwitch({
   view,
+  bars,
   onChange,
 }: {
   view: ChartView
+  /** Whether the bar view is on offer. */
+  bars: boolean
   onChange: (view: ChartView) => void
 }) {
   return (
@@ -253,11 +267,12 @@ function StackedViewSwitch({
       onValueChange={(values) => {
         const next = values[0]
 
-        if (next === "bars" || next === "scatter") onChange(next)
+        if (next === "bars" || next === "scatter" || next === "quadrant") onChange(next)
       }}
     >
-      <ToggleGroupItem value="bars">Bars</ToggleGroupItem>
+      {bars && <ToggleGroupItem value="bars">Bars</ToggleGroupItem>}
       <ToggleGroupItem value="scatter">Scatter</ToggleGroupItem>
+      <ToggleGroupItem value="quadrant">Quadrant</ToggleGroupItem>
     </ToggleGroup>
   )
 }
@@ -271,6 +286,8 @@ export function ComparisonChart({
   getShareLink,
   logMetrics,
   onLogMetricChange,
+  quadrant = false,
+  onQuadrantChange,
 }: {
   models: Array<Model>
   sources: Record<"x" | "y", ProviderName | null>
@@ -283,6 +300,9 @@ export function ComparisonChart({
   /** Metrics the reader put on a log scale; every other axis is linear. */
   logMetrics: ReadonlyArray<Metric>
   onLogMetricChange: (metric: Metric, log: boolean) => void
+  /** Whether the scatter is drawn as quadrants; the page keeps it in the link. */
+  quadrant?: boolean
+  onQuadrantChange?: (quadrant: boolean) => void
 }) {
   const info = useProvidersInfo()
   const frameRef = useRef<HTMLDivElement>(null)
@@ -320,13 +340,15 @@ export function ComparisonChart({
       ? highlight
       : null
   const flat = useMemo(() => stackedAxis(data), [data])
-  // The reader's choice holds for this pair of metrics; a new pair starts from the
-  // view that suits it.
+  // The reader's choice of bars or scatter holds for this pair of metrics; a new pair starts
+  // from the view that suits it. A quadrant link opens on the quadrant whatever the pair.
   const metricsKey = `${xMetric}/${yMetric}`
-  const [choices, setChoices] = useState<Record<string, ChartView>>({})
-  const view: ChartView = flat == null ? "scatter" : (choices[metricsKey] ?? "bars")
+  const [choices, setChoices] = useState<Record<string, PairView>>({})
+  const pairView: PairView =
+    flat == null ? "scatter" : (choices[metricsKey] ?? (quadrant ? "scatter" : "bars"))
+  const view: ChartView = pairView === "scatter" && quadrant ? "quadrant" : pairView
   // The bar view has no numeric axis to draw it along, so only the scatter shows it.
-  const frontier = useMemo(() => (view === "scatter" ? drawnFrontier(data) : []), [data, view])
+  const frontier = useMemo(() => (view === "bars" ? [] : drawnFrontier(data)), [data, view])
   // One switch for every pair of metrics: someone who hides the frontier wants it gone.
   // It is the same setting the header's settings carry, so the choice outlives the visit.
   const [frontierOn, setFrontierOn] = useSetting("paretoFrontier")
@@ -354,10 +376,16 @@ export function ComparisonChart({
       data.series.find((series) => series.points[0]?.model.model === lit)?.label ?? null
 
     return {
-      definition: scatterDefinition(data, { ...options, frontier: frontierOn, paperGrid }),
+      definition: scatterDefinition(data, {
+        ...options,
+        frontier: frontierOn,
+        paperGrid,
+        quadrant: view === "quadrant",
+      }),
       label: describePlot(data),
       description: [
         axisDescription(data, plotSources, info),
+        view === "quadrant" && describeQuadrant(data),
         showFrontier && describeFrontier(frontier, litLabel),
       ]
         .filter(Boolean)
@@ -403,12 +431,17 @@ export function ComparisonChart({
               onPressedChange={(next) => onLogMetricChange(data.metrics[axis]!, next)}
             />
           ))}
-          {flat != null && (
-            <StackedViewSwitch
-              view={view}
-              onChange={(next) => setChoices((previous) => ({ ...previous, [metricsKey]: next }))}
-            />
-          )}
+          <ChartViewSwitch
+            view={view}
+            bars={flat != null}
+            onChange={(next) => {
+              setChoices((previous) => ({
+                ...previous,
+                [metricsKey]: next === "bars" ? "bars" : "scatter",
+              }))
+              onQuadrantChange?.(next === "quadrant")
+            }}
+          />
         </div>
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>
           <ChartImportButton />
@@ -443,7 +476,8 @@ export function ComparisonChart({
           className={`absolute inset-0 ${minWidth == null ? "" : "overflow-x-auto overflow-y-hidden"}`}
         >
           <Chart
-            key={view}
+            // The quadrant is the scatter with a cross on it, so it animates in rather than remounting.
+            key={view === "bars" ? "bars" : "scatter"}
             definition={definition}
             ariaLabel={plot.label}
             ariaDescription={plot.description}
