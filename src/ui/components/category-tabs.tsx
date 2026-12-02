@@ -77,6 +77,7 @@ export function CategoryTabs({
   unavailable = [],
   target = "graph",
   only,
+  className,
 }: {
   /** The `CATEGORY_GRAPHS` key the chart on screen belongs to, if any. */
   active: CategoryKey | null
@@ -86,6 +87,7 @@ export function CategoryTabs({
   target?: "graph" | "examples"
   /** Shows only these subjects, and none of the upcoming ones. */
   only?: ReadonlyArray<CategoryKey>
+  className?: string
 }) {
   const info = useProvidersInfo()
   const row = useRef<HTMLElement>(null)
@@ -131,12 +133,12 @@ export function CategoryTabs({
   return (
     // Only as wide as its chips, so it centres while they fit. Once they don't, the row keeps
     // one line and scrolls sideways from its first chip, as centring would cut that one off.
-    <div className="relative mx-auto mb-5 w-fit max-w-full shrink-0 max-sm:mb-3">
+    <div className={cn("relative mx-auto mb-5 w-fit max-w-full shrink-0 max-sm:mb-3", className)}>
       <nav
         ref={watch}
         onScroll={(event) => measure(event.currentTarget)}
         aria-label={target === "graph" ? "Graphs by category" : "Examples by category"}
-        className="no-scrollbar flex gap-1 overflow-x-auto overscroll-x-contain"
+        className="no-scrollbar flex justify-center-safe gap-1 overflow-x-auto overscroll-x-contain"
       >
         {CATEGORY_GRAPHS.filter((graph) => only == null || only.includes(graph.key)).map(
           (graph) => {
