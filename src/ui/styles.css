@@ -469,9 +469,11 @@ textarea {
   }
 }
 
-/* Chart point labels and bar values sit on a background-coloured halo so grid lines never
-   cut a name or a number. */
+/* Chart point labels, the quadrant view's axis words and bar values sit on a
+   background-coloured halo so grid lines never cut a name or a number. Unlike point labels,
+   the quadrant's words stay on a phone: they are what the view says. */
 .chart-point-label,
+.chart-quadrant-label,
 .chart-bar-label {
   stroke: var(--background);
   stroke-width: 3px;

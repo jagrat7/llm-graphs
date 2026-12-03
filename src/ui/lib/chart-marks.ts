@@ -22,6 +22,7 @@ import {
   LABEL_EFFORT_SIZE,
   LABEL_NAME_SIZE,
   placeSeriesLabels,
+  type LabelBounds,
   type LabelPosition,
 } from "#/ui/lib/plot-labels"
 
@@ -259,11 +260,26 @@ export function modelRunsMark(
   })
 }
 
+/** The plot area a mark draws in, in scene pixels. */
+export type ChartArea = { x: number; y: number; width: number; height: number }
+
 /**
  * One name per model, placed beside a free side of one of its markers. Labels are
  * decorative: the markers own focus, and each label fades with its run.
  */
-export function modelLabelsMark(data: PlotData, emphasis: Emphasis) {
+export function modelLabelsMark(
+  data: PlotData,
+  emphasis: Emphasis,
+  {
+    obstacles,
+    efforts = true,
+  }: {
+    /** Boxes another mark writes in, which the names keep clear of. */
+    obstacles?: (chart: ChartArea) => ReadonlyArray<LabelBounds>
+    /** Whether each name carries its effort tier beneath it. */
+    efforts?: boolean
+  } = {},
+) {
   return createMark<PlotPoint, number, number>(({ markIndex }) => {
     const id = `model-labels-${markIndex}`
 
@@ -283,6 +299,7 @@ export function modelLabelsMark(data: PlotData, emphasis: Emphasis) {
             bottom: chart.y + chart.height,
           },
           markerHalf,
+          { obstacles: obstacles?.(chart), efforts },
         )
         const nodes = placed.flatMap((label): Array<SceneLabel> => {
           const series = seriesByKey.get(label.key)

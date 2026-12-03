@@ -554,6 +554,59 @@ function barBox(container: HTMLElement, id: string) {
   }
 }
 
+describe("quadrant view", () => {
+  function renderQuadrant(view?: "quadrant") {
+    const client = new QueryClient()
+    client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+    const onViewChange = vi.fn()
+    const rendered = render(
+      <QueryClientProvider client={client}>
+        <ChartWithView
+          models={models}
+          sources={{ x: "deepswe", y: "deepswe" }}
+          xMetric="cost"
+          yMetric="score"
+          logMetrics={[]}
+          onLogMetricChange={() => {}}
+          view={view}
+          onViewChange={onViewChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    return { ...rendered, onViewChange }
+  }
+
+  const words = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('text[data-ts-key^="quadrant-0:"]'), (node) =>
+      node.textContent?.trim(),
+    )
+
+  it("draws each model once at its best effort, with the cross's words at the tips", () => {
+    const { container } = renderQuadrant("quadrant")
+
+    expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("true")
+    expect(words(container)).toEqual(["Higher score", "Lower score", "Cheaper", "Pricier"])
+    expect(screen.getByRole("img", { name: /^Quadrant chart of 2 models/ })).toBeTruthy()
+    expect(container.querySelector("svg.ts-chart desc")?.textContent).toContain(
+      "left is cheaper, right is pricier",
+    )
+    // The frontier joins efforts, which the quadrant leaves out.
+    expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
+  })
+
+  it("is picked from under the chart and asks the page to link it", async () => {
+    const { container, onViewChange } = renderQuadrant()
+
+    expect(words(container)).toHaveLength(0)
+
+    await act(async () => fireEvent.click(viewButton("Quadrant")))
+
+    expect(onViewChange).toHaveBeenLastCalledWith("quadrant")
+    expect(words(container)).toHaveLength(4)
+  })
+})
+
 describe("stacked runs", () => {
   // Every effort of a model shares its token price, so each run stacks on one x value.
   const priced = [
