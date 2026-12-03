@@ -7,7 +7,7 @@ import type { ChartArea } from "#/ui/lib/chart-marks"
 import type { PlotData, PlotPoint } from "#/ui/lib/comparison-plot-data"
 
 import { modelLabelsMark, modelRunsMark } from "#/ui/lib/chart-marks"
-import { CHART_AXIS_TITLE_SIZE, CHART_THEME } from "#/ui/lib/chart-styles"
+import { CHART_AXIS_TITLE_SIZE, CHART_GRID_MINOR_OPACITY, CHART_THEME } from "#/ui/lib/chart-styles"
 import { chartTooltip } from "#/ui/lib/chart-tooltip"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
@@ -32,6 +32,14 @@ const QUADRANT_AXIS_STYLE = {
   stroke: "var(--foreground)",
   strokeOpacity: 0.6,
   strokeWidth: 1.25,
+} as const
+
+/** Equal bands each half of an axis splits into, so every gridline lines up with the cross. */
+const QUADRANT_BANDS = 4
+const QUADRANT_GRID_STYLE = {
+  stroke: "var(--border)",
+  strokeOpacity: CHART_GRID_MINOR_OPACITY,
+  strokeWidth: 1,
 } as const
 
 type QuadrantWord = {
@@ -86,7 +94,8 @@ function quadrantLayout(chart: ChartArea, ends: QuadrantEnds) {
 
 /**
  * The cross: both axes drawn through the middle of the plot, with an arrowhead and a plain
- * word at each tip, so each corner reads as a kind of model.
+ * word at each tip, so each corner reads as a kind of model, over faint gridlines that split
+ * each quadrant into equal bands.
  */
 function quadrantMark(ends: QuadrantEnds) {
   return createMark<PlotPoint, number, number>(({ markIndex }) => {
@@ -104,6 +113,10 @@ function quadrantMark(ends: QuadrantEnds) {
         const spread = QUADRANT_ARROW_SPREAD
         const right = chart.x + chart.width
         const bottom = chart.y + chart.height
+        // Laid out from the cross, not from the values: the plot has no ticks to line up with.
+        const bands = Array.from({ length: QUADRANT_BANDS * 2 - 1 }, (_, index) => index + 1)
+          .filter((band) => band !== QUADRANT_BANDS)
+          .map((band) => band / (QUADRANT_BANDS * 2))
         // Drawn as polylines rather than arrow glyphs, which fall back to a smaller font.
         const arrows: Record<string, ReadonlyArray<readonly [number, number]>> = {
           up: [
@@ -135,6 +148,28 @@ function quadrantMark(ends: QuadrantEnds) {
               key: id,
               ariaHidden: true,
               children: [
+                ...bands.flatMap(
+                  (share): Array<SceneNode> => [
+                    {
+                      kind: "rule",
+                      key: `${id}:grid:x:${share}`,
+                      x1: chart.x + share * chart.width,
+                      y1: chart.y,
+                      x2: chart.x + share * chart.width,
+                      y2: bottom,
+                      style: QUADRANT_GRID_STYLE,
+                    },
+                    {
+                      kind: "rule",
+                      key: `${id}:grid:y:${share}`,
+                      x1: chart.x,
+                      y1: chart.y + share * chart.height,
+                      x2: right,
+                      y2: chart.y + share * chart.height,
+                      style: QUADRANT_GRID_STYLE,
+                    },
+                  ],
+                ),
                 {
                   kind: "rule",
                   key: `${id}:x`,
