@@ -1,6 +1,12 @@
 import type { FocusEvent, HTMLAttributes } from "react"
 
-import { RiArrowDownSLine, RiCloseLine, RiListCheck, RiSearchLine } from "@remixicon/react"
+import {
+  RiArrowDownSLine,
+  RiArrowGoBackLine,
+  RiCloseLine,
+  RiListCheck,
+  RiSearchLine,
+} from "@remixicon/react"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 
 import type { PickableModel } from "#/ui/lib/model-view"
@@ -8,7 +14,6 @@ import type { PickableModel } from "#/ui/lib/model-view"
 import { groupByVendor, ModelChecklist } from "#/ui/components/model-checklist"
 import { ModelLogo } from "#/ui/components/model-logo"
 import { Button } from "#/ui/components/ui/button"
-import { ButtonGroup } from "#/ui/components/ui/button-group"
 import {
   Combobox,
   ComboboxCollection,
@@ -64,8 +69,10 @@ type ModelPickerProps = {
   /** Focuses the search on `/`. Only one picker on a page should claim the key. */
   shortcut?: boolean
   placeholder?: string
-  /** Where the list button sits: in the search field, or beside it with a deselect-all. */
-  controls?: "inside" | "beside"
+  /** No picks shows every model, as a filter does, so the count reads "All" rather than 0. */
+  emptyMeansAll?: boolean
+  /** Offers a button on the list button that deselects every pick, once there are picks. */
+  clearable?: boolean
 }
 
 export function ModelPicker({
@@ -78,7 +85,8 @@ export function ModelPicker({
   disabled = false,
   shortcut = false,
   placeholder = "Search or browse models",
-  controls = "inside",
+  emptyMeansAll = false,
+  clearable = false,
 }: ModelPickerProps) {
   const inputId = useId()
   const anchor = useComboboxAnchor()
@@ -185,76 +193,11 @@ export function ModelPicker({
     return () => document.removeEventListener("keydown", handleKeyDown)
   }, [shortcut, disabled, inputId])
 
-  const beside = controls === "beside"
-  // The full list opens from the count, so the bar stays one control.
-  const list = (
-    <Popover open={listOpen} onOpenChange={handleListOpenChange}>
-      <PopoverTrigger
-        render={
-          beside ? (
-            <Button
-              variant="outline"
-              size="xl"
-              disabled={disabled}
-              aria-label={`Models, ${value.length} selected`}
-            />
-          ) : (
-            <InputGroupButton
-              variant="secondary"
-              size="sm"
-              disabled={disabled}
-              aria-label={`Models, ${value.length} selected`}
-              className="text-foreground h-control-md gap-1 px-2"
-            />
-          )
-        }
-      >
-        <RiListCheck aria-hidden="true" className="size-3.5" />
-        <span className={COUNT_TEXT_CLASS}>{value.length}</span>
-        <RiArrowDownSLine aria-hidden="true" className="text-muted-foreground size-3.5" />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        // Opening the list is for checking models, so start on the first box
-        // rather than on Reset or Clear, which sit first in tab order.
-        initialFocus={() => checklistRef.current?.querySelector<HTMLElement>("[role=checkbox]")}
-        className="max-h-[min(32rem,var(--available-height))] w-[min(42rem,var(--available-width))] gap-0 p-0"
-      >
-        <div className="border-border text-field flex items-center gap-2 border-b px-3 py-2">
-          <PopoverTitle>Models</PopoverTitle>
-          <span className="text-muted-foreground">
-            <span className={COUNT_TEXT_CLASS}>{value.length}</span> selected
-          </span>
-          <span className="flex-1" />
-          {onReset ? (
-            <Button variant="ghost" size="sm" onClick={onReset}>
-              Reset
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            // Ids a benchmark lacks still count: an old shared link can carry them.
-            disabled={selected.length === 0}
-            onClick={() => onChange([])}
-          >
-            Clear
-          </Button>
-        </div>
-        <div ref={checklistRef} className="min-h-0 overflow-y-auto overscroll-contain p-2">
-          <ModelChecklist
-            groups={groups}
-            selected={selectedSet}
-            onToggle={toggleModel}
-            rowProps={highlightHandlers}
-          />
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
+  const all = emptyMeansAll && value.length === 0
+  const canClear = clearable && selected.length > 0
 
   return (
-    <div className={cn("flex w-full flex-col gap-1", className)}>
+    <div className={cn("@container flex w-full flex-col gap-1", className)}>
       <label htmlFor={inputId} className="sr-only">
         Models
       </label>
@@ -293,127 +236,187 @@ export function ModelPicker({
       >
         {/* The popup anchors to whatever it is told to; left alone it takes the
             `input`, which the leading icon insets from the bar's own edge. */}
-        <div className={cn(beside && "flex items-center gap-1.5")}>
-          <div ref={anchor} className={cn(beside && "w-md min-w-0")}>
-            <ComboboxInput
-              id={inputId}
-              placeholder={placeholder}
-              aria-keyshortcuts={shortcut ? "/" : undefined}
-              title={shortcut ? "Search models (/)" : "Search models"}
-              showTrigger={false}
-              disabled={disabled}
-              // The field step, as the axis selects opposite are.
-              className="h-control-xl w-full"
-              onKeyDown={(event) => {
-                // Escape dismisses suggestions, but must never clear the selection.
-                if (event.key !== "Escape" || suggestionsOpen) return
+        <div ref={anchor}>
+          <ComboboxInput
+            id={inputId}
+            placeholder={placeholder}
+            aria-keyshortcuts={shortcut ? "/" : undefined}
+            title={shortcut ? "Search models (/)" : "Search models"}
+            showTrigger={false}
+            disabled={disabled}
+            // The field step, as the axis selects opposite are.
+            className="h-control-xl w-full"
+            onKeyDown={(event) => {
+              // Escape dismisses suggestions, but must never clear the selection.
+              if (event.key !== "Escape" || suggestionsOpen) return
 
-                event.preventBaseUIHandler()
-              }}
-            >
-              <InputGroupAddon align="inline-start">
-                <RiSearchLine aria-hidden="true" className="text-muted-foreground size-3.5" />
-              </InputGroupAddon>
-              <InputGroupAddon align="inline-end" className="pe-1">
-                {/* The shortcut's hint, until the field is in use and "/" would type; touch has no
+              event.preventBaseUIHandler()
+            }}
+          >
+            <InputGroupAddon align="inline-start">
+              <RiSearchLine aria-hidden="true" className="text-muted-foreground size-3.5" />
+            </InputGroupAddon>
+            <InputGroupAddon align="inline-end" className="pe-1">
+              {/* The shortcut's hint, until the field is in use and "/" would type; touch has no
                   key for it. Only the field counts: the list button shares the bar and takes
                   focus back when its list closes, and "/" still works from there. */}
-                {shortcut ? (
-                  <kbd
-                    data-slot="kbd"
-                    aria-hidden="true"
-                    className="me-1 inline-flex h-5 min-w-5 items-center justify-center font-mono group-has-[input:focus]/input-group:hidden group-has-[input:not(:placeholder-shown)]/input-group:hidden pointer-coarse:hidden"
-                  >
-                    /
-                  </kbd>
-                ) : null}
-                {beside ? null : list}
-              </InputGroupAddon>
-            </ComboboxInput>
-          </div>
-          {beside ? (
-            // One control: the count opens the list, and the × beside it empties it.
-            <ButtonGroup className="shrink-0">
-              {list}
-              {selected.length > 0 ? (
-                <Button
-                  variant="outline"
-                  size="icon-xl"
-                  aria-label="Deselect all"
-                  title="Deselect all"
-                  disabled={disabled}
-                  onClick={() => onChange([])}
-                  className="text-muted-foreground"
+              {shortcut ? (
+                <kbd
+                  data-slot="kbd"
+                  aria-hidden="true"
+                  className="me-1 inline-flex h-5 min-w-5 items-center justify-center font-mono group-has-[input:focus]/input-group:hidden group-has-[input:not(:placeholder-shown)]/input-group:hidden pointer-coarse:hidden"
                 >
-                  <RiCloseLine aria-hidden="true" />
-                </Button>
+                  /
+                </kbd>
               ) : null}
-            </ButtonGroup>
-          ) : null}
-        </div>
-        {/* Its own size container: the field row alone sets the picker's width. */}
-        {isLoading || value.length > 0 ? (
-          <div className="@container">
-            {isLoading ? (
-              <div aria-hidden="true" className={LEGEND_GRID_CLASS}>
-                {SKELETON_WIDTHS.map((width, index) => (
-                  <Skeleton key={index} className={cn("my-auto h-3 rounded-sm", width)} />
-                ))}
-              </div>
-            ) : value.length > 0 ? (
-              <ul aria-label="Selected models" className={cn(LEGEND_GRID_CLASS, LEGEND_RULE_CLASS)}>
-                {shown.map((model) => (
-                  <LegendEntry
-                    key={model.model}
-                    model={model}
-                    onRemove={() => removeModel(model.model)}
-                    {...highlightHandlers(model.model)}
-                  />
-                ))}
-                {hidden.length > 0 ? (
-                  <li>
-                    <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-                      {/* Opens on hover so the rest can be skimmed in passing; a click still
-                      toggles it for touch and keyboard. */}
-                      <PopoverTrigger
-                        openOnHover
-                        delay={100}
-                        closeDelay={150}
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Show ${hidden.length} more selected models`}
-                            className="text-muted-foreground h-chip w-full justify-start px-1.5"
-                          />
-                        }
+              {/* The deselect-all is laid over the list button, as a button can't hold another. */}
+              <span className="relative inline-flex">
+                <Popover open={listOpen} onOpenChange={handleListOpenChange}>
+                  {/* The full list opens from the count, so the bar stays one control. */}
+                  <PopoverTrigger
+                    render={
+                      <InputGroupButton
+                        variant="secondary"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={all ? "Models, all shown" : `Models, ${value.length} selected`}
+                        className="text-foreground h-control-md gap-1 px-2"
+                      />
+                    }
+                  >
+                    <RiListCheck aria-hidden="true" className="size-3.5" />
+                    {all ? "All" : <span className={COUNT_TEXT_CLASS}>{value.length}</span>}
+                    {canClear ? <span aria-hidden="true" className="w-5" /> : null}
+                    <RiArrowDownSLine
+                      aria-hidden="true"
+                      className="text-muted-foreground size-3.5"
+                    />
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="end"
+                    // Opening the list is for checking models, so start on the first box
+                    // rather than on Reset or Clear, which sit first in tab order.
+                    initialFocus={() =>
+                      checklistRef.current?.querySelector<HTMLElement>("[role=checkbox]")
+                    }
+                    className="max-h-[min(32rem,var(--available-height))] w-[min(42rem,var(--available-width))] gap-0 p-0"
+                  >
+                    <div className="border-border text-field flex items-center gap-2 border-b px-3 py-2">
+                      <PopoverTitle>Models</PopoverTitle>
+                      <span className="text-muted-foreground">
+                        {all ? (
+                          "All shown"
+                        ) : (
+                          <>
+                            <span className={COUNT_TEXT_CLASS}>{value.length}</span> selected
+                          </>
+                        )}
+                      </span>
+                      <span className="flex-1" />
+                      {onReset ? (
+                        <Button variant="ghost" size="sm" onClick={onReset}>
+                          Reset
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        // Ids a benchmark lacks still count: an old shared link can carry them.
+                        disabled={selected.length === 0}
+                        onClick={() => onChange([])}
                       >
-                        <span className={COUNT_TEXT_CLASS}>+{hidden.length}</span> more
-                        <RiArrowDownSLine aria-hidden="true" />
-                      </PopoverTrigger>
-                      <PopoverContent align="start" className="w-80 p-2">
-                        <ul
-                          className={cn(
-                            "grid max-h-64 auto-rows-(--chip) grid-cols-2 gap-1 overflow-y-auto",
-                            OVERFLOW_RULE_CLASS,
-                          )}
-                        >
-                          {hidden.map((model) => (
-                            <LegendEntry
-                              key={model.model}
-                              model={model}
-                              onRemove={() => onChange(selected.filter((id) => id !== model.model))}
-                              {...highlightHandlers(model.model)}
-                            />
-                          ))}
-                        </ul>
-                      </PopoverContent>
-                    </Popover>
-                  </li>
+                        Clear
+                      </Button>
+                    </div>
+                    <div
+                      ref={checklistRef}
+                      className="min-h-0 overflow-y-auto overscroll-contain p-2"
+                    >
+                      <ModelChecklist
+                        groups={groups}
+                        selected={selectedSet}
+                        onToggle={toggleModel}
+                        rowProps={highlightHandlers}
+                      />
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {canClear ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Deselect all"
+                    title="Deselect all"
+                    disabled={disabled}
+                    onClick={() => onChange([])}
+                    // Centred without a transform: a pressed button's own nudge would replace it.
+                    className="text-muted-foreground absolute inset-y-0 end-6 my-auto"
+                  >
+                    <RiArrowGoBackLine aria-hidden="true" />
+                  </Button>
                 ) : null}
-              </ul>
-            ) : null}
+              </span>
+            </InputGroupAddon>
+          </ComboboxInput>
+        </div>
+        {isLoading ? (
+          <div aria-hidden="true" className={LEGEND_GRID_CLASS}>
+            {SKELETON_WIDTHS.map((width, index) => (
+              <Skeleton key={index} className={cn("my-auto h-3 rounded-sm", width)} />
+            ))}
           </div>
+        ) : value.length > 0 ? (
+          <ul aria-label="Selected models" className={cn(LEGEND_GRID_CLASS, LEGEND_RULE_CLASS)}>
+            {shown.map((model) => (
+              <LegendEntry
+                key={model.model}
+                model={model}
+                onRemove={() => removeModel(model.model)}
+                {...highlightHandlers(model.model)}
+              />
+            ))}
+            {hidden.length > 0 ? (
+              <li>
+                <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                  {/* Opens on hover so the rest can be skimmed in passing; a click still
+                      toggles it for touch and keyboard. */}
+                  <PopoverTrigger
+                    openOnHover
+                    delay={100}
+                    closeDelay={150}
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Show ${hidden.length} more selected models`}
+                        className="text-muted-foreground h-chip w-full justify-start px-1.5"
+                      />
+                    }
+                  >
+                    <span className={COUNT_TEXT_CLASS}>+{hidden.length}</span> more
+                    <RiArrowDownSLine aria-hidden="true" />
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-80 p-2">
+                    <ul
+                      className={cn(
+                        "grid max-h-64 auto-rows-(--chip) grid-cols-2 gap-1 overflow-y-auto",
+                        OVERFLOW_RULE_CLASS,
+                      )}
+                    >
+                      {hidden.map((model) => (
+                        <LegendEntry
+                          key={model.model}
+                          model={model}
+                          onRemove={() => onChange(selected.filter((id) => id !== model.model))}
+                          {...highlightHandlers(model.model)}
+                        />
+                      ))}
+                    </ul>
+                  </PopoverContent>
+                </Popover>
+              </li>
+            ) : null}
+          </ul>
         ) : null}
         <ComboboxContent anchor={anchor} className="text-field">
           <ComboboxEmpty>No models found.</ComboboxEmpty>

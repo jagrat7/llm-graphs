@@ -338,27 +338,30 @@ describe("model picker checklist", () => {
   })
 })
 
-describe("model picker with controls beside the field", () => {
-  it("opens the list from beside the field and deselects every pick", () => {
+describe("model picker deselect all", () => {
+  it("sits on the list button, inside the field, and deselects every pick", () => {
     const onChange = vi.fn()
     render(
-      <ModelPicker
-        models={models}
-        selected={["alpha", "beta"]}
-        onChange={onChange}
-        controls="beside"
-      />,
+      <ModelPicker models={models} selected={["alpha", "beta"]} onChange={onChange} clearable />,
     )
-    const list = screen.getByRole("button", { name: "Models, 2 selected" })
 
-    expect(list.closest("[data-slot=input-group]")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Deselect all" }))
+    const clear = screen.getByRole("button", { name: "Deselect all" })
+    expect(clear.closest("[data-slot=input-group]")).not.toBeNull()
+    fireEvent.click(clear)
     expect(onChange).toHaveBeenCalledWith([])
   })
 
-  it("offers deselect all only once something is picked", () => {
-    render(<ModelPicker models={models} selected={[]} onChange={() => {}} controls="beside" />)
+  it("is offered only once something is picked", () => {
+    render(<ModelPicker models={models} selected={[]} onChange={() => {}} clearable />)
 
     expect(screen.queryByRole("button", { name: "Deselect all" })).toBeNull()
+  })
+})
+
+describe("model picker as a filter", () => {
+  it("reads All when nothing is picked", () => {
+    render(<ModelPicker models={models} selected={[]} onChange={() => {}} emptyMeansAll />)
+
+    expect(screen.getByRole("button", { name: "Models, all shown" }).textContent).toBe("All")
   })
 })
