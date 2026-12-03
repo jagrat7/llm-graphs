@@ -191,14 +191,20 @@ export function CategoryTabs({
               <Link
                 key={graph.key}
                 to="/"
+                data-category={graph.key}
                 // The subject's own models, not the last chart's: a pinned list is dropped, so the
                 // reader's saved picks apply, or the benchmark's defaults when none has results.
+                // The last chart's view and log axes go too, so the subject opens as the reader
+                // left it.
                 search={(previous) => ({
                   ...previous,
                   ...search,
                   z: undefined,
                   zSource: undefined,
                   models: undefined,
+                  view: undefined,
+                  log: undefined,
+                  linear: undefined,
                 })}
                 state={{ graphShortcut: true }}
                 resetScroll={false}

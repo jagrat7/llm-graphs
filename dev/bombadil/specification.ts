@@ -52,9 +52,46 @@ const page = extract((state) => {
     (text) => text.textContent ?? "",
   ).join(" ")
 
+  const activeGraph =
+    document
+      .querySelector('nav[aria-label="Graphs by category"] [aria-current="page"]')
+      ?.getAttribute("data-category") ?? null
+  // What the reader saved for the graph tab on screen. A page with an opaque origin, such as a
+  // sandboxed one, throws on any read of its cookies.
+  let saved: { view?: unknown; log?: unknown; pareto?: unknown } = {}
+  try {
+    const raw = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith("graph-choices="))
+      ?.slice("graph-choices=".length)
+    if (raw != null && activeGraph != null) {
+      saved = JSON.parse(decodeURIComponent(raw))[activeGraph] ?? {}
+    }
+  } catch {
+    saved = {}
+  }
+  const savedLog: Record<string, boolean> = {}
+  if (saved.log != null && typeof saved.log === "object") {
+    for (const [metric, on] of Object.entries(saved.log)) {
+      if (typeof on === "boolean") savedLog[metric] = on
+    }
+  }
+  const frontierToggle = Array.from(document.querySelectorAll("button[aria-pressed]")).find(
+    (button) => button.textContent?.trim() === "Pareto frontier",
+  )
+
   return {
     path: url.pathname,
     view: url.searchParams.get("view"),
+    logInLink: url.searchParams.has("log") || url.searchParams.has("linear"),
+    savedView: typeof saved.view === "string" ? saved.view : null,
+    savedLog,
+    savedPareto: typeof saved.pareto === "boolean" ? saved.pareto : null,
+    logToggles: Array.from(document.querySelectorAll("button[data-metric]"), (button) => ({
+      metric: button.getAttribute("data-metric") ?? "",
+      pressed: button.getAttribute("aria-pressed") === "true",
+    })),
+    frontierPressed: frontierToggle ? frontierToggle.getAttribute("aria-pressed") === "true" : null,
     axes: {
       x: url.searchParams.get("x"),
       y: url.searchParams.get("y"),
@@ -115,6 +152,43 @@ const viewMatchesLink = () => {
 /** A view named in the link is the view the switch shows, once the page redraws from it. */
 export const viewInLinkIsPicked = always(
   now(() => !viewMatchesLink()).implies(eventually(viewMatchesLink).within(1, "seconds")),
+)
+
+const savedViewMatches = () => {
+  const { view, savedView, pressedViews } = page.current
+  if (view != null || !isChartView(savedView) || pressedViews == null) return true
+
+  return pressedViews[0] === VIEW_CHARTS[savedView].button
+}
+
+/** A graph tab opened without a view in its link shows the view last picked on that tab. */
+export const savedViewIsPicked = always(
+  now(() => !savedViewMatches()).implies(eventually(savedViewMatches).within(1, "seconds")),
+)
+
+const savedLogMatches = () => {
+  const { logInLink, logToggles, savedLog } = page.current
+  if (logInLink) return true
+
+  return logToggles.every(
+    ({ metric, pressed }) => savedLog[metric] == null || savedLog[metric] === pressed,
+  )
+}
+
+/** A graph tab opened without log axes in its link puts each axis on the scale last picked there. */
+export const savedLogScalesApply = always(
+  now(() => !savedLogMatches()).implies(eventually(savedLogMatches).within(1, "seconds")),
+)
+
+const savedFrontierMatches = () => {
+  const { savedPareto, frontierPressed } = page.current
+
+  return savedPareto == null || frontierPressed == null || frontierPressed === savedPareto
+}
+
+/** The Pareto switch shows what the reader last set on the graph tab on screen. */
+export const savedFrontierApplies = always(
+  now(() => !savedFrontierMatches()).implies(eventually(savedFrontierMatches).within(1, "seconds")),
 )
 
 const isMetric = (value: string | null): value is keyof typeof METRIC_CONFIG =>

@@ -101,12 +101,12 @@ export default function SettingsMenu() {
               <SettingSwitch
                 setting="paretoFrontier"
                 label="Pareto frontier"
-                description="Draw the frontier when a scatter opens"
+                description="Draw the frontier on every scatter, unless you changed it on that graph"
               />
               <SettingSwitch
                 setting="logScale"
                 label="Log scale"
-                description="Open every axis that allows it on a log scale"
+                description="Open every axis that allows it on log, unless you changed it on that graph"
               />
               <SettingSwitch
                 setting="vendorLogos"

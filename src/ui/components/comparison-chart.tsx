@@ -33,6 +33,8 @@ export function ComparisonChart({
   onLogMetricChange,
   view: chosenView,
   onViewChange,
+  frontier,
+  onFrontierChange,
   examples,
 }: {
   models: Array<Model>
@@ -49,6 +51,9 @@ export function ComparisonChart({
   /** The reader's pick of graph, which the page keeps in the link; unset, the data decides. */
   view?: ChartView
   onViewChange: (view: ChartView) => void
+  /** Whether the scatter draws its Pareto frontier. */
+  frontier: boolean
+  onFrontierChange: (on: boolean) => void
   examples?: ChartExamples
 }) {
   const info = useProvidersInfo()
@@ -98,5 +103,12 @@ export function ComparisonChart({
   if (view === "bars") return <BarChart {...frame} flat={flat ?? "x"} />
   if (view === "quadrant") return <QuadrantChart {...frame} onLogMetricChange={onLogMetricChange} />
 
-  return <ScatterChart {...frame} onLogMetricChange={onLogMetricChange} />
+  return (
+    <ScatterChart
+      {...frame}
+      onLogMetricChange={onLogMetricChange}
+      frontier={frontier}
+      onFrontierChange={onFrontierChange}
+    />
+  )
 }
