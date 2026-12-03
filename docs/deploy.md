@@ -14,36 +14,56 @@ Set in the Railway dashboard. The `llm-graphs` service, under Settings:
 
 Variables, on the service. Railway passes them to the build too, which is where `VITE_` ones are read:
 
-| Name                                                 | PR environments                                                         |
-| ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| `PORT=8080`                                          | Copied                                                                  |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Copied: previews share production's cache                               |
-| `AA_API_KEY`                                         | Copied, or the Artificial Analysis source is missing                    |
-| `CRON_SECRET`                                        | Copied, and unused: discovery skips previews                            |
-| `MCP_SECRET`                                         | Seal it: the MCP writes to production's examples                        |
-| `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`              | Seal them: discovery writes to production's examples and spends credits |
-| `VITE_WATCHTOWER_WEBSITE_ID`                         | Seal it, so previews don't count page views                             |
-| `VITE_WATCHTOWER_SCRIPT_URL`                         | Optional; defaults to `https://watchtower.jr7.dev/script.js`            |
+| Name                                                 | Staging                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------- |
+| `PORT=8080`                                          | Same                                                          |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The dev database, the one in the local `.env`                 |
+| `AA_API_KEY`                                         | Same, or the Artificial Analysis source is missing            |
+| `CRON_SECRET`                                        | Same, and unused: discovery runs only in production           |
+| `MCP_SECRET`                                         | Not set, so staging has no MCP                                |
+| `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`              | Not set                                                       |
+| `VITE_WATCHTOWER_WEBSITE_ID`                         | Not set, so staging doesn't count page views                  |
+| `VITE_WATCHTOWER_SCRIPT_URL`                         | Optional; defaults to `https://watchtower.jr7.dev/script.js`  |
 
-[Sealed](https://docs.railway.com/variables#sealed-variables) variables still reach production but aren't copied into PR environments. Sealing can't be undone.
+## Staging
 
-## Previews
+`staging` is a second environment of the same project, for checks that need the real host: compression, the CDN, headers, response sizes and timings. Its service is at <https://llm-graphs-staging.up.railway.app>, with the same CDN settings as production, and it sleeps when idle. It reads and writes the dev Redis, so nothing done there touches production's data.
 
-With PR environments on (Project Settings → Environments), each PR gets its own copy of the service on a `*.up.railway.app` domain, linked in the PR by Railway's bot and deleted on merge or close. Previews only get a domain while production has a generated one.
+Deploy a branch to it from that branch's checkout:
+
+```sh
+railway up --ci --environment staging --service llm-graphs --message "PR #<number> $(git rev-parse --short HEAD)"
+```
+
+This uploads the working tree as it is, not a commit. Staging also follows `main`, so a merge to `main` replaces whatever is deployed there. Before measuring, check that the newest entry in `railway deployment list --environment staging --service llm-graphs` is yours.
+
+PR environments are off: one shared staging is cheaper, and it keeps its settings between checks. If they're turned on again, each copies production's variables, so seal `MCP_SECRET`, `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY` and `VITE_WATCHTOWER_WEBSITE_ID` first. [Sealed](https://docs.railway.com/variables#sealed-variables) variables still reach production but aren't copied, and sealing can't be undone.
+
+### Taking turns
+
+Staging runs one branch at a time, so one PR uses it at a time. The open PR with the `staging` label holds it; open PRs with `staging-queue` wait for it, lowest PR number first.
+
+1. Check who holds it: `gh pr list --state open --label staging`.
+2. If nobody does, add `staging` to your PR, then list again. If another PR also holds it, the higher-numbered one takes its label off and queues.
+3. If someone does, add `staging-queue` to your PR and wait. Check again before each attempt; don't deploy over another PR.
+4. When it's your turn, swap `staging-queue` for `staging`, deploy and check.
+5. When you're done, take `staging` off and comment the result on the PR. A merged or closed PR gives up its turn, since only open PRs count.
+
+If a PR has held staging for hours with no sign of activity, ask the user before taking it over.
 
 ## Daily discovery
 
-A Nitro [scheduled task](https://nitro.build/docs/tasks#scheduled-tasks), [`x-posts-discover.ts`](../src/server/tasks/x-posts-discover.ts), runs at 06:00 UTC inside the web server (`scheduledTasks` in `vite.config.ts`). It calls `/api/x-posts/discover` in-process with `CRON_SECRET`, so there's no second service and no network hop. It does nothing outside production, so previews and local servers never search. The run's summary, or the error when every search fails, is in the `llm-graphs` service logs.
+A Nitro [scheduled task](https://nitro.build/docs/tasks#scheduled-tasks), [`x-posts-discover.ts`](../src/server/tasks/x-posts-discover.ts), runs at 06:00 UTC inside the web server (`scheduledTasks` in `vite.config.ts`). It calls `/api/x-posts/discover` in-process with `CRON_SECRET`, so there's no second service and no network hop. It does nothing outside production, so staging and local servers never search. The run's summary, or the error when every search fails, is in the `llm-graphs` service logs.
 
 If a deploy is in progress at 06:00, that day's run is skipped. The MCP's `run_discovery` tool runs it by hand.
 
 ## Cost guardrails
 
-The server uses about 250–300 MB and almost no CPU at idle: around $3–4 a month, inside Hobby's $5 of usage. Under Workspace → Usage → Set Usage Limits, keep an email alert at $10 and a hard limit at $25. The hard limit covers every project in the workspace and takes them all offline when reached.
+The server uses about 250–300 MB and almost no CPU at idle: around $3–4 a month, inside Hobby's $5 of usage. Staging sleeps when idle, so it costs little beyond its checks. Under Workspace → Usage → Set Usage Limits, keep an email alert at $10 and a hard limit at $25. The hard limit covers every project in the workspace and takes them all offline when reached.
 
 ## Notes
 
 - **The examples MCP** is at `https://llm-graphs.jr7.dev/api/mcp`, with `Authorization: Bearer $MCP_SECRET`.
-- **No CDN.** Every request reaches the server, which answers the snapshot and `/llms.txt` from memory.
+- **The CDN is on, with HTML caching set to Never.** Pages are built from each reader's cookies, so they must never be cached. Built files under `/assets/` are cached and gzipped at the edge. Responses the app builds, the pages, the snapshot and `/llms.txt`, reach the browser uncompressed, though Railway's docs say the edge compresses any text response over 256 bytes. Staging is where to find out why.
 - **TLS ends at Railway's edge.** A Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to each request's URL, so links and TanStack Start's same-origin check see `https://`.
 - **Requests in flight during a redeploy are cut**, and the proxy closes a request after 15 minutes, or after 5 with no data.

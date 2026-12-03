@@ -30,3 +30,8 @@
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
 - Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
 - On a violation, `bunx bombadil browser inspect <trace>` shows the run. Reproduce with the command it prints, on a build of the same code.
+
+## Staging
+
+- Check hosting behaviour (compression, the CDN, headers, response sizes, timings) on staging, <https://llm-graphs-staging.up.railway.app>, not on production. It uses the dev Redis.
+- One PR uses staging at a time. Hold the `staging` label on your PR before deploying, and queue with `staging-queue` while another PR holds it. Release it when done. The steps are in [docs/deploy.md](docs/deploy.md#taking-turns).
