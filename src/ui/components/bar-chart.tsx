@@ -11,7 +11,7 @@ function describeBars(data: PlotData) {
   const modelNoun = data.modelCount === 1 ? "model" : "models"
   const groupNoun = data.series.length === 1 ? "group" : "groups"
 
-  return `Bar chart of ${data.modelCount} ${modelNoun} in ${data.series.length} ${groupNoun}, one per model configuration, with one bar per effort sized by the varying metric. Use arrow keys to move between bars.`
+  return `Bar chart of ${data.modelCount} ${modelNoun} in ${data.series.length} ${groupNoun}, one per model configuration, with one bar per effort sized by the other metric. Use arrow keys to move between bars.`
 }
 
 /**
@@ -26,7 +26,7 @@ export function BarChart({
   flat,
   ...frame
 }: ChartViewProps & {
-  /** The axis the groups are ordered along; the other one sizes the bars. */
+  /** The axis the groups are ordered along, usually one each model's efforts share. */
   flat: "x" | "y"
 }) {
   const info = useProvidersInfo()

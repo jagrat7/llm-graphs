@@ -518,10 +518,11 @@ function lowerFirst(text: string) {
 }
 
 /**
- * The comparison when one metric is fixed per model (see `stackedAxis`): one group of
- * bars per model, ordered by that fixed value, which each group's caption carries, and
- * one bar per effort, as tall as the metric that does vary. Bars stand on zero, so the
- * varying metric is always drawn linear; the scatter keeps the reader's log choice.
+ * The comparison as bars: one group per model, ordered by the `flat` axis's metric, which
+ * each group's caption carries as a value or a span, and one bar per effort, as tall as the
+ * other metric. `flat` is usually the metric each model's efforts share (see `stackedAxis`),
+ * but any axis works. Bars stand on zero, so the bar metric is always drawn linear; the
+ * scatter keeps the reader's log choice.
  */
 export function barDefinition(
   data: PlotData,
@@ -533,7 +534,7 @@ export function barDefinition(
     sources,
     pinnable = false,
   }: {
-    /** The axis whose metric is shared by every effort of a model. */
+    /** The axis the groups are ordered along, usually one each model's efforts share. */
     flat: "x" | "y"
     highlight: string | null
     info: ProvidersInfo

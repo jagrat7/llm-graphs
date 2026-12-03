@@ -18,16 +18,10 @@ import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 type ChartView = "bars" | "scatter"
 
 /**
- * Lets the reader go back to the scatter when stacked efforts default to bars. The
- * bar view's axis title already says how groups are sorted, so the switch stays bare.
+ * Picks bars or the scatter for any pair of metrics. The bar view's axis title already
+ * says how groups are sorted, so the switch stays bare.
  */
-function StackedViewSwitch({
-  view,
-  onChange,
-}: {
-  view: ChartView
-  onChange: (view: ChartView) => void
-}) {
+function ViewSwitch({ view, onChange }: { view: ChartView; onChange: (view: ChartView) => void }) {
   return (
     <ToggleGroup
       aria-label="Chart view"
@@ -48,8 +42,8 @@ function StackedViewSwitch({
 }
 
 /**
- * The 2D comparison: plots the models on two metrics and hands them to the view that suits
- * them, bars where every effort of a model shares one metric, otherwise the scatter.
+ * The 2D comparison: plots the models on two metrics and draws them as bars or a scatter.
+ * It opens on bars where every effort of a model shares one metric, otherwise the scatter.
  */
 export function ComparisonChart({
   models,
@@ -111,17 +105,19 @@ export function ComparisonChart({
   const lit = data.series.some((series) => series.points[0]?.model.model === highlight)
     ? highlight
     : null
-  const view: ChartView = flat == null ? "scatter" : (choices[metricsKey] ?? "bars")
+  const view: ChartView = choices[metricsKey] ?? (flat == null ? "scatter" : "bars")
   const frame = { data, sources: plotSources, highlight: lit, getShareLink, examples }
-  const viewSwitch = flat != null && (
-    <StackedViewSwitch
+  const viewSwitch = (
+    <ViewSwitch
       view={view}
       onChange={(next) => setChoices((previous) => ({ ...previous, [metricsKey]: next }))}
     />
   )
 
-  return view === "bars" && flat != null ? (
-    <BarChart {...frame} flat={flat} controls={viewSwitch} />
+  // Groups line up along the shared metric where there is one, otherwise along the x axis,
+  // so the bars measure the y metric as the scatter's heights do.
+  return view === "bars" ? (
+    <BarChart {...frame} flat={flat ?? "x"} controls={viewSwitch} />
   ) : (
     <ScatterChart {...frame} onLogMetricChange={onLogMetricChange} controls={viewSwitch} />
   )
