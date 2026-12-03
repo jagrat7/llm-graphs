@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useLayoutEffect } from "react"
 
 import type { AnyRouter } from "@tanstack/react-router"
 
@@ -23,9 +23,12 @@ const routeHydrated: Promise<void> =
         setTimeout(resolve, LONGEST_WAIT_MS)
       })
 
-/** Call in each page's component: its effects run once its route has hydrated. */
+/**
+ * Call in each page's component. Its layout effect runs in the commit that hydrates its route,
+ * so navigation goes through before the browser paints.
+ */
 export function useMarkRouteHydrated() {
-  useEffect(() => markRouteHydrated(), [])
+  useLayoutEffect(() => markRouteHydrated(), [])
 }
 
 /** Holds the router's navigations until the first page's route has hydrated, then steps aside. */
