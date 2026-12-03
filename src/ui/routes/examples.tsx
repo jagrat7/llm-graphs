@@ -11,7 +11,7 @@ import { DataState } from "#/ui/components/data-state"
 import { ModelLogo } from "#/ui/components/model-logo"
 import { ModelPicker } from "#/ui/components/model-picker"
 import { PageShell } from "#/ui/components/page-shell"
-import { ShowMore } from "#/ui/components/show-more"
+import { ShowMore, ShowMoreRest } from "#/ui/components/show-more"
 import { SourceLogo } from "#/ui/components/source-logo"
 import { buttonVariants } from "#/ui/components/ui/button"
 import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
@@ -29,6 +29,10 @@ import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
 
 const CATEGORY_KEYS: ReadonlyArray<string> = CATEGORY_GRAPHS.map((graph) => graph.key)
+
+const WIDEST_ROW_OF_CARDS = 8
+const ROWS_ABOVE_THE_CUT = 2
+const FIRST_CARDS = WIDEST_ROW_OF_CARDS * (ROWS_ABOVE_THE_CUT + 1)
 
 function isCategory(value: unknown): value is CategoryKey {
   return typeof value === "string" && CATEGORY_KEYS.includes(value)
@@ -185,6 +189,13 @@ function CategoryExamples({
   const reading = (model: ExampleModel) =>
     (source ? model.best[source]?.[METRIC_CONFIG[graph.y].dataKey] : null) ?? null
   const headingId = `examples-${graph.key}`
+  const cards = groups.flatMap((group) =>
+    group.posts.flatMap((id) => {
+      const post = posts.get(id)
+
+      return post ? [<XPostCard key={id} post={post} models={shownModels(group, models)} />] : []
+    }),
+  )
 
   return (
     <section
@@ -256,15 +267,8 @@ function CategoryExamples({
       </div>
       <ShowMore>
         <div className={X_POST_ROW_CLASS}>
-          {groups.flatMap((group) =>
-            group.posts.flatMap((id) => {
-              const post = posts.get(id)
-
-              return post
-                ? [<XPostCard key={id} post={post} models={shownModels(group, models)} />]
-                : []
-            }),
-          )}
+          {cards.slice(0, FIRST_CARDS)}
+          <ShowMoreRest>{cards.slice(FIRST_CARDS)}</ShowMoreRest>
         </div>
       </ShowMore>
     </section>

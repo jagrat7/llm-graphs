@@ -1,4 +1,7 @@
 import {
+  createContext,
+  startTransition,
+  use,
   useId,
   useState,
   type FocusEvent,
@@ -16,6 +19,23 @@ import { cn } from "#/ui/lib/utils"
 const CAP_CLASS = "max-h-[min(44rem,80dvh)]"
 const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])"
 
+const FilledContext = createContext(true)
+
+function whenIdle(task: () => void) {
+  if (!("requestIdleCallback" in window)) {
+    const timer = setTimeout(task, 200)
+    return () => clearTimeout(timer)
+  }
+  const handle = requestIdleCallback(task, { timeout: 2000 })
+  return () => cancelIdleCallback(handle)
+}
+
+/** Content below the cap that the server leaves out of the page. It renders once the browser is
+    first idle, or sooner when the reader reaches for the toggle. */
+export function ShowMoreRest({ children }: { children: ReactNode }) {
+  return use(FilledContext) ? children : null
+}
+
 /** Caps its content at a set height with a faded edge and a toggle that opens the rest. Open, the
     toggle rides the bottom of the screen; closing from deep inside brings the toggle up under the
     header, with whatever follows right below it. Tabbing or finding text past the cap opens it. */
@@ -30,6 +50,11 @@ export function ShowMore({
   const id = useId()
   const [open, setOpen] = useState(false)
   const [clipped, setClipped] = useState(false)
+  const [filled, setFilled] = useState(false)
+
+  function fill() {
+    if (!filled) startTransition(() => setFilled(true))
+  }
 
   // React 19 runs the returned cleanup instead of calling the ref with null. The cap is read off
   // a hidden element with the same height classes, so it stays current while the box is open.
@@ -41,11 +66,18 @@ export function ShowMore({
       setClipped((content?.getBoundingClientRect().height ?? 0) > limit + 1)
     })
     for (const element of [cap, content]) if (element) observer.observe(element)
-    return () => observer.disconnect()
+    const cancelFill = filled ? undefined : whenIdle(fill)
+    return () => {
+      observer.disconnect()
+      cancelFill?.()
+    }
   }
 
   function expand(after?: () => void) {
-    flushSync(() => setOpen(true))
+    flushSync(() => {
+      setOpen(true)
+      setFilled(true)
+    })
     after?.()
   }
 
@@ -112,7 +144,9 @@ export function ShowMore({
             "[mask-image:linear-gradient(to_bottom,black_calc(100%-8rem),transparent)]",
         )}
       >
-        <div>{children}</div>
+        <div>
+          <FilledContext value={filled}>{children}</FilledContext>
+        </div>
       </div>
       {clipped ? (
         <div className={cn("flex justify-center", open && "sticky bottom-4 z-10")}>
@@ -121,6 +155,8 @@ export function ShowMore({
             size="lg"
             aria-expanded={open}
             aria-controls={id}
+            onPointerEnter={fill}
+            onFocus={fill}
             onClick={toggle}
             className="scroll-mt-[calc(var(--header-height)+1rem)] shadow-md"
           >
