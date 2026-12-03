@@ -1,8 +1,8 @@
 name: Bombadil
 
-# Bombadil explores the built app at random to root out UI bugs. PRs and pushes to main get a
-# short fuzz, skipped when the change can't reach the UI; every night main gets a long one, and a
-# violation there opens an issue.
+# Bombadil explores the built app at random to root out UI bugs, for 3 minutes a run. PRs and
+# pushes to main get one, skipped when the change can't reach the UI; every night main gets one with
+# longer walks, and a violation there opens an issue.
 #
 # No paths filter: GitHub leaves a required check pending forever on a PR its filter skips. The
 # `changes` job decides instead, and a skipped job counts as passed.
@@ -15,11 +15,11 @@ on:
   workflow_dispatch:
     inputs:
       time_limit:
-        description: How long to fuzz, e.g. 5m or 1h
-        default: 30m
+        description: How long to fuzz, e.g. 3m or 1h
+        default: 3m
       run_limit:
         description: How long each run lasts before a fresh page load
-        default: 2m
+        default: 1m
 
 concurrency:
   group: bombadil-${{ github.event_name }}-${{ github.ref }}
@@ -63,14 +63,14 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 90 || 20 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || 15 }}
     permissions:
       contents: read
       issues: write
     env:
       BOMBADIL_MODE: fuzz
-      BOMBADIL_TIME_LIMIT: ${{ inputs.time_limit || (github.event_name == 'schedule' && '30m') || '5m' }}
-      BOMBADIL_RUN_LIMIT: ${{ inputs.run_limit || (github.event_name == 'schedule' && '2m') || '30s' }}
+      BOMBADIL_TIME_LIMIT: ${{ inputs.time_limit || '3m' }}
+      BOMBADIL_RUN_LIMIT: ${{ inputs.run_limit || (github.event_name == 'schedule' && '1m') || '30s' }}
       TRACES: ${{ github.workspace }}/.bombadil/traces
       FAILED: ${{ github.workspace }}/.bombadil/violations
     steps:

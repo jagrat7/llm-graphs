@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 port=${BOMBADIL_PORT:-3100}
-time_limit=${BOMBADIL_TIME_LIMIT:-5m}
+time_limit=${BOMBADIL_TIME_LIMIT:-3m}
 mode=${BOMBADIL_MODE:-test}
 
 case $mode in

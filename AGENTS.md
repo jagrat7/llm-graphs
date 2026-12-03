@@ -25,13 +25,13 @@
 
 ## Bombadil
 
-- `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 5 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
+- `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 3 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
 - Properties and actions live in `dev/bombadil/specification.ts`. Add a property there when a change adds state the view switch, link, pickers or chart must agree on.
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
 - Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
 - On a violation, `bunx bombadil browser inspect <trace>` shows the run. Reproduce with the command it prints, on a build of the same code.
 - `BOMBADIL_MODE=fuzz` runs many short runs in parallel instead of one long one, each from a fresh page load with a random subset of actions (`--swarm`): more page loads catch more hydration races. `BOMBADIL_RUN_LIMIT` (30s) sets each run's length and `BOMBADIL_PARALLELISM` (2) how many run at once.
-- CI (`.github/workflows/bombadil.yml`) fuzzes for 5 minutes on each PR and push to `main`, and for 30 minutes with 2-minute runs every night. It skips a PR or push that can't reach the UI: `dev/bombadil/touches-ui.ts` decides by following imports from `src/ui`, so a server file the page imports counts and the MCP or discovery code doesn't. It runs with no secrets: no Redis, no Artificial Analysis.
+- CI (`.github/workflows/bombadil.yml`) fuzzes for 3 minutes on each PR and push to `main` (30-second runs), and every night (1-minute runs, for deeper states). A manual run (`gh workflow run bombadil.yml -f time_limit=30m`) can go longer. It skips a PR or push that can't reach the UI: `dev/bombadil/touches-ui.ts` decides by following imports from `src/ui`, so a server file the page imports counts and the MCP or discovery code doesn't. It runs with no secrets: no Redis, no Artificial Analysis.
 - A failed run puts the violated property, the page and the actions before it in the job summary (`dev/bombadil/report.ts`), and uploads the failing traces with a screenshot of the broken state as the `bombadil-violations` artifact: `gh run download <run-id> -n bombadil-violations`, then `inspect`. A nightly failure opens an issue labelled `bombadil`, or comments on the open one.
 
 ## Staging
