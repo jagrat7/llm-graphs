@@ -23,29 +23,29 @@ const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_
 export default function AppFooter() {
   return (
     <footer className="mt-auto pt-8">
-      <div
-        className={cn(PAGE_COLUMN_CLASS, "footer-ruler h-footer flex items-center gap-1 sm:gap-2")}
-      >
-        <nav aria-label="About" className="-ml-2 flex items-center gap-1">
-          <SourcesDialog />
-          <a href="/llms.txt" className={cn(FOOTER_LINK, "max-sm:hidden")}>
-            <RiFileTextLine aria-hidden="true" />
-            llms.txt
-          </a>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Source on GitHub"
-            className={FOOTER_LINK}
-          >
-            <RiGithubFill aria-hidden="true" />
-            <span className={FOOTER_LINK_LABEL_CLASS}>GitHub</span>
-          </a>
-        </nav>
+      <div className="footer-ruler">
+        <div className={cn(PAGE_COLUMN_CLASS, "h-footer flex items-center gap-1 sm:gap-2")}>
+          <nav aria-label="About" className="-ml-2 flex items-center gap-1">
+            <SourcesDialog />
+            <a href="/llms.txt" className={cn(FOOTER_LINK, "max-sm:hidden")}>
+              <RiFileTextLine aria-hidden="true" />
+              llms.txt
+            </a>
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Source on GitHub"
+              className={FOOTER_LINK}
+            >
+              <RiGithubFill aria-hidden="true" />
+              <span className={FOOTER_LINK_LABEL_CLASS}>GitHub</span>
+            </a>
+          </nav>
 
-        <div className="ml-auto flex items-center gap-1">
-          <DataAge />
+          <div className="ml-auto flex items-center gap-1">
+            <DataAge />
+          </div>
         </div>
       </div>
     </footer>
