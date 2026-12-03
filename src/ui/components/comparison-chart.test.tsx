@@ -88,6 +88,7 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   }
+  if (!("CSSFontFaceRule" in globalThis)) vi.stubGlobal("CSSFontFaceRule", class {})
 })
 
 afterEach(cleanup)
