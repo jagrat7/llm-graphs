@@ -142,10 +142,9 @@ const POINT_LABEL_MIN_WIDTH = 640
 /** Lifts the card so it sits beside the point rather than under the cursor. */
 const TOOLTIP_RISE = 56
 const TOOLTIP_SAFE_BOTTOM = 190
-/** How faintly the optimal corner is filled, and how firmly its edges are drawn. */
-const OPTIMAL_FILL_OPACITY = 0.08
-const OPTIMAL_EDGE_OPACITY = 0.5
-/** Pulls the corner's faces just inside the cube, so its edges never fight the frame's. */
+/** How faintly the optimal corner is tinted: a wash with no outline, so it never reads as a mark. */
+const OPTIMAL_FILL_OPACITY = 0.05
+/** Pulls the corner's faces just inside the cube, so they never fight the frame's walls. */
 const OPTIMAL_INSET = 0.004
 /** How far the "Optimal" word sits from the ideal corner towards the region's middle. */
 const OPTIMAL_LABEL_PULL = 0.35
@@ -405,8 +404,9 @@ function PlotFrame({
 }
 
 /**
- * The optimal corner: a faint box in the success colour over the part of the cube where a
- * model sits on the better half of every axis that has one. Only its near faces are filled,
+ * The optimal corner: a faint wash of the success colour, with no outline, over the part of
+ * the cube where a model sits on the better half of every axis that has one. Only its near
+ * faces are filled,
  * so each pixel is tinted once, and without writing depth, so the points inside it stay
  * visible through them. It squashes with the cube as it morphs, collapsing to the 2D
  * plot's best quadrant.
@@ -438,15 +438,7 @@ function OptimalZone({
 
     return geometry
   }, [region])
-  const edges = useMemo(() => new THREE.EdgesGeometry(box), [box])
-
-  useEffect(
-    () => () => {
-      box.dispose()
-      edges.dispose()
-    },
-    [box, edges],
-  )
+  useEffect(() => () => box.dispose(), [box])
 
   useFrame(() => {
     const group = groupRef.current
@@ -467,9 +459,6 @@ function OptimalZone({
           depthWrite={false}
         />
       </mesh>
-      <lineSegments geometry={edges} renderOrder={1}>
-        <lineBasicMaterial color={color} transparent opacity={OPTIMAL_EDGE_OPACITY} />
-      </lineSegments>
     </group>
   )
 }
