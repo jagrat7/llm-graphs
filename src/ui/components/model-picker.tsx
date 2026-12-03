@@ -1,6 +1,12 @@
 import type { FocusEvent, HTMLAttributes } from "react"
 
-import { RiArrowDownSLine, RiCloseLine, RiListCheck, RiSearchLine } from "@remixicon/react"
+import {
+  RiArrowDownSLine,
+  RiArrowGoBackLine,
+  RiCloseLine,
+  RiListCheck,
+  RiSearchLine,
+} from "@remixicon/react"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 
 import type { PickableModel } from "#/ui/lib/model-view"
@@ -63,6 +69,10 @@ type ModelPickerProps = {
   /** Focuses the search on `/`. Only one picker on a page should claim the key. */
   shortcut?: boolean
   placeholder?: string
+  /** No picks shows every model, as a filter does, so the count reads "All" rather than 0. */
+  emptyMeansAll?: boolean
+  /** Offers a button on the list button that deselects every pick, once there are picks. */
+  clearable?: boolean
 }
 
 export function ModelPicker({
@@ -75,6 +85,8 @@ export function ModelPicker({
   disabled = false,
   shortcut = false,
   placeholder = "Search or browse models",
+  emptyMeansAll = false,
+  clearable = false,
 }: ModelPickerProps) {
   const inputId = useId()
   const anchor = useComboboxAnchor()
@@ -181,6 +193,9 @@ export function ModelPicker({
     return () => document.removeEventListener("keydown", handleKeyDown)
   }, [shortcut, disabled, inputId])
 
+  const all = emptyMeansAll && value.length === 0
+  const canClear = clearable && selected.length > 0
+
   return (
     <div className={cn("@container flex w-full flex-col gap-1", className)}>
       <label htmlFor={inputId} className="sr-only">
@@ -254,66 +269,93 @@ export function ModelPicker({
                   /
                 </kbd>
               ) : null}
-              <Popover open={listOpen} onOpenChange={handleListOpenChange}>
-                {/* The full list opens from the count, so the bar stays one control. */}
-                <PopoverTrigger
-                  render={
-                    <InputGroupButton
-                      variant="secondary"
-                      size="sm"
-                      disabled={disabled}
-                      aria-label={`Models, ${value.length} selected`}
-                      className="text-foreground h-control-md gap-1 px-2"
-                    />
-                  }
-                >
-                  <RiListCheck aria-hidden="true" className="size-3.5" />
-                  <span className={COUNT_TEXT_CLASS}>{value.length}</span>
-                  <RiArrowDownSLine aria-hidden="true" className="text-muted-foreground size-3.5" />
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  // Opening the list is for checking models, so start on the first box
-                  // rather than on Reset or Clear, which sit first in tab order.
-                  initialFocus={() =>
-                    checklistRef.current?.querySelector<HTMLElement>("[role=checkbox]")
-                  }
-                  className="max-h-[min(32rem,var(--available-height))] w-[min(42rem,var(--available-width))] gap-0 p-0"
-                >
-                  <div className="border-border text-field flex items-center gap-2 border-b px-3 py-2">
-                    <PopoverTitle>Models</PopoverTitle>
-                    <span className="text-muted-foreground">
-                      <span className={COUNT_TEXT_CLASS}>{value.length}</span> selected
-                    </span>
-                    <span className="flex-1" />
-                    {onReset ? (
-                      <Button variant="ghost" size="sm" onClick={onReset}>
-                        Reset
-                      </Button>
-                    ) : null}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      // Ids a benchmark lacks still count: an old shared link can carry them.
-                      disabled={selected.length === 0}
-                      onClick={() => onChange([])}
-                    >
-                      Clear
-                    </Button>
-                  </div>
-                  <div
-                    ref={checklistRef}
-                    className="min-h-0 overflow-y-auto overscroll-contain p-2"
+              {/* The deselect-all is laid over the list button, as a button can't hold another. */}
+              <span className="relative inline-flex">
+                <Popover open={listOpen} onOpenChange={handleListOpenChange}>
+                  {/* The full list opens from the count, so the bar stays one control. */}
+                  <PopoverTrigger
+                    render={
+                      <InputGroupButton
+                        variant="secondary"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={all ? "Models, all shown" : `Models, ${value.length} selected`}
+                        className="text-foreground h-control-md gap-1 px-2"
+                      />
+                    }
                   >
-                    <ModelChecklist
-                      groups={groups}
-                      selected={selectedSet}
-                      onToggle={toggleModel}
-                      rowProps={highlightHandlers}
+                    <RiListCheck aria-hidden="true" className="size-3.5" />
+                    {all ? "All" : <span className={COUNT_TEXT_CLASS}>{value.length}</span>}
+                    {canClear ? <span aria-hidden="true" className="w-5" /> : null}
+                    <RiArrowDownSLine
+                      aria-hidden="true"
+                      className="text-muted-foreground size-3.5"
                     />
-                  </div>
-                </PopoverContent>
-              </Popover>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="end"
+                    // Opening the list is for checking models, so start on the first box
+                    // rather than on Reset or Clear, which sit first in tab order.
+                    initialFocus={() =>
+                      checklistRef.current?.querySelector<HTMLElement>("[role=checkbox]")
+                    }
+                    className="max-h-[min(32rem,var(--available-height))] w-[min(42rem,var(--available-width))] gap-0 p-0"
+                  >
+                    <div className="border-border text-field flex items-center gap-2 border-b px-3 py-2">
+                      <PopoverTitle>Models</PopoverTitle>
+                      <span className="text-muted-foreground">
+                        {all ? (
+                          "All shown"
+                        ) : (
+                          <>
+                            <span className={COUNT_TEXT_CLASS}>{value.length}</span> selected
+                          </>
+                        )}
+                      </span>
+                      <span className="flex-1" />
+                      {onReset ? (
+                        <Button variant="ghost" size="sm" onClick={onReset}>
+                          Reset
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        // Ids a benchmark lacks still count: an old shared link can carry them.
+                        disabled={selected.length === 0}
+                        onClick={() => onChange([])}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                    <div
+                      ref={checklistRef}
+                      className="min-h-0 overflow-y-auto overscroll-contain p-2"
+                    >
+                      <ModelChecklist
+                        groups={groups}
+                        selected={selectedSet}
+                        onToggle={toggleModel}
+                        rowProps={highlightHandlers}
+                      />
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {canClear ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Deselect all"
+                    title="Deselect all"
+                    disabled={disabled}
+                    onClick={() => onChange([])}
+                    // Centred without a transform: a pressed button's own nudge would replace it.
+                    className="text-muted-foreground absolute inset-y-0 end-6 my-auto"
+                  >
+                    <RiArrowGoBackLine aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </span>
             </InputGroupAddon>
           </ComboboxInput>
         </div>

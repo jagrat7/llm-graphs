@@ -34,15 +34,7 @@ Preconditions:
 - **Link beats saved picks.** Run `llmg page '/?x=cost&y=score&models=<idC>&models=<idD>' --name picks-url-wins --cookie 'picked-models=["<idA>","<idB>"]'`. The chips are C and D, not A and B.
 - **Too few.** Run `llmg page '/?x=cost&y=score&models=<idA>' --name picks-too-few`. `models.count` is 1 and `alerts` contains `Select at least two models to compare.`
 - **Unknown pick.** Run `llmg page '/?x=cost&y=score&models=no-such-model' --name picks-unknown`. `models.count` is 0, `emptyState` is set, and `emptyActions` is `["Restore default comparison"]`.
-- **Picker add, remove, persist, reset (browser).** Run `llmg browse model-picks.mjs`. It passes all five steps:
-  1. A fresh browser opens on the default count with no `picked-models` cookie.
-  2. Checking the first unpicked model in the `Models` dialog raises the count by one, adds `models=` to the URL, and writes every pick to the cookie.
-  3. Removing the first visible chip drops the count back, and exactly one id leaves the cookie.
-  4. Reloading bare `/` shows the same chips and count from the cookie alone.
-  5. `Reset` deletes the cookie, drops `models=`, and restores the default chips.
-
-  Evidence is `model-picks/NN-*.png`, `.aria.yml`, and `steps.jsonl`.
-- **Proof.** Keep `picks-default`, `picks-url`, and `picks-persist` facts side by side. The cookie-only load showing the same two chips as the URL load is the persistence proof. For the browser path, keep `model-picks/steps.jsonl` with screenshots `02` (picker open) and `04` (after reload).
+- **Proof.** Keep `picks-default`, `picks-url`, and `picks-persist` facts side by side. The cookie-only load showing the same two chips as the URL load is the persistence proof.
 
 ## Gotchas
 

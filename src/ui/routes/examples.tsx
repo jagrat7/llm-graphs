@@ -115,30 +115,35 @@ function ExamplesPage() {
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
       <h1 className="sr-only">Examples on X</h1>
-      <CategoryTabs
-        target="examples"
-        only={CATEGORY_GRAPHS.flatMap((graph) =>
-          withPosts.some((group) => group.category === graph.key) ? [graph.key] : [],
-        )}
-        active={search.category ?? null}
-        unavailable={CATEGORY_GRAPHS.flatMap((graph) =>
-          groups.some((group) => group.category === graph.key) ? [] : [graph.key],
-        )}
-      />
-      <ModelPicker
-        models={options}
-        selected={picked}
-        onChange={(next) =>
-          void navigate({
-            search: (previous) => ({ ...previous, models: next.length > 0 ? next : undefined }),
-            replace: true,
-            resetScroll: false,
-          })
-        }
-        shortcut
-        placeholder="Filter by model"
-        className="mx-auto mb-4 min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-full max-w-md"
-      />
+      <div className="mx-auto mb-4 w-fit max-w-full">
+        <CategoryTabs
+          target="examples"
+          className="w-0 min-w-full"
+          only={CATEGORY_GRAPHS.flatMap((graph) =>
+            withPosts.some((group) => group.category === graph.key) ? [graph.key] : [],
+          )}
+          active={search.category ?? null}
+          unavailable={CATEGORY_GRAPHS.flatMap((graph) =>
+            groups.some((group) => group.category === graph.key) ? [] : [graph.key],
+          )}
+        />
+        <ModelPicker
+          models={options}
+          selected={picked}
+          onChange={(next) =>
+            void navigate({
+              search: (previous) => ({ ...previous, models: next.length > 0 ? next : undefined }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
+          shortcut
+          emptyMeansAll
+          clearable
+          placeholder="Filter by model"
+          className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-md max-w-full"
+        />
+      </div>
       {examples == null ? (
         <DataState className="min-h-80" title="X isn't answering right now." />
       ) : shown.length === 0 ? (
