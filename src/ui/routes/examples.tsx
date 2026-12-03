@@ -138,9 +138,10 @@ function ExamplesPage() {
             })
           }
           shortcut
-          controls="beside"
+          emptyMeansAll
+          clearable
           placeholder="Filter by model"
-          className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-fit max-w-full"
+          className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-md max-w-full"
         />
       </div>
       {examples == null ? (
