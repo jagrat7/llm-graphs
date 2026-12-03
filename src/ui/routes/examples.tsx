@@ -269,12 +269,13 @@ function CategoryExamples({
                   <span className={cn(COUNT_TEXT_CLASS, "ms-auto shrink-0")}>
                     {formatMetric(reading(model), graph.y, source, info)}
                   </span>
-                  {picked.includes(model.model) ? (
-                    <RiCloseLine
-                      aria-hidden="true"
-                      className="-me-0.5 size-3.5 shrink-0 opacity-60"
-                    />
-                  ) : null}
+                  <RiCloseLine
+                    aria-hidden="true"
+                    className={cn(
+                      "-me-0.5 size-3.5 shrink-0 opacity-60",
+                      !picked.includes(model.model) && "invisible",
+                    )}
+                  />
                 </Link>
               </li>
             ))}
