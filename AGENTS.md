@@ -5,6 +5,7 @@
 - Config: `.oxlintrc.json`, `.oxfmtrc.json`
 - Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`)
 - `bun run typecheck` — tsrs, the Rust port of TypeScript that also runs type-aware lint
+- `src/ui/routeTree.gen.ts` is gitignored. The router plugin writes it on dev and build, and `typecheck` and `lint` run `tsr generate` first.
 
 ## Worktrees
 
