@@ -8,6 +8,7 @@ import { cn } from "#/ui/lib/utils"
 
 import { TokenWordmark } from "./brand-marks"
 import SettingsMenu from "./settings-menu"
+import ThemeToggle from "./theme-toggle"
 
 const NAV_LINK_CLASS = cn(
   buttonVariants({ variant: "ghost", size: "sm" }),
@@ -45,6 +46,7 @@ export default function AppHeader() {
 
         <div className="ml-auto flex items-center gap-1">
           <SettingsMenu />
+          <ThemeToggle />
         </div>
       </div>
     </header>
