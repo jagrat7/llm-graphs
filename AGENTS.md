@@ -22,3 +22,11 @@
 - When asked to add example posts, user usally means get them from the user's own browser or from links the user gives you. User will ask for Firecrawl or any other search API, if they need it
 - Search X at a random human pace, a few searches at a time. X suspends accounts that look automated.
 - Add posts with the `llm-graphs-examples` MCP: `list_models` for the model id, then `submit_posts`, which takes up to 100 links per call for one model. Send calls one at a time, because each call rewrites the same Redis key.
+
+## Bombadil
+
+- `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 5 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
+- Properties and actions live in `dev/bombadil/specification.ts`. Add a property there when a change adds state the view switch, link, pickers or chart must agree on.
+- It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
+- `noUncaughtExceptions` ignores React's recovered hydration errors (#418, #422, #520). They come from clicking mid-hydration: TanStack/router#8198, and the Settings dialog opened in the first ~100ms.
+- On a violation, `bunx bombadil browser inspect <trace>` shows the run. Reproduce with the command it prints, on a build of the same code.

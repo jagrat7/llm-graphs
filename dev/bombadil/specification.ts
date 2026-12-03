@@ -1,7 +1,7 @@
 /**
  * Bombadil explores the comparison page at random, clicking, typing, scrolling, resizing and
  * following deep links, and checks these properties in every state it reaches. Run it with
- * `bun run test:bombadil`; dev/bombadil/README.md says how and why it runs against a build.
+ * `bun run test:bombadil`; the Bombadil section of AGENTS.md says how and why it runs against a build.
  */
 import { always, eventually, now } from "@antithesishq/bombadil"
 import {
