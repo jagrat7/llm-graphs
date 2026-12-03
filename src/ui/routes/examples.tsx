@@ -25,7 +25,6 @@ import { logoDataUrl, vendorColor } from "#/ui/lib/model-view"
 import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import { sourceLabel } from "#/ui/lib/sources"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
-import { useHashScroll } from "#/ui/lib/use-hash-scroll"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
 
@@ -88,7 +87,6 @@ function shownModels(group: ExampleGroup, models: ReadonlyMap<string, ExampleMod
 
 function ExamplesPage() {
   useMarkRouteHydrated()
-  useHashScroll()
   const { data: examples } = useSuspenseQuery(examplesQuery)
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
