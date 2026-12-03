@@ -1,10 +1,13 @@
 /**
- * Says whether a change can affect the UI Bombadil explores, so CI skips Bombadil when it can't.
- * Reads changed paths (one per line) on stdin and prints `true` or `false`.
+ * Says whether a change can affect the UI Bombadil explores, and how long to explore it for, so
+ * CI skips Bombadil when a change can't reach the UI and spends less time on a small one. Reads
+ * changed paths (one per line) on stdin and prints `ui=true|false` and `time_limit=<n>m`, in the
+ * form `$GITHUB_OUTPUT` takes.
  *
  * A change touches the UI when it changes a file the UI imports, directly or through other
  * files, or a file that shapes every page without being imported: the build config, the
- * dependencies, `public/`, Nitro's middleware, or Bombadil's own setup.
+ * dependencies, `public/`, Nitro's middleware, or Bombadil's own setup. One of those gets the
+ * full time; otherwise the time grows with the number of UI files changed.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
@@ -12,6 +15,7 @@ import ts from "typescript"
 
 const ROOT = resolve(import.meta.dirname, "../..")
 
+/** Files that shape every page, or Bombadil itself, so a change to one gets the full time. */
 const ALWAYS = [
   "public/",
   "src/server/middleware/",
@@ -23,6 +27,13 @@ const ALWAYS = [
   "tsconfig.json",
   "tsr.config.json",
   "components.json",
+]
+
+/** The time for a change to this many UI files, up to the last entry's cap. */
+const TIME_LIMITS: [files: number, limit: string][] = [
+  [2, "1m"],
+  [5, "2m"],
+  [Infinity, "3m"],
 ]
 
 const SOURCE = /\.(tsx?|jsx?|css)$/
@@ -103,11 +114,14 @@ const changed = readFileSync(0, "utf8")
   .map((line) => line.trim())
   .filter(Boolean)
 const ui = uiFiles()
-const reasons = changed.filter(
-  (file) =>
-    ui.has(file) ||
-    ALWAYS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path)),
-)
+const isAlways = (file: string) =>
+  ALWAYS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path))
+const reasons = changed.filter((file) => ui.has(file) || isAlways(file))
+
+const timeLimit = changed.some(isAlways)
+  ? TIME_LIMITS.at(-1)?.[1]
+  : TIME_LIMITS.find(([files]) => reasons.length <= files)?.[1]
 
 for (const file of reasons) console.error(`touches the UI: ${file}`)
-console.log(reasons.length > 0 ? "true" : "false")
+console.log(`ui=${reasons.length > 0}`)
+console.log(`time_limit=${timeLimit}`)

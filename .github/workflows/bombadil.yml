@@ -1,8 +1,8 @@
 name: Bombadil
 
-# Bombadil explores the built app at random to root out UI bugs, for 3 minutes a run. PRs and
-# pushes to main get one, skipped when the change can't reach the UI; every night main gets one with
-# longer walks, and a violation there opens an issue.
+# Bombadil explores the built app at random to root out UI bugs, for up to 3 minutes a run. PRs
+# and pushes to main get 1 to 3 minutes by how much UI they change, and none when they can't reach
+# it; every night main gets 3 minutes with longer walks, and a violation there opens an issue.
 #
 # No paths filter: GitHub leaves a required check pending forever on a PR its filter skips. The
 # `changes` job decides instead, and a skipped job counts as passed.
@@ -34,12 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      ui: ${{ steps.ui.outputs.ui }}
+      ui: ${{ steps.always.outputs.ui || steps.diff.outputs.ui }}
+      time_limit: ${{ steps.always.outputs.time_limit || steps.diff.outputs.time_limit }}
     steps:
       # The nightly and manual runs explore main whatever changed.
       - if: github.event_name != 'pull_request' && github.event_name != 'push'
         id: always
-        run: echo "ui=true" >> "$GITHUB_OUTPUT"
+        run: printf 'ui=true\ntime_limit=3m\n' >> "$GITHUB_OUTPUT"
       - if: steps.always.outcome == 'skipped'
         uses: actions/checkout@v5
         with:
@@ -54,9 +55,7 @@ jobs:
       # what the change lands on either way.
       - if: steps.always.outcome == 'skipped'
         id: diff
-        run: echo "ui=$(git diff --name-only HEAD^1 HEAD | bun dev/bombadil/touches-ui.ts)" >> "$GITHUB_OUTPUT"
-      - id: ui
-        run: echo "ui=${{ steps.always.outputs.ui || steps.diff.outputs.ui }}" >> "$GITHUB_OUTPUT"
+        run: git diff --name-only HEAD^1 HEAD | bun dev/bombadil/touches-ui.ts >> "$GITHUB_OUTPUT"
 
   bombadil:
     name: Bombadil finds no violation
@@ -69,7 +68,7 @@ jobs:
       issues: write
     env:
       BOMBADIL_MODE: fuzz
-      BOMBADIL_TIME_LIMIT: ${{ inputs.time_limit || '3m' }}
+      BOMBADIL_TIME_LIMIT: ${{ inputs.time_limit || needs.changes.outputs.time_limit }}
       BOMBADIL_RUN_LIMIT: ${{ inputs.run_limit || (github.event_name == 'schedule' && '1m') || '30s' }}
       TRACES: ${{ github.workspace }}/.bombadil/traces
       FAILED: ${{ github.workspace }}/.bombadil/violations
