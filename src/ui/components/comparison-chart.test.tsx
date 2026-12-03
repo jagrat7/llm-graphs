@@ -592,10 +592,21 @@ describe("stacked runs", () => {
     expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
   })
 
-  it("offers no view switch when efforts spread along both axes", () => {
-    renderPriced("cost")
+  it("opens on the scatter when efforts spread along both axes, and draws bars on request", async () => {
+    const { container } = renderPriced("cost")
+    const bars = () => container.querySelectorAll('path[data-ts-key^="effort-bars-0:"]')
 
-    expect(screen.queryByRole("group", { name: "Chart view" })).toBeNull()
+    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
+    expect(bars()).toHaveLength(0)
+
+    await act(async () => fireEvent.click(viewButton("Bars")))
+
+    // One bar per effort, two for alpha and one for beta, as tall as each one's score.
+    expect(bars()).toHaveLength(3)
+    expect(container.textContent).toContain("Models, sorted by task cost")
+    expect(barBox(container, "alpha-on-high").top).toBeLessThan(
+      barBox(container, "alpha-on-low").top,
+    )
   })
 
   it("offers no log switch while bars stand on zero", async () => {
