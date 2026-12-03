@@ -11,6 +11,7 @@ export const env = createEnv({
     TYPESAFE_API_KEY: z.string().min(1).optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+    X_POSTS_FIXTURE: z.string().min(1).optional(),
   },
 
   /**

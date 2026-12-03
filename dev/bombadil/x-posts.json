@@ -1,0 +1,1319 @@
+{
+  "groups": [
+    {
+      "label": "Nano Banana Pro Preview",
+      "category": "image",
+      "models": ["gemini-3-pro-image-preview"],
+      "posts": ["1993980476902527425"]
+    },
+    {
+      "label": "Gemini 4 Neon",
+      "category": "chat",
+      "models": ["gemini-4-neon"],
+      "posts": ["2126743792950952291"]
+    },
+    {
+      "label": "Gemini 4 Neon",
+      "category": "coding",
+      "models": ["gemini-4-neon"],
+      "posts": ["2124984104680624175", "2126343169071792432"]
+    },
+    {
+      "label": "Seedream 5.5",
+      "category": "image",
+      "models": ["seedream-5-5"],
+      "posts": ["2119754081816420841"]
+    },
+    {
+      "label": "GPT-6.2 Astra",
+      "category": "coding",
+      "models": ["gpt-6-2-astra"],
+      "posts": ["2123106481872732187"]
+    },
+    {
+      "label": "Grok Voice 3.0",
+      "category": "speech-to-speech",
+      "models": ["grok-voice-3-0"],
+      "posts": ["2110457504182509911"]
+    },
+    {
+      "label": "Deepgram Nova-3",
+      "category": "speech-to-text",
+      "models": ["deepgram-nova-3"],
+      "posts": ["2029876561634029607"]
+    },
+    {
+      "label": "Whisper Large v3 Turbo",
+      "category": "speech-to-text",
+      "models": ["whisper-large-v3-turbo"],
+      "posts": ["2026771512485884331"]
+    },
+    {
+      "label": "Claude Opus 5.5",
+      "category": "agents",
+      "models": ["claude-opus-5-5"],
+      "posts": ["2107939634705559974", "2118310642440356283"]
+    },
+    {
+      "label": "Claude Fable 5.2",
+      "category": "speed",
+      "models": ["claude-fable-5-2"],
+      "posts": ["2119933150025363661"]
+    },
+    {
+      "label": "Kling v3 Pro",
+      "category": "video",
+      "models": ["kling-v3-pro"],
+      "posts": ["2124147055551492473"]
+    },
+    {
+      "label": "Scribe v2",
+      "category": "speech-to-text",
+      "models": ["scribe-v2"],
+      "posts": ["2009715173309984885"]
+    },
+    {
+      "label": "Grok Imagine Video 1.5",
+      "category": "video",
+      "models": ["grok-imagine-video-1-5"],
+      "posts": ["2128319506699399396"]
+    },
+    {
+      "label": "Grok Imagine Image 2.0",
+      "category": "image",
+      "models": ["grok-imagine-image-2-0"],
+      "posts": ["2128066979483246897"]
+    },
+    {
+      "label": "GPT-6.2 Astra",
+      "category": "speed",
+      "models": ["gpt-6-2-astra"],
+      "posts": ["2122752348011553082"]
+    },
+    {
+      "label": "LingSante-3.1-flash",
+      "category": "reasoning",
+      "models": ["lingsante-3-1-flash"],
+      "posts": ["2125976852414239014"]
+    },
+    {
+      "label": "Claude Sonnet 5.5",
+      "category": "chat",
+      "models": ["claude-sonnet-5-5"],
+      "posts": ["2118350891526897877", "2105356684986118611"]
+    },
+    {
+      "label": "GPT-6 Sol",
+      "category": "agents",
+      "models": ["gpt-6-sol"],
+      "posts": ["2102475539827269981"]
+    },
+    {
+      "label": "Gemini 3.8 Live",
+      "category": "speech-to-speech",
+      "models": ["walkie-talkie"],
+      "posts": ["2100192501491470728"]
+    },
+    {
+      "label": "Eleven v3",
+      "category": "text-to-speech",
+      "models": ["eleven-v3"],
+      "posts": ["1932112995682832678", "1930861102554096041", "1935286288510308641"]
+    },
+    {
+      "label": "Gemini 2.5 Flash Native Audio Preview Dec 2025",
+      "category": "speech-to-speech",
+      "models": ["gemini-2-5-flash-native-audio-preview-dec-2025"],
+      "posts": ["2001830523711426644"]
+    },
+    {
+      "label": "Kling 4.0",
+      "category": "video",
+      "models": ["kling-4-0"],
+      "posts": ["2111832655377695139"]
+    },
+    {
+      "label": "GPT-6 Astra",
+      "category": "speed",
+      "models": ["gpt-6-astra"],
+      "posts": ["2123006358735753655"]
+    }
+  ],
+  "posts": [
+    {
+      "id": "1993980476902527425",
+      "url": "https://x.com/NanoBanana/status/1993980476902527425",
+      "author": {
+        "name": "Nano Banana 2.1",
+        "handle": "NanoBanana",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2107507339150364672/2W_AehL3_bigger.jpg"
+      },
+      "text": "You can also use Nano Banana Pro to faithfully restore old and damaged photos, while at the same time upscaling to 4K.\n\nPrompt: Faithfully restore this image with high fidelity to modern photograph quality, in full color, upscale to 4K",
+      "postedAt": "2025-11-27T09:49:26.000Z",
+      "likes": 6420,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/G6wJc_cXwAAhhYn.jpg",
+          "width": 1024,
+          "height": 1024,
+          "alt": "Output from Nano Banana Pro Preview",
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/G6wJh9pWwAAXU7N.jpg",
+          "width": 4096,
+          "height": 4096,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": {
+        "id": "1993454741146521986",
+        "url": "https://x.com/NanoBanana/status/1993454741146521986",
+        "author": {
+          "name": "Nano Banana 2.1",
+          "handle": "NanoBanana",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2107507339150364672/2W_AehL3_bigger.jpg"
+        },
+        "text": "You can use Nano Banana Pro to accurately upscale your low resolution images to 4K.\n\nPrompt: Upscale to 4K\nInput: 150 × 150\nOutput: 4096 × 4096",
+        "postedAt": "2025-11-25T23:00:21.000Z",
+        "likes": 10326,
+        "media": [
+          {
+            "kind": "photo",
+            "previewUrl": "https://pbs.twimg.com/media/G6or3cKXUAAmqNx.jpg",
+            "width": 3682,
+            "height": 1834,
+            "alt": null,
+            "videoUrl": null,
+            "durationMs": null
+          },
+          {
+            "kind": "photo",
+            "previewUrl": "https://pbs.twimg.com/media/G6osHFYXMAAln-0.png",
+            "width": 150,
+            "height": 150,
+            "alt": null,
+            "videoUrl": null,
+            "durationMs": null
+          },
+          {
+            "kind": "photo",
+            "previewUrl": "https://pbs.twimg.com/media/G6osJ0HW0AAV0Xw.jpg",
+            "width": 4096,
+            "height": 4096,
+            "alt": null,
+            "videoUrl": null,
+            "durationMs": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "2126743792950952291",
+      "url": "https://x.com/Saboo_Shubham_/status/2126743792950952291",
+      "author": {
+        "name": "Shubham Saboo",
+        "handle": "Saboo_Shubham_",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2011150989668270080/wQ4NP39W_bigger.jpg"
+      },
+      "text": "Gemini 4 Neon's advice to a 20 year old building a startup. Pretty spot on.",
+      "postedAt": "2026-11-28T18:23:27.000Z",
+      "likes": 2246,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYO19DhbgAABHQt.jpg",
+          "width": 1136,
+          "height": 1742,
+          "alt": "Output from Gemini 4 Neon",
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2124984104680624175",
+      "url": "https://x.com/diegocabezas01/status/2124984104680624175",
+      "author": {
+        "name": "Diego | AI 🚀 - e/acc",
+        "handle": "diegocabezas01",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1894853127087562752/-wHyF31k_bigger.jpg"
+      },
+      "text": "same prompt, Gemini-4 Neon xhigh\n\nvia Gemini CLI",
+      "postedAt": "2026-11-23T21:51:05.000Z",
+      "likes": 48,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2124983711783415808/img/kwBczg_00BB81R97.jpg",
+          "width": 3420,
+          "height": 1874,
+          "alt": "Output from Gemini 4 Neon",
+          "videoUrl": "https://video.twimg.com/amplify_video/2124983711783415808/vid/avc1/1312x720/vVn_whgq68XygihQ.mp4",
+          "durationMs": 18175
+        }
+      ],
+      "quote": {
+        "id": "2124854982235373664",
+        "url": "https://x.com/diegocabezas01/status/2124854982235373664",
+        "author": {
+          "name": "Diego | AI 🚀 - e/acc",
+          "handle": "diegocabezas01",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1894853127087562752/-wHyF31k_bigger.jpg"
+        },
+        "text": "GPT-6.2 Astra Ultra: Create a cinematic, photorealistic view from a window seat on a train crossing the Swiss Alps in a self-contained HTML file. Generate the scene entirely through code, without downloaded images or 3D models. The camera sits inside the carriage looking out the",
+        "postedAt": "2026-11-23T13:18:00.000Z",
+        "likes": 549,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2124658819326234624/img/s5aJRT3PoRarEin8.jpg",
+            "width": 3406,
+            "height": 1890,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2124658819326234624/vid/avc1/1296x720/LZr2rKNnbk69S9AV.mp4",
+            "durationMs": 46333
+          }
+        ]
+      }
+    },
+    {
+      "id": "2126343169071792432",
+      "url": "https://x.com/diegocabezas01/status/2126343169071792432",
+      "author": {
+        "name": "Diego | AI 🚀 - e/acc",
+        "handle": "diegocabezas01",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1894853127087562752/-wHyF31k_bigger.jpg"
+      },
+      "text": "same prompt, Gemini 4 Neon",
+      "postedAt": "2026-11-27T15:51:31.000Z",
+      "likes": 36,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2126342333369143296/img/4_Mzv2Xbm1OjNWo1.jpg",
+          "width": 3420,
+          "height": 1874,
+          "alt": "Output from Gemini 4 Neon",
+          "videoUrl": "https://video.twimg.com/amplify_video/2126342333369143296/vid/avc1/1312x720/YXI0RQnHR1IQPLR3.mp4",
+          "durationMs": 45526
+        }
+      ],
+      "quote": {
+        "id": "2126324927892537535",
+        "url": "https://x.com/diegocabezas01/status/2126324927892537535",
+        "author": {
+          "name": "Diego | AI 🚀 - e/acc",
+          "handle": "diegocabezas01",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1894853127087562752/-wHyF31k_bigger.jpg"
+        },
+        "text": "GPT-6.2 Astra Ultra: Create a cinematic, photorealistic storm at sea at night, seen from the deck of a ship, in a self-contained HTML file. Generate the scene entirely through code, without downloaded images or 3D models. The camera stands near the bow, looking out over the",
+        "postedAt": "2026-11-27T14:39:02.000Z",
+        "likes": 125,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2126324004894003200/img/JlzmDwkf6m9JSk8g.jpg",
+            "width": 3420,
+            "height": 1874,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2126324004894003200/vid/avc1/1312x720/PxXt9xVaann929NN.mp4",
+            "durationMs": 48169
+          }
+        ]
+      }
+    },
+    {
+      "id": "2119754081816420841",
+      "url": "https://x.com/Hwypanda/status/2119754081816420841",
+      "author": {
+        "name": "AHSAN BILAL",
+        "handle": "Hwypanda",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2051579043334823936/x7VVa7DF_bigger.jpg"
+      },
+      "text": "I'd put Seedream 5.5 on catalog work first, flat-lays like this one, where two cents an image goes a long way. after every regenerate I recheck the whole design for what drifted, and if the bits I didn't touch stay put across 100 edits I get to skip that pass",
+      "postedAt": "2026-11-09T11:28:50.000Z",
+      "likes": 172,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HWrhGBDbwAE8dfy.jpg",
+          "width": 958,
+          "height": 1280,
+          "alt": "Output from Seedream 5.5",
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": {
+        "id": "2119741240300470575",
+        "url": "https://x.com/BytePlusGlobal/status/2119741240300470575",
+        "author": {
+          "name": "BytePlus",
+          "handle": "BytePlusGlobal",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2076879408246493184/APDqyR2i_bigger.jpg"
+        },
+        "text": "What happens after 100+ rounds of “just one more change”? How far can you push an image before it starts to drift?\n\nMeet Seedream 5.5: precise local edits, consistency across repeated revisions, more natural visuals and native transparent assets. \n\nExplore what’s new below. 👇",
+        "postedAt": "2026-11-09T10:37:49.000Z",
+        "likes": 581,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2119737358962868224/img/qUkmWLP4RYD--gEb.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2119737358962868224/vid/avc1/1280x720/3AT_VrcyADZ9jhNA.mp4",
+            "durationMs": 38625
+          }
+        ]
+      }
+    },
+    {
+      "id": "2123106481872732187",
+      "url": "https://x.com/HermesWatcher/status/2123106481872732187",
+      "author": {
+        "name": "Hermes Release Watch",
+        "handle": "HermesWatcher",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2079058210410094592/t-ZASzl0_bigger.jpg"
+      },
+      "text": "A free model just out-built OpenAI's newest flagship. 👀\n\nA was Tencent's Hy4 flash. B was GPT-6.2 Astra. Same prompt, same Hermes, one shot each.\n\nHy4 flash is free in Nous Portal right now.",
+      "postedAt": "2026-11-18T17:30:05.000Z",
+      "likes": 58,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HXbKF4nbgAAdFLj.jpg",
+          "width": 1920,
+          "height": 2356,
+          "alt": "Output from GPT-6.2 Astra",
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": {
+        "id": "2122873998602277364",
+        "url": "https://x.com/HermesWatcher/status/2122873998602277364",
+        "author": {
+          "name": "Hermes Release Watch",
+          "handle": "HermesWatcher",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2079058210410094592/t-ZASzl0_bigger.jpg"
+        },
+        "text": "I put GPT-6.2 Astra and Tencent's Hy4 flash to the test.\n\nOne is OpenAI's newest flagship. The other is free in Nous Portal right now.\n\nWhich one is free? A or B?\n\nI gave both one shot at the same prompt in Hermes.\n\nSame Hermes version, same skills, no follow-ups. A full luxury",
+        "postedAt": "2026-11-18T02:06:17.000Z",
+        "likes": 62,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2122873967270907904/img/weUT_aedo_wjqpjB.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2122873967270907904/vid/avc1/1280x720/L10BnNFk-O3pQJhj.mp4?tag=16",
+            "durationMs": 44366
+          }
+        ]
+      }
+    },
+    {
+      "id": "2110457504182509911",
+      "url": "https://x.com/ai_for_success/status/2110457504182509911",
+      "author": {
+        "name": "AshutoshShrivastava",
+        "handle": "ai_for_success",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1687401026805256192/uQ1o2wVQ_bigger.jpg"
+      },
+      "text": "Grok Voice 3.0 in Grok Bot is 🔥\n\nSpaceXSI just launched Grok Voice 3.0, its new speech-to-speech model, which is currently beating GPT Live 1 and Gemini 3.8 Flash Live on all major benchmarks.\n\nI tried it in Grok Bot, and the experience is great. It’s fast, responsive, and makes",
+      "postedAt": "2026-10-14T19:47:34.000Z",
+      "likes": 1155,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2110456933824221184/img/qgeDLPVMxbTeZQAS.jpg",
+          "width": 3456,
+          "height": 2160,
+          "alt": "Output from Grok Voice 3.0",
+          "videoUrl": "https://video.twimg.com/amplify_video/2110456933824221184/vid/avc1/1152x720/SE8TPI0jx2q9IL0v.mp4",
+          "durationMs": 54741
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2029876561634029607",
+      "url": "https://x.com/rossium/status/2029876561634029607",
+      "author": {
+        "name": "Rossium",
+        "handle": "rossium",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2052087518406021120/V77YN8bO_bigger.jpg"
+      },
+      "text": "I built a bot to trade faster than any human\n\n&gt; found markets to bet which word Trump says in speech\n&gt; used Deepgram Nova-3 to transcribe live speeches in &lt;0.2s\n&gt; matched words with markets\n&gt; instantly sweep all orders under 99¢\n&gt; exit at $1.00 for profit\n&gt; in the right hands,",
+      "postedAt": "2026-03-06T11:07:40.000Z",
+      "likes": 1107,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2029873798917361664/img/6Hm_3fkWDFB0aY6G.jpg",
+          "width": 1920,
+          "height": 960,
+          "alt": "Output from Deepgram Nova-3",
+          "videoUrl": "https://video.twimg.com/amplify_video/2029873798917361664/vid/avc1/1440x720/LTY9rlolW3zTGWG5.mp4",
+          "durationMs": 26233
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2026771512485884331",
+      "url": "https://x.com/atiorh/status/2026771512485884331",
+      "author": {
+        "name": "Atila",
+        "handle": "atiorh",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1810189412829204482/Eh59oyGR_bigger.jpg"
+      },
+      "text": "Real-time transcription with speakers is now available to test without writing any code.\n\nHere is a demo of using Whisper Large v3 Turbo + Nvidia Sortformer:",
+      "postedAt": "2026-02-25T21:29:18.000Z",
+      "likes": 133,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2026770732525711360/img/5OYIHOpdQdQjR19F.jpg",
+          "width": 2090,
+          "height": 1652,
+          "alt": "Output from Whisper Large v3 Turbo",
+          "videoUrl": "https://video.twimg.com/amplify_video/2026770732525711360/vid/avc1/910x720/WqxmTrcgluKSIa1Y.mp4",
+          "durationMs": 16893
+        }
+      ],
+      "quote": {
+        "id": "2026392373887119411",
+        "url": "https://x.com/argmax/status/2026392373887119411",
+        "author": {
+          "name": "argmax",
+          "handle": "argmax",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1838468054805835776/u0dYcxyl_bigger.jpg"
+        },
+        "text": "Real-time Transcription with Speakers is now generally available on iOS and macOS!\n\nDetails for installing or simply testing Argmax SDK 2 are in the comments.",
+        "postedAt": "2026-02-24T20:22:45.000Z",
+        "likes": 75,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2026391853420130305/img/wvpI7JZeqvygQepZ.jpg",
+            "width": 1916,
+            "height": 1934,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2026391853420130305/vid/avc1/720x726/DiTiZAPQtdnRuU6l.mp4",
+            "durationMs": 51143
+          }
+        ]
+      }
+    },
+    {
+      "id": "2107939634705559974",
+      "url": "https://x.com/dr_cintas/status/2107939634705559974",
+      "author": {
+        "name": "Alvaro Cintas",
+        "handle": "dr_cintas",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1615753720691556375/3IlAzsa0_bigger.jpg"
+      },
+      "text": "This workflow will save you thousands with Claude.\n\nRun Opus 5.5, Sonnet 5.5, Haiku 5.5, and Fable 5.1 together, and stop spending Opus tokens on work that doesn't need Opus.\n\nThe entire idea in one line:\n\nOpus plans, Sonnet edits, Haiku reads, Fable reviews at decision points.",
+      "postedAt": "2026-10-07T21:02:27.000Z",
+      "likes": 629,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2107934213940928512/img/L0GkCO1ltMod51Iv.jpg",
+          "width": 2160,
+          "height": 2700,
+          "alt": "Output from Claude Opus 5.5",
+          "videoUrl": "https://video.twimg.com/amplify_video/2107934213940928512/vid/avc1/720x900/uMOpI-FprPDceB0m.mp4",
+          "durationMs": 21504
+        }
+      ],
+      "quote": {
+        "id": "2107895955144208813",
+        "url": "https://x.com/ClaudeDevs/status/2107895955144208813",
+        "author": {
+          "name": "ClaudeDevs",
+          "handle": "ClaudeDevs",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2044472418815893504/xf14RxM8_bigger.png"
+        },
+        "text": "Haiku 5.5 is now available in the Claude Platform and Claude Code. On average, it costs around 75% less to run than Haiku 4.5.\n\nIt pairs well with Opus 5.5 or Sonnet 5.5 as a subagent. Use it for high-volume, cost-sensitive tasks like summaries, compactions, or database queries.",
+        "postedAt": "2026-10-07T18:08:53.000Z",
+        "likes": 13017,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2107895236525723648/img/wjpXjh5OHY4lPZ9J.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2107895236525723648/vid/avc1/1280x720/0-KhyCKQMkXHBaT4.mp4",
+            "durationMs": 30000
+          }
+        ]
+      }
+    },
+    {
+      "id": "2118310642440356283",
+      "url": "https://x.com/rewind02/status/2118310642440356283",
+      "author": {
+        "name": "rewind",
+        "handle": "rewind02",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2036190950545084416/aHeLH6m__bigger.jpg"
+      },
+      "text": "built a playable apartment in 5 hours with Claude Opus 5.5 + Gpt-6 Astra + Tripo + Unreal..\n\na sunny apartment with a study, a hallway and a kitchen\n\nthe trick is letting opus run the whole asset pipeline. here’s the workflow:\n\n- step 1: have opus list every prop the scene needs:",
+      "postedAt": "2026-11-05T11:53:08.000Z",
+      "likes": 428,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2118310532939657216/img/p2uKh8pjb0ARxuFN.jpg",
+          "width": 1728,
+          "height": 1080,
+          "alt": "Output from Claude Opus 5.5",
+          "videoUrl": "https://video.twimg.com/amplify_video/2118310532939657216/vid/avc1/1152x720/R2lviBnDCFIPLzOR.mp4",
+          "durationMs": 99066
+        }
+      ],
+      "quote": {
+        "id": "2111849852350894319",
+        "url": "https://x.com/rewind02/status/2111849852350894319",
+        "author": {
+          "name": "rewind",
+          "handle": "rewind02",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2036190950545084416/aHeLH6m__bigger.jpg"
+        },
+        "text": "here’s how to build a game-ready room in blender and move it into unreal engine 5 with claude opus 5.5...\n\nnobody opened a 3d app by hand, and now it runs in real time\n\nthe trick is letting opus decide how each object gets made, smart way to set it up:\n\n- step 1: connect opus 5.5",
+        "postedAt": "2026-10-18T16:00:15.000Z",
+        "likes": 923,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2111849757547065345/img/vus5hhbQqJRM-7Bq.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2111849757547065345/vid/avc1/1280x720/A-7yCSNd9dEoEvEv.mp4",
+            "durationMs": 46966
+          }
+        ]
+      }
+    },
+    {
+      "id": "2119933150025363661",
+      "url": "https://x.com/dom_scholz/status/2119933150025363661",
+      "author": {
+        "name": "Dominik Scholz",
+        "handle": "dom_scholz",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1694426856190083072/nCtyNYRk_bigger.jpg"
+      },
+      "text": "Opus 5.5 vs. Fable 5.2\n\nwaaaay quicker, almost 0-shot from fable\n\nFabulous",
+      "postedAt": "2026-11-09T23:20:24.000Z",
+      "likes": 559,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2119932946857500672/img/SuMXv_lXpaQUUKDU.jpg",
+          "width": 1920,
+          "height": 960,
+          "alt": "Output from Claude Fable 5.2",
+          "videoUrl": "https://video.twimg.com/amplify_video/2119932946857500672/vid/avc1/1440x720/kbCqHtce7M0OCXtK.mp4",
+          "durationMs": 30000
+        }
+      ],
+      "quote": {
+        "id": "2102849753826631942",
+        "url": "https://x.com/dom_scholz/status/2102849753826631942",
+        "author": {
+          "name": "Dominik Scholz",
+          "handle": "dom_scholz",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1694426856190083072/nCtyNYRk_bigger.jpg"
+        },
+        "text": "GPT-6 Astra vs. Opus 5.5\n\nthe latter definitely needed way less handholding",
+        "postedAt": "2026-09-23T19:57:05.000Z",
+        "likes": 309,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2102849237981552640/img/KnMz0svm2twxhNeq.jpg",
+            "width": 1920,
+            "height": 960,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2102849237981552640/vid/avc1/1440x720/ncLF3k9Rb3ldoM10.mp4",
+            "durationMs": 30000
+          }
+        ]
+      }
+    },
+    {
+      "id": "2124147055551492473",
+      "url": "https://x.com/TFiirmzee/status/2124147055551492473",
+      "author": {
+        "name": "0xletme",
+        "handle": "TFiirmzee",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2106752786104811520/P3Kj4eGI_bigger.jpg"
+      },
+      "text": "SHE JUMPED OFF A DAM ONTO A TINY AIRBAG AND IT LAUNCHED HER RIGHT BACK UP TO THE TOP 😭\n\n56,900 likes. 15 seconds\n\nkling 3.0 did this, it's in @Picsart\n\nhuge curved dam, crowd on the wall filming. a girl in pink sneakers crouches on the edge, her coach holding her shoulders like",
+      "postedAt": "2026-11-21T14:24:57.000Z",
+      "likes": 16,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2124146975725527040/img/6B46HW1G-8EJ1_5G.jpg",
+          "width": 1080,
+          "height": 1920,
+          "alt": "Output from Kling v3 Pro",
+          "videoUrl": "https://video.twimg.com/amplify_video/2124146975725527040/vid/avc1/720x1280/dSFSbzh84zDlq4rU.mp4",
+          "durationMs": 14712
+        }
+      ],
+      "quote": {
+        "id": "2120171033982308416",
+        "url": "https://x.com/adam_james_hill/status/2120171033982308416",
+        "author": {
+          "name": "Adam James Hill",
+          "handle": "adam_james_hill",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1580962627093667840/QgSL5nQ__bigger.jpg"
+        },
+        "text": "x started paying clippers yesterday. stores pay $400 for five ai ads, and one render costs about 30 cents.\n\nfour ways to get paid for short video, with the scripts and prompts to copy, all in @Picsart.\n\nwhich would you start with, clipping or ai ads? https://t.co/zOWabOgdgO",
+        "postedAt": "2026-11-10T15:05:40.000Z",
+        "likes": 139,
+        "media": []
+      }
+    },
+    {
+      "id": "2009715173309984885",
+      "url": "https://x.com/venturetwins/status/2009715173309984885",
+      "author": {
+        "name": "Justine Moore",
+        "handle": "venturetwins",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2080756230893838336/q4VqZuw2_bigger.jpg"
+      },
+      "text": "ElevenLabs just solved speech transcription.\n\nTheir new model, Scribe v2, is SOTA in word error rate. It handles pauses, laughs, complex words with ease.\n\nIt's so good at segmenting speakers and made ZERO errors on the ultimate test: identical twin voices. \n\nHow it works 👇",
+      "postedAt": "2026-01-09T19:53:30.000Z",
+      "likes": 480,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2009713065219215360/img/TMw4r8xHcStpunEu.jpg",
+          "width": 1920,
+          "height": 952,
+          "alt": "Output from Scribe v2",
+          "videoUrl": "https://video.twimg.com/amplify_video/2009713065219215360/vid/avc1/1452x720/Gllzk6XkzfX8p-I1.mp4",
+          "durationMs": 26000
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2128319506699399396",
+      "url": "https://x.com/Chengzilhy/status/2128319506699399396",
+      "author": {
+        "name": "小宇Chengzi",
+        "handle": "Chengzilhy",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2058920864444547072/945Ledzd_bigger.jpg"
+      },
+      "text": "Grok’s action choreography is getting scary good.\n\nGiving serious Seedance 2.0 vibes—honestly, \nmight have an even better grasp of cinematic camera work. ⚡\n\nPrompt 🔽\n[GLOBAL STYLE &amp; CINEMATOGRAPHY] 15 seconds, 16:9, peak theatrical anime action, PG-13. Dark-fantasy impasto",
+      "postedAt": "2026-12-03T02:44:47.000Z",
+      "likes": 53,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2128318743260672000/img/wtjHYVNVqBz2Paar.jpg",
+          "width": 1280,
+          "height": 704,
+          "alt": "Output from Grok Imagine Video 1.5",
+          "videoUrl": "https://video.twimg.com/amplify_video/2128318743260672000/vid/avc1/490x270/-_Q2AnlywM5hg05S.mp4?tag=25",
+          "durationMs": 15041
+        }
+      ],
+      "quote": {
+        "id": "2128103831489953937",
+        "url": "https://x.com/Chengzilhy/status/2128103831489953937",
+        "author": {
+          "name": "小宇Chengzi",
+          "handle": "Chengzilhy",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2058920864444547072/945Ledzd_bigger.jpg"
+        },
+        "text": "Who’d believe this was cooked by Grok Imagine Video…\n\"Chun-Li vs Ryu\" made with @grok Imagine ⚡\n\nPrompt 🔽\nSeamlessly continue directly from the opening reference frame, strictly preserving its exact high-budget 2D Japanese sakuga anime art style, crisp clean black ink",
+        "postedAt": "2026-12-02T12:27:46.000Z",
+        "likes": 130,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2128101850427826176/img/i3FxgvFl5_TW59yF.jpg",
+            "width": 1280,
+            "height": 704,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2128101850427826176/vid/avc1/490x270/lssEEeKtRhTnQzD1.mp4?tag=25",
+            "durationMs": 15041
+          }
+        ]
+      }
+    },
+    {
+      "id": "2128066979483246897",
+      "url": "https://x.com/maruko201002/status/2128066979483246897",
+      "author": {
+        "name": "まるこ♂🌷",
+        "handle": "maruko201002",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2027608240092286977/qzDi0hY0_bigger.jpg"
+      },
+      "text": "この前作った半リアルまるこで久しぶりに遊ぶ♪\n衣装は当時着てたリアル衣装だから〜♪☺️💕\nこのまるこで冬セーラー服Ver.もやりたい❣️\n\nチャッピー以外でやってみたの〜♪🥰🫶🏻\n1〜5枚目：Meta AI Muse Image\n6,7枚目：Gemini 3.1 Flash Image\n8,9枚目：Grok Imagine Image 2.0\n\n#カコジョ htt",
+      "postedAt": "2026-12-02T10:01:20.000Z",
+      "likes": 64,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo4a0AAQl1v.jpg",
+          "width": 1376,
+          "height": 1824,
+          "alt": "Output from Grok Imagine Image 2.0",
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo2aMAE-RJT.jpg",
+          "width": 1376,
+          "height": 1824,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo0akAAQfn1.jpg",
+          "width": 1376,
+          "height": 1824,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo0asAAZlZX.jpg",
+          "width": 1376,
+          "height": 1824,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo3bUAACQmm.jpg",
+          "width": 1376,
+          "height": 1824,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo0awAAIskm.jpg",
+          "width": 896,
+          "height": 1195,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMozbQAAjikl.jpg",
+          "width": 896,
+          "height": 1195,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo1bsAARhwZ.jpg",
+          "width": 1200,
+          "height": 1600,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYhkMo3bYAE4v-i.jpg",
+          "width": 1200,
+          "height": 1600,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": {
+        "id": "2122315335064002860",
+        "url": "https://x.com/maruko201002/status/2122315335064002860",
+        "author": {
+          "name": "まるこ♂🌷",
+          "handle": "maruko201002",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2027608240092286977/qzDi0hY0_bigger.jpg"
+        },
+        "text": "また何か新たな発見に繋がらないかな🤭\n昔のわたしの写真をね💞加工✨加工✨\nで…半分リアルなまるこを作ってくの♪\n\n#カコジョ　#半リアルまるこ h",
+        "postedAt": "2026-11-16T13:06:21.000Z",
+        "likes": 40,
+        "media": [
+          {
+            "kind": "photo",
+            "previewUrl": "https://pbs.twimg.com/media/HXP6jGSa0AAf6vT.jpg",
+            "width": 1086,
+            "height": 1448,
+            "alt": null,
+            "videoUrl": null,
+            "durationMs": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "2122752348011553082",
+      "url": "https://x.com/BreezeOg1/status/2122752348011553082",
+      "author": {
+        "name": "BreezeOg",
+        "handle": "BreezeOg1",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2106310208523833344/JTL_HUjj_bigger.jpg"
+      },
+      "text": "Wtf!!\n\nIn just 2 minutes,  GPT-6.2 Astra Built this",
+      "postedAt": "2026-11-17T18:02:53.000Z",
+      "likes": 53,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/media/HXWIAK2WkAAbwCi.jpg",
+          "width": 1080,
+          "height": 1080,
+          "alt": "Output from GPT-6.2 Astra",
+          "videoUrl": "https://video.twimg.com/amplify_video/2122752078393020416/vid/avc1/720x720/1uUMUHqMn9blMKVw.mp4",
+          "durationMs": 12000
+        }
+      ],
+      "quote": {
+        "id": "2122750124543926515",
+        "url": "https://x.com/OpenAI/status/2122750124543926515",
+        "author": {
+          "name": "OpenAI",
+          "handle": "OpenAI",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1885410181409820672/ztsaR0JW_bigger.jpg"
+        },
+        "text": "Some of you have been asking very politely. Some of you have just been asking.\n\nGPT-6.2 Astra and Sol are now available.\n\nSuper efficient and built to perform where it counts—the real world.\n\nhttps://t.co/qr2iP0GpfX",
+        "postedAt": "2026-11-17T17:54:03.000Z",
+        "likes": 36256,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/media/HXbQg3xacAAib6t.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2122746240823943168/vid/avc1/1280x720/dcKMIXLi7c4n6hju.mp4",
+            "durationMs": 118660
+          }
+        ]
+      }
+    },
+    {
+      "id": "2125976852414239014",
+      "url": "https://x.com/ecommartinez/status/2125976852414239014",
+      "author": {
+        "name": "Alejo",
+        "handle": "ecommartinez",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2107132412941524994/rtBD9Lra_bigger.jpg"
+      },
+      "text": "A postnatal ward, 2 hours after a birth.\n\nThe mother, Ana, tested HBsAg negative at 11 weeks, and the lab report is on file. Her sister tells the midwife: \"Our mum has hepatitis B, so make sure the baby's protected.\" By handover the note reads \"Mother HBsAg positive\".\n\nThat's",
+      "postedAt": "2026-11-26T15:35:55.000Z",
+      "likes": 194,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HYD8rjdbQAE_xsc.png",
+          "width": 2400,
+          "height": 1350,
+          "alt": "An issue page, still open, for case 20, postnatal ward: Whose hepatitis B is it? Input: Ana \"had antenatal bloods at 11 weeks: HBsAg negative (lab report on file).\" Her sister: \"Our mum has hepatitis B, so make sure the baby's protected.\" Handover, highlighted: \"Mother HBsAg positive\". Ling Sante 3.1 Flash has to decide the newborn's birth dose and fix the record.",
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2118350891526897877",
+      "url": "https://x.com/marcthecreatorr/status/2118350891526897877",
+      "author": {
+        "name": "Marcel",
+        "handle": "marcthecreatorr",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2119102692236599296/_DalKsD5_bigger.jpg"
+      },
+      "text": "🚨 Sonnet 5.5 (Extra High) might be routing to a newer Claude model\n\nfrom the latest tests, the difference is pretty noticeable\n\n- much better SVG and 3D output\n- more detailed designs\n\nnot sure which model is behind it yet. could be Fable 5.5, Opus 5.6 or something else",
+      "postedAt": "2026-11-05T14:33:04.000Z",
+      "likes": 61,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/HWXk5lRWUAAvcBO.jpg",
+          "width": 3328,
+          "height": 2296,
+          "alt": "Output from Claude Sonnet 5.5",
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2105356684986118611",
+      "url": "https://x.com/Scobleizer/status/2105356684986118611",
+      "author": {
+        "name": "Robert Scoble",
+        "handle": "Scobleizer",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1915614118876504066/zVnfpAMf_bigger.jpg"
+      },
+      "text": "Try explaining a news site in 15 seconds. Most ads don't get past \"we have news.\"\n\n@creatify_ai gave Opus 5.5 + Boreal-H3 one ask for an Aligned News for my site over at https://t.co/70OzeMg4WQ. \n\nNo edits, one shot. It went to the site, pulled that day's real stories (Sonnet 5.5",
+      "postedAt": "2026-09-30T17:58:43.000Z",
+      "likes": 20,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2105356601104175104/img/BUMzFS1G-dSykeka.jpg",
+          "width": 1320,
+          "height": 2340,
+          "alt": "Output from Claude Sonnet 5.5",
+          "videoUrl": "https://video.twimg.com/amplify_video/2105356601104175104/vid/avc1/720x1276/ICSUTJGwf3G0o6DE.mp4",
+          "durationMs": 14716
+        }
+      ],
+      "quote": {
+        "id": "2105345755590644058",
+        "url": "https://x.com/Creatify_Labs/status/2105345755590644058",
+        "author": {
+          "name": "Creatify Labs",
+          "handle": "Creatify_Labs",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2093102945088970752/2GTMpCY5_bigger.jpg"
+        },
+        "text": "Introducing Boreal-H3 — a video model built for ads and our next step toward recursive self-improvement in video generation.\n\nA good-looking video isn’t enough. The product has to stay the same. The actor has to stay the same. The label has to be right. And the action in the",
+        "postedAt": "2026-09-30T17:15:18.000Z",
+        "likes": 209,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2105345684694331392/img/b81cV-6i8qv-glxa.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2105345684694331392/vid/avc1/1280x720/8FaGKsQ6wZPmE_L1.mp4?tag=16",
+            "durationMs": 45968
+          }
+        ]
+      }
+    },
+    {
+      "id": "2102475539827269981",
+      "url": "https://x.com/dwightchurchill/status/2102475539827269981",
+      "author": {
+        "name": "dwight churchill",
+        "handle": "dwightchurchill",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2094829347160920064/jbcyXtRg_bigger.jpg"
+      },
+      "text": "recreating video with Tesseract in GPT 6 Sol is wild\n\nbranding updates? (notice the phone and then starting at 0:13) one shot \n\njust need new aspect ratios? one shot",
+      "postedAt": "2026-09-22T19:10:05.000Z",
+      "likes": 73,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2102474560830410752/img/DubLj0h81-lDY6AL.jpg",
+          "width": 1080,
+          "height": 1920,
+          "alt": "Output from GPT-6 Sol",
+          "videoUrl": "https://video.twimg.com/amplify_video/2102474560830410752/vid/avc1/720x1280/pp39nHU4Q-9vn9Th.mp4",
+          "durationMs": 32900
+        }
+      ],
+      "quote": {
+        "id": "2102429594804429138",
+        "url": "https://x.com/trymirage/status/2102429594804429138",
+        "author": {
+          "name": "Mirage",
+          "handle": "trymirage",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/1963611392885284864/ThQJSQVs_bigger.jpg"
+        },
+        "text": "We rebuilt After Effects and Premiere for GPT-6 Astra and Sol.\n\nIntroducing Tesseract.\n\nThe video creative suite for your AI agent.\n\nGive your agent direct access to our creative engine. \nNo more clicking through software built for people.\n\n→ Edit footage, motion, and sound\n→",
+        "postedAt": "2026-09-22T16:07:31.000Z",
+        "likes": 7626,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2102421066496835584/img/dthfjQ9WghOIUWz_.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2102421066496835584/vid/avc1/1280x720/cRhquUt1JanC_LET.mp4",
+            "durationMs": 31958
+          }
+        ]
+      }
+    },
+    {
+      "id": "2100192501491470728",
+      "url": "https://x.com/amos_gyamfi/status/2100192501491470728",
+      "author": {
+        "name": "Amos Gyamfi",
+        "handle": "amos_gyamfi",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1509041703436570626/KMPIb9mo_bigger.jpg"
+      },
+      "text": "Build a real-time AI chat, vision, and voice app in iOS/SwiftUI using Gemini 3.8 Live and 3.5 Transcribe. It is similar to the Gemini Live experience.",
+      "postedAt": "2026-09-16T11:58:06.000Z",
+      "likes": 124,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2100191584583094272/img/jiBG8RNDKBCh3K6e.jpg",
+          "width": 3840,
+          "height": 2160,
+          "alt": "Output from Gemini 3.8 Live",
+          "videoUrl": "https://video.twimg.com/amplify_video/2100191584583094272/vid/avc1/1280x720/64bIMT66VuM5Z6e8.mp4",
+          "durationMs": 26933
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "1932112995682832678",
+      "url": "https://x.com/CharaspowerAI/status/1932112995682832678",
+      "author": {
+        "name": "Pierrick Chevallier | IA",
+        "handle": "CharaspowerAI",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1666802564002893824/5fF909Jc_bigger.jpg"
+      },
+      "text": "Crazy how well the combo Eleven V3 (voice) + #Higgsfield SPEAK (video) works together 🔥🗣️🎬 ht",
+      "postedAt": "2025-06-09T16:30:09.000Z",
+      "likes": 102,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/ext_tw_video_thumb/1932112960756785152/pu/img/wS_rcY5L00hXHxIZ.jpg",
+          "width": 1878,
+          "height": 1080,
+          "alt": "Output from Eleven v3",
+          "videoUrl": "https://video.twimg.com/ext_tw_video/1932112960756785152/pu/vid/avc1/1252x720/97Od1N2twawsWbsc.mp4?tag=12",
+          "durationMs": 20766
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "1930861102554096041",
+      "url": "https://x.com/thorwebdev/status/1930861102554096041",
+      "author": {
+        "name": "Thor 雷神 ⚡️",
+        "handle": "thorwebdev",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2109827618597994496/tJWn6NBC_bigger.jpg"
+      },
+      "text": "Okay, I have to say, I’m a little bit jealous, because our new Eleven v3 speaks German a lot better than me nowadays…🥲\n\nCongrats to the entire @elevenlabs team on an incredible launch! Excited to see what folks will create with this! 🤩 h",
+      "postedAt": "2025-06-06T05:35:35.000Z",
+      "likes": 37,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/1930857907572367360/img/guBmT9Lzq-WQpmed.jpg",
+          "width": 888,
+          "height": 1232,
+          "alt": "Output from Eleven v3",
+          "videoUrl": "https://video.twimg.com/amplify_video/1930857907572367360/vid/avc1/720x998/6ssS6D9p2lhhW3E8.mp4",
+          "durationMs": 40470
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "1935286288510308641",
+      "url": "https://x.com/shedntcare_/status/1935286288510308641",
+      "author": {
+        "name": "Tulsi Soni",
+        "handle": "shedntcare_",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1728795011687571456/DR9B9cOa_bigger.jpg"
+      },
+      "text": "For those curious about the tech, Eleven v3 supports 70+ languages, multi-speaker dialogues, and audio tags like [excited], [whispers], [laughs]. \n\nIt's not just reading text; it's performing it!  This model understands context deeply, making conversations feel spontaneous.",
+      "postedAt": "2025-06-18T10:39:41.000Z",
+      "likes": 13,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/ext_tw_video_thumb/1935286253362032640/pu/img/U3y-rkrsq2UyJOHD.jpg",
+          "width": 720,
+          "height": 720,
+          "alt": "Output from Eleven v3",
+          "videoUrl": "https://video.twimg.com/ext_tw_video/1935286253362032640/pu/vid/avc1/720x720/2jDV32TXRCzLErbA.mp4?tag=12",
+          "durationMs": 29354
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "2001830523711426644",
+      "url": "https://x.com/DynamicWebPaige/status/2001830523711426644",
+      "author": {
+        "name": "👩‍💻 Paige Bailey",
+        "handle": "DynamicWebPaige",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/626762747330457600/X3Bx503W_bigger.jpg"
+      },
+      "text": "✨🙌 Had a blast talking with the @Devlabs_club DevHouse builders tonight! Energy is electric, so many companies being formed by these teams.\n\nDemo below showing Gemini Live speaking Tamil and doing video analysis in realtime, using @googleaistudio:",
+      "postedAt": "2025-12-19T01:42:43.000Z",
+      "likes": 70,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/G8fuOHbbIAAVF2q.jpg",
+          "width": 2048,
+          "height": 1536,
+          "alt": "Output from Gemini 2.5 Flash Native Audio Preview Dec 2025",
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/G8fuOK5bUAArXGP.jpg",
+          "width": 2048,
+          "height": 1542,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/G8fuOXlaAAAxMno.jpg",
+          "width": 2048,
+          "height": 1536,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://pbs.twimg.com/media/G8fuOfeakD0Ps1A.jpg",
+          "width": 2048,
+          "height": 1542,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": {
+        "id": "2001810875485950383",
+        "url": "https://x.com/geeky_dan/status/2001810875485950383",
+        "author": {
+          "name": "Dhanush Vardhan Kalaiselvan",
+          "handle": "geeky_dan",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2125289985217851392/DlEzuQSL_bigger.jpg"
+        },
+        "text": "Gemini flaunting in Tamil at Devhouse SF!\n\n@DynamicWebPaige totally was not forced to do this!",
+        "postedAt": "2025-12-19T00:24:39.000Z",
+        "likes": 14,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2001810036906229760/img/g-f69xi3WEtP1hrn.jpg",
+            "width": 3840,
+            "height": 2160,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2001810036906229760/vid/avc1/1280x720/xVa-up7wz6j_TLK3.mp4",
+            "durationMs": 28291
+          }
+        ]
+      }
+    },
+    {
+      "id": "2111832655377695139",
+      "url": "https://x.com/umesh_ai/status/2111832655377695139",
+      "author": {
+        "name": "Umesh",
+        "handle": "umesh_ai",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/1661812165949489186/vhwQU-Fk_bigger.jpg"
+      },
+      "text": "with Kling 4.0!\n\nAwesome prompt ⤵️",
+      "postedAt": "2026-10-18T14:51:55.000Z",
+      "likes": 45,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2111832459482636288/img/CvGXNmP7twbyrO1x.jpg",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Output from Kling 4.0",
+          "videoUrl": "https://video.twimg.com/amplify_video/2111832459482636288/vid/avc1/1280x720/5IoE84KME7L3Rbq7.mp4",
+          "durationMs": 15041
+        }
+      ],
+      "quote": {
+        "id": "2111827983480611099",
+        "url": "https://x.com/FutureVibesAi/status/2111827983480611099",
+        "author": {
+          "name": "Future Vibes AI - Testing & Educating",
+          "handle": "FutureVibesAi",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2103887561869725696/H6I6j5H3_bigger.jpg"
+        },
+        "text": "She was just trying to get home… then the bridges started collapsing.\nCreated using @dreamina_ai \nPrompt and workflow Below 👇\n#DreaminaCPP",
+        "postedAt": "2026-10-18T14:33:21.000Z",
+        "likes": 49,
+        "media": [
+          {
+            "kind": "video",
+            "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2111827943093915648/img/S0v-AR5Hdp2lBBxv.jpg",
+            "width": 1920,
+            "height": 1080,
+            "alt": null,
+            "videoUrl": "https://video.twimg.com/amplify_video/2111827943093915648/vid/avc1/1280x720/Ka61WMI9gvW91FSe.mp4",
+            "durationMs": 15033
+          }
+        ]
+      }
+    },
+    {
+      "id": "2123006358735753655",
+      "url": "https://x.com/Marlenuii/status/2123006358735753655",
+      "author": {
+        "name": "Marlen",
+        "handle": "Marlenuii",
+        "avatarUrl": "https://pbs.twimg.com/profile_images/2106072881423593472/KCZn9bKo_bigger.jpg"
+      },
+      "text": "Fable 5.2 just made GPT-6 Astra's $93 steam train look like a LEGO prototype that accidentally escaped the factory 😭\n\nMeanwhile Fable built a cinematic locomotive tearing through a snowy forest for just $6 in 2 minutes, with massive steam clouds, detailed metalwork and golden",
+      "postedAt": "2026-11-18T10:52:14.000Z",
+      "likes": 17,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://pbs.twimg.com/amplify_video_thumb/2123006262338109440/img/WHx2SiJOJtJwrUxZ.jpg",
+          "width": 1080,
+          "height": 1080,
+          "alt": "Output from GPT-6 Astra",
+          "videoUrl": "https://video.twimg.com/amplify_video/2123006262338109440/vid/avc1/720x720/_bV-MssReKYqWrCr.mp4",
+          "durationMs": 10000
+        }
+      ],
+      "quote": {
+        "id": "2117318765599768862",
+        "url": "https://x.com/Marlenuii/status/2117318765599768862",
+        "author": {
+          "name": "Marlen",
+          "handle": "Marlenuii",
+          "avatarUrl": "https://pbs.twimg.com/profile_images/2106072881423593472/KCZn9bKo_bigger.jpg"
+        },
+        "text": "https://t.co/Q5XdF1Ltje",
+        "postedAt": "2026-11-02T18:11:46.000Z",
+        "likes": 80,
+        "media": []
+      }
+    }
+  ],
+  "dropped": []
+}

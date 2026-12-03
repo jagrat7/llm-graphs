@@ -1,3 +1,5 @@
+import { env } from "#/env"
+
 import { runInBackground } from "../background"
 import { SourceCache } from "../cache/cache"
 import {
@@ -11,7 +13,7 @@ import {
   type PostFilter,
   type SubmitOptions,
 } from "./discovery"
-import { xPostsSource } from "./x-posts"
+import { xPostsSource, type XPostsPayload } from "./x-posts"
 
 let cache: SourceCache | undefined
 
@@ -21,8 +23,15 @@ async function refresh() {
   await cache.refreshNow(xPostsSource)
 }
 
+/** A saved payload, served in place of the live examples when `X_POSTS_FIXTURE` names one. */
+async function readFixture(path: string): Promise<XPostsPayload> {
+  const { readFile } = await import("node:fs/promises")
+  return JSON.parse(await readFile(path, "utf8"))
+}
+
 export const XPostsService = {
   async examples() {
+    if (env.X_POSTS_FIXTURE) return readFixture(env.X_POSTS_FIXTURE)
     cache ??= new SourceCache()
     return (await cache.read(xPostsSource, runInBackground))?.payload ?? null
   },

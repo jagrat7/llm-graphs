@@ -26,6 +26,7 @@
 ## Bombadil
 
 - `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 3 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
+- The examples page shows the posts in `dev/bombadil/x-posts.json`, not the ones in Redis, because CI has no Redis. They are the widest cards in each category on production, so a layout that can't fit them on a phone fails. Refresh them when new kinds of cards appear. `X_POSTS_FIXTURE=` (empty) runs with the posts in your `.env`'s Redis instead.
 - Properties and actions live in `dev/bombadil/specification.ts`. Add a property there when a change adds state the view switch, link, pickers or chart must agree on.
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
 - Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
