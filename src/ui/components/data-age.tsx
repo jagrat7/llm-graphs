@@ -34,7 +34,7 @@ export function DataAge() {
             variant="ghost"
             size="sm"
             aria-label={`Data age by source, ${ageRange(Math.min(...known), Math.max(...known))}`}
-            className="text-muted-foreground hover:text-foreground max-sm:h-control-lg gap-1.5 font-normal tabular-nums [&_svg]:size-3.5!"
+            className="text-muted-foreground/85 hover:text-foreground max-sm:h-control-lg gap-1.5 font-normal tabular-nums [&_svg]:size-3.5!"
           />
         }
       >

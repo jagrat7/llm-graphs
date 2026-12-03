@@ -17,13 +17,13 @@ const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_
 /**
  * Everything about the site rather than the page. It mirrors the app bar: where to read more
  * on the left, as the bar has its pages, and the data's age on the right, as the bar has its
- * settings. A hairline that fades out at both ends sets it off from the page, quieter than the
- * bar's full rule, since the footer only ever sits below what you came to read.
+ * settings. No rule sets it off from the page: a gap above and dimmer links do, so it stays
+ * quieter than what you came to read.
  */
 export default function AppFooter() {
   return (
-    <footer className="h-footer before:via-border relative mt-auto before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-linear-to-r before:from-transparent before:to-transparent">
-      <div className={cn(PAGE_COLUMN_CLASS, "flex h-full items-center gap-1 sm:gap-2")}>
+    <footer className="mt-auto pt-8">
+      <div className={cn(PAGE_COLUMN_CLASS, "h-footer flex items-center gap-1 sm:gap-2")}>
         <nav aria-label="About" className="-ml-2 flex items-center gap-1">
           <SourcesDialog />
           <a href="/llms.txt" className={cn(FOOTER_LINK, "max-sm:hidden")}>
