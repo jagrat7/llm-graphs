@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "#/ui/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "#/ui/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/ui/components/ui/tooltip"
 import { graphSources } from "#/ui/lib/category-graphs"
+import { FOOTER_LINK_CLASS, FOOTER_LINK_LABEL_CLASS } from "#/ui/lib/layout-styles"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
@@ -167,11 +168,14 @@ export default function SourcesDialog() {
         render={
           <Button
             variant="ghost"
-            size="icon-lg"
-            aria-label="Sources"
-            className="text-muted-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground"
+            size="sm"
+            className={cn(
+              FOOTER_LINK_CLASS,
+              "aria-expanded:bg-foreground/12 aria-expanded:text-foreground",
+            )}
           >
             <RiInformationLine aria-hidden="true" />
+            <span className={FOOTER_LINK_LABEL_CLASS}>Sources</span>
           </Button>
         }
       />

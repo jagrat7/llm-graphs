@@ -78,7 +78,7 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
       aria-keyshortcuts={TOGGLE_KEY}
-      className="text-muted-foreground"
+      className="text-muted-foreground hover:text-foreground"
     >
       <Icon aria-hidden="true" />
     </Button>
