@@ -10,11 +10,14 @@ const VIEW_OPTIONS = [
   { view: "bars", label: "Bars", Icon: RiBarChartGroupedLine },
 ] as const
 
-/** Borderless, so the pick reads by its fill: muted until picked, then firm, as the toolbar's toggles do. */
+/**
+ * Ghost icons, as the toolbar's other buttons are: muted at rest, and the pick held by the
+ * same fill hover gives, as a toolbar toggle is when on. The name is the icon's label and title.
+ */
 const VIEW_ITEM_CLASS =
-  "h-10 gap-2 px-4 text-sm text-muted-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground"
+  "size-8 px-0 text-muted-foreground hover:bg-foreground/12 hover:text-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground"
 
-/** Redraws the 2D chart as another kind of graph, from under the plot. */
+/** Redraws the 2D chart as another kind of graph, from the middle of its toolbar. */
 export function ChartViewSwitch({
   view,
   onChange,
@@ -25,7 +28,6 @@ export function ChartViewSwitch({
   return (
     <ToggleGroup
       aria-label="Chart view"
-      size="lg"
       spacing={1}
       value={[view]}
       onValueChange={(values) => {
@@ -35,9 +37,14 @@ export function ChartViewSwitch({
       }}
     >
       {VIEW_OPTIONS.map(({ view: option, label, Icon }) => (
-        <ToggleGroupItem key={option} value={option} className={VIEW_ITEM_CLASS}>
-          <Icon aria-hidden="true" className="size-4.5" />
-          {label}
+        <ToggleGroupItem
+          key={option}
+          value={option}
+          aria-label={label}
+          title={label}
+          className={VIEW_ITEM_CLASS}
+        >
+          <Icon aria-hidden="true" className="size-4" />
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

@@ -26,6 +26,8 @@ import {
   CHART_TOOLBAR_CLASS,
   CHART_TOOLBAR_ACTIONS_CLASS,
   CHART_TOOLBAR_CONTROLS_CLASS,
+  CHART_TOOLBAR_MIDDLE_CLASS,
+  CHART_TOOLBAR_SPLIT_CLASS,
 } from "#/ui/lib/layout-styles"
 import { cn } from "#/ui/lib/utils"
 
@@ -149,14 +151,14 @@ export type ChartViewProps = {
   /** The page's link to this exact comparison, for the share menu. */
   getShareLink?: () => string
   examples?: ChartExamples
-  /** What sits under the plot, such as the switch to another kind of graph. */
-  footer?: ReactNode
+  /** The switch to another kind of graph, centred in the toolbar. */
+  viewSwitch?: ReactNode
 }
 
 /**
  * Everything a 2D view draws around its plot: the toolbar with the view's controls on one
- * side and examples, import and share on the other, the plot itself, the card a point
- * opens, and a footer under the plot.
+ * side and examples, import and share on the other, the view switch between them, the plot
+ * itself, and the card a point opens.
  */
 export function ChartFrame({
   data,
@@ -165,7 +167,7 @@ export function ChartFrame({
   examples,
   logoClass,
   controls,
-  footer,
+  viewSwitch,
   plot,
 }: Omit<ChartViewProps, "highlight"> & {
   logoClass: Map<string, string>
@@ -185,8 +187,9 @@ export function ChartFrame({
       data-chart-frame="loaded"
     >
       <LogoMasks logoClass={logoClass} />
-      <div className={CHART_TOOLBAR_CLASS}>
+      <div className={cn(CHART_TOOLBAR_CLASS, viewSwitch != null && CHART_TOOLBAR_SPLIT_CLASS)}>
         <div className={CHART_TOOLBAR_CONTROLS_CLASS}>{controls}</div>
+        {viewSwitch != null ? <div className={CHART_TOOLBAR_MIDDLE_CLASS}>{viewSwitch}</div> : null}
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>
           {examples ? (
             <Link
@@ -271,7 +274,6 @@ export function ChartFrame({
           />
         </div>
       </div>
-      {footer ? <div className="flex shrink-0 justify-center pt-2">{footer}</div> : null}
     </div>
   )
 }

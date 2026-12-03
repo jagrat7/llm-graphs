@@ -88,7 +88,7 @@ export function ComparisonChart({
     highlight: lit,
     getShareLink,
     examples,
-    footer: <ChartViewSwitch view={view} onChange={onViewChange} />,
+    viewSwitch: <ChartViewSwitch view={view} onChange={onViewChange} />,
   }
 
   // Groups line up along the shared metric where there is one, otherwise along the x axis,
