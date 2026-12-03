@@ -5,6 +5,7 @@ The Examples page (`/examples`) shows real outputs people posted on X, grouped b
 ## Sub-features
 
 - `examples-cap` caps a section that overflows and shows Show more; a section that fits has no toggle **(browser: [`examples-show-more.mjs`](../journeys/examples-show-more.mjs))**.
+- `examples-readings-hidden` hides a section's benchmark readings below the `sm` breakpoint, so a phone goes straight from the heading to the posts; from `sm` up the list shows, in the sticky side column at `lg` **(browser)**.
 - `examples-pinned-toggle` keeps Show less at the bottom of the screen while a section is open **(browser)**.
 - `examples-close` lands the toggle under the header when closed from deep inside, and doesn't scroll when closed near the top **(browser)**.
 - `examples-keyboard` opens the section when Tab or a Find-style scroll reaches a post past the cap, and moves focus into the revealed posts when Show more is pressed from the keyboard **(browser)**.

@@ -208,7 +208,7 @@ function CategoryExamples({
           ) : null}
         </div>
         {source ? (
-          <p className="text-muted-foreground text-control mt-3 flex flex-wrap justify-between gap-x-3 gap-y-0.5">
+          <p className="text-muted-foreground text-control mt-3 flex flex-wrap justify-between gap-x-3 gap-y-0.5 max-sm:hidden">
             <span className="flex items-center gap-1.5">
               <SourceLogo source={source} className="size-3" />
               {sourceLabel(source, info)}
@@ -216,7 +216,7 @@ function CategoryExamples({
             {metricAxisLabel(graph.y, source, info)}
           </p>
         ) : null}
-        <ul className="-mx-1.5 mt-1 grid gap-x-6 sm:max-lg:grid-cols-2">
+        <ul className="-mx-1.5 mt-1 grid gap-x-6 max-sm:hidden sm:max-lg:grid-cols-2">
           {ranked
             .toSorted((left, right) => (reading(right) ?? -Infinity) - (reading(left) ?? -Infinity))
             .map((model) => (
