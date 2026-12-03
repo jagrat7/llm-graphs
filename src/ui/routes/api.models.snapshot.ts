@@ -5,6 +5,7 @@ import { taggedSnapshot } from "#/server/api/models"
 const CACHE_HEADERS = {
   // Browsers keep their copy but ask each visit, and get an empty 304 until a source refreshes.
   "Cache-Control": "public, max-age=0, must-revalidate",
+  Vary: "Accept-Encoding",
 }
 
 /**
