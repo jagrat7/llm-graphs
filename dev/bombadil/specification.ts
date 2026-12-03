@@ -81,11 +81,12 @@ const page = extract((state) => {
     tooltip: box(document.querySelector(".ts-chart-tooltip")),
     examples: {
       modelsInLink: url.searchParams.has("models"),
+      filteredInLink: url.searchParams.has("models") || url.searchParams.has("category"),
       list:
         document
           .querySelector('[data-slot="popover-trigger"][aria-label^="Models, "]')
           ?.getAttribute("aria-label") ?? null,
-      deselect: document.querySelector('[aria-label="Deselect all"]') != null,
+      clear: document.querySelector('[aria-label="Clear filter"]') != null,
       tabs: box(document.querySelector('nav[aria-label="Examples by category"]')),
       filter: box(document.querySelector('[data-slot="input-group"]')),
     },
@@ -165,14 +166,14 @@ export const viewSwitchIsCentred = always(() => {
 const examplesFilterMatchesLink = () => {
   const { path, examples } = page.current
   if (path !== "/examples" || examples.list == null) return true
-  if (examples.deselect && !examples.modelsInLink) return false
+  if (examples.clear !== examples.filteredInLink) return false
 
   return examples.modelsInLink || examples.list === "Models, all shown"
 }
 
 /**
- * On the examples page, a link with no models filters nothing: the list reads all, with no
- * deselect-all to offer. The router writes the link a moment before the page redraws from it.
+ * On the examples page, a link with no models filters none out: the list reads all. The clear
+ * is offered exactly while the link filters by models or category. The router writes the link a moment before the page redraws from it.
  */
 export const examplesFilterMatchesTheLink = always(
   now(() => !examplesFilterMatchesLink()).implies(

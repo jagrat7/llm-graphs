@@ -139,7 +139,11 @@ function ExamplesPage() {
           }
           shortcut
           emptyMeansAll
-          clearable
+          onClear={
+            search.models != null || search.category != null
+              ? () => void navigate({ search: {}, replace: true, resetScroll: false })
+              : undefined
+          }
           placeholder="Filter by model"
           className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-md max-w-full"
         />
