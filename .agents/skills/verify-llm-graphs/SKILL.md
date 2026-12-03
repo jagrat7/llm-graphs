@@ -98,7 +98,7 @@ Use browser automation when the HTTP drive cannot test the change or leaves gaps
 **The user allows browser automation for this skill, but `llmg` comes first.** Cover everything the scripts can reach with `llmg page` and `llmg api`, and use the browser only for the steps marked (browser) or for a gap the scripts leave. Say which gap needed it. You don't need to ask first: this permission overrides the general "no agent-browser unless asked" rule in the repo's `CLAUDE.md`, but only for verification under this skill.
 
 ```bash
-LLMG_RUN=<id> $V browse model-picks.mjs        # a file in journeys/, or a path to your own
+LLMG_RUN=<id> $V browse source-chart.mjs       # a file in journeys/, or a path to your own
 LLMG_RUN=<id> $V browse ./my-journey.mjs --name settings-dialog [--headed]
 ```
 
@@ -111,7 +111,7 @@ A journey is an ES module whose default export receives `{ page, context, base, 
 - `cookies()` returns `{ settings, "picked-models" }`, decoded, or `null` when unset.
 - `saveDownload(download)` saves a Playwright download into the journey's evidence directory.
 
-[`journeys/model-picks.mjs`](journeys/model-picks.mjs) is the worked example: it adds a model in the picker, removes a chip, reloads to prove the cookie, then uses Reset. Copy its shape for new journeys, and save new ones in `journeys/` once they pass. Wait for `[data-chart-frame="loaded"]` before touching controls, because they stay disabled until the browser has the snapshot. When you need a handle, read it from an `.aria.yml` file rather than guessing.
+Copy the shape of the journeys below for new ones, and save new ones in `journeys/` once they pass. Wait for `[data-chart-frame="loaded"]` before touching controls, because they stay disabled until the browser has the snapshot. When you need a handle, read it from an `.aria.yml` file rather than guessing.
 
 [`journeys/source-chart.mjs`](journeys/source-chart.mjs) checks one score benchmark end to end: it picks it from `Y-axis data source`, plots it against task cost, hovers a point for its tooltip, reopens the link, and loads it on a phone. Name the benchmark with `SOURCE` (its `variants` key) and `LABEL` (its menu name), e.g. `SOURCE=reactBench LABEL='ReactBench 1.2' $V browse source-chart.mjs`. Run it for every new score provider. Plotted points are `.ts-chart__marks` circles and `rect[class*=chart-logo]`, and the tooltip is `.ts-chart-tooltip`. Changing source morphs the old points out, so count marks once their number holds still.
 

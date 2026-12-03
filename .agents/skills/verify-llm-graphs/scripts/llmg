@@ -208,7 +208,7 @@ playwright_root() {
 
 cmd_browse() {
   resolve_run
-  local journey=${1:?browse needs a journey file such as journeys/model-picks.mjs}; shift
+  local journey=${1:?browse needs a journey file such as journeys/source-chart.mjs}; shift
   [ -f "$journey" ] || journey=$script_dir/../journeys/$journey
   [ -f "$journey" ] || die "no journey file $1"
   PLAYWRIGHT_ROOT=$(playwright_root) node "$script_dir/browse.mjs" "$journey" \
