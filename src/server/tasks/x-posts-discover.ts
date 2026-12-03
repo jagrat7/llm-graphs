@@ -2,9 +2,7 @@ import { serverFetch } from "nitro/app"
 import { defineTask } from "nitro/task"
 
 function isProduction() {
-  return (
-    process.env.RAILWAY_ENVIRONMENT_NAME === "production" || process.env.VERCEL_ENV === "production"
-  )
+  return process.env.RAILWAY_ENVIRONMENT_NAME === "production"
 }
 
 /**

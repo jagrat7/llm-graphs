@@ -33,7 +33,7 @@ With PR environments on (Project Settings → Environments), each PR gets its ow
 
 ## Daily discovery
 
-A Nitro [scheduled task](https://nitro.build/docs/tasks#scheduled-tasks), [`x-posts-discover.ts`](../src/server/tasks/x-posts-discover.ts), runs at 06:00 UTC inside the web server (`scheduledTasks` in `vite.config.ts`). It calls `/api/x-posts/discover` in-process with `CRON_SECRET`, so there's no second service and no network hop. It does nothing outside production, so previews and local servers never search. The run's summary, or the error when every search fails, is in the `llm-graphs` service logs. On Vercel, Nitro turns the same schedule into a Vercel cron.
+A Nitro [scheduled task](https://nitro.build/docs/tasks#scheduled-tasks), [`x-posts-discover.ts`](../src/server/tasks/x-posts-discover.ts), runs at 06:00 UTC inside the web server (`scheduledTasks` in `vite.config.ts`). It calls `/api/x-posts/discover` in-process with `CRON_SECRET`, so there's no second service and no network hop. It does nothing outside production, so previews and local servers never search. The run's summary, or the error when every search fails, is in the `llm-graphs` service logs.
 
 If a deploy is in progress at 06:00, that day's run is skipped. The MCP's `run_discovery` tool runs it by hand.
 
@@ -41,9 +41,9 @@ If a deploy is in progress at 06:00, that day's run is skipped. The MCP's `run_d
 
 The server uses about 250–300 MB and almost no CPU at idle: around $3–4 a month, inside Hobby's $5 of usage. Under Workspace → Usage → Set Usage Limits, keep an email alert at $10 and a hard limit at $25. The hard limit covers every project in the workspace and takes them all offline when reached.
 
-## Differences from Vercel
+## Notes
 
 - **The examples MCP** is at `https://llm-graphs.jr7.dev/api/mcp`, with `Authorization: Bearer $MCP_SECRET`.
-- **No CDN.** Every request reaches the server, which answers the snapshot and `/llms.txt` from memory. The `CDN-Cache-Control` headers do nothing here.
+- **No CDN.** Every request reaches the server, which answers the snapshot and `/llms.txt` from memory.
 - **TLS ends at Railway's edge.** A Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to each request's URL, so links and TanStack Start's same-origin check see `https://`.
 - **Requests in flight during a redeploy are cut**, and the proxy closes a request after 15 minutes, or after 5 with no data.
