@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 
 import { buttonVariants } from "#/ui/components/ui/button"
 import { APP_NAME } from "#/ui/lib/app-meta"
+import { useLastGraph } from "#/ui/lib/last-graph"
 import { PAGE_COLUMN_CLASS } from "#/ui/lib/layout-styles"
 import { cn } from "#/ui/lib/utils"
 
@@ -16,6 +17,8 @@ const NAV_LINK_CLASS = cn(
 )
 
 export default function AppHeader() {
+  const lastGraph = useLastGraph()
+
   return (
     <header className="border-border/60 bg-background/85 h-header sticky top-0 z-40 border-b backdrop-blur-md">
       <div className={cn(PAGE_COLUMN_CLASS, "flex h-full items-center gap-1 sm:gap-2")}>
@@ -29,9 +32,12 @@ export default function AppHeader() {
         </Link>
 
         <nav aria-label="Pages" className="flex items-center gap-1 sm:ml-2">
+          {/* Back to the chart the reader left. Picks a graph lacks would leave it empty, so it
+              falls back to that graph's defaults the way a category chip does. */}
           <Link
             to="/"
-            search={{ x: "cost", y: "score" }}
+            search={lastGraph}
+            state={{ graphShortcut: true }}
             activeOptions={{ exact: true, includeSearch: false }}
             className={NAV_LINK_CLASS}
           >
