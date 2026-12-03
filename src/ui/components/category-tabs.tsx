@@ -186,6 +186,7 @@ export function CategoryTabs({
               <Link
                 key={graph.key}
                 to="/"
+                data-category={graph.key}
                 // The subject's own models, not the last chart's: a pinned list is dropped, so the
                 // reader's saved picks apply, or the benchmark's defaults when none has results.
                 // The last chart's view goes too, so the subject opens on the view saved for it.

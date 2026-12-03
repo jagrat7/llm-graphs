@@ -52,9 +52,26 @@ const page = extract((state) => {
     (text) => text.textContent ?? "",
   ).join(" ")
 
+  let savedViews: string | undefined
+  // A page with an opaque origin, such as a sandboxed one, throws on any read of its cookies.
+  try {
+    savedViews = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith("chart-views="))
+      ?.slice("chart-views=".length)
+  } catch {
+    savedViews = undefined
+  }
+  const activeGraph =
+    document
+      .querySelector('nav[aria-label="Graphs by category"] [aria-current="page"]')
+      ?.getAttribute("data-category") ?? null
+
   return {
     path: url.pathname,
     view: url.searchParams.get("view"),
+    savedViews: savedViews ?? null,
+    activeGraph,
     axes: {
       x: url.searchParams.get("x"),
       y: url.searchParams.get("y"),
@@ -114,6 +131,32 @@ const viewMatchesLink = () => {
 /** A view named in the link is the view the switch shows, once the page redraws from it. */
 export const viewInLinkIsPicked = always(
   now(() => !viewMatchesLink()).implies(eventually(viewMatchesLink).within(1, "seconds")),
+)
+
+/** The view this reader saved for the graph tab on screen, while the link names none. */
+const savedViewForTab = () => {
+  const { view, savedViews, activeGraph } = page.current
+  if (view != null || savedViews == null || activeGraph == null) return null
+
+  try {
+    const saved: unknown = JSON.parse(decodeURIComponent(savedViews))[activeGraph]
+
+    return isChartView(saved) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+const savedViewMatches = () => {
+  const saved = savedViewForTab()
+  const { pressedViews } = page.current
+
+  return saved == null || pressedViews == null || pressedViews[0] === VIEW_CHARTS[saved].button
+}
+
+/** A graph tab opened without a view in its link shows the view last picked on that tab. */
+export const savedViewIsPicked = always(
+  now(() => !savedViewMatches()).implies(eventually(savedViewMatches).within(1, "seconds")),
 )
 
 const isMetric = (value: string | null): value is keyof typeof METRIC_CONFIG =>
