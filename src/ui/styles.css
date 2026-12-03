@@ -45,6 +45,10 @@
   --accent-foreground: oklch(0.3 0.06 228);
   --destructive: oklch(0.55 0.2 28);
   --destructive-foreground: oklch(0.985 0.009 88);
+  /* Success: a drafting green, for what a reader wants to reach, such as the 3D chart's
+     optimal corner. Deep enough to read as a line on the cream sheet. */
+  --success: oklch(0.52 0.12 150);
+  --success-foreground: oklch(0.985 0.009 88);
   /* Opaque on purpose: the 3D chart reads this through a canvas and would drop any alpha. */
   --border: oklch(0.8 0.04 188);
   --input: oklch(0.8 0.04 188);
@@ -80,7 +84,8 @@
 .dark {
   /* Dark: black graph paper. A flat near-black sheet, soft white ink for text, full white
      for the one accent, grey ink for secondary text, and rulings a few shades up from the
-     sheet. Nothing blue, nothing green; the only colour is the data's. */
+     sheet. Nothing blue; the only colour is the data's, and success's green where the chart
+     marks what a reader wants. */
   --background: oklch(0.13 0 0);
   --foreground: oklch(0.92 0 0);
   --card: oklch(0.17 0 0);
@@ -97,6 +102,8 @@
   --accent-foreground: oklch(0.92 0 0);
   --destructive: oklch(0.66 0.2 28);
   --destructive-foreground: oklch(0.13 0 0);
+  --success: oklch(0.74 0.15 150);
+  --success-foreground: oklch(0.13 0 0);
   /* Opaque on purpose: the 3D chart reads it through a canvas that drops alpha. */
   --border: oklch(0.32 0 0);
   --input: oklch(0.32 0 0);
@@ -209,6 +216,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

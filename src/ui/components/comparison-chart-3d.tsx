@@ -61,6 +61,7 @@ import { useThemeColors } from "#/ui/lib/theme-colors"
 import { cn } from "#/ui/lib/utils"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
 import { PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
+import { optimalRegion, type OptimalRegion } from "#/ui/lib/optimal-region"
 
 /**
  * `in` grows the cube out of the flat 2D framing, `out` collapses it back,
@@ -140,6 +141,10 @@ const POINT_LABEL_MIN_WIDTH = 640
 /** Lifts the card so it sits beside the point rather than under the cursor. */
 const TOOLTIP_RISE = 56
 const TOOLTIP_SAFE_BOTTOM = 190
+/** How faintly the optimal corner is tinted: a wash with no outline, so it never reads as a mark. */
+const OPTIMAL_FILL_OPACITY = 0.05
+/** Pulls the corner's faces just inside the cube, so they never fight the frame's walls. */
+const OPTIMAL_INSET = 0.004
 /** Pixels a click may travel and still not be an orbit drag: three-fiber's own miss threshold. */
 const MAX_CLICK_TRAVEL = 2
 /** How long a card with a link stays after the pointer leaves its point, to be reached. */
@@ -391,6 +396,66 @@ function PlotFrame({
           </lineSegments>
         </group>
       ))}
+    </group>
+  )
+}
+
+/**
+ * The optimal corner: a faint wash of the success colour, with no outline, over the part of
+ * the cube where a model sits on the better half of every axis that has one. Only its near
+ * faces are filled,
+ * so each pixel is tinted once, and without writing depth, so the points inside it stay
+ * visible through them. It squashes with the cube as it morphs, collapsing to the 2D
+ * plot's best quadrant.
+ */
+function OptimalZone({
+  region,
+  color,
+  scene,
+}: {
+  region: OptimalRegion
+  color: string
+  scene: React.RefObject<SceneRefs>
+}) {
+  const groupRef = useRef<THREE.Group>(null)
+  const appliedDepth = useRef(-1)
+  const box = useMemo(() => {
+    const extent = (axis: PlotAxis) => {
+      const from = Math.max(unitToScene(region.spans[axis].from), -CUBE_HALF + OPTIMAL_INSET)
+      const to = Math.min(unitToScene(region.spans[axis].to), CUBE_HALF - OPTIMAL_INSET)
+
+      return { size: to - from, middle: (from + to) / 2 }
+    }
+    const x = extent("x")
+    const y = extent("y")
+    const z = extent("z")
+    const geometry = new THREE.BoxGeometry(x.size, y.size, z.size)
+
+    geometry.translate(x.middle, y.middle, z.middle)
+
+    return geometry
+  }, [region])
+  useEffect(() => () => box.dispose(), [box])
+
+  useFrame(() => {
+    const group = groupRef.current
+
+    if (group && appliedDepth.current !== scene.current.depth) {
+      appliedDepth.current = scene.current.depth
+      group.scale.z = Math.max(scene.current.depth, 0.0001)
+    }
+  })
+
+  return (
+    <group ref={groupRef}>
+      <mesh geometry={box} renderOrder={1}>
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={OPTIMAL_FILL_OPACITY}
+          depthWrite={false}
+        />
+      </mesh>
     </group>
   )
 }
@@ -1163,6 +1228,10 @@ export function ComparisonChart3D({
       ),
     [data],
   )
+  const optimal = useMemo(
+    () => optimalRegion({ x: metrics.x, y: metrics.y, z: metrics.z }),
+    [metrics.x, metrics.y, metrics.z],
+  )
   const axisTickFractions = useMemo(() => {
     const fractions: Record<PlotAxis, Array<number>> = { x: [], y: [], z: [] }
 
@@ -1446,6 +1515,9 @@ export function ComparisonChart3D({
                 paper={paperGrid}
                 scene={sceneRef}
               />
+              {optimal ? (
+                <OptimalZone region={optimal} color={colors.success} scene={sceneRef} />
+              ) : null}
               <PlotPoints
                 data={data}
                 positions={positions}

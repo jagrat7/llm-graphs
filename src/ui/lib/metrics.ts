@@ -36,6 +36,12 @@ export const METRIC_CONFIG: Record<
      */
     better?: "higher" | "lower"
     /**
+     * Which end a reader would rather a model sat at, for metrics with no trade-off against
+     * Score but an obvious preference, such as token price. Falls back to `better`; see
+     * `idealEnd`. The 3D chart's optimal corner uses it.
+     */
+    ideal?: "higher" | "lower"
+    /**
      * A ratio-scale quantity, where "5× cheaper" says more than "$0.40 cheaper". Only
      * these axes may switch to log; see `logAllowed`. Scores and ratings stay linear.
      */
@@ -67,6 +73,7 @@ export const METRIC_CONFIG: Record<
     unit: "$/M tokens",
     dataKey: "costPerMTokens",
     ratio: true,
+    ideal: "lower",
     ends: { low: "Cheaper", high: "Pricier" },
   },
   speed: {
@@ -94,6 +101,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "inputPricePerMTokens",
     ratio: true,
     format: "currency",
+    ideal: "lower",
     ends: { low: "Cheaper input", high: "Pricier input" },
   },
   outputPrice: {
@@ -103,6 +111,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "outputPricePerMTokens",
     ratio: true,
     format: "currency",
+    ideal: "lower",
     ends: { low: "Cheaper output", high: "Pricier output" },
   },
   context: {
@@ -112,6 +121,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "contextTokens",
     ratio: true,
     format: "tokens",
+    ideal: "higher",
     ends: { low: "Shorter context", high: "Longer context" },
   },
   votes: {
@@ -130,6 +140,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "horizon80Hours",
     ratio: true,
     format: "hours",
+    ideal: "higher",
     ends: { low: "Shorter tasks", high: "Longer tasks" },
   },
   taskScore: {
@@ -138,6 +149,7 @@ export const METRIC_CONFIG: Record<
     unit: "%",
     dataKey: "averageTaskScore",
     format: "percent",
+    ideal: "higher",
     ends: { low: "Lower task score", high: "Higher task score" },
   },
   dynamics: {
@@ -149,6 +161,11 @@ export const METRIC_CONFIG: Record<
     better: "higher",
     ends: { low: "Less natural", high: "More natural" },
   },
+}
+
+/** The end of a metric's axis a reader wants, or null when neither end is better. */
+export function idealEnd(metric: Metric) {
+  return METRIC_CONFIG[metric].ideal ?? METRIC_CONFIG[metric].better ?? null
 }
 
 export function metricRecord<T>(make: (key: MetricKey) => T): Record<MetricKey, T> {
