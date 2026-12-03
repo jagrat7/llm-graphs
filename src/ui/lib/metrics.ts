@@ -40,6 +40,8 @@ export const METRIC_CONFIG: Record<
      * these axes may switch to log; see `logAllowed`. Scores and ratings stay linear.
      */
     ratio?: true
+    /** Plain words for each end of the axis, which the quadrant view writes at its tips. */
+    ends: { low: string; high: string }
   }
 > = {
   score: {
@@ -48,6 +50,7 @@ export const METRIC_CONFIG: Record<
     unit: "%",
     dataKey: "score",
     better: "higher",
+    ends: { low: "Lower score", high: "Higher score" },
   },
   cost: {
     label: "Task cost",
@@ -56,6 +59,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "costPerTask",
     better: "lower",
     ratio: true,
+    ends: { low: "Cheaper", high: "Pricier" },
   },
   price: {
     label: "Token price",
@@ -63,6 +67,7 @@ export const METRIC_CONFIG: Record<
     unit: "$/M tokens",
     dataKey: "costPerMTokens",
     ratio: true,
+    ends: { low: "Cheaper", high: "Pricier" },
   },
   speed: {
     label: "Output speed",
@@ -71,6 +76,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "tokensPerSecond",
     better: "higher",
     ratio: true,
+    ends: { low: "Slower output", high: "Faster output" },
   },
   duration: {
     label: "Task duration",
@@ -79,6 +85,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "durationSeconds",
     better: "lower",
     ratio: true,
+    ends: { low: "Quicker", high: "Slower" },
   },
   inputPrice: {
     label: "Input token price",
@@ -87,6 +94,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "inputPricePerMTokens",
     ratio: true,
     format: "currency",
+    ends: { low: "Cheaper input", high: "Pricier input" },
   },
   outputPrice: {
     label: "Output token price",
@@ -95,6 +103,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "outputPricePerMTokens",
     ratio: true,
     format: "currency",
+    ends: { low: "Cheaper output", high: "Pricier output" },
   },
   context: {
     label: "Context length",
@@ -103,6 +112,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "contextTokens",
     ratio: true,
     format: "tokens",
+    ends: { low: "Shorter context", high: "Longer context" },
   },
   votes: {
     label: "Vote count",
@@ -111,6 +121,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "votes",
     ratio: true,
     format: "integer",
+    ends: { low: "Fewer votes", high: "More votes" },
   },
   horizon80: {
     label: "Task horizon (80%)",
@@ -119,6 +130,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "horizon80Hours",
     ratio: true,
     format: "hours",
+    ends: { low: "Shorter tasks", high: "Longer tasks" },
   },
   taskScore: {
     label: "Average task score",
@@ -126,6 +138,7 @@ export const METRIC_CONFIG: Record<
     unit: "%",
     dataKey: "averageTaskScore",
     format: "percent",
+    ends: { low: "Lower task score", high: "Higher task score" },
   },
   dynamics: {
     label: "Conversational dynamics",
@@ -134,6 +147,7 @@ export const METRIC_CONFIG: Record<
     dataKey: "conversationalDynamics",
     format: "percent",
     better: "higher",
+    ends: { low: "Less natural", high: "More natural" },
   },
 }
 

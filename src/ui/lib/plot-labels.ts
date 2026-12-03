@@ -163,24 +163,36 @@ export function placeSeriesLabels(
   positions: Map<string, LabelPosition>,
   bounds: LabelBounds,
   markerHalf: (point: PlotPoint) => number,
+  {
+    obstacles = [],
+    efforts = true,
+  }: {
+    /** Boxes the chart has already written in, which names keep clear of. */
+    obstacles?: ReadonlyArray<LabelBounds>
+    /** Whether each name carries its effort tier beneath it. */
+    efforts?: boolean
+  } = {},
 ) {
   const placed: Array<PlacedLabel> = []
   // Markers are seeded as occupied so a name never lands on another model's logo or dot.
-  const taken: Array<LabelBounds> = data.points.flatMap((point) => {
-    const position = positions.get(point.id)
-    if (!position) return []
+  const taken: Array<LabelBounds> = [
+    ...obstacles,
+    ...data.points.flatMap((point) => {
+      const position = positions.get(point.id)
+      if (!position) return []
 
-    const half = markerHalf(point)
+      const half = markerHalf(point)
 
-    return [
-      {
-        left: position.x - half,
-        right: position.x + half,
-        top: position.y - half,
-        bottom: position.y + half,
-      },
-    ]
-  })
+      return [
+        {
+          left: position.x - half,
+          right: position.x + half,
+          top: position.y - half,
+          bottom: position.y + half,
+        },
+      ]
+    }),
+  ]
   const fits = (box: LabelBounds) =>
     box.left >= bounds.left &&
     box.right <= bounds.right &&
@@ -189,7 +201,8 @@ export function placeSeriesLabels(
 
   for (const series of data.series) {
     const sides = series.labelPlacement === "top" ? LABEL_SIDES_TOP : LABEL_SIDES_BOTTOM
-    const anchors = seriesLabelCandidates(series).flatMap((label) => {
+    const anchors = seriesLabelCandidates(series).flatMap((candidate) => {
+      const label = efforts ? candidate : { ...candidate, effort: null }
       const anchor = positions.get(label.pointId)
       const point = data.pointById.get(label.pointId)
 

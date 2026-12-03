@@ -1,4 +1,4 @@
-import { RiBarChartGroupedLine, RiBubbleChartLine } from "@remixicon/react"
+import { RiBarChartGroupedLine, RiBubbleChartLine, RiCrosshair2Line } from "@remixicon/react"
 
 import type { ChartView } from "#/ui/lib/chart-views"
 
@@ -8,6 +8,7 @@ import { isChartView } from "#/ui/lib/chart-views"
 const VIEW_OPTIONS = [
   { view: "scatter", label: "Scatter", Icon: RiBubbleChartLine },
   { view: "bars", label: "Bars", Icon: RiBarChartGroupedLine },
+  { view: "quadrant", label: "Quadrant", Icon: RiCrosshair2Line },
 ] as const
 
 /**

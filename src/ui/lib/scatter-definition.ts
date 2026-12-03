@@ -28,6 +28,15 @@ const TICK_INTERVALS = { x: 5, y: 4 }
 /** Ring drawn around the active marker; clears a logo's box with a little air. */
 const FOCUS_RING_RADIUS = 13
 
+/** An axis's scale over its padded domain, on log where the reader put it. */
+export function paddedScale(data: PlotData, axis: "x" | "y") {
+  const { min, max } = padDomain(data.domains[axis], DOMAIN_PAD, data.scales[axis])
+
+  return data.scales[axis] === "log"
+    ? scaleLog().domain([min, max])
+    : scaleLinear().domain([min, max])
+}
+
 /**
  * The 2D comparison as a TanStack Charts definition: dashed guides to both axes for the
  * active point, the Pareto frontier when the metrics trade off and the reader has it on,
@@ -75,8 +84,6 @@ export function scatterDefinition(
       : undefined
   const xTicks = ownTicks("x")
   const yTicks = ownTicks("y")
-  const scaleFor = (axis: "x" | "y", { min, max }: { min: number; max: number }) =>
-    data.scales[axis] === "log" ? scaleLog().domain([min, max]) : scaleLinear().domain([min, max])
   const front = frontier ? drawnFrontier(data) : []
   const onFront = front.length > 0 ? new Set(front.map((point) => point.id)) : undefined
 
@@ -92,7 +99,7 @@ export function scatterDefinition(
     ],
     scales: {
       x: {
-        scale: scaleFor("x", xDomain),
+        scale: paddedScale(data, "x"),
         nice: xTicks == null,
         grid: { stroke: "var(--border)", strokeOpacity: CHART_GRID_MINOR_OPACITY },
         axis: axisPresentation(
@@ -103,7 +110,7 @@ export function scatterDefinition(
         ),
       },
       y: {
-        scale: scaleFor("y", yDomain),
+        scale: paddedScale(data, "y"),
         nice: yTicks == null,
         grid: { stroke: "var(--border)", strokeOpacity: CHART_GRID_OPACITY },
         axis: axisPresentation(

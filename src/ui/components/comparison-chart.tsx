@@ -9,6 +9,7 @@ import type { ChartView } from "#/ui/lib/chart-views"
 import { BarChart } from "#/ui/components/bar-chart"
 import { ChartViewSwitch } from "#/ui/components/chart-view-switch"
 import { DataState } from "#/ui/components/data-state"
+import { QuadrantChart } from "#/ui/components/quadrant-chart"
 import { ScatterChart } from "#/ui/components/scatter-chart"
 import { isRatioMetric } from "#/ui/lib/metrics"
 import { buildPlotData, type AxisScale } from "#/ui/lib/comparison-plot-data"
@@ -17,7 +18,8 @@ import { stackedAxis } from "#/ui/lib/stacking"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 
 /**
- * The 2D comparison: plots the models on two metrics and draws them as bars or a scatter.
+ * The 2D comparison: plots the models on two metrics and draws them as a scatter, bars or
+ * quadrants.
  * It opens on bars where every effort of a model shares one metric, otherwise the scatter.
  */
 export function ComparisonChart({
@@ -93,9 +95,8 @@ export function ComparisonChart({
 
   // Groups line up along the shared metric where there is one, otherwise along the x axis,
   // so the bars measure the y metric as the scatter's heights do.
-  return view === "bars" ? (
-    <BarChart {...frame} flat={flat ?? "x"} />
-  ) : (
-    <ScatterChart {...frame} onLogMetricChange={onLogMetricChange} />
-  )
+  if (view === "bars") return <BarChart {...frame} flat={flat ?? "x"} />
+  if (view === "quadrant") return <QuadrantChart {...frame} onLogMetricChange={onLogMetricChange} />
+
+  return <ScatterChart {...frame} onLogMetricChange={onLogMetricChange} />
 }
