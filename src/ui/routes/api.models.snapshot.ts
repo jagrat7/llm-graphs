@@ -5,9 +5,6 @@ import { taggedSnapshot } from "#/server/api/models"
 const CACHE_HEADERS = {
   // Browsers keep their copy but ask each visit, and get an empty 304 until a source refreshes.
   "Cache-Control": "public, max-age=0, must-revalidate",
-  // Vercel's CDN answers for a minute without starting the function, then serves its copy while
-  // it fetches the next one.
-  "CDN-Cache-Control": "max-age=60, stale-while-revalidate=600",
 }
 
 /**
