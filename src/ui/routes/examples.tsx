@@ -1,4 +1,4 @@
-import { RiLineChartLine } from "@remixicon/react"
+import { RiCloseLine, RiLineChartLine } from "@remixicon/react"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
@@ -269,6 +269,12 @@ function CategoryExamples({
                   <span className={cn(COUNT_TEXT_CLASS, "ms-auto shrink-0")}>
                     {formatMetric(reading(model), graph.y, source, info)}
                   </span>
+                  {picked.includes(model.model) ? (
+                    <RiCloseLine
+                      aria-hidden="true"
+                      className="-me-0.5 size-3.5 shrink-0 opacity-60"
+                    />
+                  ) : null}
                 </Link>
               </li>
             ))}
