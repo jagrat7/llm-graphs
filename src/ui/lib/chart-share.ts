@@ -18,22 +18,6 @@ export function shareTitle(data: PlotData) {
     .join(" vs ")
 }
 
-/** Model count and every source the axes read, so a shared image still says where it came from. */
-export function shareSubtitle(data: PlotData, sources: PlotSources, info: ProvidersInfo) {
-  const names = [
-    ...new Set(
-      titleAxes(data).flatMap((axis) => {
-        const source = sources[axis]
-
-        return source == null ? [] : [info.displayNames[source]]
-      }),
-    ),
-  ]
-  const models = `${data.modelCount} ${data.modelCount === 1 ? "model" : "models"}`
-
-  return names.length > 0 ? `${models} · Sources: ${names.join(", ")}` : models
-}
-
 /** `llm-graphs-score-vs-cost.png`: names the comparison, not the moment it was saved. */
 export function shareFilename(data: PlotData, extension: "csv" | "png") {
   const slug = APP_NAME.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")
