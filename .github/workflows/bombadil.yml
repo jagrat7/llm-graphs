@@ -1,0 +1,41 @@
+name: Bombadil
+
+# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: bombadil-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bombadil:
+    name: Bombadil finds no violation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      # No secrets: the server runs without Redis or Artificial Analysis and fetches the other sources live.
+      - run: bun run test:bombadil --output-path "$RUNNER_TEMP/bombadil-trace.bin"
+        env:
+          NITRO_PRESET: node-server
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bombadil-trace
+          path: ${{ runner.temp }}/bombadil-trace.bin
+          if-no-files-found: ignore
+          retention-days: 14

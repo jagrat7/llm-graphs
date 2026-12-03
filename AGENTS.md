@@ -30,6 +30,7 @@
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
 - Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
 - On a violation, `bunx bombadil browser inspect <trace>` shows the run. Reproduce with the command it prints, on a build of the same code.
+- CI (`.github/workflows/bombadil.yml`) runs it on every PR and push to `main`, with no secrets: no Redis, no Artificial Analysis. A failed run uploads its trace as the `bombadil-trace` artifact; `gh run download <run-id> -n bombadil-trace` fetches it for `inspect`.
 
 ## Staging
 
