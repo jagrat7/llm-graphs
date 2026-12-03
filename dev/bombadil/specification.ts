@@ -222,8 +222,26 @@ const SCREENS = [
   { width: 1440, height: 900 },
 ]
 
+/**
+ * Plain-text pages Bombadil can't act on: its runtime doesn't load in them, so the spec's own
+ * actions can't lead back, and a run whose random subset of actions leaves out Back stays there.
+ */
+const TEXT_PAGES = new Set(["/llms.txt"])
+
 export const explore = weighted([
-  [20, defaultActions],
+  [
+    20,
+    defaultActions.filter(
+      (action) =>
+        !(
+          typeof action === "object" &&
+          ("Click" in action || "DoubleClick" in action) &&
+          TEXT_PAGES.has(
+            ("Click" in action ? action.Click : action.DoubleClick).fingerprint.href ?? "",
+          )
+        ),
+    ),
+  ],
   [3, actions(() => LINKS.map((link) => openLink(link)))],
   [4, actions(() => plotMarks.current.map((mark) => ({ Click: mark })))],
   [1, actions(() => SCREENS.map((screen) => ({ SetViewport: screen })))],

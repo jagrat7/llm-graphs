@@ -25,11 +25,13 @@
 
 ## Bombadil
 
-- `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 5 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
+- `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 3 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
 - Properties and actions live in `dev/bombadil/specification.ts`. Add a property there when a change adds state the view switch, link, pickers or chart must agree on.
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
 - Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
 - On a violation, `bunx bombadil browser inspect <trace>` shows the run. Reproduce with the command it prints, on a build of the same code.
+- `BOMBADIL_MODE=fuzz` runs many short runs in parallel, each from a fresh page load, which catches more hydration races. CI fuzzes this way on PRs, pushes to `main` and nightly, for up to 3 minutes; `dev/bombadil/touches-ui.ts` skips changes that can't reach the UI and sizes the time to the rest.
+- A failed CI run shows the violation in the job summary and uploads the failing traces as the `bombadil-violations` artifact: `gh run download <run-id> -n bombadil-violations`, then `inspect`. A nightly failure opens a `bombadil` issue.
 
 ## Staging
 
