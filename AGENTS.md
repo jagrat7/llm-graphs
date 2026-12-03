@@ -28,5 +28,5 @@
 - `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 5 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
 - Properties and actions live in `dev/bombadil/specification.ts`. Add a property there when a change adds state the view switch, link, pickers or chart must agree on.
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
-- `noUncaughtExceptions` ignores React's recovered hydration errors (#418, #422, #520). They come from clicking mid-hydration: TanStack/router#8198, and the Settings dialog opened in the first ~100ms.
+- Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
 - On a violation, `bunx bombadil browser inspect <trace>` shows the run. Reproduce with the command it prints, on a build of the same code.

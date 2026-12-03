@@ -19,27 +19,9 @@ import { METRIC_CONFIG, METRICS } from "../../src/ui/lib/metrics.ts"
 export {
   noConsoleErrors,
   noHttpErrorCodes,
+  noUncaughtExceptions,
   noUnhandledPromiseRejections,
 } from "@antithesishq/bombadil/browser/defaults"
-
-/**
- * React reports a hydration it had to redo as an uncaught error, though the page recovers.
- * Bombadil clicks within a few milliseconds of a page load, so it reaches two of these that
- * a reader rarely does, neither ours to fix here: a link followed mid-hydration trips
- * TanStack Router (TanStack/router#8198), and a dialog opened before `<body>` hydrates puts
- * its portal where React expects the server's HTML. Every other uncaught error still fails.
- */
-const RECOVERED_HYDRATION =
-  /Minified React error #(418|422|520)\b|There was an error (while hydrating|during concurrent rendering)|Hydration failed because/
-
-const uncaughtErrors = extract((state) =>
-  state.errors.uncaughtExceptions
-    .map(({ text, remote_object }) => `${text} ${remote_object?.description?.split("\n")[0] ?? ""}`)
-    .filter((text) => text.startsWith("Uncaught") && !text.startsWith("Uncaught (in promise)"))
-    .filter((text) => !RECOVERED_HYDRATION.test(text)),
-)
-
-export const noUncaughtExceptions = always(() => uncaughtErrors.current.length === 0)
 
 /** The accessible name each view's button has, and how its drawn chart describes itself. */
 const VIEW_CHARTS = {
