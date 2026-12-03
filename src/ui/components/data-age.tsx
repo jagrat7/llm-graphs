@@ -34,15 +34,18 @@ export function DataAge() {
             variant="ghost"
             size="sm"
             aria-label={`Data age by source, ${ageRange(Math.min(...known), Math.max(...known))}`}
-            className="text-muted-foreground -ml-2 gap-1.5 tabular-nums"
+            className="text-muted-foreground hover:text-foreground max-sm:h-control-lg gap-1.5 font-normal tabular-nums [&_svg]:size-3.5!"
           />
         }
       >
         <RiHistoryLine aria-hidden="true" />
         {/* The server and the browser can round the age a minute apart. */}
-        <span suppressHydrationWarning>{ageRange(Math.min(...known), Math.max(...known))}</span>
+        <span>
+          <span className="max-sm:hidden">Updated </span>
+          <span suppressHydrationWarning>{ageRange(Math.min(...known), Math.max(...known))}</span>
+        </span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-auto min-w-56 gap-0 p-1.5">
+      <PopoverContent side="top" align="end" className="w-auto min-w-56 gap-0 p-1.5">
         <ul className="flex max-h-[min(24rem,60svh)] flex-col overflow-y-auto">
           {ages.map((source) => (
             <li key={source.key} className="min-h-control-sm flex items-center gap-2 px-1.5">

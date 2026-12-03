@@ -56,6 +56,15 @@ export const PAGE_COLUMN_CLASS = "mx-auto w-full max-w-[120rem] px-4 sm:px-6 2xl
 export const PAGE_FILL_CLASS = "flex min-h-[calc(100svh-var(--header-height))] flex-col"
 
 /**
+ * A link in the footer, grey until hovered as the app bar's are. From `sm` up it is an icon and
+ * its name; a phone has room for the icon alone, on a square the size of a touch target.
+ */
+export const FOOTER_LINK_CLASS =
+  "text-muted-foreground hover:text-foreground gap-1.5 max-sm:size-control-lg max-sm:px-0 [&_svg]:size-3.5!"
+/** A footer link's name, read out but not shown where there is only room for its icon. */
+export const FOOTER_LINK_LABEL_CLASS = "max-sm:sr-only"
+
+/**
  * A checkable row in a list: the model checklist and the settings' provider list are the
  * same control, so they share one height and one text step.
  */
