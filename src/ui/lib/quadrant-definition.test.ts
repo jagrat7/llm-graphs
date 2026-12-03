@@ -107,6 +107,19 @@ describe("quadrantDefinition", () => {
     expect(rules).toContainEqual(expect.objectContaining({ x1: middle.x, x2: middle.x }))
   })
 
+  it("splits each half of both axes into equal bands, ruled from the cross", () => {
+    const grid = (axis: "x" | "y") =>
+      nodes.flatMap((node) =>
+        node.kind === "rule" && node.key.startsWith(`quadrant-0:grid:${axis}:`)
+          ? [axis === "x" ? node.x1 : node.y1]
+          : [],
+      )
+    const step = { x: scene.chart.width / 8, y: scene.chart.height / 8 }
+
+    expect(grid("x")).toEqual([1, 2, 3, 5, 6, 7].map((band) => scene.chart.x + band * step.x))
+    expect(grid("y")).toEqual([1, 2, 3, 5, 6, 7].map((band) => scene.chart.y + band * step.y))
+  })
+
   it("draws one marker per model with its name alone, no effort tier or run line", () => {
     expect(scene.points).toHaveLength(3)
     const names = labels("model-labels-2:").map((label) => label.text)
