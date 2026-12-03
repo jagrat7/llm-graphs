@@ -121,7 +121,7 @@ Evidence goes to `<evidence>/<journey-name>/`. A rerun in the same run gets `<jo
 
 [`journeys/quadrant-view.mjs`](journeys/quadrant-view.mjs) checks the quadrant view: a `view=quadrant` link opens one point per model with the cross's words at the tips and no axis titles or ticks. It goes to the scatter and back through `Chart view`, checking the link follows, flips the theme, downloads the share image, and loads the link on a phone. Override the chart with `QUERY`. The cross is `[data-ts-key^="quadrant-0:"]`: two rules, four arrowheads and the four words, over gridlines keyed `quadrant-0:grid:`.
 
-[`journeys/optimal-corner-3d.mjs`](journeys/optimal-corner-3d.mjs) checks the 3D chart's optimal corner: the "Optimal" word shows in `--success` in light and dark, from the Perspective and Front views, and the share image carries the box. Override the cube with `QUERY` (token price needs Artificial Analysis; `x=cost&y=score&z=context` does not). `BEFORE=1` only takes the pictures, for a revision without the corner.
+[`journeys/optimal-corner-3d.mjs`](journeys/optimal-corner-3d.mjs) checks the 3D chart's optimal corner, a faint `--success` wash with no outline or label. It lives in WebGL, so the screenshots from the Perspective and Front views, in light and dark, and the share image are the proof; the checks cover the cube being drawn, `--success` resolving in both themes, and no word on the corner. Override the cube with `QUERY` (token price needs Artificial Analysis; `x=cost&y=score&z=context` does not). `BEFORE=1` only takes the pictures, for a revision without the corner.
 
 The existing `dev/browser-graph-audit.js` is a separate, dev-only in-page audit (`import('/dev/browser-graph-audit.js')` in the page console) that walks every axis combination.
 
