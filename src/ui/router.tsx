@@ -3,6 +3,7 @@ import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query
 
 import { getContext } from "./components/integrations/tanstack-query/root-provider"
 import { routeTree } from "./routeTree.gen"
+import { holdNavigationUntilRouteHydrated } from "./lib/route-hydration"
 
 export function getRouter() {
   const context = getContext()
@@ -16,6 +17,7 @@ export function getRouter() {
   })
 
   setupRouterSsrQueryIntegration({ router, queryClient: context.queryClient })
+  holdNavigationUntilRouteHydrated(router)
 
   return router
 }

@@ -1,5 +1,5 @@
 import { RiSearchLine } from "@remixicon/react"
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 
 import { ModelLogo } from "#/ui/components/model-logo"
@@ -8,7 +8,7 @@ import { Button } from "#/ui/components/ui/button"
 import { Checkbox } from "#/ui/components/ui/checkbox"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/ui/components/ui/input-group"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
-import { fetchModelSnapshot } from "#/ui/lib/model-snapshot"
+import { modelSnapshotQuery } from "#/ui/lib/model-snapshot"
 import { providerOptions, useSettings } from "#/ui/lib/settings"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { cn } from "#/ui/lib/utils"
@@ -21,15 +21,8 @@ import { cn } from "#/ui/lib/utils"
  */
 export default function SettingsProviders() {
   const [settings, setSettings] = useSettings()
-  // Never stale, like the compare route's copy, so this reads that cache entry instead of refetching.
-  const { data: snapshot } = useQuery(
-    queryOptions({
-      queryKey: ["models", "snapshot"],
-      queryFn: () => fetchModelSnapshot(),
-      staleTime: Infinity,
-      gcTime: Infinity,
-    }),
-  )
+  // The compare route's own query, so this reads that cache entry instead of refetching.
+  const { data: snapshot } = useQuery(modelSnapshotQuery)
   const providers = useMemo(() => (snapshot ? providerOptions(snapshot) : []), [snapshot])
   const [query, setQuery] = useState("")
 
