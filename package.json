@@ -18,7 +18,8 @@
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "fixtures:models": "bun dev/refresh-model-fixtures.ts",
-    "test:mcp": "vitest run --config dev/mcp-stream-check/vitest.config.ts"
+    "test:mcp": "vitest run --config dev/mcp-stream-check/vitest.config.ts",
+    "test:bombadil": "dev/bombadil/run.sh"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -62,6 +63,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.8.0",
     "@tailwindcss/typography": "^0.5.16",
     "@tanstack/devtools-vite": "latest",
     "@tanstack/router-cli": "1.167.43",
