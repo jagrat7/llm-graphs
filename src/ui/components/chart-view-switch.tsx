@@ -10,6 +10,10 @@ const VIEW_OPTIONS = [
   { view: "bars", label: "Bars", Icon: RiBarChartGroupedLine },
 ] as const
 
+/** Borderless, so the pick reads by its fill: muted until picked, then firm, as the toolbar's toggles do. */
+const VIEW_ITEM_CLASS =
+  "h-10 gap-2 px-4 text-sm text-muted-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground"
+
 /** Redraws the 2D chart as another kind of graph, from under the plot. */
 export function ChartViewSwitch({
   view,
@@ -21,9 +25,8 @@ export function ChartViewSwitch({
   return (
     <ToggleGroup
       aria-label="Chart view"
-      size="sm"
-      variant="outline"
-      spacing={0}
+      size="lg"
+      spacing={1}
       value={[view]}
       onValueChange={(values) => {
         const next = values[0]
@@ -32,8 +35,8 @@ export function ChartViewSwitch({
       }}
     >
       {VIEW_OPTIONS.map(({ view: option, label, Icon }) => (
-        <ToggleGroupItem key={option} value={option}>
-          <Icon aria-hidden="true" />
+        <ToggleGroupItem key={option} value={option} className={VIEW_ITEM_CLASS}>
+          <Icon aria-hidden="true" className="size-4.5" />
           {label}
         </ToggleGroupItem>
       ))}
