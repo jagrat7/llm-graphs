@@ -34,7 +34,7 @@ export default function AppHeader() {
             to="/"
             search={{ x: "cost", y: "score" }}
             activeOptions={{ exact: true, includeSearch: false }}
-            className={cn(NAV_LINK_CLASS, "max-sm:hidden")}
+            className={NAV_LINK_CLASS}
           >
             <RiLineChartLine aria-hidden="true" />
             <span className="max-sm:sr-only">Graphs</span>
@@ -56,7 +56,7 @@ export default function AppHeader() {
             aria-label="Source on GitHub"
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon-lg" }),
-              "text-muted-foreground",
+              "text-muted-foreground max-[359px]:hidden",
             )}
           >
             <RiGithubFill aria-hidden="true" />
