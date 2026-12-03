@@ -42,8 +42,12 @@ export const TABLE_CELL_CLASS = "h-11 px-3"
  */
 export const PAGE_COLUMN_CLASS = "mx-auto w-full max-w-[120rem] px-4 sm:px-6 2xl:px-10"
 
-/** A page that fills the viewport below the app bar as a column, so its last block takes the rest. */
-export const PAGE_FILL_CLASS = "flex min-h-[calc(100svh-var(--header-height))] flex-col"
+/**
+ * A page that fills the viewport between the app bar and the footer as a column, so its last
+ * block takes the rest.
+ */
+export const PAGE_FILL_CLASS =
+  "flex min-h-[calc(100svh-var(--header-height)-var(--footer-height))] flex-col"
 
 /**
  * A checkable row in a list: the model checklist and the settings' provider list are the

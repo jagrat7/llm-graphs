@@ -8,8 +8,6 @@ import { cn } from "#/ui/lib/utils"
 
 import { TokenWordmark } from "./brand-marks"
 import SettingsMenu from "./settings-menu"
-import SourcesDialog from "./sources-dialog"
-import ThemeToggle from "./theme-toggle"
 
 const NAV_LINK_CLASS = cn(
   buttonVariants({ variant: "ghost", size: "sm" }),
@@ -34,7 +32,7 @@ export default function AppHeader() {
             to="/"
             search={{ x: "cost", y: "score" }}
             activeOptions={{ exact: true, includeSearch: false }}
-            className={cn(NAV_LINK_CLASS, "max-sm:hidden")}
+            className={NAV_LINK_CLASS}
           >
             <RiLineChartLine aria-hidden="true" />
             <span className="max-sm:sr-only">Graphs</span>
@@ -46,9 +44,7 @@ export default function AppHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1">
-          <SourcesDialog />
           <SettingsMenu />
-          <ThemeToggle />
         </div>
       </div>
     </header>
