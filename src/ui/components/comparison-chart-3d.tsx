@@ -61,6 +61,7 @@ import { useThemeColors } from "#/ui/lib/theme-colors"
 import { cn } from "#/ui/lib/utils"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
 import { PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
+import { optimalRegion, type OptimalRegion } from "#/ui/lib/optimal-region"
 
 /**
  * `in` grows the cube out of the flat 2D framing, `out` collapses it back,
@@ -77,7 +78,7 @@ type LabelItem = {
   /** Effort tier drawn under a point label's model name; null for axis furniture. */
   effort?: string | null
   color?: string
-  kind: "axis" | "tick" | "point"
+  kind: "axis" | "tick" | "point" | "region"
   /** Fixed world anchor; points carry one, axis labels resolve theirs per frame. */
   base?: THREE.Vector3
   /** Axis-attached labels ride whichever edge is currently outermost. */
@@ -128,6 +129,7 @@ const LABEL_SIZES: Record<LabelItem["kind"], number> = {
   axis: CHART_AXIS_TITLE_SIZE,
   tick: CHART_TICK_SIZE,
   point: LABEL_NAME_SIZE,
+  region: LABEL_NAME_SIZE,
 }
 /**
  * Label distances are pixels, not world units. A world-space offset is scaled by
@@ -140,6 +142,13 @@ const POINT_LABEL_MIN_WIDTH = 640
 /** Lifts the card so it sits beside the point rather than under the cursor. */
 const TOOLTIP_RISE = 56
 const TOOLTIP_SAFE_BOTTOM = 190
+/** How faintly the optimal corner is filled, and how firmly its edges are drawn. */
+const OPTIMAL_FILL_OPACITY = 0.08
+const OPTIMAL_EDGE_OPACITY = 0.5
+/** Pulls the corner's faces just inside the cube, so its edges never fight the frame's. */
+const OPTIMAL_INSET = 0.004
+/** How far the "Optimal" word sits from the ideal corner towards the region's middle. */
+const OPTIMAL_LABEL_PULL = 0.35
 /** Pixels a click may travel and still not be an orbit drag: three-fiber's own miss threshold. */
 const MAX_CLICK_TRAVEL = 2
 /** How long a card with a link stays after the pointer leaves its point, to be reached. */
@@ -391,6 +400,76 @@ function PlotFrame({
           </lineSegments>
         </group>
       ))}
+    </group>
+  )
+}
+
+/**
+ * The optimal corner: a faint box in the success colour over the part of the cube where a
+ * model sits on the better half of every axis that has one. Only its near faces are filled,
+ * so each pixel is tinted once, and without writing depth, so the points inside it stay
+ * visible through them. It squashes with the cube as it morphs, collapsing to the 2D
+ * plot's best quadrant.
+ */
+function OptimalZone({
+  region,
+  color,
+  scene,
+}: {
+  region: OptimalRegion
+  color: string
+  scene: React.RefObject<SceneRefs>
+}) {
+  const groupRef = useRef<THREE.Group>(null)
+  const appliedDepth = useRef(-1)
+  const box = useMemo(() => {
+    const extent = (axis: PlotAxis) => {
+      const from = Math.max(unitToScene(region.spans[axis].from), -CUBE_HALF + OPTIMAL_INSET)
+      const to = Math.min(unitToScene(region.spans[axis].to), CUBE_HALF - OPTIMAL_INSET)
+
+      return { size: to - from, middle: (from + to) / 2 }
+    }
+    const x = extent("x")
+    const y = extent("y")
+    const z = extent("z")
+    const geometry = new THREE.BoxGeometry(x.size, y.size, z.size)
+
+    geometry.translate(x.middle, y.middle, z.middle)
+
+    return geometry
+  }, [region])
+  const edges = useMemo(() => new THREE.EdgesGeometry(box), [box])
+
+  useEffect(
+    () => () => {
+      box.dispose()
+      edges.dispose()
+    },
+    [box, edges],
+  )
+
+  useFrame(() => {
+    const group = groupRef.current
+
+    if (group && appliedDepth.current !== scene.current.depth) {
+      appliedDepth.current = scene.current.depth
+      group.scale.z = Math.max(scene.current.depth, 0.0001)
+    }
+  })
+
+  return (
+    <group ref={groupRef}>
+      <mesh geometry={box} renderOrder={1}>
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={OPTIMAL_FILL_OPACITY}
+          depthWrite={false}
+        />
+      </mesh>
+      <lineSegments geometry={edges} renderOrder={1}>
+        <lineBasicMaterial color={color} transparent opacity={OPTIMAL_EDGE_OPACITY} />
+      </lineSegments>
     </group>
   )
 }
@@ -1163,6 +1242,10 @@ export function ComparisonChart3D({
       ),
     [data],
   )
+  const optimal = useMemo(
+    () => optimalRegion({ x: metrics.x, y: metrics.y, z: metrics.z }),
+    [metrics.x, metrics.y, metrics.z],
+  )
   const axisTickFractions = useMemo(() => {
     const fractions: Record<PlotAxis, Array<number>> = { x: [], y: [], z: [] }
 
@@ -1210,6 +1293,24 @@ export function ComparisonChart3D({
       }
     }
 
+    if (optimal) {
+      const toward = (axis: PlotAxis) => {
+        const { from, to } = optimal.spans[axis]
+        const corner = optimal.corner[axis]
+
+        return unitToScene(corner + ((from + to) / 2 - corner) * OPTIMAL_LABEL_PULL)
+      }
+
+      items.push({
+        key: "optimal",
+        text: "Optimal",
+        title: "The better half of every axis that has a better end",
+        color: colors.success,
+        kind: "region",
+        base: new THREE.Vector3(toward("x"), toward("y"), toward("z")),
+      })
+    }
+
     if (showPointLabels) {
       // One name per model, pinned to the same anchor effort the 2D chart labels.
       for (const label of buildSeriesLabels(data)) {
@@ -1231,7 +1332,7 @@ export function ComparisonChart3D({
     }
 
     return items
-  }, [data, info, metrics, positions, showPointLabels, sources])
+  }, [colors.success, data, info, metrics, optimal, positions, showPointLabels, sources])
 
   const activePoint = activeId == null ? null : (data.pointById.get(activeId) ?? null)
   const activeExamples =
@@ -1446,6 +1547,9 @@ export function ComparisonChart3D({
                 paper={paperGrid}
                 scene={sceneRef}
               />
+              {optimal ? (
+                <OptimalZone region={optimal} color={colors.success} scene={sceneRef} />
+              ) : null}
               <PlotPoints
                 data={data}
                 positions={positions}
@@ -1501,9 +1605,11 @@ export function ComparisonChart3D({
                   className={`absolute top-0 left-0 text-center whitespace-nowrap opacity-0 will-change-transform ${
                     item.kind === "point"
                       ? "font-semibold"
-                      : item.kind === "axis"
-                        ? "text-muted-foreground pointer-events-auto font-medium"
-                        : "text-muted-foreground font-mono tabular-nums"
+                      : item.kind === "region"
+                        ? "pointer-events-auto font-semibold"
+                        : item.kind === "axis"
+                          ? "text-muted-foreground pointer-events-auto font-medium"
+                          : "text-muted-foreground font-mono tabular-nums"
                   }`}
                   style={{
                     color: item.color,
