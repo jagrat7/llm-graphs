@@ -1,8 +1,19 @@
-import type { CSSProperties } from "react"
-
 import { cn } from "#/ui/lib/utils"
 
-type MaskStyle = CSSProperties & { "--logo"?: string }
+const logoClasses = new Map<string, string>()
+
+function logoClassFromUrlHash(url: string) {
+  let name = logoClasses.get(url)
+  if (name === undefined) {
+    let hash = 5381
+    for (let index = 0; index < url.length; index++) {
+      hash = Math.imul(hash, 33) ^ url.charCodeAt(index)
+    }
+    name = `model-logo-${(hash >>> 0).toString(36)}`
+    logoClasses.set(url, name)
+  }
+  return name
+}
 
 /**
  * A vendor's logo in its vendor's colour, as the chart draws it, so a selector keys the plot.
@@ -29,16 +40,20 @@ export function ModelLogo({
     )
   }
 
-  const style: MaskStyle = { "--logo": `url("${logoUrl}")`, backgroundColor: color }
+  const name = logoClassFromUrlHash(logoUrl)
 
   return (
-    <span
-      aria-hidden="true"
-      style={style}
-      className={cn(
-        "inline-block size-4 shrink-0 [mask-image:var(--logo)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]",
-        className,
-      )}
-    />
+    <>
+      <style href={name} precedence="model-logo">{`.${name}{--logo:url("${logoUrl}")}`}</style>
+      <span
+        aria-hidden="true"
+        style={{ backgroundColor: color }}
+        className={cn(
+          name,
+          "inline-block size-4 shrink-0 [mask-image:var(--logo)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]",
+          className,
+        )}
+      />
+    </>
   )
 }
