@@ -79,6 +79,16 @@ const page = extract((state) => {
     viewSwitch: box(viewSwitch),
     toolbar: box(toolbar),
     tooltip: box(document.querySelector(".ts-chart-tooltip")),
+    examples: {
+      modelsInLink: url.searchParams.has("models"),
+      list:
+        document
+          .querySelector('[data-slot="popover-trigger"][aria-label^="Models, "]')
+          ?.getAttribute("aria-label") ?? null,
+      deselect: document.querySelector('[aria-label="Deselect all"]') != null,
+      tabs: box(document.querySelector('nav[aria-label="Examples by category"]')),
+      filter: box(document.querySelector('[data-slot="input-group"]')),
+    },
     text: `${document.body.innerText} ${plotText}`,
   }
 })
@@ -152,6 +162,35 @@ export const viewSwitchIsCentred = always(() => {
   return Math.abs(middle - toolbarMiddle) <= 2
 })
 
+const examplesFilterMatchesLink = () => {
+  const { path, examples } = page.current
+  if (path !== "/examples" || examples.list == null) return true
+  if (examples.deselect && !examples.modelsInLink) return false
+
+  return examples.modelsInLink || examples.list === "Models, all shown"
+}
+
+/**
+ * On the examples page, a link with no models filters nothing: the list reads all, with no
+ * deselect-all to offer. The router writes the link a moment before the page redraws from it.
+ */
+export const examplesFilterMatchesTheLink = always(
+  now(() => !examplesFilterMatchesLink()).implies(
+    eventually(examplesFilterMatchesLink).within(1, "seconds"),
+  ),
+)
+
+/** The examples page's category tabs span exactly the model filter under them. */
+export const examplesTabsSpanTheFilter = always(() => {
+  const { path, examples } = page.current
+  if (path !== "/examples" || examples.tabs == null || examples.filter == null) return true
+
+  return (
+    Math.abs(examples.tabs.left - examples.filter.left) <= 1 &&
+    Math.abs(examples.tabs.right - examples.filter.right) <= 1
+  )
+})
+
 /** A point's card stays on screen. */
 export const tooltipStaysOnScreen = always(() => {
   const { tooltip, width } = page.current
@@ -193,6 +232,12 @@ const LINKS = PAIRS.flatMap(([x, y], index) => {
     ),
   )
   .concat(["/?view=bars", "/?view=quadrant", "/?x=cost&y=score&z=price", "/?view=nonsense"])
+  .concat([
+    "/examples",
+    "/examples?category=coding",
+    `/examples?models=${encodeURIComponent(JSON.stringify(["claude-fable-5-2", "gpt-6-2-sol"]))}`,
+    `/examples?models=${encodeURIComponent(JSON.stringify(["no-such-model"]))}`,
+  ])
 
 const openLink = registerCustomAction("openLink", async (_document, window, link: string) => {
   window.location.assign(link)
