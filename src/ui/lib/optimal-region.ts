@@ -8,8 +8,6 @@ export type UnitSpan = { from: number; to: number }
 
 export type OptimalRegion = {
   spans: Record<PlotAxis, UnitSpan>
-  /** The corner every axis wants, in unit fractions; an axis with no ideal sits mid-way. */
-  corner: Record<PlotAxis, number>
 }
 
 function span(metric: Metric): UnitSpan {
@@ -20,12 +18,6 @@ function span(metric: Metric): UnitSpan {
     : end === "lower"
       ? { from: 0, to: 0.5 }
       : { from: 0, to: 1 }
-}
-
-function cornerOf(metric: Metric) {
-  const end = idealEnd(metric)
-
-  return end === "higher" ? 1 : end === "lower" ? 0 : 0.5
 }
 
 /**
@@ -41,6 +33,5 @@ export function optimalRegion(metrics: Record<PlotAxis, Metric>): OptimalRegion 
 
   return {
     spans: { x: span(metrics.x), y: span(metrics.y), z: span(metrics.z) },
-    corner: { x: cornerOf(metrics.x), y: cornerOf(metrics.y), z: cornerOf(metrics.z) },
   }
 }

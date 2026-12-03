@@ -78,7 +78,7 @@ type LabelItem = {
   /** Effort tier drawn under a point label's model name; null for axis furniture. */
   effort?: string | null
   color?: string
-  kind: "axis" | "tick" | "point" | "region"
+  kind: "axis" | "tick" | "point"
   /** Fixed world anchor; points carry one, axis labels resolve theirs per frame. */
   base?: THREE.Vector3
   /** Axis-attached labels ride whichever edge is currently outermost. */
@@ -129,7 +129,6 @@ const LABEL_SIZES: Record<LabelItem["kind"], number> = {
   axis: CHART_AXIS_TITLE_SIZE,
   tick: CHART_TICK_SIZE,
   point: LABEL_NAME_SIZE,
-  region: LABEL_NAME_SIZE,
 }
 /**
  * Label distances are pixels, not world units. A world-space offset is scaled by
@@ -146,8 +145,6 @@ const TOOLTIP_SAFE_BOTTOM = 190
 const OPTIMAL_FILL_OPACITY = 0.05
 /** Pulls the corner's faces just inside the cube, so they never fight the frame's walls. */
 const OPTIMAL_INSET = 0.004
-/** How far the "Optimal" word sits from the ideal corner towards the region's middle. */
-const OPTIMAL_LABEL_PULL = 0.35
 /** Pixels a click may travel and still not be an orbit drag: three-fiber's own miss threshold. */
 const MAX_CLICK_TRAVEL = 2
 /** How long a card with a link stays after the pointer leaves its point, to be reached. */
@@ -1282,24 +1279,6 @@ export function ComparisonChart3D({
       }
     }
 
-    if (optimal) {
-      const toward = (axis: PlotAxis) => {
-        const { from, to } = optimal.spans[axis]
-        const corner = optimal.corner[axis]
-
-        return unitToScene(corner + ((from + to) / 2 - corner) * OPTIMAL_LABEL_PULL)
-      }
-
-      items.push({
-        key: "optimal",
-        text: "Optimal",
-        title: "The better half of every axis that has a better end",
-        color: colors.success,
-        kind: "region",
-        base: new THREE.Vector3(toward("x"), toward("y"), toward("z")),
-      })
-    }
-
     if (showPointLabels) {
       // One name per model, pinned to the same anchor effort the 2D chart labels.
       for (const label of buildSeriesLabels(data)) {
@@ -1321,7 +1300,7 @@ export function ComparisonChart3D({
     }
 
     return items
-  }, [colors.success, data, info, metrics, optimal, positions, showPointLabels, sources])
+  }, [data, info, metrics, positions, showPointLabels, sources])
 
   const activePoint = activeId == null ? null : (data.pointById.get(activeId) ?? null)
   const activeExamples =
@@ -1594,11 +1573,9 @@ export function ComparisonChart3D({
                   className={`absolute top-0 left-0 text-center whitespace-nowrap opacity-0 will-change-transform ${
                     item.kind === "point"
                       ? "font-semibold"
-                      : item.kind === "region"
-                        ? "pointer-events-auto font-semibold"
-                        : item.kind === "axis"
-                          ? "text-muted-foreground pointer-events-auto font-medium"
-                          : "text-muted-foreground font-mono tabular-nums"
+                      : item.kind === "axis"
+                        ? "text-muted-foreground pointer-events-auto font-medium"
+                        : "text-muted-foreground font-mono tabular-nums"
                   }`}
                   style={{
                     color: item.color,
