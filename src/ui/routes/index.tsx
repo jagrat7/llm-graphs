@@ -58,6 +58,7 @@ import { useSettings } from "#/ui/lib/settings"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
 import { modelSnapshotQuery as snapshotQuery } from "#/ui/lib/model-snapshot"
+import { rememberGraph } from "#/ui/lib/last-graph"
 import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
 import { cn } from "#/ui/lib/utils"
@@ -221,6 +222,7 @@ function ComparePage() {
   useMarkRouteHydrated()
   const info = useProvidersInfo()
   const search = Route.useSearch()
+  useEffect(() => rememberGraph(search), [search])
   const navigate = Route.useNavigate()
   const router = useRouter()
   const reduceMotion = useReducedMotion()
