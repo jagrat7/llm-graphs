@@ -4,6 +4,7 @@ import {
   RiArrowLeftSLine,
   RiArrowRightSLine,
   RiChatVoiceLine,
+  RiCloseLine,
   RiPuzzleLine,
   RiQuillPenLine,
   RiCodeSSlashLine,
@@ -178,6 +179,10 @@ export function CategoryTabs({
                   className={chipClass}
                 >
                   {content}
+                  {/* The open chip filters the page, and a click on it lifts the filter. */}
+                  {graph.key === active ? (
+                    <RiCloseLine aria-hidden="true" className="-me-1 size-3.5 opacity-60" />
+                  ) : null}
                 </Link>
               )
             }

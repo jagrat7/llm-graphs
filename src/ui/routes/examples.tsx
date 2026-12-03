@@ -1,4 +1,4 @@
-import { RiLineChartLine } from "@remixicon/react"
+import { RiCloseLine, RiLineChartLine } from "@remixicon/react"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
@@ -139,7 +139,11 @@ function ExamplesPage() {
           }
           shortcut
           emptyMeansAll
-          clearable
+          onClear={
+            search.models != null || search.category != null
+              ? () => void navigate({ search: {}, replace: true, resetScroll: false })
+              : undefined
+          }
           placeholder="Filter by model"
           className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-md max-w-full"
         />
@@ -265,6 +269,13 @@ function CategoryExamples({
                   <span className={cn(COUNT_TEXT_CLASS, "ms-auto shrink-0")}>
                     {formatMetric(reading(model), graph.y, source, info)}
                   </span>
+                  <RiCloseLine
+                    aria-hidden="true"
+                    className={cn(
+                      "-me-0.5 size-3.5 shrink-0 opacity-60",
+                      !picked.includes(model.model) && "invisible",
+                    )}
+                  />
                 </Link>
               </li>
             ))}

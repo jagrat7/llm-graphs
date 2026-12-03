@@ -71,8 +71,8 @@ type ModelPickerProps = {
   placeholder?: string
   /** No picks shows every model, as a filter does, so the count reads "All" rather than 0. */
   emptyMeansAll?: boolean
-  /** Offers a button on the list button that deselects every pick, once there are picks. */
-  clearable?: boolean
+  /** Clears the filter the picker is part of: given, the list button carries a button for it. */
+  onClear?: () => void
 }
 
 export function ModelPicker({
@@ -86,7 +86,7 @@ export function ModelPicker({
   shortcut = false,
   placeholder = "Search or browse models",
   emptyMeansAll = false,
-  clearable = false,
+  onClear,
 }: ModelPickerProps) {
   const inputId = useId()
   const anchor = useComboboxAnchor()
@@ -194,7 +194,6 @@ export function ModelPicker({
   }, [shortcut, disabled, inputId])
 
   const all = emptyMeansAll && value.length === 0
-  const canClear = clearable && selected.length > 0
 
   return (
     <div className={cn("@container flex w-full flex-col gap-1", className)}>
@@ -269,7 +268,7 @@ export function ModelPicker({
                   /
                 </kbd>
               ) : null}
-              {/* The deselect-all is laid over the list button, as a button can't hold another. */}
+              {/* The clear is laid over the list button, as a button can't hold another. */}
               <span className="relative inline-flex">
                 <Popover open={listOpen} onOpenChange={handleListOpenChange}>
                   {/* The full list opens from the count, so the bar stays one control. */}
@@ -286,7 +285,7 @@ export function ModelPicker({
                   >
                     <RiListCheck aria-hidden="true" className="size-3.5" />
                     {all ? "All" : <span className={COUNT_TEXT_CLASS}>{value.length}</span>}
-                    {canClear ? <span aria-hidden="true" className="w-5" /> : null}
+                    {onClear ? <span aria-hidden="true" className="w-5" /> : null}
                     <RiArrowDownSLine
                       aria-hidden="true"
                       className="text-muted-foreground size-3.5"
@@ -341,14 +340,14 @@ export function ModelPicker({
                     </div>
                   </PopoverContent>
                 </Popover>
-                {canClear ? (
+                {onClear ? (
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="Deselect all"
-                    title="Deselect all"
+                    aria-label="Clear filter"
+                    title="Clear filter"
                     disabled={disabled}
-                    onClick={() => onChange([])}
+                    onClick={onClear}
                     // Centred without a transform: a pressed button's own nudge would replace it.
                     className="text-muted-foreground absolute inset-y-0 end-6 my-auto"
                   >
