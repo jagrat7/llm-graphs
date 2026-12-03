@@ -46,6 +46,7 @@ export const project: Project = {
     { name: "Ink", token: "foreground", use: "text-foreground" },
     { name: "Drafting ink", token: "primary", use: "bg-primary · text-primary · the one accent" },
     { name: "Danger", token: "destructive", use: "text-destructive · bg-destructive/10" },
+    { name: "Success", token: "success", use: "text-success · the 3D chart's optimal corner" },
     { name: "Focus", token: "ring", use: "ring-ring · outline" },
     { name: "Unknown vendor", token: "vendor-unknown", use: "a model with no vendor hue" },
   ],

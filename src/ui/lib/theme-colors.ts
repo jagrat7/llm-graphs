@@ -12,6 +12,7 @@ const THEME_TOKENS = {
   mutedForeground: "--muted-foreground",
   border: "--border",
   ring: "--ring",
+  success: "--success",
 } as const
 
 export type ThemeColors = Record<keyof typeof THEME_TOKENS, string>
@@ -23,6 +24,7 @@ const FALLBACK_COLORS: ThemeColors = {
   mutedForeground: "#6b7280",
   border: "#d4d4d8",
   ring: "#3b82f6",
+  success: "#16a34a",
 }
 
 const VARIABLE_PATTERN = /var\(\s*(--[\w-]+)\s*\)/g
@@ -91,6 +93,7 @@ function readThemeColors(): ThemeColors {
     mutedForeground: read("mutedForeground"),
     border: read("border"),
     ring: read("ring"),
+    success: read("success"),
   }
 }
 
