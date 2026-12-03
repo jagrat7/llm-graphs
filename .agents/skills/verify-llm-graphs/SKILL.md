@@ -10,6 +10,7 @@ LLM Graphs is one web page (`/`, "Compare language models") that plots models fr
 - **URL search params:** `x`, `y`, `z` (metrics), `xSource`, `ySource`, `zSource` (benchmarks), `models` (picked entry ids), `log` (metrics on a log scale; the app writes it as JSON, `log=["cost"]`, and also reads a plain `log=cost`), `linear` (metrics kept linear when the `logScale` setting is on; same format).
 - **`settings` cookie:** URI-encoded JSON `{hiddenProviders, paretoFrontier, vendorLogos, paperGrid, logScale}`, holding only the fields a reader changed.
 - **`picked-models` cookie:** URI-encoded JSON array of entry ids.
+- **`chart-views` cookie:** URI-encoded JSON map of graph tab to its last picked view, e.g. `{"coding":"quadrant"}`. The 2D chart is client-only, so only a browser shows it.
 
 The primary drive is therefore HTTP: request the page the way a browser's first load does and read what it renders. The chart itself (SVG scatter/bars, three.js cube), popovers, dialogs, the share menu, and anything that changes after hydration only exist in a browser.
 
@@ -108,7 +109,7 @@ A journey is an ES module whose default export receives `{ page, context, base, 
 
 - `step(label, fn)` runs `fn`, then saves `NN-<label>.png`, `NN-<label>.aria.yml` (the page's ARIA snapshot), and a `steps.jsonl` line with the URL, the decoded app cookies, and `fn`'s return value.
 - `check(ok, message)` fails the journey unless `ok` is truthy.
-- `cookies()` returns `{ settings, "picked-models" }`, decoded, or `null` when unset.
+- `cookies()` returns `{ settings, "picked-models", "chart-views" }`, decoded, or `null` when unset.
 - `saveDownload(download)` saves a Playwright download into the journey's evidence directory.
 
 Copy the shape of the journeys below for new ones, and save new ones in `journeys/` once they pass. Wait for `[data-chart-frame="loaded"]` before touching controls, because they stay disabled until the browser has the snapshot. When you need a handle, read it from an `.aria.yml` file rather than guessing.
@@ -122,6 +123,8 @@ Evidence goes to `<evidence>/<journey-name>/`. A rerun in the same run gets `<jo
 [`journeys/quadrant-view.mjs`](journeys/quadrant-view.mjs) checks the quadrant view: a `view=quadrant` link opens one point per model with the cross's words at the tips and no axis titles or ticks. It goes to the scatter and back through `Chart view`, checking the link follows, flips the theme, downloads the share image, and loads the link on a phone. Override the chart with `QUERY`. The cross is `[data-ts-key^="quadrant-0:"]`: two rules, four arrowheads and the four words, over gridlines keyed `quadrant-0:grid:`.
 
 [`journeys/optimal-corner-3d.mjs`](journeys/optimal-corner-3d.mjs) checks the 3D chart's optimal corner, a faint `--success` wash with no outline or label. It lives in WebGL, so the screenshots from the Perspective and Front views, in light and dark, and the share image are the proof; the checks cover the cube being drawn, `--success` resolving in both themes, and no word on the corner. Override the cube with `QUERY` (token price needs Artificial Analysis; `x=cost&y=score&z=context` does not). `BEFORE=1` only takes the pictures, for a revision without the corner.
+
+[`journeys/saved-chart-view.mjs`](journeys/saved-chart-view.mjs) checks that each graph tab remembers its own view in the `chart-views` cookie: it picks a view on two tabs, checks each reopens on its own with no `view` in the link, and after a fresh load, that a link's `view` wins over the cookie, and that Copy link carries the view on screen. Name the tabs with `FIRST` and `SECOND` (chip labels).
 
 The existing `dev/browser-graph-audit.js` is a separate, dev-only in-page audit (`import('/dev/browser-graph-audit.js')` in the page console) that walks every axis combination.
 
