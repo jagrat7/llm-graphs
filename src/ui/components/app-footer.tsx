@@ -17,13 +17,15 @@ const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_
 /**
  * Everything about the site rather than the page. It mirrors the app bar: where to read more
  * on the left, as the bar has its pages, and the data's age on the right, as the bar has its
- * settings. No rule sets it off from the page: a gap above and dimmer links do, so it stays
- * quieter than what you came to read.
+ * settings. A gap above, dimmer links and a row of axis ticks along its top edge set it off from
+ * the page, so it reads as the foot of a graph pad rather than another bar.
  */
 export default function AppFooter() {
   return (
     <footer className="mt-auto pt-8">
-      <div className={cn(PAGE_COLUMN_CLASS, "h-footer flex items-center gap-1 sm:gap-2")}>
+      <div
+        className={cn(PAGE_COLUMN_CLASS, "footer-ruler h-footer flex items-center gap-1 sm:gap-2")}
+      >
         <nav aria-label="About" className="-ml-2 flex items-center gap-1">
           <SourcesDialog />
           <a href="/llms.txt" className={cn(FOOTER_LINK, "max-sm:hidden")}>
