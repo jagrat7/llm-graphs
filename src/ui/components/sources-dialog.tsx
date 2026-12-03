@@ -9,7 +9,7 @@ import { SourceLogo } from "#/ui/components/source-logo"
 import { Button, buttonVariants } from "#/ui/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "#/ui/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/ui/components/ui/tooltip"
-import { graphSources } from "#/ui/lib/category-graphs"
+import { CATEGORY_GRAPHS, graphSources } from "#/ui/lib/category-graphs"
 import { FOOTER_LINK_CLASS, FOOTER_LINK_LABEL_CLASS } from "#/ui/lib/layout-styles"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
@@ -17,11 +17,8 @@ import { cn } from "#/ui/lib/utils"
 
 type SourceCategory = ProvidersInfo["sources"][ProviderName]["category"]
 
-/**
- * The dialog's sections, in the order a reader comparing models is likely to want them,
- * each with the graphs its benchmarks can draw, as [y, x].
- */
-const CATEGORIES: ReadonlyArray<{
+/** The dialog's sections, each with the graphs its benchmarks can draw, as [y, x]. */
+const SECTIONS: ReadonlyArray<{
   key: SourceCategory
   title: string
   graphs: ReadonlyArray<readonly [Metric, Metric]>
@@ -33,20 +30,6 @@ const CATEGORIES: ReadonlyArray<{
       ["score", "cost"],
       ["score", "duration"],
     ],
-  },
-  {
-    key: "agents",
-    title: "Agents and automation",
-    graphs: [
-      ["score", "cost"],
-      ["score", "duration"],
-    ],
-  },
-  { key: "reasoning", title: "Reasoning", graphs: [["score", "cost"]] },
-  {
-    key: "preference",
-    title: "Human preference",
-    graphs: [["score", "votes"]],
   },
   {
     key: "image",
@@ -83,6 +66,20 @@ const CATEGORIES: ReadonlyArray<{
     graphs: [["score", "cost"]],
   },
   {
+    key: "agents",
+    title: "Agents and automation",
+    graphs: [
+      ["score", "cost"],
+      ["score", "duration"],
+    ],
+  },
+  { key: "reasoning", title: "Reasoning", graphs: [["score", "cost"]] },
+  {
+    key: "preference",
+    title: "Human preference",
+    graphs: [["score", "votes"]],
+  },
+  {
     key: "market",
     title: "Prices, speed and specs",
     graphs: [
@@ -91,6 +88,12 @@ const CATEGORIES: ReadonlyArray<{
     ],
   },
 ]
+
+/** A section's place is its chip's, so the dialog lists subjects in the order the row does. */
+const chipOrder = (key: SourceCategory) =>
+  CATEGORY_GRAPHS.findIndex((graph) => graph.category === key)
+
+const CATEGORIES = SECTIONS.toSorted((a, b) => chipOrder(a.key) - chipOrder(b.key))
 
 /**
  * A graph the group can draw, read from its benchmarks as the category chips read theirs. A
