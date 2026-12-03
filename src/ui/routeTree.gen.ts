@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as ExamplesRouteImport } from './routes/examples'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as ApiCompressionTestRouteImport } from './routes/api.compression-test'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
 import { Route as ApiMcpRouteImport } from './routes/api.mcp'
 import { Route as ApiModelsDiagnosticsRouteImport } from './routes/api.models.diagnostics'
@@ -37,6 +38,11 @@ const ExamplesRoute = ExamplesRouteImport.update({
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   id: '/llms.txt',
   path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCompressionTestRoute = ApiCompressionTestRouteImport.update({
+  id: '/api/compression-test',
+  path: '/api/compression-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/design': typeof DesignRoute
   '/examples': typeof ExamplesRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/api/compression-test': typeof ApiCompressionTestRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/models/diagnostics': typeof ApiModelsDiagnosticsRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/design': typeof DesignRoute
   '/examples': typeof ExamplesRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/api/compression-test': typeof ApiCompressionTestRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/models/diagnostics': typeof ApiModelsDiagnosticsRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/design': typeof DesignRoute
   '/examples': typeof ExamplesRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/api/compression-test': typeof ApiCompressionTestRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/models/diagnostics': typeof ApiModelsDiagnosticsRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/design'
     | '/examples'
     | '/llms.txt'
+    | '/api/compression-test'
     | '/api/health'
     | '/api/mcp'
     | '/api/models/diagnostics'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/design'
     | '/examples'
     | '/llms.txt'
+    | '/api/compression-test'
     | '/api/health'
     | '/api/mcp'
     | '/api/models/diagnostics'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/design'
     | '/examples'
     | '/llms.txt'
+    | '/api/compression-test'
     | '/api/health'
     | '/api/mcp'
     | '/api/models/diagnostics'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   DesignRoute: typeof DesignRoute
   ExamplesRoute: typeof ExamplesRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
+  ApiCompressionTestRoute: typeof ApiCompressionTestRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiModelsDiagnosticsRoute: typeof ApiModelsDiagnosticsRoute
@@ -175,6 +188,13 @@ declare module '@tanstack/react-router' {
       path: '/llms.txt'
       fullPath: '/llms.txt'
       preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/compression-test': {
+      id: '/api/compression-test'
+      path: '/api/compression-test'
+      fullPath: '/api/compression-test'
+      preLoaderRoute: typeof ApiCompressionTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesignRoute: DesignRoute,
   ExamplesRoute: ExamplesRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
+  ApiCompressionTestRoute: ApiCompressionTestRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiModelsDiagnosticsRoute: ApiModelsDiagnosticsRoute,
@@ -229,3 +250,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}
