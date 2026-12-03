@@ -22,6 +22,7 @@ import { axisSettings } from "#/ui/lib/graph-state"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
 import { formatMetric, METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
 import { logoDataUrl, vendorColor } from "#/ui/lib/model-view"
+import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import { sourceLabel } from "#/ui/lib/sources"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
@@ -81,6 +82,7 @@ function shownModels(group: ExampleGroup, models: ReadonlyMap<string, ExampleMod
 }
 
 function ExamplesPage() {
+  useMarkRouteHydrated()
   const { data: examples } = useSuspenseQuery(examplesQuery)
   const search = Route.useSearch()
   const navigate = Route.useNavigate()

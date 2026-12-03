@@ -7,6 +7,7 @@ import {
   createFileRoute,
   defaultParseSearch,
   lazyRouteComponent,
+  useHydrated,
   useRouter,
   useRouterState,
 } from "@tanstack/react-router"
@@ -55,6 +56,7 @@ import { useSettings } from "#/ui/lib/settings"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
 import { modelSnapshotQuery as snapshotQuery } from "#/ui/lib/model-snapshot"
+import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
 import { cn } from "#/ui/lib/utils"
 
@@ -208,6 +210,7 @@ export const Route = createFileRoute("/")({
 })
 
 function ComparePage() {
+  useMarkRouteHydrated()
   const info = useProvidersInfo()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
@@ -217,7 +220,12 @@ function ComparePage() {
   const unavailable = unavailableMetrics(axes, info)
   const { savedPicks, slice } = Route.useLoaderData()
   // Starts once the page has hydrated: the server never fetches it, so it stays out of the HTML.
-  const { data: snapshot, isError } = useQuery(snapshotQuery)
+  // Hydration draws from the server's slice even when the snapshot is already cached, as it is
+  // when the settings opened first, so the first render matches the server's.
+  const hydrated = useHydrated()
+  const snapshotQueryResult = useQuery(snapshotQuery)
+  const snapshot = hydrated ? snapshotQueryResult.data : undefined
+  const isError = hydrated && snapshotQueryResult.isError
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const [settings, setSettings] = useSettings()
   const { hiddenProviders, vendorLogos, logScale } = settings
