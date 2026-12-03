@@ -25,13 +25,16 @@ import { providersInfoQueryOptions } from "#/ui/lib/use-providers-info"
 
 type ChartProps = ComponentProps<typeof ComparisonChart>
 
-/** Keeps the reader's pick of view the way the page does, in place of the link. */
+/** Keeps the reader's pick of view and frontier the way the page does, in place of the link. */
 function ChartWithView({
   view: linked,
   onViewChange,
   ...props
-}: Omit<ChartProps, "onViewChange"> & { onViewChange?: ChartProps["onViewChange"] }) {
+}: Omit<ChartProps, "onViewChange" | "frontier" | "onFrontierChange"> & {
+  onViewChange?: ChartProps["onViewChange"]
+}) {
   const [view, setView] = useState(linked)
+  const [frontier, setFrontier] = useState(false)
 
   return (
     <ComparisonChart
@@ -41,6 +44,8 @@ function ChartWithView({
         setView(next)
         onViewChange?.(next)
       }}
+      frontier={frontier}
+      onFrontierChange={setFrontier}
     />
   )
 }

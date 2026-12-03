@@ -53,7 +53,7 @@ import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
 import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
 import { readPickedModels, savePickedModels, usePickedModels } from "#/ui/lib/picked-models"
-import { readSavedChartViews, saveChartViews, useSavedChartViews } from "#/ui/lib/saved-chart-views"
+import { readSavedGraphChoices, useGraphChoices } from "#/ui/lib/graph-choices"
 import { useSettings } from "#/ui/lib/settings"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
@@ -201,7 +201,10 @@ export const Route = createFileRoute("/")({
   // The picks, settings and views come from the request's cookies, so the first HTML already
   // shows this reader's own comparison. A failure is left to the page's own error state.
   loader: async ({ context, deps: { search } }) => {
-    const [savedPicks, savedViews] = await Promise.all([readPickedModels(), readSavedChartViews()])
+    const [savedPicks, savedChoices] = await Promise.all([
+      readPickedModels(),
+      readSavedGraphChoices(),
+    ])
     const slice = await loadComparison(context.queryClient, {
       info: await context.queryClient.ensureQueryData(providersInfoQueryOptions),
       search,
@@ -209,7 +212,7 @@ export const Route = createFileRoute("/")({
       settings: context.savedSettings,
     }).catch(() => null)
 
-    return { savedPicks, savedViews, slice }
+    return { savedPicks, savedChoices, slice }
   },
   component: ComparePage,
 })
@@ -223,7 +226,7 @@ function ComparePage() {
   const reduceMotion = useReducedMotion()
   const axes = axisSettings(search, info)
   const unavailable = unavailableMetrics(axes, info)
-  const { savedPicks, savedViews, slice } = Route.useLoaderData()
+  const { savedPicks, savedChoices, slice } = Route.useLoaderData()
   // Starts once the page has hydrated: the server never fetches it, so it stays out of the HTML.
   // Hydration draws from the server's slice even when the snapshot is already cached, as it is
   // when the settings opened first, so the first render matches the server's.
@@ -233,7 +236,7 @@ function ComparePage() {
   const isError = hydrated && snapshotQueryResult.isError
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const [settings, setSettings] = useSettings()
-  const { hiddenProviders, vendorLogos, logScale } = settings
+  const { hiddenProviders, vendorLogos, logScale, paretoFrontier } = settings
   // Changing an axis source re-filters the whole snapshot; nothing is refetched. Until it
   // arrives, the server's slice draws the opening chart with the picks it worked out.
   const data = useMemo(() => {
@@ -253,7 +256,11 @@ function ComparePage() {
   const [highlightedModel, setHighlightedModel] = useState<string | null>(null)
   // Saved here or in another tab; a shared link's models still override them below.
   const pickedModels = usePickedModels(savedPicks)
-  const chartViews = useSavedChartViews(savedViews)
+  const category = activeCategoryGraph(axes, info)
+  // What the reader changed on this graph tab's chart; the settings decide everything else.
+  const [graphChoices, updateGraphChoices] = useGraphChoices(savedChoices, category)
+  // A chart no graph tab describes keeps its frontier switch for this page only.
+  const [looseFrontier, setLooseFrontier] = useState<boolean | null>(null)
 
   function updateSearch(update: Partial<typeof search>) {
     void navigate({
@@ -396,38 +403,48 @@ function ComparePage() {
       vendorLogos ? selectedModels : selectedModels.map((model) => ({ ...model, logoUrl: null })),
     [selectedModels, vendorLogos],
   )
-  // The link's choices win; any metric it leaves alone follows the log scale setting.
-  const logMetrics = METRICS.filter((metric) =>
-    logScale ? !search.linear?.includes(metric) : search.log?.includes(metric),
-  )
+  // The link's choices win, then this graph tab's, then the log scale setting.
+  const logMetrics = METRICS.filter((metric) => {
+    if (search.log?.includes(metric)) return true
+    if (search.linear?.includes(metric)) return false
 
-  /** Writes the choice into the link only where it differs from what the setting would draw. */
+    return graphChoices.log?.[metric] ?? logScale
+  })
+
+  /** Kept in the link, and remembered for the graph tab, so the tab reopens with it. */
   function setLogMetric(metric: Metric, log: boolean) {
     const without = (metrics: Array<Metric> = []) => metrics.filter((other) => other !== metric)
-    const nextLog = log && !logScale ? [...without(search.log), metric] : without(search.log)
-    const nextLinear =
-      !log && logScale ? [...without(search.linear), metric] : without(search.linear)
+    const nextLog = log ? [...without(search.log), metric] : without(search.log)
+    const nextLinear = log ? without(search.linear) : [...without(search.linear), metric]
 
+    updateGraphChoices((current) => ({ ...current, log: { ...current.log, [metric]: log } }))
     updateSearch({
       log: nextLog.length > 0 ? nextLog : undefined,
       linear: nextLinear.length > 0 ? nextLinear : undefined,
     })
   }
 
-  const category = activeCategoryGraph(axes, info)
   // A link's view wins, then the one this reader last picked on this graph tab.
-  const view = search.view ?? (category == null ? undefined : chartViews[category])
+  const view = search.view ?? graphChoices.view
 
   /** Kept in the link, and remembered for the graph tab, so the tab reopens on it. */
   function pickView(next: ChartView) {
-    if (category != null) void saveChartViews({ ...chartViews, [category]: next })
+    updateGraphChoices((current) => ({ ...current, view: next }))
     updateSearch({ view: next })
+  }
+
+  // The frontier isn't in the link: this graph tab's switch, or else the setting.
+  const frontier = (category == null ? looseFrontier : graphChoices.pareto) ?? paretoFrontier
+
+  function setFrontier(on: boolean) {
+    if (category == null) setLooseFrontier(on)
+    else updateGraphChoices((current) => ({ ...current, pareto: on }))
   }
 
   /**
    * Pins the models, sources, log axes and view on screen, so the link keeps showing this
    * comparison after the default picks or default benchmarks move on, and to a reader
-   * whose log scale setting differs.
+   * whose settings or own choices on this graph differ.
    */
   function shareLink() {
     // Only axes a log scale fits, so the setting never writes a metric it can't draw on log.
@@ -439,6 +456,10 @@ function ComparePage() {
     const pinnedLog = logMetrics.filter(
       (metric) => shown.includes(metric) || search.log?.includes(metric),
     )
+    const pinnedLinear = METRICS.filter(
+      (metric) =>
+        !logMetrics.includes(metric) && (shown.includes(metric) || search.linear?.includes(metric)),
+    )
     const location = router.buildLocation({
       to: "/",
       search: {
@@ -446,6 +467,7 @@ function ComparePage() {
         ...shareSources(search, info),
         models: selected,
         log: pinnedLog.length > 0 ? pinnedLog : undefined,
+        linear: pinnedLinear.length > 0 ? pinnedLinear : undefined,
         view,
       },
     })
@@ -542,7 +564,7 @@ function ComparePage() {
           two read as one block over the chart. Stacked, each keeps its own place in the page. */}
       <div className="contents min-[56rem]:mx-auto min-[56rem]:block min-[56rem]:w-fit min-[56rem]:max-w-full min-[56rem]:shrink-0">
         <CategoryTabs
-          active={activeCategoryGraph(axes, info)}
+          active={category}
           unavailable={unavailableCategories}
           className="min-[56rem]:w-0 min-[56rem]:min-w-full"
         />
@@ -621,6 +643,8 @@ function ComparePage() {
                 onLogMetricChange={setLogMetric}
                 view={view}
                 onViewChange={pickView}
+                frontier={frontier}
+                onFrontierChange={setFrontier}
                 examples={examples}
               />
             </ClientOnly>

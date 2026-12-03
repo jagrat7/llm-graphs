@@ -31,14 +31,17 @@ export function ScatterChart({
   sources,
   highlight,
   onLogMetricChange,
+  frontier: frontierOn,
+  onFrontierChange: setFrontierOn,
   ...frame
-}: ChartViewProps & { onLogMetricChange: (metric: Metric, log: boolean) => void }) {
+}: ChartViewProps & {
+  onLogMetricChange: (metric: Metric, log: boolean) => void
+  frontier: boolean
+  onFrontierChange: (on: boolean) => void
+}) {
   const info = useProvidersInfo()
   const logoClass = useLogoClass(data)
   const frontier = useMemo(() => drawnFrontier(data), [data])
-  // One switch for every pair of metrics: someone who hides the frontier wants it gone.
-  // It is the same setting the header's settings carry, so the choice outlives the visit.
-  const [frontierOn, setFrontierOn] = useSetting("paretoFrontier")
   const [paperGrid] = useSetting("paperGrid")
   const hasFrontier = frontier.length > 0
   const pinnable = frame.examples != null

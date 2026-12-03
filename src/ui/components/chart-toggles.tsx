@@ -69,10 +69,12 @@ const LOG_SWATCH = "M2 2 V11 M10 5 V11 M14.5 5 V11 M17 5 V11 M18.5 2 V11"
  * than the axis, since the views lay a metric out on whichever side suits them.
  */
 function LogToggle({
+  metric,
   label,
   pressed,
   onPressedChange,
 }: {
+  metric: Metric
   label: string
   pressed: boolean
   onPressedChange: (pressed: boolean) => void
@@ -83,6 +85,7 @@ function LogToggle({
       pressed={pressed}
       onPressedChange={(next) => onPressedChange(next)}
       aria-label={`Log scale for ${label}`}
+      data-metric={metric}
       className={TOOLBAR_TOGGLE_CLASS}
     >
       <svg
@@ -120,6 +123,7 @@ export function LogToggles({
     .map((axis) => (
       <LogToggle
         key={axis}
+        metric={data.metrics[axis]!}
         label={metricPresentation(data.metrics[axis]!, sources[axis], info).label}
         pressed={data.scales[axis] === "log"}
         onPressedChange={(next) => onLogMetricChange(data.metrics[axis]!, next)}
