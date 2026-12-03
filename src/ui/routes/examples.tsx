@@ -208,14 +208,20 @@ function CategoryExamples({
 
   return (
     <section
+      id={graph.key}
       aria-labelledby={headingId}
-      className="border-border/60 grid gap-x-10 gap-y-4 border-t py-6 lg:grid-cols-[15rem_minmax(0,1fr)]"
+      className="border-border/60 grid scroll-mt-(--header-height) gap-x-10 gap-y-4 border-t py-6 lg:grid-cols-[15rem_minmax(0,1fr)]"
     >
       <div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
         <div className="flex items-center gap-2">
-          <h2 id={headingId} className="text-title flex items-center gap-2 font-medium">
-            <CategoryIcon category={graph.key} className="size-4" />
-            {graph.label}
+          <h2 id={headingId} className="text-title font-medium">
+            <a
+              href={`#${graph.key}`}
+              className="flex items-center gap-2 underline-offset-4 hover:underline"
+            >
+              <CategoryIcon category={graph.key} className="size-4" />
+              {graph.label}
+            </a>
           </h2>
           {search ? (
             <Link
