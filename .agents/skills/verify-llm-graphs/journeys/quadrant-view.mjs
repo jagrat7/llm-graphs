@@ -1,7 +1,7 @@
 /**
  * The quadrant view: a `view=quadrant` link opens each model once, with both axes crossed in
  * the middle, each metric's plain words at the tips, and no axis titles or tick values. Goes
- * to the scatter and back through the Chart view switch under the plot, checking the link
+ * to the scatter and back through the Chart view switch in the toolbar, checking the link
  * follows, then flips the theme, downloads the share image, and loads the link on a phone.
  * Override the chart with QUERY, e.g. `QUERY='x=price&y=score' llmg browse quadrant-view.mjs`.
  */
