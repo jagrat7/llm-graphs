@@ -1,0 +1,112 @@
+name: Bombadil
+
+# Bombadil explores the built app at random to root out UI bugs, for up to 3 minutes a run. PRs
+# and pushes to main get 1 to 3 minutes by how much UI they change, and none when they can't reach
+# it; every night main gets 3 minutes with longer walks, and a violation there opens an issue.
+#
+# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips. The
+# `changes` job decides instead, and a skipped job counts as passed.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      time_limit:
+        description: How long to fuzz, e.g. 3m or 1h
+        default: 3m
+      run_limit:
+        description: How long each run lasts before a fresh page load
+        default: 1m
+
+concurrency:
+  group: bombadil-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Does the change touch the UI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ui: ${{ steps.always.outputs.ui || steps.diff.outputs.ui }}
+      time_limit: ${{ steps.always.outputs.time_limit || steps.diff.outputs.time_limit }}
+    steps:
+      # The nightly and manual runs explore main whatever changed.
+      - if: github.event_name != 'pull_request' && github.event_name != 'push'
+        id: always
+        run: printf 'ui=true\ntime_limit=3m\n' >> "$GITHUB_OUTPUT"
+      - if: steps.always.outcome == 'skipped'
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - if: steps.always.outcome == 'skipped'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - if: steps.always.outcome == 'skipped'
+        run: bun install --frozen-lockfile
+      # A PR's checkout is its merge commit and a push's is main's new head, so the first parent is
+      # what the change lands on either way.
+      - if: steps.always.outcome == 'skipped'
+        id: diff
+        run: git diff --name-only HEAD^1 HEAD | bun dev/bombadil/touches-ui.ts >> "$GITHUB_OUTPUT"
+
+  bombadil:
+    name: Bombadil finds no violation
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || 15 }}
+    permissions:
+      contents: read
+      issues: write
+    env:
+      BOMBADIL_MODE: fuzz
+      BOMBADIL_TIME_LIMIT: ${{ inputs.time_limit || needs.changes.outputs.time_limit }}
+      BOMBADIL_RUN_LIMIT: ${{ inputs.run_limit || (github.event_name == 'schedule' && '1m') || '30s' }}
+      TRACES: ${{ github.workspace }}/.bombadil/traces
+      FAILED: ${{ github.workspace }}/.bombadil/violations
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      # No secrets: the server runs without Redis or Artificial Analysis and fetches the other
+      # sources live, so forks' PRs run it too and CI never touches the dev Redis.
+      - run: mkdir -p "$TRACES" && bun run test:bombadil --output-path "$TRACES/run.bin"
+        env:
+          NITRO_PRESET: node-server
+      - if: failure()
+        run: bun dev/bombadil/report.ts "$TRACES" "$FAILED"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bombadil-violations
+          path: ${{ env.FAILED }}
+          if-no-files-found: ignore
+          retention-days: 30
+      - if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$(cat "$FAILED/report.md" 2>/dev/null || echo "The nightly run failed before Bombadil reported a violation.")
+
+          Run: $RUN_URL. The \`bombadil-violations\` artifact holds each failing trace and a screenshot of the state that broke: \`gh run download ${{ github.run_id }} -n bombadil-violations\`, then \`bunx bombadil browser inspect <trace>\`."
+          gh label create bombadil --color D93F0B --description "UI bug found by the nightly Bombadil run" 2>/dev/null || true
+          issue=$(gh issue list --label bombadil --state open --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --label bombadil --title "Nightly Bombadil run found a UI bug" --body "$body"
+          fi

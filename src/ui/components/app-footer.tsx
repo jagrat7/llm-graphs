@@ -23,7 +23,7 @@ const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_
  */
 export default function AppFooter() {
   return (
-    <footer className="border-border/60 bg-muted/40 h-footer mt-auto border-t">
+    <footer className="border-border/60 h-footer mt-auto border-t">
       <div className={cn(PAGE_COLUMN_CLASS, "flex h-full items-center gap-1 sm:gap-2")}>
         <nav aria-label="About" className="-ml-2 flex items-center gap-1">
           <SourcesDialog />
