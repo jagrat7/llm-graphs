@@ -44,7 +44,7 @@ PR environments are off: one shared staging is cheaper, and it keeps its setting
 Staging runs one branch at a time, so one PR uses it at a time. The open PR with the `staging` label holds it; open PRs with `staging-queue` wait for it, lowest PR number first.
 
 1. Check who holds it: `gh pr list --state open --label staging`.
-2. If nobody does, add `staging` to your PR, then list again. If another PR also holds it, the higher-numbered one takes its label off and queues.
+2. If nobody does, add `staging` to your PR, wait a few seconds (the list lags behind label changes), then list again. If another PR also holds it, the higher-numbered one takes its label off and queues.
 3. If someone does, add `staging-queue` to your PR and wait. Check again before each attempt; don't deploy over another PR.
 4. When it's your turn, swap `staging-queue` for `staging`, deploy and check.
 5. When you're done, take `staging` off and comment the result on the PR. A merged or closed PR gives up its turn, since only open PRs count.
@@ -64,6 +64,6 @@ The server uses about 250–300 MB and almost no CPU at idle: around $3–4 a mo
 ## Notes
 
 - **The examples MCP** is at `https://llm-graphs.jr7.dev/api/mcp`, with `Authorization: Bearer $MCP_SECRET`.
-- **The CDN is on, with HTML caching set to Never.** Pages are built from each reader's cookies, so they must never be cached. Built files under `/assets/` are cached and gzipped at the edge. Responses the app builds, the pages, the snapshot and `/llms.txt`, reach the browser uncompressed, though Railway's docs say the edge compresses any text response over 256 bytes. Staging is where to find out why.
+- **The CDN is on, with HTML caching set to Never.** Pages are built from each reader's cookies, so they must never be cached. Built files under `/assets/` are cached and gzipped at the edge. The edge gzips only responses that carry a `Content-Length` ([#130](https://github.com/jagrat7/llm-graphs/pull/130)), which Railway's docs don't mention, and it never uses Brotli. Responses the app streams in chunks, the pages, the snapshot and `/llms.txt`, reach the browser uncompressed.
 - **TLS ends at Railway's edge.** A Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to each request's URL, so links and TanStack Start's same-origin check see `https://`.
 - **Requests in flight during a redeploy are cut**, and the proxy closes a request after 15 minutes, or after 5 with no data.
