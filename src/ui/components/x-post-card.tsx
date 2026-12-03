@@ -41,9 +41,41 @@ const BADGE_CLASS = cn(
   "bg-background/85 text-foreground flex h-5 items-center gap-1 rounded-sm px-1.5 text-2xs backdrop-blur-sm",
 )
 
+const TALLEST_PLATE_REM = 14 * 1.5
+const X_IMAGE_BOXES = [
+  ["360x360", 360],
+  ["small", 680],
+  ["900x900", 900],
+  ["medium", 1200],
+] as const
+
 function plateRatio(cover: Media | undefined) {
   if (!cover) return TEXT_RATIO
   return Math.min(RATIO_RANGE[1], Math.max(RATIO_RANGE[0], cover.width / cover.height))
+}
+
+/** X serves an image scaled to fit a named box, in the format the URL asks for. WebP comes out
+    about a third smaller than the JPEG at the same size. */
+function xImageUrl(previewUrl: string, box: (typeof X_IMAGE_BOXES)[number][0]) {
+  return `${previewUrl.slice(0, previewUrl.lastIndexOf("."))}?format=webp&name=${box}`
+}
+
+function plateImage(cover: Media) {
+  const longest = Math.max(cover.width, cover.height)
+  const fits = X_IMAGE_BOXES.findIndex(([, side]) => side >= longest)
+  const boxes = fits === -1 ? X_IMAGE_BOXES : X_IMAGE_BOXES.slice(0, fits + 1)
+  const widest = Math.max(cover.width / cover.height, RATIO_RANGE[0])
+
+  return {
+    src: xImageUrl(cover.previewUrl, "small"),
+    srcSet: boxes
+      .map(([name, side]) => {
+        const width = Math.round(cover.width * Math.min(1, side / longest))
+        return `${xImageUrl(cover.previewUrl, name)} ${width}w`
+      })
+      .join(", "),
+    sizes: `auto, (min-width: 40rem) ${(widest * TALLEST_PLATE_REM).toFixed(1)}rem, calc(100vw - 2rem)`,
+  }
 }
 
 function clock(durationMs: number) {
@@ -170,7 +202,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
       {cover ? (
         <span className="relative size-12 shrink-0 overflow-hidden rounded-sm">
           <img
-            src={cover.previewUrl}
+            src={xImageUrl(cover.previewUrl, "360x360")}
             alt={cover.alt ?? ""}
             loading="lazy"
             className="size-full object-cover"
@@ -254,7 +286,7 @@ export function XPostCard({
         >
           {cover ? (
             <img
-              src={cover.previewUrl}
+              {...plateImage(cover)}
               alt={cover.alt ?? ""}
               loading="lazy"
               className="size-full object-cover object-top"
