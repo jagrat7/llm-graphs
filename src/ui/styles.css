@@ -480,3 +480,17 @@ textarea {
   stroke-linejoin: round;
   paint-order: stroke;
 }
+
+/* The footer's top edge is ruled like a chart's x-axis: a long tick every 40px and short ones
+   every 8px between, across the page column. It sets the footer off without a line. */
+.footer-ruler {
+  background-image:
+    linear-gradient(90deg, var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--border) 60%, transparent) 1px, transparent 1px);
+  background-size:
+    40px 9px,
+    8px 4px;
+  background-repeat: repeat-x;
+  background-origin: content-box;
+  background-clip: content-box;
+}
