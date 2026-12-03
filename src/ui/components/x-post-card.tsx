@@ -45,6 +45,7 @@ const TALLEST_PLATE_REM = 14 * 1.5
 const X_IMAGE_BOXES = [
   ["360x360", 360],
   ["small", 680],
+  ["900x900", 900],
   ["medium", 1200],
 ] as const
 
@@ -53,10 +54,10 @@ function plateRatio(cover: Media | undefined) {
   return Math.min(RATIO_RANGE[1], Math.max(RATIO_RANGE[0], cover.width / cover.height))
 }
 
-/** X serves an image scaled to fit a named box when the URL asks for it, as `?format=&name=`. */
+/** X serves an image scaled to fit a named box, in the format the URL asks for. WebP comes out
+    about a third smaller than the JPEG at the same size. */
 function xImageUrl(previewUrl: string, box: (typeof X_IMAGE_BOXES)[number][0]) {
-  const dot = previewUrl.lastIndexOf(".")
-  return `${previewUrl.slice(0, dot)}?format=${previewUrl.slice(dot + 1)}&name=${box}`
+  return `${previewUrl.slice(0, previewUrl.lastIndexOf("."))}?format=webp&name=${box}`
 }
 
 function plateImage(cover: Media) {
