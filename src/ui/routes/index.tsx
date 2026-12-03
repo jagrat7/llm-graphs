@@ -28,6 +28,7 @@ import { CategoryTabs } from "#/ui/components/category-tabs"
 import { ChartSkeleton } from "#/ui/components/chart-skeleton"
 import { ComparisonChart } from "#/ui/components/comparison-chart"
 import { DataError, DataState } from "#/ui/components/data-state"
+import { GraphRail } from "#/ui/components/graph-rail"
 import { ModelPicker } from "#/ui/components/model-picker"
 import { PageShell } from "#/ui/components/page-shell"
 import { CHART_FRAME_CLASS, PAGE_FILL_CLASS } from "#/ui/lib/layout-styles"
@@ -46,6 +47,7 @@ import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "#/ui/
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { chartMarkdown, prefersMarkdown } from "#/ui/lib/chart-markdown"
 import { chartExamples, examplesQuery, postsByModel } from "#/ui/lib/examples"
+import { graphRail } from "#/ui/lib/graph-rail"
 import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
 import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
@@ -380,8 +382,17 @@ function ComparePage() {
     [selectedModels, vendorLogos],
   )
   // The link's choices win; any metric it leaves alone follows the log scale setting.
-  const logMetrics = METRICS.filter((metric) =>
-    logScale ? !search.linear?.includes(metric) : search.log?.includes(metric),
+  const logMetrics = useMemo(
+    () =>
+      METRICS.filter((metric) =>
+        logScale ? !search.linear?.includes(metric) : search.log?.includes(metric),
+      ),
+    [logScale, search.linear, search.log],
+  )
+  const rail = useMemo(
+    () =>
+      snapshot ? graphRail(search, info, snapshot, { hiddenProviders }, selected, logMetrics) : [],
+    [search, info, snapshot, hiddenProviders, selected, logMetrics],
   )
 
   /** Writes the choice into the link only where it differs from what the setting would draw. */
@@ -565,38 +576,52 @@ function ComparePage() {
         </Alert>
       ) : null}
       {data && selectedModels.length > 0 ? (
-        <Suspense fallback={<ChartSkeleton />}>
-          {search.z ? (
-            <ChartChunkErrorBoundary phase={morphPhase} onExitComplete={handleExitComplete}>
-              <ComparisonChart3D
-                models={chartModels}
-                metrics={{ x: search.x, y: search.y, z: search.z }}
-                sources={{ x: axes.x.source, y: axes.y.source, z: axes.z.source }}
-                phase={morphPhase}
-                onExitComplete={handleExitComplete}
-                getShareLink={shareLink}
-                logMetrics={logMetrics}
-                examples={examples}
-              />
-            </ChartChunkErrorBoundary>
-          ) : (
-            // Sized from its container, which the server can't measure: drawn there, it
-            // comes out at a guessed size and jumps once the browser redraws it.
-            <ClientOnly fallback={<ChartSkeleton />}>
-              <ComparisonChart
-                models={chartModels}
-                sources={{ x: axes.x.source, y: axes.y.source }}
-                xMetric={search.x}
-                yMetric={search.y}
-                highlight={highlight}
-                getShareLink={shareLink}
-                logMetrics={logMetrics}
-                onLogMetricChange={setLogMetric}
-                examples={examples}
-              />
-            </ClientOnly>
-          )}
-        </Suspense>
+        <div className="flex min-h-0 flex-1 gap-4 max-[56rem]:flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Suspense fallback={<ChartSkeleton />}>
+              {search.z ? (
+                <ChartChunkErrorBoundary phase={morphPhase} onExitComplete={handleExitComplete}>
+                  <ComparisonChart3D
+                    models={chartModels}
+                    metrics={{ x: search.x, y: search.y, z: search.z }}
+                    sources={{ x: axes.x.source, y: axes.y.source, z: axes.z.source }}
+                    phase={morphPhase}
+                    onExitComplete={handleExitComplete}
+                    getShareLink={shareLink}
+                    logMetrics={logMetrics}
+                    examples={examples}
+                  />
+                </ChartChunkErrorBoundary>
+              ) : (
+                // Sized from its container, which the server can't measure: drawn there, it
+                // comes out at a guessed size and jumps once the browser redraws it.
+                <ClientOnly fallback={<ChartSkeleton />}>
+                  <ComparisonChart
+                    models={chartModels}
+                    sources={{ x: axes.x.source, y: axes.y.source }}
+                    xMetric={search.x}
+                    yMetric={search.y}
+                    highlight={highlight}
+                    getShareLink={shareLink}
+                    logMetrics={logMetrics}
+                    onLogMetricChange={setLogMetric}
+                    examples={examples}
+                  />
+                </ClientOnly>
+              )}
+            </Suspense>
+          </div>
+          {rail.length > 0 ? (
+            <GraphRail
+              graphs={rail}
+              active={search.x}
+              y={search.y}
+              ySource={axes.y.source}
+              info={info}
+              onSelect={(x) => handleMetricChange("x", x)}
+            />
+          ) : null}
+        </div>
       ) : null}
     </PageShell>
   )
