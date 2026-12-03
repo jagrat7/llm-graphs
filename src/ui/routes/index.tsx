@@ -22,6 +22,7 @@ import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName, ProvidersInfo } from "#/server/api"
 import type { GraphSearch } from "#/ui/lib/graph-state"
 import type { PickedModels } from "#/ui/lib/picked-models"
+import type { ChartView } from "#/ui/lib/chart-views"
 import type { ComparisonSettings } from "#/ui/lib/comparison-view"
 
 import { AxisControls } from "#/ui/components/axis-controls"
@@ -52,6 +53,7 @@ import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
 import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
 import { readPickedModels, savePickedModels, usePickedModels } from "#/ui/lib/picked-models"
+import { readSavedChartViews, saveChartViews, useSavedChartViews } from "#/ui/lib/saved-chart-views"
 import { useSettings } from "#/ui/lib/settings"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
@@ -166,7 +168,10 @@ const compareSearchSchema = z.object({
   log: metricListSchema,
   /** Metrics kept linear for a reader whose settings put every axis on log. */
   linear: metricListSchema,
-  /** The 2D chart's kind of graph; absent, the chart picks the one that suits its metrics. */
+  /**
+   * The 2D chart's kind of graph; absent, the reader's last pick on this graph tab, or else the
+   * one that suits its metrics.
+   */
   view: z.catch(z.optional(z.enum(CHART_VIEWS)), undefined),
 })
 
@@ -193,10 +198,10 @@ export const Route = createFileRoute("/")({
     },
   },
   loaderDeps: ({ search }) => ({ search }),
-  // The picks and settings come from the request's cookies, so the first HTML already shows
-  // this reader's own comparison. A failure is left to the page's own error state.
+  // The picks, settings and views come from the request's cookies, so the first HTML already
+  // shows this reader's own comparison. A failure is left to the page's own error state.
   loader: async ({ context, deps: { search } }) => {
-    const savedPicks = await readPickedModels()
+    const [savedPicks, savedViews] = await Promise.all([readPickedModels(), readSavedChartViews()])
     const slice = await loadComparison(context.queryClient, {
       info: await context.queryClient.ensureQueryData(providersInfoQueryOptions),
       search,
@@ -204,7 +209,7 @@ export const Route = createFileRoute("/")({
       settings: context.savedSettings,
     }).catch(() => null)
 
-    return { savedPicks, slice }
+    return { savedPicks, savedViews, slice }
   },
   component: ComparePage,
 })
@@ -218,7 +223,7 @@ function ComparePage() {
   const reduceMotion = useReducedMotion()
   const axes = axisSettings(search, info)
   const unavailable = unavailableMetrics(axes, info)
-  const { savedPicks, slice } = Route.useLoaderData()
+  const { savedPicks, savedViews, slice } = Route.useLoaderData()
   // Starts once the page has hydrated: the server never fetches it, so it stays out of the HTML.
   // Hydration draws from the server's slice even when the snapshot is already cached, as it is
   // when the settings opened first, so the first render matches the server's.
@@ -248,6 +253,7 @@ function ComparePage() {
   const [highlightedModel, setHighlightedModel] = useState<string | null>(null)
   // Saved here or in another tab; a shared link's models still override them below.
   const pickedModels = usePickedModels(savedPicks)
+  const chartViews = useSavedChartViews(savedViews)
 
   function updateSearch(update: Partial<typeof search>) {
     void navigate({
@@ -408,8 +414,18 @@ function ComparePage() {
     })
   }
 
+  const category = activeCategoryGraph(axes, info)
+  // A link's view wins, then the one this reader last picked on this graph tab.
+  const view = search.view ?? (category == null ? undefined : chartViews[category])
+
+  /** Kept in the link, and remembered for the graph tab, so the tab reopens on it. */
+  function pickView(next: ChartView) {
+    if (category != null) void saveChartViews({ ...chartViews, [category]: next })
+    updateSearch({ view: next })
+  }
+
   /**
-   * Pins the models, sources and log axes on screen, so the link keeps showing this
+   * Pins the models, sources, log axes and view on screen, so the link keeps showing this
    * comparison after the default picks or default benchmarks move on, and to a reader
    * whose log scale setting differs.
    */
@@ -430,6 +446,7 @@ function ComparePage() {
         ...shareSources(search, info),
         models: selected,
         log: pinnedLog.length > 0 ? pinnedLog : undefined,
+        view,
       },
     })
 
@@ -443,7 +460,6 @@ function ComparePage() {
   const highlight =
     highlightedModel != null && selected.includes(highlightedModel) ? highlightedModel : null
   const controlsDisabled = !data
-  const category = activeCategoryGraph(axes, info)
   const examples = chartExamples(
     examplePosts,
     selectedModels.map((model) => model.model),
@@ -603,8 +619,8 @@ function ComparePage() {
                 getShareLink={shareLink}
                 logMetrics={logMetrics}
                 onLogMetricChange={setLogMetric}
-                view={search.view}
-                onViewChange={(view) => updateSearch({ view })}
+                view={view}
+                onViewChange={pickView}
                 examples={examples}
               />
             </ClientOnly>

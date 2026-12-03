@@ -188,12 +188,14 @@ export function CategoryTabs({
                 to="/"
                 // The subject's own models, not the last chart's: a pinned list is dropped, so the
                 // reader's saved picks apply, or the benchmark's defaults when none has results.
+                // The last chart's view goes too, so the subject opens on the view saved for it.
                 search={(previous) => ({
                   ...previous,
                   ...search,
                   z: undefined,
                   zSource: undefined,
                   models: undefined,
+                  view: undefined,
                 })}
                 state={{ graphShortcut: true }}
                 resetScroll={false}
