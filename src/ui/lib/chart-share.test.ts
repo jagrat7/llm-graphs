@@ -4,7 +4,7 @@ import type { Model } from "#/ui/lib/model-view"
 
 import { ProvidersService } from "#/server/services/providers"
 import { coversText } from "#/ui/lib/chart-image"
-import { plotCsv, shareFilename, shareSubtitle, shareTitle } from "#/ui/lib/chart-share"
+import { plotCsv, shareFilename, shareTitle } from "#/ui/lib/chart-share"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { metricRecord } from "#/ui/lib/metrics"
 
@@ -57,15 +57,6 @@ describe("chart share text", () => {
         ),
       ),
     ).toBe("Score vs Task cost vs Output speed")
-  })
-
-  it("names each source once beside the model count", () => {
-    const data = buildPlotData(models, { x: "cost", y: "score" })
-
-    expect(shareSubtitle(data, { x: "deepswe", y: "deepswe" }, info)).toBe(
-      `2 models · Sources: ${info.displayNames.deepswe}`,
-    )
-    expect(shareSubtitle(data, {}, info)).toBe("2 models")
   })
 
   it("names files after the metrics compared", () => {

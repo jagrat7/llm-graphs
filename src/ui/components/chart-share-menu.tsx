@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "#/ui/components/ui/dropdown-menu"
 import { downloadBlob, shareCardBlob } from "#/ui/lib/chart-image"
-import { plotCsv, shareFilename, shareSubtitle, shareTitle } from "#/ui/lib/chart-share"
+import { plotCsv, shareFilename, shareTitle } from "#/ui/lib/chart-share"
 import { CHART_TOOLBAR_BUTTON_CLASS } from "#/ui/lib/layout-styles"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
@@ -95,14 +95,7 @@ export function ChartShareMenu({
   async function imageBlob() {
     const plot = await renderPlot(EXPORT_SCALE)
 
-    return shareCardBlob(
-      plot,
-      {
-        title: shareTitle(data),
-        subtitle: shareSubtitle(data, sources, info),
-      },
-      EXPORT_SCALE,
-    )
+    return shareCardBlob(plot, { title: shareTitle(data) }, EXPORT_SCALE)
   }
 
   function copyLink() {

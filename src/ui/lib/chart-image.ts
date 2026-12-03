@@ -428,23 +428,21 @@ function fitText(context: CanvasRenderingContext2D, text: string, width: number)
 
 const CARD_PADDING = 32
 const TITLE_SIZE = 24
-const SUBTITLE_SIZE = 15
 const HEADER_GAP = 20
 
 export type ShareCardText = {
   title: string
-  subtitle: string
 }
 
 /**
- * The plot framed for sharing: a title and its sources above, on the page's own
+ * The plot framed for sharing: its title above, on the page's own
  * background so the image matches what the reader was looking at.
  */
 export async function shareCardBlob(plot: PlotImage, text: ShareCardText, scale: number) {
   await document.fonts.ready
 
   const width = Math.round(plot.width + CARD_PADDING * 2)
-  const top = CARD_PADDING + TITLE_SIZE + 8 + SUBTITLE_SIZE + HEADER_GAP
+  const top = CARD_PADDING + TITLE_SIZE + HEADER_GAP
   const height = Math.round(top + plot.height + CARD_PADDING)
   const { canvas, context } = scaledCanvas(width, height, scale)
   const fontFamily = getComputedStyle(document.body).fontFamily
@@ -457,14 +455,6 @@ export async function shareCardBlob(plot: PlotImage, text: ShareCardText, scale:
   context.font = `600 ${TITLE_SIZE}px ${fontFamily}`
   context.fillStyle = resolveCssColor("var(--foreground)", "#1a1a1a")
   context.fillText(fitText(context, text.title, textWidth), CARD_PADDING, CARD_PADDING)
-
-  context.font = `400 ${SUBTITLE_SIZE}px ${fontFamily}`
-  context.fillStyle = resolveCssColor("var(--muted-foreground)")
-  context.fillText(
-    fitText(context, text.subtitle, textWidth),
-    CARD_PADDING,
-    CARD_PADDING + TITLE_SIZE + 8,
-  )
 
   context.drawImage(plot.image, CARD_PADDING, top, plot.width, plot.height)
 
