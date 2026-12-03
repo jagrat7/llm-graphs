@@ -5,7 +5,7 @@
  * A journey file default-exports `async ({ page, context, base, step, check, cookies, saveDownload })`:
  *   step(label, fn)     runs fn, then saves a screenshot, an ARIA snapshot, the URL, and the app cookies
  *   check(ok, message)  fails the journey with `message` unless ok is truthy
- *   cookies()           the app's `settings`, `picked-models` and `chart-views` cookies, decoded, or null when unset
+ *   cookies()           the app's `settings`, `picked-models` and `graph-choices` cookies, decoded, or null when unset
  *   saveDownload(d)     saves a Playwright download into the evidence directory and returns its path
  */
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
@@ -66,7 +66,7 @@ async function cookies() {
   return {
     settings: read("settings"),
     "picked-models": read("picked-models"),
-    "chart-views": read("chart-views"),
+    "graph-choices": read("graph-choices"),
   }
 }
 

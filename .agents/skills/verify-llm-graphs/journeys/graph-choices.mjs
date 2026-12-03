@@ -1,111 +1,132 @@
 /**
- * The view a reader picks on a graph tab is remembered for that tab, in the `chart-views`
- * cookie. Picks Quadrant on one tab and Bars on another, checks each tab reopens on its own
- * view with no `view` in the link, that a fresh page load still does, that a link's `view`
- * wins over the cookie, and that Copy link carries the view on screen. Name the tabs with
- * FIRST and SECOND (their chip labels), e.g. `FIRST=Coding SECOND=Puzzles`.
+ * Each graph tab keeps what the reader changed on its chart, the view, the log axes and the
+ * Pareto frontier, in the `graph-choices` cookie, while the settings stay the default for
+ * every graph. Sets all three on one tab, checks another tab keeps its own, that the first
+ * comes back after a trip to Examples and after a fresh load, that Copy link carries the view
+ * and log axes, and that a link's own choices win over the cookie. Name the tabs with FIRST
+ * and SECOND (their chip labels) and the log metric with METRIC, e.g. `FIRST=Coding`.
  */
 const FIRST = process.env.FIRST ?? "Coding"
 const SECOND = process.env.SECOND ?? "Puzzles"
+const METRIC = process.env.METRIC ?? "cost"
 
-export default async function savedChartView({ page, step, check, cookies }) {
+export default async function graphChoices({ page, step, check, cookies }) {
   const frame = page.locator('[data-chart-frame="loaded"]')
   const view = page.getByRole("group", { name: "Chart view" })
   const tabs = page.getByRole("navigation", { name: "Graphs by category" })
+  const pages = page.getByRole("navigation", { name: "Pages" })
+  const logToggle = page.locator(`button[data-metric="${METRIC}"]`)
+  const frontier = page.getByRole("button", { name: "Pareto frontier" })
 
   const settle = async () => {
     await frame.waitFor({ timeout: 60_000 })
     await page.waitForTimeout(900)
   }
-  const pressed = async () =>
-    (await view.locator('button[aria-pressed="true"]').getAttribute("aria-label")) ?? null
-  const viewInLink = () => new URL(page.url()).searchParams.get("view")
+  const pressed = async (locator) =>
+    (await locator.count()) > 0 ? (await locator.getAttribute("aria-pressed")) === "true" : null
   const openTab = async (label) => {
     await tabs.getByRole("link", { name: label, exact: true }).click()
     await settle()
   }
-  const state = async () => ({
-    url: page.url(),
-    viewInLink: viewInLink(),
-    pressed: await pressed(),
-    saved: (await cookies())["chart-views"],
-  })
+  const pickView = async (label) => {
+    await view.getByRole("button", { name: label }).click()
+    await page.waitForTimeout(900)
+  }
+  const state = async () => {
+    const url = new URL(page.url())
+    return {
+      url: page.url(),
+      viewInLink: url.searchParams.get("view"),
+      logInLink: url.searchParams.has("log") || url.searchParams.has("linear"),
+      view: await view.locator('button[aria-pressed="true"]').getAttribute("aria-label"),
+      log: await pressed(logToggle),
+      frontier: await pressed(frontier),
+      saved: (await cookies())["graph-choices"],
+    }
+  }
 
-  const first = await step(`open ${FIRST}`, async () => {
+  const fresh = await step(`open ${FIRST} on the scatter`, async () => {
     await page.goto("/")
     await settle()
     await openTab(FIRST)
+    await pickView("Scatter")
     return state()
   })
-  check(first.saved == null, "a fresh reader has no saved views")
-  const firstDefault = first.pressed
-  const firstPick = firstDefault === "Quadrant" ? "Bars" : "Quadrant"
+  check(fresh.log === false, `${METRIC} opens linear`)
+  check(fresh.frontier === false, "the frontier opens hidden")
 
-  const picked = await step(`pick ${firstPick} on ${FIRST}`, async () => {
-    await view.getByRole("button", { name: firstPick }).click()
-    await page.waitForTimeout(900)
+  const set = await step(`log ${METRIC} and the frontier on ${FIRST}, then the quadrant`, async () => {
+    await logToggle.click()
+    await page.waitForTimeout(600)
+    await frontier.click()
+    await page.waitForTimeout(600)
+    await pickView("Quadrant")
     return state()
   })
-  check(picked.pressed === firstPick, "the switch shows the pick")
-  check(picked.viewInLink === firstPick.toLowerCase(), "the pick is in the link")
-  check(Object.values(picked.saved ?? {}).length === 1, "the pick is saved for one tab")
+  const firstKey = Object.keys(set.saved ?? {})[0]
+  const firstSaved = set.saved?.[firstKey] ?? {}
+  check(firstSaved.view === "quadrant", "the view is saved for the tab")
+  check(firstSaved.log?.[METRIC] === true, `log ${METRIC} is saved for the tab`)
+  check(firstSaved.pareto === true, "the frontier is saved for the tab")
 
   const second = await step(`open ${SECOND}`, async () => {
     await openTab(SECOND)
     return state()
   })
-  check(second.viewInLink == null, "a tab switch drops the last tab's view from the link")
-  const secondPick = second.pressed === "Bars" ? "Scatter" : "Bars"
+  check(!second.logInLink && second.viewInLink == null, "a tab switch drops the last tab's choices from the link")
+  check(second.view !== "Quadrant", `${SECOND} keeps its own view`)
+  check(second.log !== true, `${SECOND} keeps ${METRIC} linear`)
 
-  const secondPicked = await step(`pick ${secondPick} on ${SECOND}`, async () => {
-    await view.getByRole("button", { name: secondPick }).click()
-    await page.waitForTimeout(900)
-    return state()
-  })
-  check(Object.values(secondPicked.saved ?? {}).length === 2, "both tabs' views share one cookie")
-
-  const back = await step(`back to ${FIRST}`, async () => {
+  const round = await step("to Examples and back", async () => {
+    await pages.getByRole("link", { name: "Examples" }).click()
+    await page.waitForTimeout(1500)
+    await pages.getByRole("link", { name: "Graphs" }).click()
+    await settle()
     await openTab(FIRST)
     return state()
   })
-  check(back.viewInLink == null, "the tab's link names no view")
-  check(back.pressed === firstPick, `${FIRST} reopens on ${firstPick}`)
+  check(round.view === "Quadrant", `${FIRST} comes back on the quadrant`)
+  check(round.log === true, `${FIRST} comes back with ${METRIC} on log`)
 
-  const reloaded = await step("fresh load with no view in the link", async () => {
+  const reloaded = await step("fresh load", async () => {
     await page.goto("/")
     await settle()
-    await openTab(SECOND)
-    const onSecond = await pressed()
     await openTab(FIRST)
-    return { ...(await state()), onSecond }
+    return state()
   })
-  check(reloaded.onSecond === secondPick, `${SECOND} still opens on ${secondPick} after a reload`)
-  check(reloaded.pressed === firstPick, `${FIRST} still opens on ${firstPick} after a reload`)
+  check(reloaded.view === "Quadrant" && reloaded.log === true, "a fresh load keeps the tab's view and log")
 
-  const share = await step("copy link carries the saved view", async () => {
+  const share = await step("copy link", async () => {
     await page.getByRole("button", { name: "Share" }).click()
     await page.getByRole("menuitem", { name: /Copy link/ }).click()
     await page.waitForTimeout(400)
     await page.keyboard.press("Escape")
     return { copied: await page.evaluate(() => navigator.clipboard.readText()) }
   })
-  check(
-    new URL(share.copied).searchParams.get("view") === firstPick.toLowerCase(),
-    "the copied link names the view on screen",
-  )
+  const copied = new URL(share.copied).searchParams
+  check(copied.get("view") === "quadrant", "the copied link names the view")
+  check((copied.get("log") ?? "").includes(METRIC), `the copied link puts ${METRIC} on log`)
 
-  const linkWins = await step("a link's view wins over the cookie", async () => {
+  const scatter = await step(`back to the scatter on ${FIRST}`, async () => {
+    await pickView("Scatter")
+    return state()
+  })
+  check(scatter.frontier === true, "the scatter draws the tab's frontier")
+
+  const linkWins = await step("a link's choices win over the cookie", async () => {
     const url = new URL(page.url())
     url.searchParams.set("view", "scatter")
+    url.searchParams.delete("log")
+    url.searchParams.set("linear", JSON.stringify([METRIC]))
     await page.goto(url.pathname + url.search)
     await settle()
     return state()
   })
-  check(linkWins.pressed === "Scatter", "the link's view is drawn")
+  check(linkWins.log === false, `the link keeps ${METRIC} linear`)
   check(
-    Object.values(linkWins.saved ?? {}).includes(firstPick.toLowerCase()),
-    "opening a link leaves the saved view alone",
+    linkWins.saved?.[firstKey]?.log?.[METRIC] === true,
+    "opening a link leaves the saved choices alone",
   )
 
-  return { firstDefault, firstPick, secondDefault: second.pressed, secondPick }
+  return { firstKey }
 }

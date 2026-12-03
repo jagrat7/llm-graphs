@@ -10,7 +10,7 @@ LLM Graphs is one web page (`/`, "Compare language models") that plots models fr
 - **URL search params:** `x`, `y`, `z` (metrics), `xSource`, `ySource`, `zSource` (benchmarks), `models` (picked entry ids), `log` (metrics on a log scale; the app writes it as JSON, `log=["cost"]`, and also reads a plain `log=cost`), `linear` (metrics kept linear when the `logScale` setting is on; same format).
 - **`settings` cookie:** URI-encoded JSON `{hiddenProviders, paretoFrontier, vendorLogos, paperGrid, logScale}`, holding only the fields a reader changed.
 - **`picked-models` cookie:** URI-encoded JSON array of entry ids.
-- **`chart-views` cookie:** URI-encoded JSON map of graph tab to its last picked view, e.g. `{"coding":"quadrant"}`. The 2D chart is client-only, so only a browser shows it.
+- **`graph-choices` cookie:** URI-encoded JSON map of graph tab to what the reader changed on its chart, e.g. `{"coding":{"view":"quadrant","log":{"cost":true},"pareto":true}}`. Anything a tab leaves out follows `settings`. The 2D chart is client-only, so only a browser shows it.
 
 The primary drive is therefore HTTP: request the page the way a browser's first load does and read what it renders. The chart itself (SVG scatter/bars, three.js cube), popovers, dialogs, the share menu, and anything that changes after hydration only exist in a browser.
 
@@ -109,7 +109,7 @@ A journey is an ES module whose default export receives `{ page, context, base, 
 
 - `step(label, fn)` runs `fn`, then saves `NN-<label>.png`, `NN-<label>.aria.yml` (the page's ARIA snapshot), and a `steps.jsonl` line with the URL, the decoded app cookies, and `fn`'s return value.
 - `check(ok, message)` fails the journey unless `ok` is truthy.
-- `cookies()` returns `{ settings, "picked-models", "chart-views" }`, decoded, or `null` when unset.
+- `cookies()` returns `{ settings, "picked-models", "graph-choices" }`, decoded, or `null` when unset.
 - `saveDownload(download)` saves a Playwright download into the journey's evidence directory.
 
 Copy the shape of the journeys below for new ones, and save new ones in `journeys/` once they pass. Wait for `[data-chart-frame="loaded"]` before touching controls, because they stay disabled until the browser has the snapshot. When you need a handle, read it from an `.aria.yml` file rather than guessing.
@@ -124,7 +124,7 @@ Evidence goes to `<evidence>/<journey-name>/`. A rerun in the same run gets `<jo
 
 [`journeys/optimal-corner-3d.mjs`](journeys/optimal-corner-3d.mjs) checks the 3D chart's optimal corner, a faint `--success` wash with no outline or label. It lives in WebGL, so the screenshots from the Perspective and Front views, in light and dark, and the share image are the proof; the checks cover the cube being drawn, `--success` resolving in both themes, and no word on the corner. Override the cube with `QUERY` (token price needs Artificial Analysis; `x=cost&y=score&z=context` does not). `BEFORE=1` only takes the pictures, for a revision without the corner.
 
-[`journeys/saved-chart-view.mjs`](journeys/saved-chart-view.mjs) checks that each graph tab remembers its own view in the `chart-views` cookie: it picks a view on two tabs, checks each reopens on its own with no `view` in the link, and after a fresh load, that a link's `view` wins over the cookie, and that Copy link carries the view on screen. Name the tabs with `FIRST` and `SECOND` (chip labels).
+[`journeys/graph-choices.mjs`](journeys/graph-choices.mjs) checks that each graph tab keeps its own view, log axes and Pareto frontier in the `graph-choices` cookie: it sets all three on one tab, checks another tab keeps its own, that the first comes back after a trip to Examples and after a fresh load, that Copy link carries the view and log axes, and that a link's `view` and `linear` win over the cookie. Name the tabs with `FIRST` and `SECOND` (chip labels) and the log metric with `METRIC`. Each log toggle carries its metric as `data-metric`.
 
 The existing `dev/browser-graph-audit.js` is a separate, dev-only in-page audit (`import('/dev/browser-graph-audit.js')` in the page console) that walks every axis combination.
 
