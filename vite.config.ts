@@ -32,6 +32,7 @@ const config = defineConfig({
     }),
     tailwindcss(),
     tanstackStart({
+      server: { entry: "server/entry.ts" },
       router: {
         entry: "ui/router.tsx",
         routesDirectory: "ui/routes",
