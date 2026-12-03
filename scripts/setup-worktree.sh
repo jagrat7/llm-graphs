@@ -28,3 +28,4 @@ fi
 
 cd "$worktree"
 bun install
+bun run generate-routes
