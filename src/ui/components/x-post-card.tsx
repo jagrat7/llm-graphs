@@ -194,7 +194,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
           type="button"
           className={cn(
             QUOTE_CLASS,
-            "hover:border-foreground/40 text-2xs cursor-pointer flex-row items-start gap-2 p-1.5 transition-colors",
+            "hover:border-foreground/40 text-2xs relative cursor-pointer flex-row items-start gap-2 p-1.5 transition-colors",
           )}
         />
       }
@@ -271,7 +271,7 @@ export function XPostCard({
     <figure
       style={style}
       className={cn(
-        "flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col gap-2 sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]",
+        "border-border has-[button:hover]:border-foreground/40 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col gap-2 rounded-lg border p-2 transition-colors sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]",
         className,
       )}
     >
@@ -280,28 +280,30 @@ export function XPostCard({
           render={
             <button
               type="button"
-              className="border-border bg-muted hover:border-foreground/40 relative block aspect-(--ratio) w-full cursor-pointer overflow-hidden rounded-md border text-left transition-colors"
+              className="focus-visible:after:outline-ring block w-full cursor-pointer text-left after:absolute after:-inset-px after:rounded-lg focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-solid"
             />
           }
         >
-          {cover ? (
-            <img
-              {...plateImage(cover)}
-              alt={cover.alt ?? ""}
-              loading="lazy"
-              className="size-full object-cover object-top"
-            />
-          ) : (
-            <span className="text-field line-clamp-6 p-3">{post.text}</span>
-          )}
-          <span className="absolute bottom-1.5 left-1.5 flex gap-1">
-            {cover ? <PlayBadge media={cover} /> : null}
-            {more.length > 0 ? (
-              <span className={BADGE_CLASS}>
-                <RiStackLine aria-hidden="true" className="size-3" />
-                {media.length}
-              </span>
-            ) : null}
+          <span className="bg-muted relative block aspect-(--ratio) w-full overflow-hidden rounded-md">
+            {cover ? (
+              <img
+                {...plateImage(cover)}
+                alt={cover.alt ?? ""}
+                loading="lazy"
+                className="size-full object-cover object-top"
+              />
+            ) : (
+              <span className="text-field line-clamp-6 p-3">{post.text}</span>
+            )}
+            <span className="absolute bottom-1.5 left-1.5 flex gap-1">
+              {cover ? <PlayBadge media={cover} /> : null}
+              {more.length > 0 ? (
+                <span className={BADGE_CLASS}>
+                  <RiStackLine aria-hidden="true" className="size-3" />
+                  {media.length}
+                </span>
+              ) : null}
+            </span>
           </span>
         </DialogTrigger>
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:overflow-hidden">
@@ -375,7 +377,7 @@ export function XPostCard({
             target="_blank"
             rel="noreferrer"
             aria-label={`${credit} on X, opens in a new tab`}
-            className="text-muted-foreground hover:text-foreground text-2xs flex min-h-5 items-center gap-1 self-start rounded-sm"
+            className="text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 items-center gap-1 self-start rounded-sm"
           >
             <RiTwitterXLine aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{credit}</span>
