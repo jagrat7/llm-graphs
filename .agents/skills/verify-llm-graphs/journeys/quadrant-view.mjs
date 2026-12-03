@@ -11,7 +11,7 @@ export default async function quadrantView({ page, step, check, saveDownload }) 
   const frame = page.locator('[data-chart-frame="loaded"]')
   const view = page.getByRole("group", { name: "Chart view" })
   const words = frame.locator('text[data-ts-key^="quadrant-0:"]')
-  const rules = frame.locator('line[data-ts-key^="quadrant-0:"]')
+  const rules = frame.locator('line[data-ts-key^="quadrant-0:"]:not([data-ts-key*=":grid:"])')
   const link = `/?${QUERY}&view=quadrant`
 
   const readWords = async () => (await words.allTextContents()).map((text) => text.trim())
