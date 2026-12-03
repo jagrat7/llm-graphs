@@ -31,6 +31,7 @@ import { DataError, DataState } from "#/ui/components/data-state"
 import { ModelPicker } from "#/ui/components/model-picker"
 import { PageShell } from "#/ui/components/page-shell"
 import { CHART_FRAME_CLASS, PAGE_FILL_CLASS } from "#/ui/lib/layout-styles"
+import { CHART_VIEWS } from "#/ui/lib/chart-views"
 import { isRatioMetric, METRICS, METRIC_CONFIG } from "#/ui/lib/metrics"
 import {
   axisSettings,
@@ -163,6 +164,8 @@ const compareSearchSchema = z.object({
   log: metricListSchema,
   /** Metrics kept linear for a reader whose settings put every axis on log. */
   linear: metricListSchema,
+  /** The 2D chart's kind of graph; absent, the chart picks the one that suits its metrics. */
+  view: z.catch(z.optional(z.enum(CHART_VIEWS)), undefined),
 })
 
 function parseCompareSearch(search: Record<string, unknown>) {
@@ -592,6 +595,8 @@ function ComparePage() {
                 getShareLink={shareLink}
                 logMetrics={logMetrics}
                 onLogMetricChange={setLogMetric}
+                view={search.view}
+                onViewChange={(view) => updateSearch({ view })}
                 examples={examples}
               />
             </ClientOnly>

@@ -7,7 +7,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { Metric } from "#/ui/lib/metrics"
@@ -22,6 +22,28 @@ import { CHART_TOOLTIP_CARD_CLASS, CHART_TOOLTIP_WIDTH } from "#/ui/lib/chart-st
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { metricRecord } from "#/ui/lib/metrics"
 import { providersInfoQueryOptions } from "#/ui/lib/use-providers-info"
+
+type ChartProps = ComponentProps<typeof ComparisonChart>
+
+/** Keeps the reader's pick of view the way the page does, in place of the link. */
+function ChartWithView({
+  view: linked,
+  onViewChange,
+  ...props
+}: Omit<ChartProps, "onViewChange"> & { onViewChange?: ChartProps["onViewChange"] }) {
+  const [view, setView] = useState(linked)
+
+  return (
+    <ComparisonChart
+      {...props}
+      view={view}
+      onViewChange={(next) => {
+        setView(next)
+        onViewChange?.(next)
+      }}
+    />
+  )
+}
 
 function makeModel({
   model,
@@ -80,7 +102,7 @@ function renderChart(
 
   return render(
     <QueryClientProvider client={client}>
-      <ComparisonChart
+      <ChartWithView
         models={chartModels}
         sources={{ x: "deepswe", y: "deepswe" }}
         xMetric="cost"
@@ -98,7 +120,7 @@ async function renderChartWithExamples(examples: ChartExamples | undefined) {
   const client = new QueryClient()
   client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
   const chart = (
-    <ComparisonChart
+    <ChartWithView
       models={models}
       sources={{ x: "deepswe", y: "deepswe" }}
       xMetric="cost"
@@ -352,7 +374,7 @@ describe("comparison chart", () => {
       const [logMetrics, setLogMetrics] = useState<Array<Metric>>([])
 
       return (
-        <ComparisonChart
+        <ChartWithView
           models={crowded}
           sources={{ x: "deepswe", y: "deepswe" }}
           xMetric="cost"
@@ -562,7 +584,7 @@ describe("stacked runs", () => {
 
     return render(
       <QueryClientProvider client={client}>
-        <ComparisonChart
+        <ChartWithView
           models={xMetric === "price" ? priced : models}
           sources={{ x: xMetric === "price" ? "artificialAnalysis" : "deepswe", y: "deepswe" }}
           xMetric={xMetric}
@@ -631,12 +653,13 @@ describe("stacked runs", () => {
     expect(description()).toContain("Horizontal axis: Token price")
   })
 
-  it("remembers separate view choices for both orientations of the metrics", async () => {
+  it("keeps the reader's pick across metric changes and asks the page to link it", async () => {
     const client = new QueryClient()
     client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+    const onViewChange = vi.fn()
     const chart = (swapped: boolean) => (
       <QueryClientProvider client={client}>
-        <ComparisonChart
+        <ChartWithView
           models={priced}
           sources={
             swapped
@@ -647,20 +670,37 @@ describe("stacked runs", () => {
           yMetric={swapped ? "price" : "score"}
           logMetrics={[]}
           onLogMetricChange={() => {}}
+          onViewChange={onViewChange}
         />
       </QueryClientProvider>
     )
     const { rerender } = render(chart(false))
 
     await act(async () => fireEvent.click(viewButton("Scatter")))
+    expect(onViewChange).toHaveBeenLastCalledWith("scatter")
     rerender(chart(true))
-    expect(viewButton("Bars").getAttribute("aria-pressed")).toBe("true")
-    await act(async () => fireEvent.click(viewButton("Scatter")))
-    await act(async () => fireEvent.click(viewButton("Bars")))
-    rerender(chart(false))
     expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
-    rerender(chart(true))
-    expect(viewButton("Bars").getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("opens a view link on that view, whatever the metrics suit", () => {
+    const client = new QueryClient()
+    client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+    render(
+      <QueryClientProvider client={client}>
+        <ChartWithView
+          models={priced}
+          sources={{ x: "artificialAnalysis", y: "deepswe" }}
+          xMetric="price"
+          yMetric="score"
+          logMetrics={[]}
+          onLogMetricChange={() => {}}
+          view="scatter"
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
+    expect(screen.getByRole("img", { name: /^2D scatter plot/ })).toBeTruthy()
   })
 
   it("keeps dense bars readable by scrolling sideways rather than squeezing them", () => {
@@ -671,7 +711,7 @@ describe("stacked runs", () => {
     ).flat()
     const { container } = render(
       <QueryClientProvider client={client}>
-        <ComparisonChart
+        <ChartWithView
           models={crowd}
           sources={{ x: "artificialAnalysis", y: "deepswe" }}
           xMetric="price"
@@ -712,7 +752,7 @@ describe("stacked runs", () => {
     const logoUrl = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'/%3E"
     const { container } = render(
       <QueryClientProvider client={client}>
-        <ComparisonChart
+        <ChartWithView
           models={priced.map((model) => ({ ...model, logoUrl }))}
           sources={{ x: "artificialAnalysis", y: "deepswe" }}
           xMetric="price"

@@ -1,45 +1,20 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 
 import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
 import type { Model } from "#/ui/lib/model-view"
 import type { ChartExamples } from "#/ui/lib/examples"
+import type { ChartView } from "#/ui/lib/chart-views"
 
 import { BarChart } from "#/ui/components/bar-chart"
+import { ChartViewSwitch } from "#/ui/components/chart-view-switch"
 import { DataState } from "#/ui/components/data-state"
 import { ScatterChart } from "#/ui/components/scatter-chart"
-import { ToggleGroup, ToggleGroupItem } from "#/ui/components/ui/toggle-group"
 import { isRatioMetric } from "#/ui/lib/metrics"
 import { buildPlotData, type AxisScale } from "#/ui/lib/comparison-plot-data"
 import { CHART_FRAME_CLASS } from "#/ui/lib/layout-styles"
 import { stackedAxis } from "#/ui/lib/stacking"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
-
-type ChartView = "bars" | "scatter"
-
-/**
- * Picks bars or the scatter for any pair of metrics. The bar view's axis title already
- * says how groups are sorted, so the switch stays bare.
- */
-function ViewSwitch({ view, onChange }: { view: ChartView; onChange: (view: ChartView) => void }) {
-  return (
-    <ToggleGroup
-      aria-label="Chart view"
-      size="sm"
-      variant="outline"
-      spacing={0}
-      value={[view]}
-      onValueChange={(values) => {
-        const next = values[0]
-
-        if (next === "bars" || next === "scatter") onChange(next)
-      }}
-    >
-      <ToggleGroupItem value="bars">Bars</ToggleGroupItem>
-      <ToggleGroupItem value="scatter">Scatter</ToggleGroupItem>
-    </ToggleGroup>
-  )
-}
 
 /**
  * The 2D comparison: plots the models on two metrics and draws them as bars or a scatter.
@@ -54,6 +29,8 @@ export function ComparisonChart({
   getShareLink,
   logMetrics,
   onLogMetricChange,
+  view: chosenView,
+  onViewChange,
   examples,
 }: {
   models: Array<Model>
@@ -67,6 +44,9 @@ export function ComparisonChart({
   /** Metrics the reader put on a log scale; every other axis is linear. */
   logMetrics: ReadonlyArray<Metric>
   onLogMetricChange: (metric: Metric, log: boolean) => void
+  /** The reader's pick of graph, which the page keeps in the link; unset, the data decides. */
+  view?: ChartView
+  onViewChange: (view: ChartView) => void
   examples?: ChartExamples
 }) {
   const info = useProvidersInfo()
@@ -91,10 +71,6 @@ export function ComparisonChart({
     [models, xMetric, yMetric, xSource, ySource, info, xScale, yScale],
   )
   const flat = useMemo(() => stackedAxis(data), [data])
-  // The reader's choice holds for this pair of metrics; a new pair starts from the
-  // view that suits it.
-  const metricsKey = `${xMetric}/${yMetric}`
-  const [choices, setChoices] = useState<Record<string, ChartView>>({})
 
   if (data.points.length === 0) {
     return <DataState className={CHART_FRAME_CLASS} title="No models have both selected metrics" />
@@ -105,20 +81,21 @@ export function ComparisonChart({
   const lit = data.series.some((series) => series.points[0]?.model.model === highlight)
     ? highlight
     : null
-  const view: ChartView = choices[metricsKey] ?? (flat == null ? "scatter" : "bars")
-  const frame = { data, sources: plotSources, highlight: lit, getShareLink, examples }
-  const viewSwitch = (
-    <ViewSwitch
-      view={view}
-      onChange={(next) => setChoices((previous) => ({ ...previous, [metricsKey]: next }))}
-    />
-  )
+  const view: ChartView = chosenView ?? (flat == null ? "scatter" : "bars")
+  const frame = {
+    data,
+    sources: plotSources,
+    highlight: lit,
+    getShareLink,
+    examples,
+    footer: <ChartViewSwitch view={view} onChange={onViewChange} />,
+  }
 
   // Groups line up along the shared metric where there is one, otherwise along the x axis,
   // so the bars measure the y metric as the scatter's heights do.
   return view === "bars" ? (
-    <BarChart {...frame} flat={flat ?? "x"} controls={viewSwitch} />
+    <BarChart {...frame} flat={flat ?? "x"} />
   ) : (
-    <ScatterChart {...frame} onLogMetricChange={onLogMetricChange} controls={viewSwitch} />
+    <ScatterChart {...frame} onLogMetricChange={onLogMetricChange} />
   )
 }

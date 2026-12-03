@@ -149,14 +149,14 @@ export type ChartViewProps = {
   /** The page's link to this exact comparison, for the share menu. */
   getShareLink?: () => string
   examples?: ChartExamples
-  /** Toolbar controls the page adds after the view's own. */
-  controls?: ReactNode
+  /** What sits under the plot, such as the switch to another kind of graph. */
+  footer?: ReactNode
 }
 
 /**
  * Everything a 2D view draws around its plot: the toolbar with the view's controls on one
- * side and examples, import and share on the other, the plot itself, and the card a point
- * opens.
+ * side and examples, import and share on the other, the plot itself, the card a point
+ * opens, and a footer under the plot.
  */
 export function ChartFrame({
   data,
@@ -165,9 +165,12 @@ export function ChartFrame({
   examples,
   logoClass,
   controls,
+  footer,
   plot,
 }: Omit<ChartViewProps, "highlight"> & {
   logoClass: Map<string, string>
+  /** The view's own toolbar controls, such as its log switches. */
+  controls?: ReactNode
   plot: FramePlot
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -268,6 +271,7 @@ export function ChartFrame({
           />
         </div>
       </div>
+      {footer ? <div className="flex shrink-0 justify-center pt-2">{footer}</div> : null}
     </div>
   )
 }

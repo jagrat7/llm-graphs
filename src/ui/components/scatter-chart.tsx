@@ -31,7 +31,6 @@ export function ScatterChart({
   sources,
   highlight,
   onLogMetricChange,
-  controls,
   ...frame
 }: ChartViewProps & { onLogMetricChange: (metric: Metric, log: boolean) => void }) {
   const info = useProvidersInfo()
@@ -89,7 +88,6 @@ export function ScatterChart({
         <>
           {hasFrontier && <FrontierToggle pressed={frontierOn} onPressedChange={setFrontierOn} />}
           <LogToggles data={data} sources={sources} onLogMetricChange={onLogMetricChange} />
-          {controls}
         </>
       }
     />
