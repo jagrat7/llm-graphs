@@ -1,15 +1,13 @@
-import { RiChatQuoteLine, RiGithubFill, RiLineChartLine } from "@remixicon/react"
+import { RiChatQuoteLine, RiLineChartLine } from "@remixicon/react"
 import { Link } from "@tanstack/react-router"
 
 import { buttonVariants } from "#/ui/components/ui/button"
-import { APP_NAME, REPO_URL } from "#/ui/lib/app-meta"
+import { APP_NAME } from "#/ui/lib/app-meta"
 import { PAGE_COLUMN_CLASS } from "#/ui/lib/layout-styles"
 import { cn } from "#/ui/lib/utils"
 
 import { TokenWordmark } from "./brand-marks"
 import SettingsMenu from "./settings-menu"
-import SourcesDialog from "./sources-dialog"
-import ThemeToggle from "./theme-toggle"
 
 const NAV_LINK_CLASS = cn(
   buttonVariants({ variant: "ghost", size: "sm" }),
@@ -46,21 +44,7 @@ export default function AppHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1">
-          <SourcesDialog />
           <SettingsMenu />
-          <ThemeToggle />
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Source on GitHub"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "icon-lg" }),
-              "text-muted-foreground max-[359px]:hidden",
-            )}
-          >
-            <RiGithubFill aria-hidden="true" />
-          </a>
         </div>
       </div>
     </header>

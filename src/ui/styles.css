@@ -142,6 +142,8 @@
   /* The sticky app bar, with air around its touch-size controls. A page that fills the
      viewport measures itself against it. */
   --header-height: max(3rem, calc(var(--control-lg) + 0.75rem));
+  /* The footer holds the same touch-size controls, so it takes the bar's height. */
+  --footer-height: var(--header-height);
   /* What a surface is: a dialog's or an empty state's title. */
   --title-font-size: 1rem;
   --title-line-height: 1.5rem;
@@ -172,6 +174,7 @@
   --spacing-chip: var(--chip);
   /* The sticky app bar; anything else that sticks starts below it (`top-header`). */
   --spacing-header: var(--header-height);
+  --spacing-footer: var(--footer-height);
   --text-control: var(--control-font-size);
   --text-control--line-height: var(--control-line-height);
   --text-field: var(--field-font-size);

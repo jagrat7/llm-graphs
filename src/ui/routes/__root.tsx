@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 
+import AppFooter from "#/ui/components/app-footer"
 import AppHeader from "#/ui/components/app-header"
 import { VariantBar } from "#/ui/dev/variants"
 import { TooltipProvider } from "#/ui/components/ui/tooltip"
@@ -116,14 +117,19 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body className="font-sans antialiased">
         <SavedSettingsContext value={savedSettings ?? DEFAULT_SETTINGS}>
           <TooltipProvider>
-            {designPage ? null : <AppHeader />}
-            {children}
+            {/* A column, so the footer sits at the bottom of a page shorter than the screen. */}
+            <div className="flex min-h-svh flex-col">
+              {designPage ? null : <AppHeader />}
+              {children}
+              {designPage ? null : <AppFooter />}
+            </div>
           </TooltipProvider>
         </SavedSettingsContext>
         <TanStackDevtools
           config={{
             hideUntilHover: true,
-            position: "bottom-right",
+            // Off the corner, where it would sit over the footer's controls.
+            position: "middle-right",
           }}
           plugins={[
             {
