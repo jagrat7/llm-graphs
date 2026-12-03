@@ -1,11 +1,30 @@
 #!/usr/bin/env bash
 # Builds the app, serves the build on a spare port, and lets Bombadil explore it.
-# Extra arguments go to `bombadil browser test`, e.g. `--width 390 --height 844`.
+# BOMBADIL_MODE=fuzz runs many short runs from a fresh page load in parallel, each with a random
+# subset of actions, instead of one long run. Extra arguments go to Bombadil, e.g.
+# `--width 390 --height 844`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 port=${BOMBADIL_PORT:-3100}
 time_limit=${BOMBADIL_TIME_LIMIT:-5m}
+mode=${BOMBADIL_MODE:-test}
+
+case $mode in
+  test) mode_flags=(--time-limit "$time_limit") ;;
+  fuzz)
+    mode_flags=(
+      --time-limit-fuzz "$time_limit"
+      --time-limit-run "${BOMBADIL_RUN_LIMIT:-30s}"
+      --parallelism "${BOMBADIL_PARALLELISM:-2}"
+      --swarm
+    )
+    ;;
+  *)
+    echo "BOMBADIL_MODE must be test or fuzz, not $mode" >&2
+    exit 2
+    ;;
+esac
 
 bun run build
 
@@ -23,10 +42,10 @@ for _ in $(seq 60); do
   sleep 1
 done
 
-bunx bombadil browser test \
+bunx bombadil browser "$mode" \
   --headless \
   --instrument-javascript files \
   --exit-on-violation \
-  --time-limit "$time_limit" \
+  "${mode_flags[@]}" \
   "$@" \
   "http://localhost:$port/" dev/bombadil/specification.ts
