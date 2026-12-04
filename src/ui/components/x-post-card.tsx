@@ -177,7 +177,9 @@ function QuoteAuthor({ quote }: { quote: Quote }) {
         className="size-4 shrink-0 rounded-full"
       />
       <span className="truncate font-medium">{quote.author.name}</span>
-      <span className="text-muted-foreground flex-1 truncate">@{quote.author.handle}</span>
+      <span className="text-muted-foreground min-w-8 flex-1 truncate @max-[10rem]:hidden">
+        @{quote.author.handle}
+      </span>
     </span>
   )
 }
@@ -194,7 +196,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
           type="button"
           className={cn(
             QUOTE_CLASS,
-            "hover:border-foreground/40 text-2xs relative cursor-pointer flex-row items-start gap-2 p-1.5 transition-colors",
+            "hover:border-foreground/40 text-2xs relative cursor-pointer flex-row items-start gap-2 p-1.5 transition-colors @max-[11rem]:flex-col",
           )}
         />
       }
@@ -212,7 +214,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
           </span>
         </span>
       ) : null}
-      <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="@container flex min-w-0 flex-1 flex-col gap-0.5 self-stretch">
         <QuoteAuthor quote={quote} />
         <span className="text-muted-foreground line-clamp-2 wrap-anywhere">{quote.text}</span>
       </span>
@@ -364,7 +366,7 @@ export function XPostCard({
             </a>
           </div>
         </DialogContent>
-        <figcaption className="flex min-w-0 flex-col gap-1">
+        <figcaption className="@container flex min-w-0 flex-col gap-1">
           <PostModels models={models} className="text-field font-medium" />
           {cover ? (
             <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
@@ -377,7 +379,7 @@ export function XPostCard({
             target="_blank"
             rel="noreferrer"
             aria-label={`${credit} on X, opens in a new tab`}
-            className="text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 items-center gap-1 self-start rounded-sm"
+            className="text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm"
           >
             <RiTwitterXLine aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{credit}</span>

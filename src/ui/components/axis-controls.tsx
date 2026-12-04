@@ -79,14 +79,15 @@ export function AxisControls({
           names are long and varied. Letting the metric track take the row instead
           balloons three selects into the widest thing on the page — which is what
           made the strip read as lopsided against the picker — while the attribution
-          that actually needs the room truncates. The metric floor stays, so on a
-          phone the source beside it can't squeeze out the label. The metric ceiling
-          fits the longest metric plus the Z row's remove button, so that row never
-          spills into "via". The source column hugs its widest name, so the divider
-          follows the labels instead of leaving a hole before the picker, and the
-          picker's column matches it. Stacked, the strip is wider than the rows, so
-          they centre in it rather than leaving the spare width on the right. */}
-      <div className="grid flex-1 grid-cols-[--spacing(6)_minmax(--spacing(32),--spacing(50))_minmax(0,max-content)] items-center justify-center gap-x-2 gap-y-1.5 max-sm:order-2 min-[56rem]:min-w-0 min-[56rem]:flex-initial min-[56rem]:justify-start">
+          that actually needs the room truncates. The metric ceiling fits the longest
+          metric plus the Z row's remove button, so that row never spills into "via".
+          A grid shares spare width equally, so on a phone the metric column only
+          grows to its labels: a fixed ceiling there took 200px and left the source a
+          letter. The source column hugs its widest name, so the divider follows the
+          labels instead of leaving a hole before the picker, and the picker's column
+          matches it. Stacked, the strip is wider than the rows, so they centre in it
+          rather than leaving the spare width on the right. */}
+      <div className="grid flex-1 grid-cols-[--spacing(6)_minmax(--spacing(32),--spacing(50))_minmax(0,max-content)] items-center justify-center gap-x-2 gap-y-1.5 max-sm:order-2 max-sm:grid-cols-[--spacing(6)_fit-content(--spacing(50))_minmax(--spacing(28),max-content)] min-[56rem]:min-w-0 min-[56rem]:flex-initial min-[56rem]:justify-start">
         {AXIS_KEYS.map((key, index) => {
           const { metric, source } = axes[key]
           const swap = SWAP_PAIRS.find((pair) => pair.from === key)
@@ -213,7 +214,7 @@ function AxisRow({
         onChange={onMetricChange}
         onRemove={onRemove}
         unavailable={unavailable}
-        className={cn("col-start-2", rowStartClass)}
+        className={cn("col-start-2 min-w-32", rowStartClass)}
         disabled={disabled}
       />
       {metric != null && source != null ? (
