@@ -52,6 +52,7 @@
   /* Opaque on purpose: the 3D chart reads this through a canvas and would drop any alpha. */
   --border: oklch(0.8 0.04 188);
   --input: oklch(0.8 0.04 188);
+  --sheet-shadow: 0 2px 6px -2px oklch(0.35 0.03 80 / 0.16);
   --ring: var(--primary);
   /* Vendor colours: the hue comes from the vendor's brand or slug, lightness and chroma from the
      theme. A black-and-white brand draws in ink instead, its models stepping toward grey, faintly
@@ -107,6 +108,7 @@
   /* Opaque on purpose: the 3D chart reads it through a canvas that drops alpha. */
   --border: oklch(0.32 0 0);
   --input: oklch(0.32 0 0);
+  --sheet-shadow: 0 2px 8px -2px oklch(0 0 0 / 0.7);
   --ring: oklch(0.96 0 0);
   --vendor-l: 0.76;
   --vendor-c: 0.13;
@@ -182,6 +184,7 @@
   /* The sticky app bar; anything else that sticks starts below it (`top-header`). */
   --spacing-header: var(--header-height);
   --spacing-footer: var(--footer-height);
+  --shadow-sheet: var(--sheet-shadow);
   --text-control: var(--control-font-size);
   --text-control--line-height: var(--control-line-height);
   --text-field: var(--field-font-size);
