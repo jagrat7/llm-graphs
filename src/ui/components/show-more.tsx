@@ -62,7 +62,9 @@ export function ShowMore({
     const [cap, box] = node.children
     const content = box?.firstElementChild
     const observer = new ResizeObserver(() => {
-      const limit = cap?.getBoundingClientRect().height ?? Infinity
+      const { paddingTop = "0", paddingBottom = "0" } = box ? getComputedStyle(box) : {}
+      const padding = Number.parseFloat(paddingTop) + Number.parseFloat(paddingBottom)
+      const limit = (cap?.getBoundingClientRect().height ?? Infinity) - padding
       setClipped((content?.getBoundingClientRect().height ?? 0) > limit + 1)
     })
     for (const element of [cap, content]) if (element) observer.observe(element)
@@ -138,6 +140,7 @@ export function ShowMore({
         className={cn(
           CAP_CLASS,
           className,
+          "-m-2 p-2",
           open ? "max-h-none" : "overflow-hidden",
           !open &&
             clipped &&
