@@ -196,7 +196,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
           type="button"
           className={cn(
             QUOTE_CLASS,
-            "hover:border-foreground/40 text-2xs relative cursor-pointer flex-row items-start gap-2 p-1.5 transition-colors @max-[11rem]:flex-col",
+            "bg-muted hover:border-foreground/40 text-2xs relative cursor-pointer flex-row items-start gap-2 border-transparent p-1.5 transition-colors @max-[11rem]:flex-col",
           )}
         />
       }
@@ -273,7 +273,7 @@ export function XPostCard({
     <figure
       style={style}
       className={cn(
-        "border-border has-[button:hover]:border-foreground/40 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col gap-2 rounded-lg border p-2 transition-colors sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]",
+        "bg-card ring-foreground/10 has-[button:hover]:ring-foreground/30 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col shadow-sheet rounded-lg ring-1 transition-shadow sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]",
         className,
       )}
     >
@@ -286,7 +286,7 @@ export function XPostCard({
             />
           }
         >
-          <span className="bg-muted relative block aspect-(--ratio) w-full overflow-hidden rounded-md">
+          <span className="bg-muted border-foreground/10 relative block aspect-(--ratio) w-full overflow-hidden rounded-t-lg border-b">
             {cover ? (
               <img
                 {...plateImage(cover)}
@@ -366,7 +366,7 @@ export function XPostCard({
             </a>
           </div>
         </DialogContent>
-        <figcaption className="@container flex min-w-0 flex-col gap-1">
+        <figcaption className="@container flex min-w-0 flex-col gap-1 px-2.5 pt-2 pb-2.5">
           <PostModels models={models} className="text-field font-medium" />
           {cover ? (
             <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
