@@ -5,12 +5,20 @@ import { env } from "#/env"
 import { SourceCache } from "../cache/cache"
 import { fetchOk } from "../providers/utils"
 import {
+  blueskyLink,
+  blueskyPostRef,
+  isBlueskyThumbnail,
+  searchBluesky,
+  THUMBNAIL_SIDE,
+} from "./bluesky"
+import {
+  BLOCKED_AUTHOR_PATTERNS,
   BLOCKED_AUTHORS,
   BLOCKED_POSTS,
   type ExampleCategory,
   type ModelExamples,
 } from "./examples"
-import { leadMedia, loadPost, type XPost, type XPostBody } from "./x-posts"
+import { leadMedia, loadLinkedPost, type XPost, type XPostBody } from "./x-posts"
 
 export type DiscoveryModel = {
   id: string
@@ -79,6 +87,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const DAILY_SEARCHES = 15
 const SEARCH_GAP_MS = 7_000
 const PHRASES = ["one-shot", "built with OR made with", "prompt"]
+/** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
+const BLUESKY_SEARCHES = 20
+const BLUESKY_GAP_MS = 3_000
 
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
 const FILTERS_VERSION = 4
@@ -133,18 +144,32 @@ const VERDICTS = {
     "Opinion, guide, article link, tutorial, complaint, meme, photos of people, events or swag, or anything else.",
 }
 
-/** Newest models daily, the next two months weekly, older ones not at all. */
-export function scheduledSearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
+/** Newest models daily, the next two months weekly, older ones not at all; newest first. */
+function dueModels(models: ReadonlyArray<DiscoveryModel>, now: number) {
   const due = models.flatMap((model) => {
     const age = Math.floor((now - Date.parse(model.releaseDate ?? "")) / DAY_MS)
     if (!Number.isFinite(age) || age < 0 || age > 90 || (age > 30 && age % 7 !== 0)) return []
     return [{ model, age }]
   })
+  return due.toSorted((left, right) => left.age - right.age).map(({ model }) => model)
+}
 
-  const newestFirst = due.toSorted((left, right) => left.age - right.age)
+export function scheduledSearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
+  const due = dueModels(models, now)
   return PHRASES.flatMap((phrase) =>
-    newestFirst.map(({ model }) => ({ model, query: `"${model.name}" ${phrase}` })),
+    due.map((model) => ({ model, query: `"${model.name}" ${phrase}` })),
   ).slice(0, DAILY_SEARCHES)
+}
+
+/** One search of Bluesky's top posts per due model, from the day before its release. */
+export function scheduledBlueskySearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
+  return dueModels(models, now)
+    .slice(0, BLUESKY_SEARCHES)
+    .map((model) => ({
+      model,
+      query: `"${model.name}"`,
+      since: new Date(Date.parse(model.releaseDate ?? "") - DAY_MS).toISOString(),
+    }))
 }
 
 const familyWord = (name: string) => name.split(/[\s-]/)[0].toLowerCase()
@@ -219,8 +244,9 @@ function describeMedia(post: XPostBody) {
 }
 
 function describe(post: XPost) {
+  const site = blueskyPostRef(post.url) ? "A Bluesky" : "An X"
   const lines = [
-    "An X post, a candidate for a gallery of real AI model outputs.",
+    `${site} post, a candidate for a gallery of real AI model outputs.`,
     `author: @${post.author.handle} (${post.author.name})`,
     `posted: ${post.postedAt.slice(0, 10)}  likes: ${post.likes}`,
     `media: ${describeMedia(post)}`,
@@ -236,19 +262,25 @@ function describe(post: XPost) {
   return lines.join("\n")
 }
 
-/** X's own resize that fits Jev's limits, or null when none does. */
+/** The JPEG or PNG resizes a site serves an image at, each with the longest side it fits in. */
+function resizes(previewUrl: string): ReadonlyArray<readonly [string, number]> {
+  if (isBlueskyThumbnail(previewUrl)) return [[`${previewUrl}@jpeg`, THUMBNAIL_SIDE]]
+  if (!previewUrl.startsWith("https://pbs.twimg.com/")) return [[previewUrl, Infinity]]
+  return [
+    [`${previewUrl}?name=small`, 680],
+    [`${previewUrl}?name=medium`, 1200],
+  ]
+}
+
+/** The site's own resize that fits Jev's limits, or null when none does. */
 function coverForJev(post: XPostBody) {
   const cover = post.media[0]
   if (!cover) return null
-  for (const [name, longest] of [
-    ["small", 680],
-    ["medium", 1200],
-  ] as const) {
+  for (const [url, longest] of resizes(cover.previewUrl)) {
     const scale = Math.min(1, longest / Math.max(cover.width, cover.height))
     const sides = [cover.width * scale, cover.height * scale]
     if (sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)) {
-      const format = cover.previewUrl.endsWith(".png") ? "png" : "jpeg"
-      return { url: `${cover.previewUrl}?name=${name}`, format }
+      return { url, format: cover.previewUrl.endsWith(".png") ? "png" : "jpeg" }
     }
   }
   return null
@@ -296,7 +328,7 @@ async function screenPost(
   if (covers.length > 0) {
     const assets = await Promise.all(
       covers.map(async ({ image, placeholder }) => {
-        const response = await fetchOk("X media", image.url, { timeoutMs: 10_000 })
+        const response = await fetchOk("Post media", image.url, { timeoutMs: 10_000 })
         const data = Buffer.from(await response.arrayBuffer()).toString("base64")
         return [placeholder, { type: "image", format: image.format, data_base64: data }] as const
       }),
@@ -345,9 +377,7 @@ async function search(query: string) {
     body: JSON.stringify({ query, limit: 10, includeDomains: ["x.com"], tbs: "qdr:m" }),
   })
   const { data } = searchSchema.parse(await response.json())
-  return data.web.flatMap(
-    ({ url }) => /^https:\/\/(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})/.exec(url)?.[1] ?? [],
-  )
+  return data.web.flatMap(({ url }) => toPostLink(url) ?? [])
 }
 
 const postSchema = z.object({
@@ -430,13 +460,20 @@ async function updateState(change: (state: DiscoveryState) => DiscoveryState) {
   )
 }
 
+/** A post's id in the records: X's numeric id, or a Bluesky post's record key. */
 const idOf = (url: string) => url.split("/").at(-1) ?? ""
-const authorOf = (url: string) => url.split("/")[3]?.toLowerCase() ?? ""
+const authorOf = (url: string) =>
+  /^https:\/\/(?:x\.com|bsky\.app\/profile)\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? ""
 
 function blocklist(state: DiscoveryState) {
+  const authors = new Set(
+    [...BLOCKED_AUTHORS, ...state.blockedAuthors].map((handle) => handle.toLowerCase()),
+  )
   return {
     posts: new Set([...BLOCKED_POSTS, ...state.blockedPosts]),
-    authors: new Set([...BLOCKED_AUTHORS, ...state.blockedAuthors].map((h) => h.toLowerCase())),
+    hasAuthor: (handle: string) =>
+      authors.has(handle.toLowerCase()) ||
+      BLOCKED_AUTHOR_PATTERNS.some((pattern) => pattern.test(handle)),
   }
 }
 
@@ -448,7 +485,7 @@ function shownPosts(state: DiscoveryState) {
   return state.posts
     .toSorted((left, right) => right.likes - left.likes)
     .filter((post) => {
-      if (blocked.posts.has(idOf(post.url)) || blocked.authors.has(authorOf(post.url))) return false
+      if (blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post.url))) return false
       const group = `${post.category}:${post.model}`
       const author = `${group}:${authorOf(post.url)}`
       const fromGroup = perGroup.get(group) ?? 0
@@ -530,19 +567,25 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     errors: [],
   }
 
-  async function consider(id: string, model: DiscoveryModel, family: Array<DiscoveryModel>) {
+  async function consider(
+    candidate: string | XPost,
+    model: DiscoveryModel,
+    family: Array<DiscoveryModel>,
+  ) {
     let post: XPost
     try {
-      post = await loadPost(id)
+      post = typeof candidate === "string" ? await loadLinkedPost(candidate) : candidate
     } catch {
-      report.errors.push(`${id}: unavailable`)
+      report.errors.push(
+        `${typeof candidate === "string" ? candidate : candidate.url}: unavailable`,
+      )
       return
     }
     if (
       leadMedia(post).length === 0 ||
       (!checked && post.likes < MIN_LIKES) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
-      blocked.authors.has(post.author.handle.toLowerCase())
+      blocked.hasAuthor(post.author.handle)
     ) {
       return
     }
@@ -576,19 +619,28 @@ async function screening(source: RunSource, now: number, checked?: { category: E
         foundAt: new Date(now).toISOString(),
       })
     } catch (error) {
-      report.errors.push(`${id}: ${String(error)}`)
+      report.errors.push(`${post.url}: ${String(error)}`)
     }
   }
 
   return {
     report,
-    /** Queues the posts not seen before, judged against `model` and its `family`. */
-    offer(ids: ReadonlyArray<string>, model: DiscoveryModel, family: Array<DiscoveryModel>) {
-      for (const id of ids.filter((candidate) => !known.has(candidate))) {
+    /**
+     * Queues the posts not seen before, judged against `model` and its `family`. Each is a link,
+     * or a post a search already loaded.
+     */
+    offer(
+      candidates: ReadonlyArray<string | XPost>,
+      model: DiscoveryModel,
+      family: Array<DiscoveryModel>,
+    ) {
+      for (const candidate of candidates) {
+        const id = idOf(typeof candidate === "string" ? candidate : candidate.url)
+        if (known.has(id)) continue
         known.add(id)
         fresh.push(id)
         report.candidates++
-        pool.run(() => consider(id, model, family))
+        pool.run(() => consider(candidate, model, family))
       }
     },
     async finish(model?: string) {
@@ -617,36 +669,58 @@ async function screening(source: RunSource, now: number, checked?: { category: E
   }
 }
 
-/** Searches X for each due model, screens new posts with Jev, and keeps the sure outputs. */
+const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Searches X and Bluesky for each due model, screens new posts with Jev, and keeps the sure
+ * outputs. X is searched only with a Firecrawl key.
+ */
 export async function discover(
   models: ReadonlyArray<DiscoveryModel>,
   now = Date.now(),
 ): Promise<DiscoveryReport> {
-  if (!env.FIRECRAWL_API_KEY) throw new Error("FIRECRAWL_API_KEY is needed to search for posts")
   const run = await screening("search", now)
 
   // Started a gap apart rather than one after another, so a slow answer doesn't add to the wait.
-  const searches = scheduledSearches(models, now).map(async ({ model, query }, index) => {
-    await new Promise((resolve) => setTimeout(resolve, index * SEARCH_GAP_MS))
+  const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(models, now) : []
+  if (!env.FIRECRAWL_API_KEY) run.report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")
+  const xSearches = onX.map(async ({ model, query }, index) => {
+    await after(index * SEARCH_GAP_MS)
     try {
-      const ids = await search(query)
+      const links = await search(query)
       run.report.searches++
-      run.offer(ids, model, siblings(model, models))
+      run.offer(links, model, siblings(model, models))
     } catch (error) {
       run.report.errors.push(`${query}: ${String(error)}`)
     }
   })
-  await Promise.all(searches)
+  const blueskySearches = scheduledBlueskySearches(models, now).map(
+    async ({ model, query, since }, index) => {
+      await after(index * BLUESKY_GAP_MS)
+      try {
+        const found = await searchBluesky(query, since)
+        run.report.searches++
+        // Only likely keepers count as seen, so a post that gains likes later gets its look.
+        const likely = found.filter((post) => post.likes >= MIN_LIKES && leadMedia(post).length > 0)
+        run.offer(likely, model, siblings(model, models))
+      } catch (error) {
+        run.report.errors.push(`Bluesky ${query}: ${String(error)}`)
+      }
+    },
+  )
+  await Promise.all([...xSearches, ...blueskySearches])
   return run.finish()
 }
 
-const POST_LINK = /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})/
+const X_POST_LINK = /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})/
 
-/** A post id from an id or a post link, or null. */
-export function toPostId(input: string) {
+/** The link to a post from an X post id, an X post link or a Bluesky post link, or null. */
+export function toPostLink(input: string) {
   const trimmed = input.trim()
-  if (/^\d{5,25}$/.test(trimmed)) return trimmed
-  return POST_LINK.exec(trimmed)?.[1] ?? null
+  const bluesky = blueskyPostRef(trimmed)
+  if (bluesky) return blueskyLink(bluesky)
+  const id = /^\d{5,25}$/.test(trimmed) ? trimmed : X_POST_LINK.exec(trimmed)?.[1]
+  return id ? `https://x.com/i/status/${id}` : null
 }
 
 export type SubmitOptions = {
@@ -668,15 +742,15 @@ export async function submit(
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
   const filed = model.makes ?? category
   if (checked && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
-  const ids = [...new Set(posts.map(toPostId))]
-  const valid = ids.filter((id): id is string => id != null)
+  const links = [...new Set(posts.map(toPostLink))]
+  const valid = links.filter((link): link is string => link != null)
 
   const run = await screening("submitted", now, checked && filed ? { category: filed } : undefined)
   run.offer(valid, model, siblings(model, models))
   const report = await run.finish(model.id)
   return {
     ...report,
-    invalid: ids.length - valid.length,
+    invalid: links.length - valid.length,
     alreadySeen: valid.length - report.candidates,
   }
 }
@@ -685,8 +759,9 @@ export type BlockTarget = { post?: string; author?: string }
 
 /** Hides a post or every post by an author, or shows them again with `blocked` false. */
 export async function setBlocked(target: BlockTarget, blocked: boolean) {
-  const post = target.post == null ? null : toPostId(target.post)
-  if (target.post != null && post == null) throw new Error(`Not a post id or link: ${target.post}`)
+  const link = target.post == null ? null : toPostLink(target.post)
+  if (target.post != null && link == null) throw new Error(`Not a post id or link: ${target.post}`)
+  const post = link == null ? null : idOf(link)
   const author = target.author?.trim().replace(/^@/, "").toLowerCase() || null
   if (!post && !author) throw new Error("Give a post or an author")
 
@@ -721,7 +796,7 @@ export async function listPosts({ model, category, limit = 50 }: PostFilter) {
     posts: matching.slice(0, limit).map((post) => ({
       ...post,
       shown: shown.has(post.url),
-      blocked: blocked.posts.has(idOf(post.url)) || blocked.authors.has(authorOf(post.url)),
+      blocked: blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post.url)),
     })),
   }
 }
