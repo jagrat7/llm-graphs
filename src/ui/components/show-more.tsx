@@ -144,7 +144,7 @@ export function ShowMore({
           open ? "max-h-none" : "overflow-hidden",
           !open &&
             clipped &&
-            "[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]",
+            "[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]",
         )}
       >
         <div>
