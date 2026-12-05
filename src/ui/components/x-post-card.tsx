@@ -1,7 +1,8 @@
-import type { CSSProperties } from "react"
+import { useMemo, type ComponentProps, type CSSProperties } from "react"
 
 import {
   RiArrowRightUpLine,
+  RiBlueskyLine,
   RiHeart3Line,
   RiPlayFill,
   RiStackLine,
@@ -22,6 +23,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/ui/components/ui/dialog"
+import { attachHls, isHlsPlaylist } from "#/ui/lib/hls"
 import { seriesLabelColor } from "#/ui/lib/plot-labels"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { cn } from "#/ui/lib/utils"
@@ -49,29 +51,48 @@ const X_IMAGE_BOXES = [
   ["medium", 1200],
 ] as const
 
+const SITES = {
+  x: { name: "X", Icon: RiTwitterXLine },
+  bluesky: { name: "Bluesky", Icon: RiBlueskyLine },
+}
+
+function siteOf(post: Pick<XPost, "url">) {
+  return post.url.startsWith("https://bsky.app/") ? SITES.bluesky : SITES.x
+}
+
 function plateRatio(cover: Media | undefined) {
   if (!cover) return TEXT_RATIO
   return Math.min(RATIO_RANGE[1], Math.max(RATIO_RANGE[0], cover.width / cover.height))
 }
 
+const onXCdn = (url: string) => url.startsWith("https://pbs.twimg.com/")
+
 /** X serves an image scaled to fit a named box, in the format the URL asks for. WebP comes out
-    about a third smaller than the JPEG at the same size. */
-function xImageUrl(previewUrl: string, box: (typeof X_IMAGE_BOXES)[number][0]) {
+    about a third smaller than the JPEG at the same size. Bluesky's preview is already a WebP
+    thumbnail, so it serves as every box. */
+function imageInBox(previewUrl: string, box: (typeof X_IMAGE_BOXES)[number][0]) {
+  if (!onXCdn(previewUrl)) return previewUrl
   return `${previewUrl.slice(0, previewUrl.lastIndexOf("."))}?format=webp&name=${box}`
 }
 
+function fullImageUrl(previewUrl: string) {
+  if (onXCdn(previewUrl)) return `${previewUrl}?name=large`
+  return previewUrl.replace("/img/feed_thumbnail/", "/img/feed_fullsize/")
+}
+
 function plateImage(cover: Media) {
+  if (!onXCdn(cover.previewUrl)) return { src: cover.previewUrl }
   const longest = Math.max(cover.width, cover.height)
   const fits = X_IMAGE_BOXES.findIndex(([, side]) => side >= longest)
   const boxes = fits === -1 ? X_IMAGE_BOXES : X_IMAGE_BOXES.slice(0, fits + 1)
   const widest = Math.max(cover.width / cover.height, RATIO_RANGE[0])
 
   return {
-    src: xImageUrl(cover.previewUrl, "small"),
+    src: imageInBox(cover.previewUrl, "small"),
     srcSet: boxes
       .map(([name, side]) => {
         const width = Math.round(cover.width * Math.min(1, side / longest))
-        return `${xImageUrl(cover.previewUrl, name)} ${width}w`
+        return `${imageInBox(cover.previewUrl, name)} ${width}w`
       })
       .join(", "),
     sizes: `auto, (min-width: 40rem) ${(widest * TALLEST_PLATE_REM).toFixed(1)}rem, calc(100vw - 2rem)`,
@@ -136,13 +157,26 @@ function PlayBadge({ media, timed = true }: { media: Media; timed?: boolean }) {
   )
 }
 
+function Video({ src, ...props }: ComponentProps<"video"> & { src: string }) {
+  const ref = useMemo(() => (isHlsPlaylist(src) ? attachHls(src) : undefined), [src])
+  return <video {...props} ref={ref} src={ref ? undefined : src} />
+}
+
+function Avatar({ url, className }: { url: string; className: string }) {
+  return url ? (
+    <img src={url} alt="" loading="lazy" className={cn("shrink-0 rounded-full", className)} />
+  ) : (
+    <span className={cn("bg-muted shrink-0 rounded-full", className)} />
+  )
+}
+
 function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
   const className = "block max-h-[calc(100dvh-2rem)] w-full object-contain"
   const style = { aspectRatio: `${media.width} / ${media.height}` }
 
   if (media.videoUrl) {
     return (
-      <video
+      <Video
         src={media.videoUrl}
         poster={media.previewUrl}
         aria-label={media.alt ?? undefined}
@@ -159,7 +193,7 @@ function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
 
   return (
     <img
-      src={`${media.previewUrl}?name=large`}
+      src={fullImageUrl(media.previewUrl)}
       alt={media.alt ?? ""}
       className={className}
       style={style}
@@ -170,12 +204,7 @@ function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
 function QuoteAuthor({ quote }: { quote: Quote }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
-      <img
-        src={quote.author.avatarUrl}
-        alt=""
-        loading="lazy"
-        className="size-4 shrink-0 rounded-full"
-      />
+      <Avatar url={quote.author.avatarUrl} className="size-4" />
       <span className="truncate font-medium">{quote.author.name}</span>
       <span className="text-muted-foreground min-w-8 flex-1 truncate @max-[10rem]:hidden">
         @{quote.author.handle}
@@ -204,7 +233,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
       {cover ? (
         <span className="relative size-12 shrink-0 overflow-hidden rounded-sm">
           <img
-            src={xImageUrl(cover.previewUrl, "360x360")}
+            src={imageInBox(cover.previewUrl, "360x360")}
             alt={cover.alt ?? ""}
             loading="lazy"
             className="size-full object-cover"
@@ -231,7 +260,7 @@ function PreviewQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }
           href={quote.url}
           target="_blank"
           rel="noreferrer"
-          aria-label={`@${quote.author.handle}'s post on X, opens in a new tab`}
+          aria-label={`@${quote.author.handle}'s post on ${siteOf(quote).name}, opens in a new tab`}
           className="text-muted-foreground hover:text-foreground shrink-0 rounded-sm"
         >
           <RiArrowRightUpLine aria-hidden="true" className="size-3.5" />
@@ -268,6 +297,7 @@ export function XPostCard({
   const [cover, ...more] = media
   const style: RatioStyle = { "--ratio": plateRatio(cover) }
   const credit = `@${post.author.handle}`
+  const site = siteOf(post)
 
   return (
     <figure
@@ -331,12 +361,7 @@ export function XPostCard({
             </DialogDescription>
             {quote ? <PreviewQuote quote={quote} showMedia={!quoteLeads} /> : null}
             <div className="text-control flex items-center gap-2">
-              <img
-                src={post.author.avatarUrl}
-                alt=""
-                loading="lazy"
-                className="size-8 shrink-0 rounded-full"
-              />
+              <Avatar url={post.author.avatarUrl} className="size-8" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{post.author.name}</span>
                 <span className="text-muted-foreground truncate">{credit}</span>
@@ -360,7 +385,7 @@ export function XPostCard({
               rel="noreferrer"
               className={cn(buttonVariants({ variant: "outline", size: "lg" }), "self-start")}
             >
-              <RiTwitterXLine aria-hidden="true" />
+              <site.Icon aria-hidden="true" />
               Open post
               <RiArrowRightUpLine aria-hidden="true" data-icon="inline-end" />
             </a>
@@ -378,10 +403,10 @@ export function XPostCard({
             href={post.url}
             target="_blank"
             rel="noreferrer"
-            aria-label={`${credit} on X, opens in a new tab`}
+            aria-label={`${credit} on ${site.name}, opens in a new tab`}
             className="text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm"
           >
-            <RiTwitterXLine aria-hidden="true" className="size-3 shrink-0" />
+            <site.Icon aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{credit}</span>
             <RiArrowRightUpLine aria-hidden="true" className="size-3 shrink-0" />
           </a>
