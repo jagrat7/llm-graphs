@@ -23,16 +23,20 @@ const settingsSchema = z.object({
   vendorLogos: z.catch(z.boolean(), true),
   /** The chart's graph-paper pattern of fine squares; off, only the labelled gridlines. */
   paperGrid: z.catch(z.boolean(), true),
-  /** Whether every axis that allows it opens on a log scale; a link can still set one back. */
-  logScale: z.catch(z.boolean(), false),
+  /**
+   * Whether every axis that allows it opens on a log scale; a link can still set one back. Unset,
+   * phones open on log, where a linear axis bunches the models up, and larger screens on linear.
+   */
+  logScale: z.catch(z.optional(z.boolean()), undefined),
 })
 
 export type Settings = z.infer<typeof settingsSchema>
 
 export const DEFAULT_SETTINGS: Settings = settingsSchema.parse({})
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the keys of a parsed `Settings`
-const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>
+// From the schema, not the defaults: a setting whose default is unset is missing from those.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema's keys are `Settings`'s
+const SETTING_KEYS = Object.keys(settingsSchema.shape) as Array<keyof Settings>
 
 /**
  * Only the settings this reader changed. The cookie keeps just these, so a later change to a

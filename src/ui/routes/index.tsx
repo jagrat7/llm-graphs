@@ -239,8 +239,9 @@ function ComparePage() {
   const isError = hydrated && snapshotQueryResult.isError
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const [settings, setSettings] = useSettings()
-  const { hiddenProviders, vendorLogos, logScale, paretoFrontier } = settings
+  const { hiddenProviders, vendorLogos, paretoFrontier } = settings
   const phone = usePhone()
+  const logScale = settings.logScale ?? phone
   // Changing an axis source re-filters the whole snapshot; nothing is refetched. Until it
   // arrives, the server's slice draws the opening chart with the picks it worked out.
   const data = useMemo(() => {

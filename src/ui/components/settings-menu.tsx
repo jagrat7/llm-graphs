@@ -14,6 +14,7 @@ import {
 import { Switch } from "#/ui/components/ui/switch"
 import SettingsProviders from "#/ui/components/settings-providers"
 import { SettingsSection } from "#/ui/components/settings-section"
+import { usePhone } from "#/ui/lib/device"
 import { DEFAULT_SETTINGS, isDefaultSettings, useSetting, useSettings } from "#/ui/lib/settings"
 
 /**
@@ -47,7 +48,7 @@ function SettingRow({
 }
 
 type SwitchSetting = {
-  [K in keyof Settings]: Settings[K] extends boolean ? K : never
+  [K in keyof Settings]-?: NonNullable<Settings[K]> extends boolean ? K : never
 }[keyof Settings]
 
 /** A row whose control is one on/off setting. */
@@ -55,17 +56,20 @@ function SettingSwitch({
   setting,
   label,
   description,
+  fallback = false,
 }: {
   setting: SwitchSetting
   label: string
   description: string
+  /** What an unset setting shows, for one whose default depends on the device. */
+  fallback?: boolean
 }) {
   const [checked, setChecked] = useSetting(setting)
   const id = `settings-${setting}`
 
   return (
     <SettingRow id={id} label={label} description={description}>
-      <Switch id={id} checked={checked} onCheckedChange={setChecked} />
+      <Switch id={id} checked={checked ?? fallback} onCheckedChange={setChecked} />
     </SettingRow>
   )
 }
@@ -73,6 +77,7 @@ function SettingSwitch({
 /** Preferences that outlive one comparison: how the chart draws, and which providers it shows. */
 export default function SettingsMenu() {
   const [settings, setSettings] = useSettings()
+  const phone = usePhone()
   const isDefault = isDefaultSettings(settings)
 
   return (
@@ -107,6 +112,7 @@ export default function SettingsMenu() {
                 setting="logScale"
                 label="Log scale"
                 description="Open every axis that allows it on log, unless you changed it on that graph"
+                fallback={phone}
               />
               <SettingSwitch
                 setting="vendorLogos"
