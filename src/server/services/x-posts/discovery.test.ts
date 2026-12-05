@@ -6,6 +6,8 @@ import { SourceCache } from "../cache/cache"
 import {
   discoveryStats,
   judge,
+  listPosts,
+  scheduledHnSearches,
   scheduledSearches,
   setBlocked,
   siblings,
@@ -34,6 +36,26 @@ vi.mock("./x-posts", async (original) => ({
         durationMs: null,
       },
     ],
+  }),
+}))
+
+vi.mock("./hn-posts", async (original) => ({
+  ...(await original<typeof import("./hn-posts")>()),
+  loadHnPost: async (url: string) => ({
+    source: "hn",
+    id: `hn:${url.split("=")[1]}`,
+    url,
+    site: "https://stillwet.art/",
+    title: "Giving Opus 5.5 a simulated paint canvas",
+    text: "",
+    author: "Alstonite",
+    postedAt: "2026-11-20T00:00:00.000Z",
+    points: 3,
+    comments: 0,
+    // Like 50137820, "500 clocks": a story whose site has no preview image.
+    cover: url.endsWith("=50137820")
+      ? null
+      : { url: "https://stillwet.art/card.jpg", width: 1200, height: 630, alt: null },
   }),
 }))
 
@@ -148,6 +170,21 @@ it("reads a post id from an id or any form of post link", () => {
   expect(toPostId("https://x.com/someone")).toBeNull()
 })
 
+it("reads a Hacker News story from its discussion link, apart from any X post", () => {
+  expect(toPostId("https://news.ycombinator.com/item?id=49928566")).toBe("hn:49928566")
+  expect(toPostId("news.ycombinator.com/item?id=49928566#comments")).toBe("hn:49928566")
+  expect(toPostId("https://news.ycombinator.com/user?id=pg")).toBeNull()
+})
+
+it("searches Hacker News for every due model, under its short name too", () => {
+  const opus = model("claude-opus-5-5", "Claude Opus 5.5", "2026-11-20", { vendor: "anthropic" })
+  expect(scheduledHnSearches([opus, astra], NOW).map((search) => search.query)).toEqual([
+    '"Claude Opus 5.5"',
+    '"Opus 5.5"',
+    '"GPT-6.2 Astra"',
+  ])
+})
+
 it("blocks and unblocks posts and authors", async () => {
   await setBlocked({ post: "https://x.com/someone/status/2059000000000000001" }, true)
   await setBlocked({ author: "@Spammer" }, true)
@@ -212,4 +249,50 @@ it("keeps a post an agent checked without Jev or the like minimum, even one Jev 
   await expect(submit([id], astra.id, [astra], { checked: true })).rejects.toThrow(
     "Give a category",
   )
+})
+
+it("keeps a checked Hacker News story by its points, where a build without Hacker News can't read it", async () => {
+  const key = "llm-scores:x-posts:discovered:v1"
+  const cache = new SourceCache()
+  await cache.writeShared(
+    key,
+    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    60,
+  )
+  const link = "https://news.ycombinator.com/item?id=49928566"
+
+  const report = await submit([link], astra.id, [astra], { checked: true, category: "coding" })
+  expect(report.accepted).toEqual([
+    expect.objectContaining({ url: link, source: "hn", author: "Alstonite", points: 3 }),
+  ])
+  const [stored] = z
+    .object({ posts: z.array(z.record(z.string(), z.unknown())) })
+    .parse(await cache.readShared(key)).posts
+  // The `likes` every older build needs is missing, so one sets the story aside untouched.
+  expect(stored).not.toHaveProperty("likes")
+
+  expect((await listPosts({})).posts).toMatchObject([{ url: link, shown: true }])
+  await setBlocked({ author: "hn:alstonite" }, true)
+  expect((await listPosts({})).posts).toMatchObject([{ url: link, shown: false, blocked: true }])
+  await setBlocked({ author: "hn:alstonite" }, false)
+  await setBlocked({ post: link }, true)
+  expect(await discoveryStats()).toMatchObject({ blockedPosts: ["hn:49928566"], shown: 0 })
+})
+
+it("skips a Hacker News story whose site has no preview image, checked or not", async () => {
+  await new SourceCache().writeShared(
+    "llm-scores:x-posts:discovered:v1",
+    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    60,
+  )
+  const report = await submit(
+    ["https://news.ycombinator.com/item?id=50137820"],
+    astra.id,
+    [astra],
+    {
+      checked: true,
+      category: "coding",
+    },
+  )
+  expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
 })

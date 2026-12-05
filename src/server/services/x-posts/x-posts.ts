@@ -5,6 +5,7 @@ import type { SourceDefinition } from "../providers"
 import { fetchOk } from "../providers/utils"
 import { discoveredExamples } from "./discovery"
 import type { ExamplePost, ModelExamples } from "./examples"
+import { hnItemId, loadHnPost, type HnPost } from "./hn-posts"
 
 const EMBED_DATA = "https://cdn.syndication.twimg.com/tweet-result"
 const STATUS_URL = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(\d{5,25})$/
@@ -74,13 +75,14 @@ export type XPostBody = {
 }
 
 export type XPost = XPostBody & {
+  source: "x"
   /** Absent from posts stored before quotes were read, until the next refresh. */
   quote?: XPostBody | null
 }
 
 export type XPostsPayload = {
   groups: Array<Omit<ModelExamples, "posts"> & { posts: Array<string> }>
-  posts: Array<XPost>
+  posts: Array<XPost | HnPost>
   dropped: Array<{ url: string; reason: string }>
 }
 
@@ -124,7 +126,11 @@ function readPost(embed: z.infer<typeof postSchema>): XPostBody {
 
 export function parseEmbed(raw: unknown): XPost {
   const embed = embedSchema.parse(raw)
-  return { ...readPost(embed), quote: embed.quoted_tweet ? readPost(embed.quoted_tweet) : null }
+  return {
+    source: "x",
+    ...readPost(embed),
+    quote: embed.quoted_tweet ? readPost(embed.quoted_tweet) : null,
+  }
 }
 
 /** The media a post leads with: its own, or the post it quotes when it has none. */
@@ -144,7 +150,14 @@ function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
   return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
 }
 
-async function fetchPost({ url, alt }: ExamplePost): Promise<XPost> {
+async function fetchHnPost(url: string, alt: string): Promise<HnPost> {
+  const { cover, ...story } = await loadHnPost(url)
+  if (!cover) throw new Error(`${story.site} has no preview image`)
+  return { ...story, cover: { ...cover, alt: cover.alt ?? alt } }
+}
+
+async function fetchPost({ url, alt }: ExamplePost): Promise<XPost | HnPost> {
+  if (hnItemId(url)) return fetchHnPost(url, alt)
   const post = await loadPost(postId(url))
   if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
   return { ...post, quote: withCoverAlt(post.quote, alt) }
@@ -159,7 +172,7 @@ export async function fetchExamples(
     ).values(),
   ]
   const results = await Promise.allSettled(requested.map(fetchPost))
-  const byUrl = new Map<string, XPost>()
+  const byUrl = new Map<string, XPost | HnPost>()
   const dropped: XPostsPayload["dropped"] = []
   results.forEach((result, index) => {
     const { url } = requested[index]
@@ -167,7 +180,7 @@ export async function fetchExamples(
     else dropped.push({ url, reason: String(result.reason) })
   })
   if (requested.length > 0 && byUrl.size === 0) {
-    throw new Error("X returned none of the example posts")
+    throw new Error("X and Hacker News returned none of the example posts")
   }
 
   return {
@@ -182,13 +195,14 @@ export async function fetchExamples(
 
 export const xPostsSource: SourceDefinition<XPostsPayload> = {
   name: "xPosts",
-  cacheKey: "llm-scores:x-posts:v3",
+  // v4 added Hacker News posts, which a build that reads v3 can't show.
+  cacheKey: "llm-scores:x-posts:v4",
   refreshWindowMs: 6 * 60 * 60 * 1000,
   fetchPayload: async () => fetchExamples(await discoveredExamples()),
   validatePayload(payload, previous) {
     const loaded = payload.posts.length
     const requested = loaded + payload.dropped.length
     if (previous && loaded < previous.posts.length && loaded * 2 < requested)
-      throw new Error(`X returned only ${payload.posts.length} of ${requested} example posts`)
+      throw new Error(`Loaded only ${payload.posts.length} of ${requested} example posts`)
   },
 }

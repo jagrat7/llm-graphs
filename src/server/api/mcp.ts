@@ -81,15 +81,19 @@ function examplesServer() {
     "submit_posts",
     {
       description:
-        "Screens X posts found for one model: loads each, skips ones already seen or without media or under 5 likes, asks Jev whether it shows that model's real output, and keeps the sure ones on the Examples page. With `checked`, keeps every post with media that isn't kept or blocked already, without asking Jev or counting likes, including ones Jev turned down before. Takes about a minute for 100 posts.",
+        "Screens X posts and Hacker News stories found for one model: loads each, skips ones already seen, X posts without media or under 5 likes, and stories whose site has no preview image or under 10 points, asks Jev whether it shows that model's real output, and keeps the sure ones on the Examples page. With `checked`, keeps every post with media or a site preview image that isn't kept or blocked already, without asking Jev or counting likes or points, including ones Jev turned down before. Takes about a minute for 100 posts.",
       inputSchema: {
         model: z.string().describe("Model id from list_models"),
-        posts: z.array(z.string()).min(1).max(100).describe("Post ids or x.com status links"),
+        posts: z
+          .array(z.string())
+          .min(1)
+          .max(100)
+          .describe("X post ids, x.com status links, or news.ycombinator.com/item?id= links"),
         checked: z
           .boolean()
           .optional()
           .describe(
-            "You checked each post shows this model's real output, so Jev and the like minimum don't apply",
+            "You checked each post shows this model's real output, so Jev and the like and point minimums don't apply",
           ),
         category: z
           .enum(CATEGORIES)
@@ -119,8 +123,14 @@ function examplesServer() {
   )
 
   const blockTarget = {
-    post: z.string().optional().describe("Post id or x.com status link"),
-    author: z.string().optional().describe("X handle, with or without @"),
+    post: z
+      .string()
+      .optional()
+      .describe("X post id, x.com status link, or news.ycombinator.com/item?id= link"),
+    author: z
+      .string()
+      .optional()
+      .describe("X handle, with or without @, or hn: and a Hacker News username"),
   }
   server.registerTool(
     "block",
@@ -145,7 +155,7 @@ function examplesServer() {
     "run_discovery",
     {
       description:
-        "Runs the daily Firecrawl search now (15 searches, about 30 of the 1,000 free monthly credits, about 2 minutes).",
+        "Runs the daily search now: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits) and free Show HN searches through Algolia, about 2 minutes.",
     },
     async () => reply(await XPostsService.discover(await discoveryModels())),
   )

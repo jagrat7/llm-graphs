@@ -10,7 +10,7 @@ function isProduction() {
  * route in-process, since TanStack Start's server code only runs inside a request.
  */
 export default defineTask({
-  meta: { name: "x-posts:discover", description: "Search X for new example posts" },
+  meta: { name: "x-posts:discover", description: "Search X and Hacker News for new example posts" },
   async run() {
     if (!isProduction()) {
       console.info("[x-posts] discovery skipped: it runs only in production")

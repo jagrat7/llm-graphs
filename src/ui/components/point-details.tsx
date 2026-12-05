@@ -23,7 +23,7 @@ export function PointDetails({
 }: {
   axes: ReadonlyArray<PlotAxis>
   className?: string
-  /** How many posts on X the examples page has for this model. */
+  /** How many posts the examples page has for this model. */
   examples?: number
   metrics: Record<PlotAxis, Metric | null>
   point: PlotPoint

@@ -137,10 +137,23 @@
       "category": "speed",
       "models": ["gpt-6-astra"],
       "posts": ["2123006358735753655"]
+    },
+    {
+      "label": "Claude Opus 5.5",
+      "category": "coding",
+      "models": ["claude-opus-5-5"],
+      "posts": ["hn:49928566"]
+    },
+    {
+      "label": "Claude Fable 5.2",
+      "category": "coding",
+      "models": ["claude-fable-5-2"],
+      "posts": ["hn:50681407"]
     }
   ],
   "posts": [
     {
+      "source": "x",
       "id": "1993980476902527425",
       "url": "https://x.com/NanoBanana/status/1993980476902527425",
       "author": {
@@ -214,6 +227,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2126743792950952291",
       "url": "https://x.com/Saboo_Shubham_/status/2126743792950952291",
       "author": {
@@ -238,6 +252,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2124984104680624175",
       "url": "https://x.com/diegocabezas01/status/2124984104680624175",
       "author": {
@@ -284,6 +299,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2126343169071792432",
       "url": "https://x.com/diegocabezas01/status/2126343169071792432",
       "author": {
@@ -330,6 +346,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2119754081816420841",
       "url": "https://x.com/Hwypanda/status/2119754081816420841",
       "author": {
@@ -376,6 +393,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2123106481872732187",
       "url": "https://x.com/HermesWatcher/status/2123106481872732187",
       "author": {
@@ -422,6 +440,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2110457504182509911",
       "url": "https://x.com/ai_for_success/status/2110457504182509911",
       "author": {
@@ -446,6 +465,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2029876561634029607",
       "url": "https://x.com/rossium/status/2029876561634029607",
       "author": {
@@ -470,6 +490,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2026771512485884331",
       "url": "https://x.com/atiorh/status/2026771512485884331",
       "author": {
@@ -516,6 +537,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2107939634705559974",
       "url": "https://x.com/dr_cintas/status/2107939634705559974",
       "author": {
@@ -562,6 +584,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2118310642440356283",
       "url": "https://x.com/rewind02/status/2118310642440356283",
       "author": {
@@ -608,6 +631,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2119933150025363661",
       "url": "https://x.com/dom_scholz/status/2119933150025363661",
       "author": {
@@ -654,6 +678,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2124147055551492473",
       "url": "https://x.com/TFiirmzee/status/2124147055551492473",
       "author": {
@@ -690,6 +715,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2009715173309984885",
       "url": "https://x.com/venturetwins/status/2009715173309984885",
       "author": {
@@ -714,6 +740,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2128319506699399396",
       "url": "https://x.com/Chengzilhy/status/2128319506699399396",
       "author": {
@@ -760,6 +787,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2128066979483246897",
       "url": "https://x.com/maruko201002/status/2128066979483246897",
       "author": {
@@ -878,6 +906,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2122752348011553082",
       "url": "https://x.com/BreezeOg1/status/2122752348011553082",
       "author": {
@@ -924,6 +953,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2125976852414239014",
       "url": "https://x.com/ecommartinez/status/2125976852414239014",
       "author": {
@@ -948,6 +978,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2118350891526897877",
       "url": "https://x.com/marcthecreatorr/status/2118350891526897877",
       "author": {
@@ -972,6 +1003,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2105356684986118611",
       "url": "https://x.com/Scobleizer/status/2105356684986118611",
       "author": {
@@ -1018,6 +1050,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2102475539827269981",
       "url": "https://x.com/dwightchurchill/status/2102475539827269981",
       "author": {
@@ -1064,6 +1097,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2100192501491470728",
       "url": "https://x.com/amos_gyamfi/status/2100192501491470728",
       "author": {
@@ -1088,6 +1122,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "1932112995682832678",
       "url": "https://x.com/CharaspowerAI/status/1932112995682832678",
       "author": {
@@ -1112,6 +1147,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "1930861102554096041",
       "url": "https://x.com/thorwebdev/status/1930861102554096041",
       "author": {
@@ -1136,6 +1172,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "1935286288510308641",
       "url": "https://x.com/shedntcare_/status/1935286288510308641",
       "author": {
@@ -1160,6 +1197,7 @@
       "quote": null
     },
     {
+      "source": "x",
       "id": "2001830523711426644",
       "url": "https://x.com/DynamicWebPaige/status/2001830523711426644",
       "author": {
@@ -1233,6 +1271,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2111832655377695139",
       "url": "https://x.com/umesh_ai/status/2111832655377695139",
       "author": {
@@ -1279,6 +1318,7 @@
       }
     },
     {
+      "source": "x",
       "id": "2123006358735753655",
       "url": "https://x.com/Marlenuii/status/2123006358735753655",
       "author": {
@@ -1312,6 +1352,42 @@
         "postedAt": "2026-11-02T18:11:46.000Z",
         "likes": 80,
         "media": []
+      }
+    },
+    {
+      "source": "hn",
+      "id": "hn:49928566",
+      "url": "https://news.ycombinator.com/item?id=49928566",
+      "site": "https://stillwet.art/",
+      "title": "Giving Opus 5.5 a simulated paint canvas",
+      "text": "",
+      "author": "alstonite",
+      "postedAt": "2026-10-02T00:27:56.000Z",
+      "points": 392,
+      "comments": 114,
+      "cover": {
+        "url": "https://stillwet.art/img/card/site-96b2089fdb25.jpg",
+        "width": 1200,
+        "height": 630,
+        "alt": "stillwet: paintings by AI models. Summer Evening on the Meadows before the Town, painted by Claude Opus 5.5."
+      }
+    },
+    {
+      "source": "hn",
+      "id": "hn:50681407",
+      "url": "https://news.ycombinator.com/item?id=50681407",
+      "site": "https://elliotbonneville.com/a-715-painting/",
+      "title": "I spent $715 on Fable 5.2 tokens to make this painting from code",
+      "text": "",
+      "author": "elliotbnvl",
+      "postedAt": "2026-11-28T19:55:00.000Z",
+      "points": 32,
+      "comments": 30,
+      "cover": {
+        "url": "https://elliotbonneville.com/a-715-painting/share.jpg",
+        "width": 1200,
+        "height": 630,
+        "alt": "A $715 Painting in manuscript lettering with an illuminated opening initial on vellum, framed by a wooden desk."
       }
     }
   ],
