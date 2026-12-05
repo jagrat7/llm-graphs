@@ -35,7 +35,7 @@ export const XPostsService = {
     return (await cache.read(xPostsSource, runInBackground))?.payload ?? null
   },
 
-  /** Finds new example posts on X, then refreshes the examples so they show. */
+  /** Finds new example posts on X and Hacker News, then refreshes the examples so they show. */
   async discover(models: ReadonlyArray<DiscoveryModel>) {
     const report = await discover(models)
     if (report.accepted.length > 0) await refresh()
