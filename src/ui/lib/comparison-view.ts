@@ -4,11 +4,19 @@ import type { PickedModels } from "#/ui/lib/picked-models"
 import type { Settings } from "#/ui/lib/settings"
 
 import { axisBindings, axisSettings, scoreSourceOf } from "#/ui/lib/graph-state"
-import { defaultPicks, offeredVariants } from "#/ui/lib/model-view"
+import {
+  DEFAULT_PICK_LIMITS,
+  defaultPicks,
+  offeredVariants,
+  PHONE_PICK_LIMITS,
+} from "#/ui/lib/model-view"
 import { withoutHiddenProviders } from "#/ui/lib/settings"
 
-/** The settings that change which models a comparison offers and opens on. */
-export type ComparisonSettings = Pick<Settings, "hiddenProviders">
+/**
+ * The settings that change which models a comparison offers and opens on, and whether the reader
+ * is on a phone, which opens on fewer.
+ */
+export type ComparisonSettings = Pick<Settings, "hiddenProviders"> & { phone?: boolean }
 
 /** The models the axes can draw, and the ones the chart opens on before the reader picks. */
 export function comparisonModels(
@@ -33,6 +41,7 @@ export function comparisonModels(
       scoreSourceOf(axes),
       info,
       bindings.map((binding) => binding.metric),
+      settings.phone ? PHONE_PICK_LIMITS : DEFAULT_PICK_LIMITS,
     ),
   }
 }

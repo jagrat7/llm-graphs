@@ -55,6 +55,7 @@ import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
 import { readPickedModels, savePickedModels, usePickedModels } from "#/ui/lib/picked-models"
 import { readSavedGraphChoices, useGraphChoices } from "#/ui/lib/graph-choices"
 import { useSettings } from "#/ui/lib/settings"
+import { usePhone } from "#/ui/lib/device"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
 import { modelSnapshotQuery as snapshotQuery } from "#/ui/lib/model-snapshot"
@@ -210,7 +211,7 @@ export const Route = createFileRoute("/")({
       info: await context.queryClient.ensureQueryData(providersInfoQueryOptions),
       search,
       picks: search.models ?? savedPicks,
-      settings: context.savedSettings,
+      settings: { ...context.savedSettings, phone: context.phone },
     }).catch(() => null)
 
     return { savedPicks, savedChoices, slice }
@@ -239,10 +240,11 @@ function ComparePage() {
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const [settings, setSettings] = useSettings()
   const { hiddenProviders, vendorLogos, logScale, paretoFrontier } = settings
+  const phone = usePhone()
   // Changing an axis source re-filters the whole snapshot; nothing is refetched. Until it
   // arrives, the server's slice draws the opening chart with the picks it worked out.
   const data = useMemo(() => {
-    const comparisonSettings = { hiddenProviders }
+    const comparisonSettings = { hiddenProviders, phone }
 
     if (snapshot) return comparisonModels(snapshot, info, search, comparisonSettings)
     if (!slice) return undefined
@@ -251,7 +253,7 @@ function ComparePage() {
       models: comparisonModels(slice.snapshot, info, search, comparisonSettings).models,
       defaultModels: slice.defaultModels,
     }
-  }, [snapshot, slice, info, search, hiddenProviders])
+  }, [snapshot, slice, info, search, hiddenProviders, phone])
   const isPending = !data && !isError
   // Distinguishes "user just added Z" (animate the cube open) from a deep link (start solved).
   const [morphPhase, setMorphPhase] = useState<MorphPhase>("instant")

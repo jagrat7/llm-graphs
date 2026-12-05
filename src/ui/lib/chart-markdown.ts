@@ -118,7 +118,7 @@ export function chartMarkdown(
     "",
     ...axisLines,
     search.models == null
-      ? `- Models, the site's default picks since the link names none: ${drawn.map(label).join(", ") || "none"}. A reader with saved picks sees those instead, so add \`models\` to pin what the link shows.`
+      ? `- Models, the site's default picks since the link names none: ${drawn.map(label).join(", ") || "none"}. A reader with saved picks sees those instead, and a phone opens on the first few labs alone, so add \`models\` to pin what the link shows.`
       : `- Models, picked by the link: ${drawn.map(label).join(", ") || "none"}`,
     "",
     quality.meaningful
