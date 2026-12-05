@@ -1,3 +1,7 @@
+import { readFile } from "node:fs/promises"
+
+import { env } from "#/env"
+
 import { runInBackground } from "../background"
 import { SourceCache } from "../cache/cache"
 import {
@@ -11,7 +15,7 @@ import {
   type PostFilter,
   type SubmitOptions,
 } from "./discovery"
-import { xPostsSource } from "./x-posts"
+import { xPostsSource, type XPostsPayload } from "./x-posts"
 
 let cache: SourceCache | undefined
 
@@ -23,6 +27,10 @@ async function refresh() {
 
 export const XPostsService = {
   async examples() {
+    if (env.X_POSTS_FIXTURE) {
+      const fixture: XPostsPayload = JSON.parse(await readFile(env.X_POSTS_FIXTURE, "utf8"))
+      return fixture
+    }
     cache ??= new SourceCache()
     return (await cache.read(xPostsSource, runInBackground))?.payload ?? null
   },

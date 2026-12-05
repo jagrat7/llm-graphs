@@ -32,7 +32,7 @@ bun run build
   set -a
   [ -f .env ] && . ./.env
   set +a
-  PORT=$port exec node .output/server/index.mjs
+  X_POSTS_FIXTURE=${X_POSTS_FIXTURE-dev/bombadil/x-posts.json} PORT=$port exec node .output/server/index.mjs
 ) &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT

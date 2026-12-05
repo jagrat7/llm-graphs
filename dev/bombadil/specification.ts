@@ -41,6 +41,59 @@ function box(element: Element | null): Rect | null {
   return width > 0 ? { left, top, right, bottom, width } : null
 }
 
+/** How an element reads in a violation: its tag, name and the start of its text. */
+function describe(element: Element) {
+  const name = element.getAttribute("aria-label")
+  const text = (element.textContent ?? "").trim().slice(0, 30)
+  return `${element.tagName.toLowerCase()}${name ? `[${name.slice(0, 30)}]` : ""} "${text}"`
+}
+
+/**
+ * Labels a box cuts short and content that spills out of a bordered box. A box with a border
+ * draws its edge, so spilling past it shows; one that clips or scrolls hides the spill, so the
+ * search stops there. A truncated label narrower than two letters says nothing.
+ */
+function layoutFaults(document: Document, window: Window) {
+  const squeezed: string[] = []
+  const spilling: string[] = []
+  for (const element of document.body.querySelectorAll("*")) {
+    if (element instanceof SVGElement && element.tagName !== "svg") continue
+    const rect = element.getBoundingClientRect()
+    if (rect.width <= 1) continue
+    const style = window.getComputedStyle(element)
+    if (style.visibility === "hidden") continue
+    if (
+      style.textOverflow === "ellipsis" &&
+      element.scrollWidth > element.clientWidth + 1 &&
+      element.clientWidth < 2 * parseFloat(style.fontSize)
+    ) {
+      squeezed.push(`${describe(element)} shows ${element.clientWidth}/${element.scrollWidth}px`)
+    }
+    if (element.children.length > 0 && element.tagName !== "svg") continue
+    for (
+      let outer = element.parentElement;
+      outer && outer !== document.body;
+      outer = outer.parentElement
+    ) {
+      const outerStyle = window.getComputedStyle(outer)
+      if (outerStyle.overflowX !== "visible") break
+      if (
+        parseFloat(outerStyle.borderLeftWidth) === 0 ||
+        parseFloat(outerStyle.borderRightWidth) === 0
+      ) {
+        continue
+      }
+      const edge = outer.getBoundingClientRect()
+      const past = Math.max(rect.right - edge.right, edge.left - rect.left)
+      if (past > 1)
+        spilling.push(`${describe(element)} ${Math.round(past)}px past ${describe(outer)}`)
+      break
+    }
+  }
+
+  return { squeezed: squeezed.slice(0, 5), spilling: spilling.slice(0, 5) }
+}
+
 const page = extract((state) => {
   const { document, window } = state
   const url = new URL(window.location.href)
@@ -104,6 +157,7 @@ const page = extract((state) => {
     },
     width: window.innerWidth,
     pageWidth: document.documentElement.scrollWidth,
+    layout: layoutFaults(document, window),
     frameDrawn: frame != null,
     is3D: url.searchParams.has("z"),
     chartLabel: frame?.querySelector("svg.ts-chart")?.getAttribute("aria-label") ?? null,
@@ -227,6 +281,20 @@ export const noSidewaysPageScroll = always(
   now(() => !fitsWidth()).implies(eventually(fitsWidth).within(1, "seconds")),
 )
 
+const labelsReadable = () => page.current.layout.squeezed.length === 0
+
+/** No truncated label is cut to under two letters, once a resize or animation settles. */
+export const noLabelSqueezedToNothing = always(
+  now(() => !labelsReadable()).implies(eventually(labelsReadable).within(1, "seconds")),
+)
+
+const nothingSpills = () => page.current.layout.spilling.length === 0
+
+/** Content stays inside the bordered box it sits in, once a resize or animation settles. */
+export const contentStaysInItsBox = always(
+  now(() => !nothingSpills()).implies(eventually(nothingSpills).within(1, "seconds")),
+)
+
 /** From `sm` up the view switch sits in the middle of the toolbar. */
 export const viewSwitchIsCentred = always(() => {
   const { viewSwitch, toolbar, width } = page.current
@@ -336,7 +404,9 @@ const plotMarks = extract((state) =>
 )
 
 const SCREENS = [
+  { width: 360, height: 800 },
   { width: 390, height: 844 },
+  { width: 412, height: 915 },
   { width: 700, height: 900 },
   { width: 1024, height: 768 },
   { width: 1440, height: 900 },
