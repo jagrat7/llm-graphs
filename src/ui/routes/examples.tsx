@@ -62,7 +62,7 @@ export const Route = createFileRoute("/examples")({
   },
   head: () => ({
     meta: [
-      { title: `Examples on X — ${APP_NAME}` },
+      { title: `Examples on X and Bluesky — ${APP_NAME}` },
       // X refuses a video request that names another site as its referrer.
       { name: "referrer", content: "same-origin" },
     ],
@@ -114,7 +114,7 @@ function ExamplesPage() {
   )
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
-      <h1 className="sr-only">Examples on X</h1>
+      <h1 className="sr-only">Examples on X and Bluesky</h1>
       <div className="mx-auto mb-4 w-fit max-w-full">
         <CategoryTabs
           target="examples"
@@ -149,7 +149,7 @@ function ExamplesPage() {
         />
       </div>
       {examples == null ? (
-        <DataState className="min-h-80" title="X isn't answering right now." />
+        <DataState className="min-h-80" title="The example posts aren't loading right now." />
       ) : shown.length === 0 ? (
         <DataState className="min-h-80" title="No examples for these models yet.">
           <Link to="/examples" className={cn(buttonVariants({ variant: "outline", size: "xl" }))}>
