@@ -15,7 +15,7 @@ describe("settings", () => {
       paretoFrontier: false,
       vendorLogos: true,
       paperGrid: true,
-      logScale: false,
+      logScale: undefined,
     })
   })
 
@@ -24,7 +24,7 @@ describe("settings", () => {
     expect(isDefaultSettings({ ...DEFAULT_SETTINGS, hiddenProviders: ["xai"] })).toBe(false)
     // Every field counts, not only the ones someone remembered to list.
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-      const changed = typeof value === "boolean" ? !value : ["x"]
+      const changed = typeof value === "boolean" ? !value : value === undefined ? false : ["x"]
 
       expect(isDefaultSettings({ ...DEFAULT_SETTINGS, [key]: changed })).toBe(false)
     }
@@ -48,8 +48,30 @@ describe("settings", () => {
       paretoFrontier: false,
       vendorLogos: true,
       paperGrid: true,
-      logScale: false,
+      logScale: undefined,
     })
+  })
+
+  it("saves a log scale choice either way, and leaves it unset for the device to decide", () => {
+    // What the cookie stores, read back as the next page load reads it.
+    const roundTrip = (settings: typeof DEFAULT_SETTINGS) =>
+      parseSettings(JSON.parse(JSON.stringify(changedSettings(settings))))
+
+    expect(DEFAULT_SETTINGS.logScale).toBeUndefined()
+    expect(changedSettings({ ...DEFAULT_SETTINGS, logScale: false })).toEqual({ logScale: false })
+    expect(changedSettings({ ...DEFAULT_SETTINGS, logScale: true })).toEqual({ logScale: true })
+    expect(isDefaultSettings({ ...DEFAULT_SETTINGS, logScale: false })).toBe(false)
+    expect(isDefaultSettings({ ...DEFAULT_SETTINGS, logScale: undefined })).toBe(true)
+    for (const logScale of [true, false, undefined]) {
+      expect(roundTrip({ ...DEFAULT_SETTINGS, logScale, vendorLogos: false })).toEqual({
+        ...DEFAULT_SETTINGS,
+        logScale,
+        vendorLogos: false,
+      })
+    }
+    // A cookie from before the device default still reads as the choice it recorded.
+    expect(parseSettings({ logScale: false }).logScale).toBe(false)
+    expect(parseSettings({ logScale: "yes" }).logScale).toBeUndefined()
   })
 
   it("falls back to the defaults when the stored value is not an object", () => {

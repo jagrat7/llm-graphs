@@ -14,6 +14,7 @@ import AppHeader from "#/ui/components/app-header"
 import { VariantBar } from "#/ui/dev/variants"
 import { TooltipProvider } from "#/ui/components/ui/tooltip"
 import { APP_DESCRIPTION, APP_NAME } from "#/ui/lib/app-meta"
+import { PhoneContext, readPhone } from "#/ui/lib/device"
 import { DEFAULT_SETTINGS, readSettings, SavedSettingsContext } from "#/ui/lib/settings"
 import { providersInfoQueryOptions } from "#/ui/lib/use-providers-info"
 
@@ -45,7 +46,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       context.queryClient.ensureQueryData(providersInfoQueryOptions),
     ])
 
-    return { savedSettings }
+    return { savedSettings, phone: readPhone() }
   },
   head: () => ({
     meta: [
@@ -102,6 +103,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 function RootDocument({ children }: { children: React.ReactNode }) {
   // Absent when the root's beforeLoad never ran, as on an error page; the defaults stand then.
   const savedSettings = Route.useRouteContext({ select: (context) => context.savedSettings })
+  const phone = Route.useRouteContext({ select: (context) => context.phone }) ?? false
   // The design page (dev only) is a page of its own, with its own header and theme toggle.
   const designPage = useRouterState({
     select: (state) =>
@@ -116,14 +118,16 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body className="font-sans antialiased">
         <SavedSettingsContext value={savedSettings ?? DEFAULT_SETTINGS}>
-          <TooltipProvider>
-            {/* A column, so the footer sits at the bottom of a page shorter than the screen. */}
-            <div className="flex min-h-svh flex-col">
-              {designPage ? null : <AppHeader />}
-              {children}
-              {designPage ? null : <AppFooter />}
-            </div>
-          </TooltipProvider>
+          <PhoneContext value={phone}>
+            <TooltipProvider>
+              {/* A column, so the footer sits at the bottom of a page shorter than the screen. */}
+              <div className="flex min-h-svh flex-col">
+                {designPage ? null : <AppHeader />}
+                {children}
+                {designPage ? null : <AppFooter />}
+              </div>
+            </TooltipProvider>
+          </PhoneContext>
         </SavedSettingsContext>
         <TanStackDevtools
           config={{

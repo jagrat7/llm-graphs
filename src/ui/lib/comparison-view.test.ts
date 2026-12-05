@@ -5,6 +5,7 @@ import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inp
 import { ProvidersService } from "#/server/services/providers"
 
 import { comparisonModels, comparisonSlice } from "./comparison-view"
+import { PHONE_PICK_LIMITS } from "./model-view"
 import { DEFAULT_SETTINGS } from "./settings"
 
 const info = ProvidersService.info()
@@ -34,6 +35,32 @@ describe("comparison slice", () => {
     }
     expect(Object.values(slice.snapshot.variants).filter((rows) => rows.length > 0).length).toBe(1)
     expect(Object.keys(slice.snapshot.logos).length).toBeLessThanOrEqual(picks.length)
+  })
+})
+
+describe("on a phone", () => {
+  const phone = { ...settings, phone: true }
+
+  it("opens on a few of the desktop's strongest labs, one model each", () => {
+    const desktop = comparisonModels(snapshot, info, search, settings)
+    const { models, defaultModels } = comparisonModels(snapshot, info, search, phone)
+    const vendorOf = new Map(models.map((model) => [model.model, model.vendor]))
+    const vendors = defaultModels.map((id) => vendorOf.get(id))
+
+    expect(defaultModels).toHaveLength(PHONE_PICK_LIMITS.count)
+    expect(new Set(vendors).size).toBe(defaultModels.length)
+    expect(defaultModels[0]).toBe(desktop.defaultModels[0])
+    expect(models).toEqual(desktop.models)
+  })
+
+  it("draws the same opening picks from its slice as from the whole snapshot", () => {
+    const whole = comparisonModels(snapshot, info, search, phone)
+    const slice = comparisonSlice(snapshot, info, search, null, phone)
+
+    expect(slice.defaultModels).toEqual(whole.defaultModels)
+    expect(slice.snapshot.entries.map((entry) => entry.id).toSorted()).toEqual(
+      whole.defaultModels.toSorted(),
+    )
   })
 })
 

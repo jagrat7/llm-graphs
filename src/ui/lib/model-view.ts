@@ -52,6 +52,15 @@ export const DEFAULT_PICK_COUNT = 9
 /** The most models one vendor contributes to the opening selection. */
 export const DEFAULT_PICKS_PER_VENDOR = 3
 
+export type PickLimits = { count: number; perVendor: number }
+
+export const DEFAULT_PICK_LIMITS: PickLimits = {
+  count: DEFAULT_PICK_COUNT,
+  perVendor: DEFAULT_PICKS_PER_VENDOR,
+}
+/** A phone's chart is a few centimetres wide, so it opens on a few labs' best model each. */
+export const PHONE_PICK_LIMITS: PickLimits = { count: 4, perVendor: 1 }
+
 export function vendorColor({ hue, shade }: { hue: number | null; shade?: number }) {
   if (shade != null) return `oklch(var(--vendor-ink-${shade}) var(--vendor-tint-c) ${hue ?? 0})`
   return hue == null ? "var(--vendor-unknown)" : `oklch(var(--vendor-l) var(--vendor-c) ${hue})`
@@ -341,7 +350,7 @@ function compareCandidates(left: Candidate, right: Candidate) {
 
 /**
  * The models the chart opens on: the `count` strongest models offered, with no vendor taking more
- * than three of them. A model no score source lists is never pre-selected.
+ * than `perVendor` of them. A model no score source lists is never pre-selected.
  */
 export function defaultPicks(
   snapshot: ModelSnapshot,
@@ -349,7 +358,7 @@ export function defaultPicks(
   scoreSource: ProviderName | null,
   info: ProvidersInfo,
   metrics: ReadonlyArray<MetricKey> = [],
-  count = DEFAULT_PICK_COUNT,
+  { count, perVendor: vendorCap }: PickLimits = DEFAULT_PICK_LIMITS,
 ) {
   const strength = strengths(snapshot, scoreSource, info)
   const candidates = new Map<string, Candidate & { vendor: string }>()
@@ -372,7 +381,7 @@ export function defaultPicks(
   for (const candidate of [...candidates.values()].toSorted(compareCandidates)) {
     if (picks.length === count) break
     const taken = perVendor.get(candidate.vendor) ?? 0
-    if (taken === DEFAULT_PICKS_PER_VENDOR) continue
+    if (taken === vendorCap) continue
     perVendor.set(candidate.vendor, taken + 1)
     picks.push(candidate.id)
   }
@@ -406,7 +415,7 @@ export function defaultPicks(
     if (dropped === undefined) continue
     const droppedVendor = dropped ? candidates.get(dropped)!.vendor : null
     const room = (vendor: string) =>
-      (perVendor.get(vendor) ?? 0) - (vendor === droppedVendor ? 1 : 0) < DEFAULT_PICKS_PER_VENDOR
+      (perVendor.get(vendor) ?? 0) - (vendor === droppedVendor ? 1 : 0) < vendorCap
     const different = offered
       .filter((model) => !values.has(model[metric]))
       .map((model) => candidates.get(model.model))
