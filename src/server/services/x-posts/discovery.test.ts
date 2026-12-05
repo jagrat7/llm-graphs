@@ -8,18 +8,23 @@ import {
   judge,
   scheduledSearches,
   setBlocked,
+  scheduledBlueskySearches,
   siblings,
   submit,
-  toPostId,
+  toPostLink,
   type DiscoveryModel,
 } from "./discovery"
 
 vi.mock("./x-posts", async (original) => ({
   ...(await original<typeof import("./x-posts")>()),
-  loadPost: async (id: string) => ({
-    id,
-    url: `https://x.com/someone/status/${id}`,
-    author: { name: "Someone", handle: "someone", avatarUrl: "" },
+  loadLinkedPost: async (url: string) => ({
+    id: url.split("/").at(-1),
+    url,
+    author: {
+      name: "Someone",
+      handle: /profile\/([^/]+)/.exec(url)?.[1] ?? "someone",
+      avatarUrl: "",
+    },
     text: "",
     postedAt: "2026-11-20T00:00:00.000Z",
     likes: 2,
@@ -58,6 +63,14 @@ it("searches new models daily, recent ones weekly, and old ones never", () => {
   const queried = new Set(scheduledSearches(models, NOW).map((search) => search.model.id))
   expect(queried).toEqual(new Set(["gpt-6-2-astra", "weekly-due"]))
   expect(scheduledSearches(models, NOW)[0].query).toBe('"GPT-6.2 Astra" one-shot')
+})
+
+it("searches Bluesky once per due model, from the day before its release", () => {
+  const models = [astra, model("too-old", "Too Old", "2026-05-01")]
+
+  expect(scheduledBlueskySearches(models, NOW)).toEqual([
+    { model: astra, query: '"GPT-6.2 Astra"', since: "2026-11-16T00:00:00.000Z" },
+  ])
 })
 
 it("stays inside the free search allowance however many models are new", () => {
@@ -137,15 +150,16 @@ it("drops anything it isn't sure of", () => {
   expect(judge({ ...sure, pOutput: 0.75 }, astra, [])).not.toBeNull()
 })
 
-it("reads a post id from an id or any form of post link", () => {
-  expect(toPostId("2059000000000000001")).toBe("2059000000000000001")
-  expect(toPostId(" https://x.com/someone/status/2059000000000000001?s=20 ")).toBe(
-    "2059000000000000001",
+it("reads a post link from an X post id or any form of X or Bluesky post link", () => {
+  const onX = "https://x.com/i/status/2059000000000000001"
+  expect(toPostLink("2059000000000000001")).toBe(onX)
+  expect(toPostLink(" https://x.com/someone/status/2059000000000000001?s=20 ")).toBe(onX)
+  expect(toPostLink("twitter.com/someone/status/2059000000000000001/photo/1")).toBe(onX)
+  expect(toPostLink("https://x.com/someone")).toBeNull()
+  expect(toPostLink("https://bsky.app/profile/Theo.io/post/3n3kgrlewxc2a?ref=1")).toBe(
+    "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a",
   )
-  expect(toPostId("twitter.com/someone/status/2059000000000000001/photo/1")).toBe(
-    "2059000000000000001",
-  )
-  expect(toPostId("https://x.com/someone")).toBeNull()
+  expect(toPostLink("https://bsky.app/profile/theo.io")).toBeNull()
 })
 
 it("blocks and unblocks posts and authors", async () => {
@@ -158,6 +172,8 @@ it("blocks and unblocks posts and authors", async () => {
 
   await setBlocked({ author: "spammer" }, false)
   expect((await discoveryStats()).blockedAuthors).toEqual([])
+  await setBlocked({ post: "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a" }, true)
+  expect((await discoveryStats()).blockedPosts).toContain("3n3kgrlewxc2a")
   await expect(setBlocked({ post: "not a post" }, true)).rejects.toThrow("Not a post id or link")
 })
 
@@ -212,4 +228,13 @@ it("keeps a post an agent checked without Jev or the like minimum, even one Jev 
   await expect(submit([id], astra.id, [astra], { checked: true })).rejects.toThrow(
     "Give a category",
   )
+})
+
+it("skips Bluesky bots that repost X", async () => {
+  const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
+  const mirror = "https://bsky.app/profile/someone.xmirror.bot/post/3n3kgrlewxc2b"
+  const person = "https://bsky.app/profile/someone.bsky.social/post/3n3kgrlewxc2c"
+
+  const report = await submit([mirror, person], veo.id, [veo], { checked: true })
+  expect(report.accepted.map((post) => post.url)).toEqual([person])
 })

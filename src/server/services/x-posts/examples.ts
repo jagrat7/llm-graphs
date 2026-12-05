@@ -22,5 +22,12 @@ export type ModelExamples = {
 /** Post ids never shown, even when discovery finds them. */
 export const BLOCKED_POSTS: ReadonlyArray<string> = []
 
-/** X handles whose posts discovery skips. */
+/** X or Bluesky handles whose posts discovery skips. */
 export const BLOCKED_AUTHORS: ReadonlyArray<string> = []
+
+/** Bluesky bots that repost X, whose copies would show X posts twice. */
+export const BLOCKED_AUTHOR_PATTERNS: ReadonlyArray<RegExp> = [
+  /\.xmirror\.bot$/i,
+  /-mir-rt\.selfhosted\.social$/i,
+  /\.extwitter\.link$/i,
+]
