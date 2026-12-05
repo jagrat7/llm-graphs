@@ -30,7 +30,6 @@ export type PostModel = Pick<PickableModel, "displayName" | "logoUrl" | "chartCo
 
 type Quote = NonNullable<XPost["quote"]>
 type Media = XPost["media"][number]
-type RatioStyle = CSSProperties & { "--ratio": number }
 
 export const X_POST_ROW_CLASS = "flex flex-wrap gap-x-3 gap-y-6 [--row:8.5rem] sm:[--row:14rem]"
 
@@ -49,10 +48,33 @@ const X_IMAGE_BOXES = [
   ["medium", 1200],
 ] as const
 
-function plateRatio(cover: Media | undefined) {
+/** A plate's width over its height: a cover's own, kept from getting too tall or too wide. */
+export function plateRatio(cover: { width: number; height: number } | null | undefined) {
   if (!cover) return TEXT_RATIO
   return Math.min(RATIO_RANGE[1], Math.max(RATIO_RANGE[0], cover.width / cover.height))
 }
+
+export type RatioStyle = CSSProperties & { "--ratio": number }
+
+export const POST_CARD_CLASS =
+  "bg-card ring-foreground/10 has-[button:hover]:ring-foreground/30 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col shadow-sheet rounded-lg ring-1 transition-shadow sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]"
+export const PLATE_TRIGGER_CLASS =
+  "focus-visible:after:outline-ring block w-full cursor-pointer text-left after:absolute after:-inset-px after:rounded-lg focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-solid"
+export const PLATE_CLASS =
+  "bg-muted border-foreground/10 relative block aspect-(--ratio) w-full overflow-hidden rounded-t-lg border-b"
+export const POST_DIALOG_CLASS =
+  "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:overflow-hidden"
+export const POST_DIALOG_MEDIA_CLASS =
+  "border-border bg-muted flex shrink-0 flex-col gap-px max-lg:border-y lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:overflow-y-auto lg:border-r"
+export const POST_DIALOG_BODY_CLASS =
+  "flex flex-col gap-4 p-4 lg:col-start-2 lg:overflow-y-auto lg:pt-0"
+export const CAPTION_CLASS = "@container flex min-w-0 flex-col gap-1 px-2.5 pt-2 pb-2.5"
+export const CREDIT_LINK_CLASS =
+  "text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm"
+export const POST_STATS_CLASS = cn(
+  COUNT_TEXT_CLASS,
+  "text-muted-foreground text-control flex items-center gap-3",
+)
 
 /** X serves an image scaled to fit a named box, in the format the URL asks for. WebP comes out
     about a third smaller than the JPEG at the same size. */
@@ -83,8 +105,8 @@ function clock(durationMs: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
-function postedOn(post: XPost) {
-  return new Date(post.postedAt).toLocaleDateString("en-US", {
+export function postedOn(postedAt: string) {
+  return new Date(postedAt).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -270,23 +292,10 @@ export function XPostCard({
   const credit = `@${post.author.handle}`
 
   return (
-    <figure
-      style={style}
-      className={cn(
-        "bg-card ring-foreground/10 has-[button:hover]:ring-foreground/30 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col shadow-sheet rounded-lg ring-1 transition-shadow sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]",
-        className,
-      )}
-    >
+    <figure style={style} className={cn(POST_CARD_CLASS, className)}>
       <Dialog>
-        <DialogTrigger
-          render={
-            <button
-              type="button"
-              className="focus-visible:after:outline-ring block w-full cursor-pointer text-left after:absolute after:-inset-px after:rounded-lg focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-solid"
-            />
-          }
-        >
-          <span className="bg-muted border-foreground/10 relative block aspect-(--ratio) w-full overflow-hidden rounded-t-lg border-b">
+        <DialogTrigger render={<button type="button" className={PLATE_TRIGGER_CLASS} />}>
+          <span className={PLATE_CLASS}>
             {cover ? (
               <img
                 {...plateImage(cover)}
@@ -308,14 +317,14 @@ export function XPostCard({
             </span>
           </span>
         </DialogTrigger>
-        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:overflow-hidden">
+        <DialogContent className={POST_DIALOG_CLASS}>
           <DialogHeader className="p-4 lg:col-start-2">
             <DialogTitle render={<h2 />} className="text-field">
               <PostModels models={models} />
             </DialogTitle>
           </DialogHeader>
           {media.length > 0 ? (
-            <div className="border-border bg-muted flex shrink-0 flex-col gap-px max-lg:border-y lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:overflow-y-auto lg:border-r">
+            <div className={POST_DIALOG_MEDIA_CLASS}>
               {media.map((item, index) => (
                 <PostMedia
                   key={`${index}:${item.previewUrl}`}
@@ -325,7 +334,7 @@ export function XPostCard({
               ))}
             </div>
           ) : null}
-          <div className="flex flex-col gap-4 p-4 lg:col-start-2 lg:overflow-y-auto lg:pt-0">
+          <div className={POST_DIALOG_BODY_CLASS}>
             <DialogDescription className="text-field text-foreground wrap-anywhere whitespace-pre-line">
               {post.text}
             </DialogDescription>
@@ -342,13 +351,8 @@ export function XPostCard({
                 <span className="text-muted-foreground truncate">{credit}</span>
               </span>
             </div>
-            <p
-              className={cn(
-                COUNT_TEXT_CLASS,
-                "text-muted-foreground text-control flex items-center gap-3",
-              )}
-            >
-              <time dateTime={post.postedAt}>{postedOn(post)}</time>
+            <p className={POST_STATS_CLASS}>
+              <time dateTime={post.postedAt}>{postedOn(post.postedAt)}</time>
               <span className="flex items-center gap-1">
                 <RiHeart3Line aria-label="Likes" className="size-3" />
                 {post.likes.toLocaleString("en-US")}
@@ -366,7 +370,7 @@ export function XPostCard({
             </a>
           </div>
         </DialogContent>
-        <figcaption className="@container flex min-w-0 flex-col gap-1 px-2.5 pt-2 pb-2.5">
+        <figcaption className={CAPTION_CLASS}>
           <PostModels models={models} className="text-field font-medium" />
           {cover ? (
             <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
@@ -379,7 +383,7 @@ export function XPostCard({
             target="_blank"
             rel="noreferrer"
             aria-label={`${credit} on X, opens in a new tab`}
-            className="text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm"
+            className={CREDIT_LINK_CLASS}
           >
             <RiTwitterXLine aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{credit}</span>
