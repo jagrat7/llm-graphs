@@ -479,10 +479,10 @@ function ComparePage() {
 
     return new URL(location.href, window.location.origin).href
   }
-  const quality = useMemo(
-    () => plotQuality(buildPlotData(selectedModels, { x: search.x, y: search.y, z: search.z })),
-    [selectedModels, search.x, search.y, search.z],
-  )
+  const quality = useMemo(() => {
+    const plot = buildPlotData(selectedModels, { x: search.x, y: search.y, z: search.z })
+    return { modelCount: plot.modelCount, ...plotQuality(plot) }
+  }, [selectedModels, search.x, search.y, search.z])
   // The list can highlight models that are not on the chart; those emphasise nothing.
   const highlight =
     highlightedModel != null && selected.includes(highlightedModel) ? highlightedModel : null
@@ -609,12 +609,10 @@ function ComparePage() {
           ) : null}
         </DataState>
       ) : null}
-      {data && selectedModels.length > 0 && !quality.meaningful ? (
+      {data && quality.modelCount > 1 && quality.flatAxes.length > 0 ? (
         <Alert className="mb-3">
           <AlertTitle>
-            {quality.flatAxes.length > 0
-              ? `Every model has the same ${quality.flatAxes.map((axis) => METRIC_CONFIG[search[axis]!].label.toLowerCase()).join(" and ")}. Add models or change metrics.`
-              : "Select at least two models to compare."}
+            {`Every model has the same ${quality.flatAxes.map((axis) => METRIC_CONFIG[search[axis]!].label.toLowerCase()).join(" and ")}. Add models or change metrics.`}
           </AlertTitle>
         </Alert>
       ) : null}
