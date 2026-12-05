@@ -142,13 +142,13 @@
       "label": "Claude Opus 5.5",
       "category": "coding",
       "models": ["claude-opus-5-5"],
-      "posts": ["hn:49928566", "hn:50137820", "hn:50060311"]
+      "posts": ["hn:49928566"]
     },
     {
       "label": "Claude Fable 5.2",
       "category": "coding",
       "models": ["claude-fable-5-2"],
-      "posts": ["hn:50681407", "hn:50469007"]
+      "posts": ["hn:50681407"]
     }
   ],
   "posts": [
@@ -1374,32 +1374,6 @@
     },
     {
       "source": "hn",
-      "id": "hn:50137820",
-      "url": "https://news.ycombinator.com/item?id=50137820",
-      "site": "https://tkgally.github.io/500-clocks/",
-      "title": "500 clocks in one 6.3 MB HTML file by Opus 5.5",
-      "text": "Lately I've been testing frontier models by having them create self-contained web pages that display clocks--sort of my personal version of Simon Willison’s pelican-on-a-bicycle metric.\n\nI have been particularly impressed by the variety, interest, and quality of the clocks created by Claude Opus 5.5. Over the course of several sessions in the Claude chat interface, I had it build a total of 500 clocks.\n\nClaude’s summary of the prompting process and page design is here:\n\nhttps://github.com/tkgally/500-clocks/tree/main",
-      "author": "tkgally",
-      "postedAt": "2026-10-18T04:04:58.000Z",
-      "points": 75,
-      "comments": 32,
-      "cover": null
-    },
-    {
-      "source": "hn",
-      "id": "hn:50060311",
-      "url": "https://news.ycombinator.com/item?id=50060311",
-      "site": "https://www.mana.space/home/rZfbotNWAXegQypmpkzaAPFC6Mp1/Apps/Figma%20Next%20Launch",
-      "title": "Opus 5.5 made a fully featured Figma clone in 3 hours / 8 prompts",
-      "text": "I think a chasm has been crossed. Opus 5.5 few shotted a fully working Figma for me. In the past year I have been trying to benchmark vibe coded apps and see how good they get and this week it did it with very very little guidance from me. I basically just told it reach feature parity.\n\nPrior to this vibe coded apps would resemble the real software, this is not a resemblance it's the real thing. As a casual Figma user in the past, I can't really see a difference. And if there is one you have an LLM that can on the fly operate the app or use it.\n\nP.S. I did this is on Mana which is our startup making it easier for LLMs to do it (probably the code is half of what would have been and there are primitives it can use but ultimately it's a testament to how good models have gotten). I went on to make google meets, docs, telegram, linear, etc. All basically with single prompts. The biggest jump has been in the UX understanding of models and attention to detail.",
-      "author": "behzadhaghgoo",
-      "postedAt": "2026-10-12T18:03:56.000Z",
-      "points": 40,
-      "comments": 44,
-      "cover": null
-    },
-    {
-      "source": "hn",
       "id": "hn:50681407",
       "url": "https://news.ycombinator.com/item?id=50681407",
       "site": "https://elliotbonneville.com/a-715-painting/",
@@ -1415,19 +1389,6 @@
         "height": 630,
         "alt": "A $715 Painting in manuscript lettering with an illuminated opening initial on vellum, framed by a wooden desk."
       }
-    },
-    {
-      "source": "hn",
-      "id": "hn:50469007",
-      "url": "https://news.ycombinator.com/item?id=50469007",
-      "site": "https://fable52.games",
-      "title": "Fable52.games – Play and inspect Fable 5.2 single-file HTML games",
-      "text": "",
-      "author": "felixne",
-      "postedAt": "2026-11-12T15:30:01.000Z",
-      "points": 72,
-      "comments": 61,
-      "cover": null
     }
   ],
   "dropped": []

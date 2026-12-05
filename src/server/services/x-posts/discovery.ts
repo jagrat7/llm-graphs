@@ -18,7 +18,7 @@ import {
   loadHnPost,
   readHit,
   searchHn,
-  type HnPost,
+  type HnStory,
 } from "./hn-posts"
 import { fetchPublic } from "./public-fetch"
 import { leadMedia, loadPost, type XPost, type XPostBody } from "./x-posts"
@@ -304,7 +304,7 @@ async function loadXImage(post: XPostBody): Promise<JevImage | null> {
 const JEV_IMAGE_BYTES = 5 * 1024 * 1024
 
 /** A site's preview image, when it's a whole PNG or JPEG of a size Jev takes. */
-async function loadSiteImage(post: HnPost): Promise<JevImage | null> {
+async function loadSiteImage(post: HnStory): Promise<JevImage | null> {
   if (!post.cover) return null
   const { body } = await fetchPublic(post.cover.url, {
     accept: "image/png,image/jpeg",
@@ -327,7 +327,7 @@ type Candidate = {
   author: string
   postedAt: string
   standing: Standing
-  /** Whether it shows the output itself: media on X, a linked site on Hacker News. */
+  /** Whether it shows the output itself: media on X, the linked site's preview image on Hacker News. */
   showsOutput: boolean
   alt: string | null
   description: string
@@ -351,13 +351,13 @@ function xCandidate(post: XPost): Candidate {
   }
 }
 
-function hnCandidate(post: HnPost): Candidate {
+function hnCandidate(post: HnStory): Candidate {
   return {
     url: post.url,
     author: hnKey(post.author.toLowerCase()),
     postedAt: post.postedAt,
     standing: { source: "hn", author: post.author, points: post.points },
-    showsOutput: true,
+    showsOutput: post.cover != null,
     alt: post.cover?.alt ?? null,
     description: [
       "A Show HN post on Hacker News, a candidate for a gallery of real AI model outputs.",

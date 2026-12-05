@@ -81,7 +81,7 @@ function examplesServer() {
     "submit_posts",
     {
       description:
-        "Screens X posts and Hacker News stories found for one model: loads each, skips ones already seen, X posts without media or under 5 likes, and stories without a link or under 10 points, asks Jev whether it shows that model's real output, and keeps the sure ones on the Examples page. With `checked`, keeps every post with media or a link that isn't kept or blocked already, without asking Jev or counting likes or points, including ones Jev turned down before. Takes about a minute for 100 posts.",
+        "Screens X posts and Hacker News stories found for one model: loads each, skips ones already seen, X posts without media or under 5 likes, and stories whose site has no preview image or under 10 points, asks Jev whether it shows that model's real output, and keeps the sure ones on the Examples page. With `checked`, keeps every post with media or a site preview image that isn't kept or blocked already, without asking Jev or counting likes or points, including ones Jev turned down before. Takes about a minute for 100 posts.",
       inputSchema: {
         model: z.string().describe("Model id from list_models"),
         posts: z

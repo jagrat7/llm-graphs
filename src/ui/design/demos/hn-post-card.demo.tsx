@@ -47,15 +47,9 @@ const CARDS: Array<HnPost> = [
   }),
   post(
     "2",
-    "A site without a preview image shows its title on the plate",
-    "https://tkgally.github.io/500-clocks/",
-    null,
-  ),
-  post(
-    "3",
     "Opus 5.5 made a fully featured Figma clone in 3 hours / 8 prompts, and a long title wraps",
     "https://www.mana.space/home/rZfbotNWAXegQypmpkzaAPFC6Mp1/Apps/Figma%20Next%20Launch",
-    null,
+    { url: "https://starskirmish.com/assets/og.png", width: 1200, height: 630, alt: null },
   ),
 ]
 

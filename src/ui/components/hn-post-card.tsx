@@ -45,7 +45,7 @@ function host(url: string) {
   return new URL(url).hostname.replace(/^www\./, "")
 }
 
-/** A Show HN post: the site it links to on the plate, its discussion and the site in the caption. */
+/** A Show HN post: its site's preview image on the plate, its discussion and the site in the caption. */
 export function HnPostCard({
   post,
   models,
@@ -64,19 +64,13 @@ export function HnPostCard({
       <Dialog>
         <DialogTrigger render={<button type="button" className={PLATE_TRIGGER_CLASS} />}>
           <span className={PLATE_CLASS}>
-            {cover ? (
-              <img
-                src={cover.url}
-                alt={cover.alt ?? ""}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                className="size-full object-cover object-top"
-              />
-            ) : (
-              <span className="text-title line-clamp-4 p-3 font-medium text-balance wrap-anywhere">
-                {post.title}
-              </span>
-            )}
+            <img
+              src={cover.url}
+              alt={cover.alt ?? ""}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="size-full object-cover object-top"
+            />
           </span>
         </DialogTrigger>
         <DialogContent className={POST_DIALOG_CLASS}>
@@ -85,17 +79,15 @@ export function HnPostCard({
               <PostModels models={models} />
             </DialogTitle>
           </DialogHeader>
-          {cover ? (
-            <div className={POST_DIALOG_MEDIA_CLASS}>
-              <img
-                src={cover.url}
-                alt={cover.alt ?? ""}
-                referrerPolicy="no-referrer"
-                className="block max-h-[calc(100dvh-2rem)] w-full object-contain"
-                style={{ aspectRatio: `${cover.width} / ${cover.height}` }}
-              />
-            </div>
-          ) : null}
+          <div className={POST_DIALOG_MEDIA_CLASS}>
+            <img
+              src={cover.url}
+              alt={cover.alt ?? ""}
+              referrerPolicy="no-referrer"
+              className="block max-h-[calc(100dvh-2rem)] w-full object-contain"
+              style={{ aspectRatio: `${cover.width} / ${cover.height}` }}
+            />
+          </div>
           <div className={POST_DIALOG_BODY_CLASS}>
             <DialogDescription className="text-field text-foreground font-medium wrap-anywhere">
               {post.title}
@@ -144,11 +136,9 @@ export function HnPostCard({
         </DialogContent>
         <figcaption className={CAPTION_CLASS}>
           <PostModels models={models} className="text-field font-medium" />
-          {cover ? (
-            <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
-              {post.title}
-            </p>
-          ) : null}
+          <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
+            {post.title}
+          </p>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3">
             <a
               href={post.url}

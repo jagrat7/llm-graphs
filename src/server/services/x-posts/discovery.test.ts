@@ -52,7 +52,10 @@ vi.mock("./hn-posts", async (original) => ({
     postedAt: "2026-11-20T00:00:00.000Z",
     points: 3,
     comments: 0,
-    cover: null,
+    // Like 50137820, "500 clocks": a story whose site has no preview image.
+    cover: url.endsWith("=50137820")
+      ? null
+      : { url: "https://stillwet.art/card.jpg", width: 1200, height: 630, alt: null },
   }),
 }))
 
@@ -274,4 +277,22 @@ it("keeps a checked Hacker News story by its points, where a build without Hacke
   await setBlocked({ author: "hn:alstonite" }, false)
   await setBlocked({ post: link }, true)
   expect(await discoveryStats()).toMatchObject({ blockedPosts: ["hn:49928566"], shown: 0 })
+})
+
+it("skips a Hacker News story whose site has no preview image, checked or not", async () => {
+  await new SourceCache().writeShared(
+    "llm-scores:x-posts:discovered:v1",
+    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    60,
+  )
+  const report = await submit(
+    ["https://news.ycombinator.com/item?id=50137820"],
+    astra.id,
+    [astra],
+    {
+      checked: true,
+      category: "coding",
+    },
+  )
+  expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
 })

@@ -10,7 +10,7 @@ const MAX_TEXT = 2_000
 export type HnCover = { url: string; width: number; height: number; alt: string | null }
 
 /** A Hacker News story and the site it links to, which is what the poster made. */
-export type HnPost = {
+export type HnStory = {
   source: "hn"
   /** `hn:` and the item id, so it can't meet an X post's id. */
   id: string
@@ -26,6 +26,9 @@ export type HnPost = {
   /** The site's own preview image, or null when it has none this server could read. */
   cover: HnCover | null
 }
+
+/** A story the page shows: like an X post without media, one without a preview image isn't. */
+export type HnPost = HnStory & { cover: HnCover }
 
 export const hitSchema = z.object({
   objectID: z.string().regex(/^\d{1,10}$/),
@@ -70,7 +73,7 @@ export function plainText(html: string) {
   return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text
 }
 
-export function readHit(hit: HnHit): Omit<HnPost, "cover"> {
+export function readHit(hit: HnHit): Omit<HnStory, "cover"> {
   return {
     source: "hn",
     id: hnKey(hit.objectID),
@@ -211,13 +214,12 @@ export async function loadCover(site: string): Promise<HnCover | null> {
 }
 
 /** Reads a story by its discussion link, and its site's preview image when it has one. */
-export async function loadHnPost(url: string): Promise<HnPost> {
+export async function loadHnPost(url: string): Promise<HnStory> {
   const id = hnItemId(url)
   if (!id) throw new Error(`Not a Hacker News link: ${url}`)
   const [hit] = await searchHn({ tags: `story,story_${id}`, hitsPerPage: "1" })
   if (!hit) throw new Error(`Hacker News has no story with a link at ${url}`)
   const post = readHit(hit)
-  // A site that's down or has no preview image still gets a card, with the title on the plate.
   const cover = await loadCover(post.site).catch(() => null)
   return { ...post, cover }
 }

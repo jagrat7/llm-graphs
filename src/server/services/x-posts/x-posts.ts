@@ -150,12 +150,14 @@ function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
   return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
 }
 
-function withHnCoverAlt(post: HnPost, alt: string): HnPost {
-  return post.cover ? { ...post, cover: { ...post.cover, alt: post.cover.alt ?? alt } } : post
+async function fetchHnPost(url: string, alt: string): Promise<HnPost> {
+  const { cover, ...story } = await loadHnPost(url)
+  if (!cover) throw new Error(`${story.site} has no preview image`)
+  return { ...story, cover: { ...cover, alt: cover.alt ?? alt } }
 }
 
 async function fetchPost({ url, alt }: ExamplePost): Promise<XPost | HnPost> {
-  if (hnItemId(url)) return withHnCoverAlt(await loadHnPost(url), alt)
+  if (hnItemId(url)) return fetchHnPost(url, alt)
   const post = await loadPost(postId(url))
   if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
   return { ...post, quote: withCoverAlt(post.quote, alt) }
