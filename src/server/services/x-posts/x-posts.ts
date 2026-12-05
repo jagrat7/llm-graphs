@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { SourceDefinition } from "../providers"
 
 import { fetchOk } from "../providers/utils"
+import { blueskyPostRef, loadBlueskyPost } from "./bluesky"
 import { discoveredExamples } from "./discovery"
 import type { ExamplePost, ModelExamples } from "./examples"
 
@@ -139,13 +140,19 @@ export async function loadPost(id: string): Promise<XPost> {
   return parseEmbed(await response.json())
 }
 
+/** Loads a post from its link on X or Bluesky. */
+export async function loadLinkedPost(url: string): Promise<XPost> {
+  const bluesky = blueskyPostRef(url)
+  return bluesky ? loadBlueskyPost(bluesky) : loadPost(postId(url))
+}
+
 function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
   const [cover, ...rest] = post.media
   return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
 }
 
 async function fetchPost({ url, alt }: ExamplePost): Promise<XPost> {
-  const post = await loadPost(postId(url))
+  const post = await loadLinkedPost(url)
   if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
   return { ...post, quote: withCoverAlt(post.quote, alt) }
 }
@@ -167,7 +174,7 @@ export async function fetchExamples(
     else dropped.push({ url, reason: String(result.reason) })
   })
   if (requested.length > 0 && byUrl.size === 0) {
-    throw new Error("X returned none of the example posts")
+    throw new Error("None of the example posts loaded")
   }
 
   return {
@@ -182,13 +189,14 @@ export async function fetchExamples(
 
 export const xPostsSource: SourceDefinition<XPostsPayload> = {
   name: "xPosts",
-  cacheKey: "llm-scores:x-posts:v3",
+  /** v4 holds Bluesky posts too, which builds before it would draw with broken images. */
+  cacheKey: "llm-scores:x-posts:v4",
   refreshWindowMs: 6 * 60 * 60 * 1000,
   fetchPayload: async () => fetchExamples(await discoveredExamples()),
   validatePayload(payload, previous) {
     const loaded = payload.posts.length
     const requested = loaded + payload.dropped.length
     if (previous && loaded < previous.posts.length && loaded * 2 < requested)
-      throw new Error(`X returned only ${payload.posts.length} of ${requested} example posts`)
+      throw new Error(`Loaded only ${payload.posts.length} of ${requested} example posts`)
   },
 }
