@@ -4,7 +4,7 @@
       "label": "Nano Banana Pro Preview",
       "category": "image",
       "models": ["gemini-3-pro-image-preview"],
-      "posts": ["1993980476902527425"]
+      "posts": ["1993980476902527425", "3n362rp4pbs2x"]
     },
     {
       "label": "Gemini 4 Neon",
@@ -22,7 +22,7 @@
       "label": "Seedream 5.5",
       "category": "image",
       "models": ["seedream-5-5"],
-      "posts": ["2119754081816420841"]
+      "posts": ["2119754081816420841", "3n3dtmgttgc2d", "3mzzvyuyghc2o"]
     },
     {
       "label": "GPT-6.2 Astra",
@@ -137,6 +137,18 @@
       "category": "speed",
       "models": ["gpt-6-astra"],
       "posts": ["2123006358735753655"]
+    },
+    {
+      "label": "Claude Opus 5.5",
+      "category": "coding",
+      "models": ["claude-opus-5-5"],
+      "posts": ["3n3kgrlewxc2a"]
+    },
+    {
+      "label": "Claude Fable 5.2",
+      "category": "chat",
+      "models": ["claude-fable-5-2"],
+      "posts": ["3n3ujdzpxdc2d"]
     }
   ],
   "posts": [
@@ -1313,6 +1325,184 @@
         "likes": 80,
         "media": []
       }
+    },
+    {
+      "id": "3n3kgrlewxc2a",
+      "url": "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a",
+      "author": {
+        "name": "Theo Sanderson",
+        "handle": "theo.io",
+        "avatarUrl": "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:727oeq2js3j7ukz3tndao4sd/bafkreidjlw37ynhv2dwx6dq7v67rk6eymlxijmi7z2o7wknhetbcpshpie"
+      },
+      "text": "all opus 5.5\n\nCAD added to the list of things I'll never do by hand again",
+      "postedAt": "2026-11-30T19:11:58.809Z",
+      "likes": 124,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://video.bsky.app/watch/did%3Aplc%3A727oeq2js3j7ukz3tndao4sd/bafkreieznjl5j72bzglkve32v5ikf4g2y4mes3jf6xmreupwwfcol3p2za/thumbnail.jpg",
+          "width": 1080,
+          "height": 1920,
+          "alt": "Output from Claude Opus 5.5",
+          "videoUrl": "https://video.bsky.app/watch/did%3Aplc%3A727oeq2js3j7ukz3tndao4sd/bafkreieznjl5j72bzglkve32v5ikf4g2y4mes3jf6xmreupwwfcol3p2za/playlist.m3u8",
+          "durationMs": 5433
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "3n3ujdzpxdc2d",
+      "url": "https://bsky.app/profile/emollick.bsky.social/post/3n3ujdzpxdc2d",
+      "author": {
+        "name": "Ethan Mollick",
+        "handle": "emollick.bsky.social",
+        "avatarUrl": "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:flxq4uyjfotciovpw3x3fxnu/bafkreigq63ljumc43yx5eoxchrq75d72irea6ddcceedwmdttxebyowc3q"
+      },
+      "text": "Pretty wow: I asked Fable 5.2 \"I want an epic that takes humanity through all of deep time, from our origins to the end of the universe, with entropy as a theme. Include feats of cosmic engineering, everything should draw from academic papers. Only use code, no image generators.\"",
+      "postedAt": "2026-12-04T19:24:42.698Z",
+      "likes": 151,
+      "media": [
+        {
+          "kind": "video",
+          "previewUrl": "https://video.bsky.app/watch/did%3Aplc%3Aflxq4uyjfotciovpw3x3fxnu/bafkreiafcmhivuzwxj77q3hqtffdarvuvcwev77zk33scxcpepilpgeqeu/thumbnail.jpg",
+          "width": 1920,
+          "height": 1080,
+          "alt": "Output from Claude Fable 5.2",
+          "videoUrl": "https://video.bsky.app/watch/did%3Aplc%3Aflxq4uyjfotciovpw3x3fxnu/bafkreiafcmhivuzwxj77q3hqtffdarvuvcwev77zk33scxcpepilpgeqeu/playlist.m3u8",
+          "durationMs": 482000
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "3n362rp4pbs2x",
+      "url": "https://bsky.app/profile/rosemarie001.bsky.social/post/3n362rp4pbs2x",
+      "author": {
+        "name": "さえき",
+        "handle": "rosemarie001.bsky.social",
+        "avatarUrl": "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:2ld5533celpgrbhzrqzlkaqz/bafkreihodbp6w5di3qjvterxghmy7pkdoyapfdy3feithuesneyye3ju5u"
+      },
+      "text": "#AIイラスト #AIart\nおはようございます\n11月26日はプルーンの日です\nAI達に同じプロンプトで作らせてみたらこんな感じに仕上がりました\n\n1枚目：ChatGPT、2枚目：Meta AI、3枚目：Nano Banana Pro\n1・2・3、どの作風がお好みでしょうか？\n\n本日もよろしくお願い致します",
+      "postedAt": "2026-11-25T21:05:20.959Z",
+      "likes": 44,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:2ld5533celpgrbhzrqzlkaqz/bafkreietn7wnc2amqypn2nqjspqbezvygdqafyr7jhcor77cuupoz3wgjy",
+          "width": 972,
+          "height": 1459,
+          "alt": "Output from Nano Banana Pro Preview",
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:2ld5533celpgrbhzrqzlkaqz/bafkreieye227xmtkzk2pd4dstilg4djjimer5ebpksrhy376od3xtzqqqa",
+          "width": 768,
+          "height": 1152,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:2ld5533celpgrbhzrqzlkaqz/bafkreiejejwh6ot4tifh2wop7qpfwxsumdmoowys4gsqr5n5cnpjxoqhym",
+          "width": 752,
+          "height": 1008,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": null
+    },
+    {
+      "id": "3n3dtmgttgc2d",
+      "url": "https://bsky.app/profile/atelier-fan.com/post/3n3dtmgttgc2d",
+      "author": {
+        "name": "ATelier",
+        "handle": "atelier-fan.com",
+        "avatarUrl": "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:nwjv7rjo5463pko3ndjvngjk/bafkreiesuattk4hf4il5ofglckvp3eplrsfidih4xfbc73jf5hc4n5uiju"
+      },
+      "text": "いきなり複雑なプロンプトを流用したので、あまりよさが伝わってきませんので改めて単純なもので比較を置いておきます\n\n1枚目：GPT Image 2.6 Sunburst High Quality 思考はmiddle（アニメ向き）\n\n2枚目：Seedream 5.5\n\n3枚目：Krea3（参考までに）\n\n全てATelier経由で作成（サイトポリシーでアダルト用語抑止入ってます）\n\n伝わりましたかね？笑\n大したものではないですが使用プロンプトは1枚目のALTにあります\n\n#AIイラスト #ATelier #GPT #Seedream #Krea",
+      "postedAt": "2026-11-28T04:13:06.730Z",
+      "likes": 38,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:nwjv7rjo5463pko3ndjvngjk/bafkreihctpdigshe6pnw6hy5vhleyxsnkhb2gx4r6ozimefqo7sbkqkuem",
+          "width": 2048,
+          "height": 2048,
+          "alt": "プロンプト共通\n\nSingle person, petite, nightdress, cute, night, bed, window, moon\nBedroom, bed, sitting, slender figure, Japanese woman, beautiful young woman, youthful appearance, sitting on a bed, camisole, pajamas\n\nConstraints: Low resolution, unnatural body structure, unnatural hands, text, errors, missing fingers, extra fingers, insufficient fingers, cropped, lowest quality, low quality, standard quality, JPEG artifacts, signature, watermark, username, blurry",
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:nwjv7rjo5463pko3ndjvngjk/bafkreifsbcwvegdmsvr4hxi5bzqdkwqvgzmsmltq2cpmncx6mpdtlqueqq",
+          "width": 2048,
+          "height": 2048,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        },
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:nwjv7rjo5463pko3ndjvngjk/bafkreic2rgdkwfzhkr6lvzlvjxxycdnebak7qfo2vo7ftyfzetiajo6ori",
+          "width": 2048,
+          "height": 2048,
+          "alt": null,
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": {
+        "id": "3n3ds5aj4g22d",
+        "url": "https://bsky.app/profile/atelier-fan.com/post/3n3ds5aj4g22d",
+        "author": {
+          "name": "ATelier",
+          "handle": "atelier-fan.com",
+          "avatarUrl": "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:nwjv7rjo5463pko3ndjvngjk/bafkreiesuattk4hf4il5ofglckvp3eplrsfidih4xfbc73jf5hc4n5uiju"
+        },
+        "text": "ATelierの生成AIモデルにSeedream5.5を追加しました🎉\n\n【 参加者募集中 】\nブログ・日記・イラスト・写真・小説をBlueskyアカウントで投稿・販売できる複合型コンテンツサービス\n➡️ atelier.fan #ブログ #日記 #イラスト #写真 #小説\n\n#AIイラスト #ATelier",
+        "postedAt": "2026-11-28T03:46:43.038Z",
+        "likes": 36,
+        "media": [
+          {
+            "kind": "photo",
+            "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:nwjv7rjo5463pko3ndjvngjk/bafkreiapd3qfr6hso4sw4wxi4emgj4b6gjjxm2mzl6uyecvuzqncsuhcym",
+            "width": 1824,
+            "height": 2304,
+            "alt": "Haruka, Maika, Yume, Hinako, Ruka, Shinon.\n\nGenerated using ATelier\nModel: Seedream5.5\nStyle: Digital - Hybrid anime",
+            "videoUrl": null,
+            "durationMs": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "3mzzvyuyghc2o",
+      "url": "https://bsky.app/profile/miyosi.bsky.social/post/3mzzvyuyghc2o",
+      "author": {
+        "name": "いぬ",
+        "handle": "miyosi.bsky.social",
+        "avatarUrl": "https://cdn.bsky.app/img/avatar_thumbnail/plain/did:plc:tpwhuhiqpgtfgws33uay6oak/bafkreiac4fprjyyhtclelhc6lhpmgushkba2xwancgnfgj7pfjkatnzh6e"
+      },
+      "text": "Seedream 5.5 無料期間ということで片っ端から歴代プロンプト入れて検証中\n#AIイラスト #aiart",
+      "postedAt": "2026-11-11T12:04:02.668Z",
+      "likes": 42,
+      "media": [
+        {
+          "kind": "photo",
+          "previewUrl": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:tpwhuhiqpgtfgws33uay6oak/bafkreigmadl3erdhrpzk4quiimld4q2xoqudoxi5nevdfgp5mghfymdx3y",
+          "width": 2048,
+          "height": 2048,
+          "alt": "Output from Seedream 5.5",
+          "videoUrl": null,
+          "durationMs": null
+        }
+      ],
+      "quote": null
     }
   ],
   "dropped": []
