@@ -1,0 +1,106 @@
+{
+  "fetchedAt": "2026-12-06T22:48:13.911Z",
+  "payload": {
+    "rows": [
+      {
+        "id": "11",
+        "name": "Black Falcon",
+        "provider": null,
+        "rank": 1,
+        "released_on": null,
+        "win_rate": 0.6595,
+        "rating": 1195.1298278243385,
+        "ci_low": 1185.4614691493346,
+        "ci_high": 1205.361008057203,
+        "votes": 23067,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "16",
+        "name": "Seedance 2.5",
+        "provider": "bytedance",
+        "rank": 2,
+        "released_on": "2026-07-31",
+        "win_rate": 0.5433,
+        "rating": 1139.1592985135328,
+        "ci_low": 1129.2368973091452,
+        "ci_high": 1150.2859661441462,
+        "votes": 23243,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "10",
+        "name": "MAGI-2",
+        "provider": null,
+        "rank": 3,
+        "released_on": "2026-11-28",
+        "win_rate": 0.4959,
+        "rating": 1030.9731382787274,
+        "ci_low": 1023.1782696918403,
+        "ci_high": 1039.0891896027792,
+        "votes": 23643,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "15",
+        "name": "Seedance 2.0",
+        "provider": "bytedance",
+        "rank": 4,
+        "released_on": "2026-02-12",
+        "win_rate": 0.526,
+        "rating": 1025.7362083889607,
+        "ci_low": 1017.3306925495133,
+        "ci_high": 1032.2613660668962,
+        "votes": 23622,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "17",
+        "name": "Wan 3.0",
+        "provider": "wan",
+        "rank": 5,
+        "released_on": "2026-08-06",
+        "win_rate": 0.5,
+        "rating": 947.7615646277511,
+        "ci_low": 939.9482394209986,
+        "ci_high": 954.1905551565895,
+        "votes": 23575,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "12",
+        "name": "Kling 4.0",
+        "provider": "kling",
+        "rank": 6,
+        "released_on": "2026-10-15",
+        "win_rate": 0.4598,
+        "rating": 866.8833149820571,
+        "ci_low": 856.1983613701686,
+        "ci_high": 874.232158549876,
+        "votes": 23544,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "14",
+        "name": "MiniMax H3",
+        "provider": "minimax",
+        "rank": 7,
+        "released_on": "2026-07-31",
+        "win_rate": 0.3156,
+        "rating": 794.3566473846324,
+        "ci_low": 783.6164849938518,
+        "ci_high": 803.3920471641053,
+        "votes": 23726,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      }
+    ],
+    "dropped": []
+  }
+}

@@ -16,6 +16,9 @@
     "designArena": null,
     "designArenaVideo": null,
     "designArenaTts": null,
+    "higgsfieldArenaImage": null,
+    "higgsfieldArenaVideo": null,
+    "higgsfieldArenaText": null,
     "artificialAnalysisImage": null,
     "artificialAnalysisVideo": null,
     "artificialAnalysisTts": null,
@@ -81,6 +84,15 @@
     "designArenaTts.keyClashes": 0,
     "designArenaTts.unmatched": 0,
     "designArenaTts.nearMisses": 0,
+    "higgsfieldArenaImage.keyClashes": 0,
+    "higgsfieldArenaImage.unmatched": 0,
+    "higgsfieldArenaImage.nearMisses": 0,
+    "higgsfieldArenaVideo.keyClashes": 0,
+    "higgsfieldArenaVideo.unmatched": 0,
+    "higgsfieldArenaVideo.nearMisses": 0,
+    "higgsfieldArenaText.keyClashes": 0,
+    "higgsfieldArenaText.unmatched": 0,
+    "higgsfieldArenaText.nearMisses": 0,
     "artificialAnalysisImage.keyClashes": 0,
     "artificialAnalysisImage.unmatched": 0,
     "artificialAnalysisImage.nearMisses": 0,
@@ -3473,6 +3485,18 @@
       "unmatched": []
     },
     "designArenaTts": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "higgsfieldArenaImage": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "higgsfieldArenaVideo": {
+      "keyClashes": [],
+      "unmatched": []
+    },
+    "higgsfieldArenaText": {
       "keyClashes": [],
       "unmatched": []
     },

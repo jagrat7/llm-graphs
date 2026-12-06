@@ -84,12 +84,16 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
     ...[...variants.designArenaTts, ...variants.artificialAnalysisTts].map(
       (row) => [row.entryId, "text-to-speech"] as const,
     ),
-    ...[...variants.designArenaVideo, ...variants.artificialAnalysisVideo].map(
-      (row) => [row.entryId, "video"] as const,
-    ),
-    ...[...variants.designArena, ...variants.artificialAnalysisImage].map(
-      (row) => [row.entryId, "image"] as const,
-    ),
+    ...[
+      ...variants.designArenaVideo,
+      ...variants.artificialAnalysisVideo,
+      ...variants.higgsfieldArenaVideo,
+    ].map((row) => [row.entryId, "video"] as const),
+    ...[
+      ...variants.designArena,
+      ...variants.artificialAnalysisImage,
+      ...variants.higgsfieldArenaImage,
+    ].map((row) => [row.entryId, "image"] as const),
   ])
 
   return entries.flatMap((entry) =>

@@ -27,6 +27,11 @@ import {
   FULL_DUPLEX_BENCH,
   TAU_VOICE,
 } from "./artificial-analysis/speech-to-speech"
+import {
+  HIGGSFIELD_ARENA_TEXT,
+  HIGGSFIELD_ARENA_VIDEO,
+  HiggsfieldArenaProvider,
+} from "./higgsfield-arena/higgsfield-arena"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -66,6 +71,9 @@ const metricSources = {
   designArena: new DesignArenaProvider(),
   designArenaVideo: new DesignArenaProvider(DESIGN_ARENA_VIDEO),
   designArenaTts: new DesignArenaProvider(DESIGN_ARENA_TTS),
+  higgsfieldArenaImage: new HiggsfieldArenaProvider(),
+  higgsfieldArenaVideo: new HiggsfieldArenaProvider(HIGGSFIELD_ARENA_VIDEO),
+  higgsfieldArenaText: new HiggsfieldArenaProvider(HIGGSFIELD_ARENA_TEXT),
   artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
   artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
   artificialAnalysisTts: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH),
