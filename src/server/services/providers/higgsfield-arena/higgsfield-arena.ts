@@ -70,6 +70,7 @@ const CREATORS: Record<string, string> = {
   thinkingmachines: "Thinking Machines",
 }
 const CLAUDE_WITHOUT_PREFIX = /^(?:opus|sonnet|haiku|fable)\b/i
+const OFFICIAL_NAMES: Record<string, string> = { "Nano Banana Pro": "Gemini 3 Pro Image" }
 
 const rowSchema = z.object({
   id: z.string().min(1),
@@ -107,7 +108,8 @@ export function parseHiggsfieldArena(body: unknown): HiggsfieldArenaPayload {
 }
 
 export function higgsfieldModelName(name: string, provider: string | null) {
-  return provider === "anthropic" && CLAUDE_WITHOUT_PREFIX.test(name) ? `Claude ${name}` : name
+  if (provider === "anthropic" && CLAUDE_WITHOUT_PREFIX.test(name)) return `Claude ${name}`
+  return OFFICIAL_NAMES[name] ?? name
 }
 
 export class HiggsfieldArenaProvider

@@ -1,4 +1,7 @@
 import { expect, it } from "vitest"
+import { aggregateModels } from "../../model-aggregator/derive"
+import { allFixtureInputs } from "../../model-aggregator/fixture-inputs"
+import higgsfieldImageFixture from "../../model-aggregator/fixtures/higgsfield-arena-image.json"
 import {
   HIGGSFIELD_ARENA_TEXT,
   HIGGSFIELD_ARENA_VIDEO,
@@ -77,4 +80,19 @@ it("names Claude models in full and leaves text models' effort unknown", () => {
     metadata: { creator: "Anthropic" },
   })
   expect(gpt.sourceModelId).toBe("GPT-6.2 Astra")
+})
+
+it("joins Nano Banana Pro with the other arenas under its official name", () => {
+  const nanoBananaPro = higgsfieldImageFixture.payload.rows.find(
+    (row) => row.name === "Nano Banana Pro",
+  )
+  const { snapshot } = aggregateModels(allFixtureInputs())
+  const entryId = snapshot.variants.higgsfieldArenaImage.find(
+    (variant) => variant.metrics.score === nanoBananaPro?.rating,
+  )?.entryId
+
+  expect(entryId).toBe("gemini-3-pro-image")
+  expect(snapshot.variants.artificialAnalysisImage.map((variant) => variant.entryId)).toContain(
+    entryId,
+  )
 })
