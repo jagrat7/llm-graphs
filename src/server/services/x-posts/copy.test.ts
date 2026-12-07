@@ -1,5 +1,6 @@
+import { fc, it } from "@fast-check/vitest"
 import { eq } from "drizzle-orm"
-import { beforeEach, expect, it } from "vitest"
+import { beforeEach, expect } from "vitest"
 
 import type { Connection } from "../db/client"
 import { blocks, graphPins, posts, revisions } from "../db/schema"
@@ -171,16 +172,175 @@ it("changes nothing when it runs again, even a block removed since, or in a dry 
   expect(await redisFromDatabase(connection)).toEqual(before)
 })
 
-it("builds back what Redis held, for rolling back", async () => {
-  await copyToDatabase(connection, redis)
-  const { record, pins } = await redisFromDatabase(connection)
+type Kept = {
+  kind: "x" | "bluesky" | "hn"
+  author: string
+  alt: string
+  model: string
+  modelName: string
+  category: string
+  pOutput: number
+  count: number
+  loadedCount: number | null
+}
 
-  const [x, bluesky, hn, unloaded] = redis.record.posts
-  expect(record).toEqual({
-    ...redis.record,
-    // Hacker News usernames are kept lowercased, as the block list reads them.
-    posts: [{ ...x, likes: 55 }, bluesky, { ...hn, author: "alstonite" }, unloaded],
-    blockedAuthors: ["spammer"],
+const keptArb = fc.record({
+  kind: fc.constantFrom("x", "bluesky", "hn"),
+  author: fc.stringMatching(/^[A-Za-z][A-Za-z0-9_]{0,14}$/),
+  alt: fc.string(),
+  model: fc.constantFrom("veo-3-1", "kling-2-5", "gpt-image-1"),
+  modelName: fc.string(),
+  category: fc.constantFrom("video", "image", "coding"),
+  // A real column keeps about 7 digits; discovery's probabilities have far fewer.
+  pOutput: fc.integer({ min: 0, max: 1000 }).map((thousandths) => thousandths / 1000),
+  count: fc.nat({ max: 100_000 }),
+  loadedCount: fc.option(fc.nat({ max: 100_000 })),
+}) satisfies fc.Arbitrary<Kept>
+
+const FOUND = Date.parse("2026-01-01T00:00:00.000Z")
+
+/** A Redis record of kept posts, the page's copy of the ones it loaded, and the rest Redis held. */
+const redisArb = fc
+  .record({
+    kept: fc.array(keptArb, { maxLength: 8 }),
+    order: fc.uniqueArray(fc.nat({ max: 10_000 }), { minLength: 8, maxLength: 8 }),
+    duplicates: fc.array(fc.nat(), { maxLength: 2 }),
+    junk: fc.array(fc.record({ url: fc.string() }), { maxLength: 2 }),
+    pagePublished: fc.boolean(),
+    seen: fc.uniqueArray(fc.stringMatching(/^\d{5,19}$/), { maxLength: 4 }),
+    filters: fc.nat({ max: 9 }),
+    blockedPosts: fc.uniqueArray(fc.stringMatching(/^\d{5,19}$/), { maxLength: 3 }),
+    blockedAuthors: fc.uniqueArray(fc.stringMatching(/^[A-Za-z][A-Za-z0-9.]{0,20}$/), {
+      maxLength: 3,
+      selector: (author) => author.toLowerCase(),
+    }),
+    runs: fc.array(
+      fc.record(
+        {
+          at: fc.constant("2026-12-01T06:00:00.000Z"),
+          source: fc.constantFrom("search", "submitted"),
+          model: fc.constantFrom("veo-3-1", "kling-2-5"),
+          searches: fc.nat(99),
+          candidates: fc.nat(99),
+          screened: fc.nat(99),
+          accepted: fc.nat(99),
+          errors: fc.nat(99),
+        },
+        {
+          requiredKeys: [
+            "at",
+            "source",
+            "searches",
+            "candidates",
+            "screened",
+            "accepted",
+            "errors",
+          ],
+        },
+      ),
+      { maxLength: 3 },
+    ),
+    pins: fc.dictionary(
+      fc.constantFrom("video", "image", "coding"),
+      fc.oneof(
+        fc.array(fc.constantFrom("veo-3-1", "kling-2-5")).map((models) => JSON.stringify(models)),
+        fc.constant("not json"),
+      ),
+    ),
   })
-  expect(pins).toEqual({ video: JSON.stringify(["veo-3-1"]) })
+  .map((generated) => {
+    const entries = generated.kept.map((post, index) => {
+      const key = String(2059000000000000000n + BigInt(index))
+      const url = {
+        x: `https://x.com/${post.author}/status/${key}`,
+        bluesky: `https://bsky.app/profile/did:plc:${post.author.toLowerCase()}/post/3n${index}`,
+        hn: `https://news.ycombinator.com/item?id=${49928566 + index}`,
+      }[post.kind]
+      const id = { x: key, bluesky: `3n${index}`, hn: `hn:${49928566 + index}` }[post.kind]
+      const foundAt = new Date(FOUND + (generated.order[index] ?? 0) * 60_000).toISOString()
+      const { alt, model, modelName, category, pOutput } = post
+      const fields = { url, alt, model, modelName, category, pOutput, foundAt }
+      const record =
+        post.kind === "hn"
+          ? { ...fields, source: "hn" as const, author: post.author, points: post.count }
+          : { ...fields, likes: post.count }
+      const shown =
+        post.loadedCount == null ? null : { id, url, source: post.kind, postedAt: foundAt }
+      const content =
+        shown &&
+        (post.kind === "hn"
+          ? { ...shown, points: post.loadedCount }
+          : { ...shown, likes: post.loadedCount, author: { handle: post.author } })
+      return { post, record, content }
+    })
+    const duplicates = generated.duplicates.flatMap((index) => {
+      const first = entries[index % Math.max(entries.length, 1)]
+      return first ? [{ ...first.record, alt: "a later copy" }] : []
+    })
+    const held = {
+      record: {
+        posts: [...entries.map(({ record }) => record), ...duplicates, ...generated.junk],
+        seen: generated.seen,
+        filters: generated.filters,
+        blockedPosts: generated.blockedPosts,
+        blockedAuthors: generated.blockedAuthors,
+        runs: generated.runs,
+      },
+      examples: generated.pagePublished
+        ? {
+            fetchedAt: "2026-12-01T06:05:00.000Z",
+            payload: { posts: entries.flatMap(({ content }) => (content ? [content] : [])) },
+          }
+        : null,
+      pins: generated.pins,
+    }
+    return { held, entries, duplicates: duplicates.length, junk: generated.junk.length }
+  })
+
+/** The lists Neon keeps in no particular order, sorted. */
+const unordered = <Held extends Record<"seen" | "blockedPosts" | "blockedAuthors", Array<string>>>(
+  record: Held,
+) => ({
+  ...record,
+  seen: record.seen.toSorted(),
+  blockedPosts: record.blockedPosts.toSorted(),
+  blockedAuthors: record.blockedAuthors.toSorted(),
 })
+
+it.prop([redisArb], { numRuns: 20 })(
+  "builds back from Neon what Redis held, with the counts the page last loaded, and again from that",
+  async ({ held, entries, duplicates, junk }) => {
+    let { connection: database } = await useTestDatabase({ copied: false })
+    const report = await copyToDatabase(database, held)
+    expect(report).toMatchObject({ posts: entries.length, duplicates })
+    expect(report.unreadable).toHaveLength(junk)
+
+    const rolledBack = await redisFromDatabase(database)
+    expect(unordered(rolledBack.record)).toEqual(
+      unordered({
+        posts: entries
+          .map(({ record, post }) => {
+            const count = held.examples ? (post.loadedCount ?? post.count) : post.count
+            return "author" in record
+              ? { ...record, author: record.author.toLowerCase(), points: count }
+              : { ...record, likes: count }
+          })
+          .toSorted((left, right) => left.foundAt.localeCompare(right.foundAt)),
+        seen: held.record.seen,
+        // With nothing seen, there's no filters version left to keep.
+        filters: held.record.seen.length > 0 ? held.record.filters : 0,
+        blockedPosts: held.record.blockedPosts,
+        blockedAuthors: held.record.blockedAuthors.map((key) => key.toLowerCase()),
+        runs: held.record.runs,
+      }),
+    )
+    expect(rolledBack.pins).toEqual(
+      Object.fromEntries(Object.entries(held.pins).filter(([, models]) => models !== "not json")),
+    )
+
+    ;({ connection: database } = await useTestDatabase({ copied: false }))
+    await copyToDatabase(database, { ...rolledBack, examples: null })
+    expect(await redisFromDatabase(database)).toEqual(rolledBack)
+  },
+  30_000,
+)

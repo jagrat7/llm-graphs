@@ -1,10 +1,12 @@
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
-import { beforeEach, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { beforeEach, describe, expect, vi } from "vitest"
 import { z } from "zod"
 
 import { useTestDatabase } from "../db/test-database"
 import { submit } from "./discovery"
+import { fitImage } from "./fit-image"
 import { imageSize } from "./hn-posts"
 
 vi.hoisted(() => {
@@ -85,10 +87,6 @@ vi.mock("./public-fetch", async (original) => ({
   fetchPublic: async (url: string) => ({ url, contentType: "image/png", body: SITE_IMAGE.served }),
 }))
 
-beforeEach(async () => {
-  await useTestDatabase()
-})
-
 const magi = {
   id: "magi-2",
   name: "MAGI-2",
@@ -97,50 +95,88 @@ const magi = {
   makes: "video" as const,
 }
 
-it.each([
-  ["a Bluesky video's full-size cover", Object.keys(COVERS)[0], 1568, 882],
-  ["a tall X image, from X's largest resize", Object.keys(COVERS)[1], 332, 1568],
-  ["a tiny X cover, enlarged", Object.keys(COVERS)[2], 280, 280],
+const LIMITS = { minSide: 10, maxSide: 40 }
+
+it.prop(
   [
-    "a Hacker News site's large PNG preview",
-    "https://news.ycombinator.com/item?id=50200000",
-    1568,
-    823,
+    fc.integer({ min: 1, max: 120 }),
+    fc.integer({ min: 1, max: 120 }),
+    fc.constantFrom("png", "jpeg"),
   ],
-])("shows Jev %s, refitted to its limits", async (_, link, width, height) => {
-  const fetched: Array<string> = []
-  const sent: Array<ReturnType<typeof imageSize>> = []
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    const cover = Object.values(COVERS).find((entry) => url.startsWith(entry.previewUrl))
-    if (cover) {
-      fetched.push(url)
-      return new Response(new Uint8Array(cover.served))
+  { numRuns: 40 },
+)(
+  "fits any image within the sides it's given at one scale of its own, refusing only a shape no scale fits",
+  (width, height, format) => {
+    const bytes = format === "png" ? png(width, height) : jpeg(width, height)
+    const fitted = fitImage(bytes, { format, width, height }, LIMITS)
+    const [shortest, longest] = [Math.min(width, height), Math.max(width, height)]
+
+    if (fitted == null) {
+      expect(LIMITS.minSide / shortest).toBeGreaterThan(LIMITS.maxSide / longest)
+      return
     }
-    const { assets } = requestSchema.parse(
-      JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
-    )
-    for (const asset of Object.values(assets ?? {})) {
-      sent.push(imageSize(Buffer.from(asset.data_base64, "base64")))
+    const size = imageSize(Buffer.from(fitted))
+    if (!size) throw new Error("fitImage wrote an image it can't read")
+    for (const side of [size.width, size.height]) {
+      expect(side).toBeGreaterThanOrEqual(LIMITS.minSide)
+      expect(side).toBeLessThanOrEqual(LIMITS.maxSide)
     }
-    return Response.json({
-      answers: {
-        verdict: { choice: "output", probabilities: { output: 0.95 } },
-        category: { choice: "video", probabilities: { video: 0.9 } },
-        suitable: { noul: 0.2 },
-        "m:magi-2": { noul: 0.9 },
-      },
-    })
+    const lowest = Math.max((size.width - 0.5) / width, (size.height - 0.5) / height)
+    const highest = Math.min((size.width + 0.5) / width, (size.height + 0.5) / height)
+    expect(lowest).toBeLessThanOrEqual(highest)
+  },
+)
+
+describe("through a screening", () => {
+  beforeEach(async () => {
+    await useTestDatabase()
   })
 
-  try {
-    const report = await submit([link], magi.id, [magi])
+  it.each([
+    ["a Bluesky video's full-size cover", Object.keys(COVERS)[0], 1568, 882],
+    ["a tall X image, from X's largest resize", Object.keys(COVERS)[1], 332, 1568],
+    ["a tiny X cover, enlarged", Object.keys(COVERS)[2], 280, 280],
+    [
+      "a Hacker News site's large PNG preview",
+      "https://news.ycombinator.com/item?id=50200000",
+      1568,
+      823,
+    ],
+  ])("shows Jev %s, refitted to its limits", async (_, link, width, height) => {
+    const fetched: Array<string> = []
+    const sent: Array<ReturnType<typeof imageSize>> = []
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const cover = Object.values(COVERS).find((entry) => url.startsWith(entry.previewUrl))
+      if (cover) {
+        fetched.push(url)
+        return new Response(new Uint8Array(cover.served))
+      }
+      const { assets } = requestSchema.parse(
+        JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+      )
+      for (const asset of Object.values(assets ?? {})) {
+        sent.push(imageSize(Buffer.from(asset.data_base64, "base64")))
+      }
+      return Response.json({
+        answers: {
+          verdict: { choice: "output", probabilities: { output: 0.95 } },
+          category: { choice: "video", probabilities: { video: 0.9 } },
+          suitable: { noul: 0.2 },
+          "m:magi-2": { noul: 0.9 },
+        },
+      })
+    })
 
-    expect(sent).toEqual([{ width, height, format: "jpeg" }])
-    expect(report).toMatchObject({ screened: 1, accepted: [], errors: [] })
-    if (link === Object.keys(COVERS)[1]) {
-      expect(fetched).toEqual(["https://pbs.twimg.com/media/tall.jpg?name=large"])
+    try {
+      const report = await submit([link], magi.id, [magi])
+
+      expect(sent).toEqual([{ width, height, format: "jpeg" }])
+      expect(report).toMatchObject({ screened: 1, accepted: [], errors: [] })
+      if (link === Object.keys(COVERS)[1]) {
+        expect(fetched).toEqual(["https://pbs.twimg.com/media/tall.jpg?name=large"])
+      }
+    } finally {
+      vi.unstubAllGlobals()
     }
-  } finally {
-    vi.unstubAllGlobals()
-  }
+  })
 })

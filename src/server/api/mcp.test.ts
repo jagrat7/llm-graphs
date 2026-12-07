@@ -1,12 +1,18 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
-import { describe, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect, vi } from "vitest"
 import { z } from "zod"
+
+import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
+import { categoryGraphModels } from "#/ui/lib/graph-state"
 
 import { aggregateModels } from "../services/model-aggregator/derive"
 import { allFixtureInputs } from "../services/model-aggregator/fixture-inputs"
 
+import { ProvidersService } from "../services/providers"
 import { handleMcp } from "./mcp"
+import { snapshot } from "./models"
 
 async function connect() {
   const transport = new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
@@ -20,13 +26,16 @@ async function connect() {
 const toolAnswer = z.object({ content: z.tuple([z.object({ text: z.string() })]) })
 const text = (result: unknown) => toolAnswer.parse(result).content[0].text
 
-vi.mock("./models", () => ({
-  snapshot: async () => aggregateModels(allFixtureInputs()).snapshot,
-  refreshSources: async (names: Array<string>) => ({
-    refreshed: names.map((source) => ({ source, fetchedAt: "2026-12-08T00:00:00.000Z" })),
-    added: [],
-  }),
-}))
+vi.mock("./models", () => {
+  let built: ReturnType<typeof aggregateModels>["snapshot"] | undefined
+  return {
+    snapshot: async () => (built ??= aggregateModels(allFixtureInputs()).snapshot),
+    refreshSources: async (names: Array<string>) => ({
+      refreshed: names.map((source) => ({ source, fetchedAt: "2026-12-08T00:00:00.000Z" })),
+      added: [],
+    }),
+  }
+})
 
 describe("examples MCP", () => {
   it("serves a real client without leaving a stream open", async () => {
@@ -70,18 +79,38 @@ describe("refresh_sources", () => {
   })
 })
 
+const tabPinsSchema = z.object({
+  tab: z.string(),
+  from: z.enum(["code", "pin_models"]),
+  pins: z.array(z.object({ id: z.string() })),
+})
+const listed = async (client: Client, tab: string) =>
+  z
+    .array(tabPinsSchema)
+    .parse(JSON.parse(text(await client.callTool({ name: "list_pins" }))))
+    .find((each) => each.tab === tab)
+
+const drawn = new Map<string, Set<string>>()
+async function drawnBy(graph: CategoryGraph) {
+  if (!drawn.has(graph.key)) {
+    drawn.set(graph.key, categoryGraphModels(graph, ProvidersService.info(), await snapshot()))
+  }
+  return drawn.get(graph.key) ?? new Set()
+}
+
 describe("graph pins", () => {
-  it("pins a model the tab draws and lists it as set here", async () => {
+  it("names each pinned model as the tab draws it", async () => {
     const client = await connect()
-    const pinned = await client.callTool({
+    await client.callTool({
       name: "pin_models",
       arguments: { tab: "video", models: ["seedance-2-0"] },
     })
-    const listed = JSON.parse(text(await client.callTool({ name: "list_pins" })))
+    const video = JSON.parse(text(await client.callTool({ name: "list_pins" }))).find(
+      (tab: { tab: string }) => tab.tab === "video",
+    )
     await client.close()
 
-    expect(pinned.isError).toBeFalsy()
-    expect(listed.find((tab: { tab: string }) => tab.tab === "video")).toEqual({
+    expect(video).toEqual({
       tab: "video",
       label: "Video",
       from: "pin_models",
@@ -89,28 +118,64 @@ describe("graph pins", () => {
     })
   })
 
-  it("refuses a model the tab doesn't draw", async () => {
-    const client = await connect()
-    const result = await client.callTool({
-      name: "pin_models",
-      arguments: { tab: "video", models: ["seedance-2-5", "claude-opus-5-5"] },
-    })
-    await client.close()
-
-    expect(result.isError).toBe(true)
-    expect(text(result)).toContain("doesn't draw claude-opus-5-5")
-  })
-
-  it("goes back to the code's pins on null", async () => {
-    const client = await connect()
-    await client.callTool({ name: "pin_models", arguments: { tab: "video", models: [] } })
-    const reset = JSON.parse(
-      text(
-        await client.callTool({ name: "pin_models", arguments: { tab: "video", models: null } }),
+  it.prop(
+    [
+      fc.constantFrom<CategoryGraph>(...CATEGORY_GRAPHS),
+      fc.option(
+        fc.array(
+          fc.record({
+            own: fc.oneof(
+              { arbitrary: fc.constant(true), weight: 5 },
+              { arbitrary: fc.constant(false), weight: 1 },
+            ),
+            index: fc.nat(),
+          }),
+          { maxLength: 9 },
+        ),
+        { nil: null },
       ),
-    )
-    await client.close()
+    ],
+    { numRuns: 20 },
+  )(
+    "pins exactly the models a tab draws, refuses any other without changing the tab, and goes back to the code's pins on null",
+    async (graph, picks) => {
+      const pool = [
+        ...new Set(
+          await Promise.all(
+            CATEGORY_GRAPHS.map(async (each) => [...(await drawnBy(each))].slice(0, 2)),
+          ).then((ids) => [...ids.flat(), "not-a-model"]),
+        ),
+      ]
+      const offered = await drawnBy(graph)
+      const own = [...offered].slice(0, 4)
+      const models =
+        picks?.map(({ own: fromTab, index }) =>
+          fromTab && own.length > 0 ? own[index % own.length] : pool[index % pool.length],
+        ) ?? null
+      const client = await connect()
+      const before = await listed(client, graph.key)
 
-    expect(reset).toMatchObject({ from: "code", pins: [{ id: "seedance-2-5" }] })
-  })
+      const result = await client.callTool({
+        name: "pin_models",
+        arguments: { tab: graph.key, models },
+      })
+      const after = await listed(client, graph.key)
+      await client.close()
+
+      const refused = (models ?? []).filter((id) => !offered.has(id))
+      if (refused.length > 0) {
+        expect(result.isError).toBe(true)
+        expect(text(result)).toContain(`doesn't draw ${refused.join(", ")}`)
+        expect(after).toEqual(before)
+        return
+      }
+      expect(result.isError).toBeFalsy()
+      expect(after).toEqual({
+        tab: graph.key,
+        from: models == null ? "code" : "pin_models",
+        pins: (models ?? graph.pinned ?? []).map((id) => ({ id })),
+      })
+      expect(tabPinsSchema.parse(JSON.parse(text(result)))).toEqual(after)
+    },
+  )
 })

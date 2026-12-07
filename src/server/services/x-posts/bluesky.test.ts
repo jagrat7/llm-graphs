@@ -1,6 +1,7 @@
-import { expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { expect, vi } from "vitest"
 
-import { blueskyPostRef, playlistDurationMs, readBlueskyPost } from "./bluesky"
+import { blueskyLink, blueskyPostRef, playlistDurationMs, readBlueskyPost } from "./bluesky"
 import { leadMedia } from "./x-posts"
 
 const DID = "did:plc:727oeq2js3j7ukz3tndao4sd"
@@ -175,21 +176,108 @@ it("keeps a post whose quoted record isn't a readable post", () => {
   expect(post.quote).toBeNull()
 })
 
-it("only takes links to posts on bsky.app", () => {
-  expect(blueskyPostRef("bsky.app/profile/theo.io/post/3n3kgrlewxc2a")).toEqual({
-    actor: "theo.io",
-    rkey: "3n3kgrlewxc2a",
-  })
-  expect(blueskyPostRef("https://bsky.app/profile/theo.io/feed/3n3kgrlewxc2a")).toBeNull()
-  expect(blueskyPostRef("https://x.com/theo/status/2107552426148745491")).toBeNull()
+const rkey = fc.stringMatching(/^[a-z2-7]{13}$/)
+const did = fc.stringMatching(/^did:plc:[a-z2-7]{24}$/)
+const actor = fc.oneof(did, fc.stringMatching(/^[A-Za-z0-9-]{1,12}\.[A-Za-z]{2,8}$/))
+
+it.prop([
+  actor,
+  rkey,
+  fc.constantFrom("https://", "http://www.", ""),
+  fc.constantFrom("", "?ref=1", "/"),
+])(
+  "reads the author and record key back from any bsky.app link to a post",
+  (author, key, prefix, suffix) => {
+    const ref = { actor: author.toLowerCase(), rkey: key }
+
+    expect(blueskyPostRef(`${prefix}bsky.app/profile/${author}/post/${key}${suffix}`)).toEqual(ref)
+    expect(blueskyPostRef(blueskyLink(ref))).toEqual(ref)
+    expect(blueskyPostRef(`https://bsky.app/profile/${author}/feed/${key}`)).toBeNull()
+    expect(blueskyPostRef(`https://x.com/${author}/status/2107552426148745491`)).toBeNull()
+  },
+)
+
+it.prop([did, rkey, fc.constantFrom("theo.io", "atelier-fan.com")])(
+  "links a post at any AT URI to bsky.app by its author's DID, which reads back as that post",
+  (author, key, handle) => {
+    const post = readBlueskyPost(
+      view(undefined, {
+        uri: `at://${author}/app.bsky.feed.post/${key}`,
+        author: { did: author, handle },
+      }),
+    )
+
+    expect(post.id).toBe(key)
+    expect(post.url).toBe(blueskyLink({ actor: author, rkey: key }))
+    expect(blueskyPostRef(post.url)).toEqual({ actor: author, rkey: key })
+  },
+)
+
+const size = fc.record({
+  width: fc.integer({ min: -5, max: 4000 }),
+  height: fc.integer({ min: -5, max: 4000 }),
+})
+const often = <T, U>(usual: fc.Arbitrary<T>, odd: fc.Arbitrary<U>) =>
+  fc.oneof({ arbitrary: usual, weight: 4 }, { arbitrary: odd, weight: 1 })
+const image = fc.record(
+  {
+    thumb: often(fc.constant(`${CDN}/a`), fc.constant("not a url")),
+    thumbnail: often(fc.constant(`${CDN}/b`), fc.constant("not a url")),
+    playlist: fc.constant("https://video.bsky.app/watch/did/bafkreie/playlist.m3u8"),
+    alt: fc.string(),
+    aspectRatio: often(size, fc.anything()),
+    presentation: fc.constantFrom("default", "gif"),
+  },
+  { requiredKeys: ["thumb", "thumbnail", "playlist"] },
+)
+const embed = fc.oneof(
+  fc.anything(),
+  fc.record({ $type: fc.constant("app.bsky.embed.images#view"), images: fc.array(image) }),
+  fc.record({ $type: fc.constant("app.bsky.embed.gallery#view"), items: fc.array(image) }),
+  image.map((video) => ({ $type: "app.bsky.embed.video#view", ...video })),
+)
+
+it.prop([
+  fc.oneof(
+    embed,
+    embed.map((media) => ({
+      $type: "app.bsky.embed.recordWithMedia#view",
+      record: { record: quoted },
+      media,
+    })),
+  ),
+])("reads any embed, however new or malformed, as media it can size", (raw) => {
+  const post = readBlueskyPost(view(raw))
+
+  for (const media of [...post.media, ...(post.quote?.media ?? [])]) {
+    expect(media.width).toBeGreaterThan(0)
+    expect(media.height).toBeGreaterThan(0)
+    expect(URL.canParse(media.previewUrl)).toBe(true)
+  }
 })
 
-it("reads a video's length from its first stream's segments", async () => {
+it.prop(
+  [
+    fc.array(fc.integer({ min: 0, max: 20_000 }), { maxLength: 8 }),
+    fc.constantFrom(
+      "360p/video.m3u8?session_id=s",
+      "https://video.test/elsewhere/video.m3u8",
+      "/root/video.m3u8",
+    ),
+  ],
+  { numRuns: 30 },
+)("reads a video's length from its first stream's segments", async (segments, stream) => {
+  const playlist = "https://video.test/watch/a/playlist.m3u8"
   const playlists: Record<string, string> = {
-    "https://video.test/watch/a/playlist.m3u8":
-      "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=895479,RESOLUTION=360x640\n360p/video.m3u8?session_id=s\n",
-    "https://video.test/watch/a/360p/video.m3u8?session_id=s":
-      "#EXTM3U\n#EXTINF:6.000,\nvideo0.ts\n#EXTINF:5.433,\nvideo1.ts\n#EXT-X-ENDLIST\n",
+    [playlist]: `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=895479,RESOLUTION=360x640\n${stream}\n720p/video.m3u8\n`,
+    [new URL(stream, playlist).href]: [
+      "#EXTM3U",
+      ...segments.flatMap((ms, index) => [
+        `#EXTINF:${(ms / 1000).toFixed(3)},`,
+        `video${index}.ts`,
+      ]),
+      "#EXT-X-ENDLIST",
+    ].join("\n"),
   }
   vi.stubGlobal(
     "fetch",
@@ -198,7 +286,8 @@ it("reads a video's length from its first stream's segments", async () => {
   )
 
   try {
-    expect(await playlistDurationMs("https://video.test/watch/a/playlist.m3u8")).toBe(11433)
+    const total = segments.reduce((sum, ms) => sum + ms, 0)
+    expect(await playlistDurationMs(playlist)).toBe(total > 0 ? total : null)
   } finally {
     vi.unstubAllGlobals()
   }

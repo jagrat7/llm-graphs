@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { beforeEach, expect, vi } from "vitest"
 
 import { MemoryStore, SourceCache } from "../cache/cache"
 import { useDatabase } from "../db/client"
@@ -19,15 +20,40 @@ beforeEach(() => {
   useDatabase(null)
 })
 
-it("replaces one tab's pins and keeps the others", async () => {
-  await GraphPinsService.set("video", ["seedance-2-5"])
-  await GraphPinsService.set("image", ["seedream-5-0"])
+const changes = fc.array(
+  fc.record({
+    tab: fc.constantFrom("video", "image", "coding"),
+    models: fc.option(
+      fc.array(fc.constantFrom("seedance-2-5", "veo-3-1", "seedream-5-0", "9", 'say "hi"'), {
+        maxLength: 4,
+      }),
+      { nil: null },
+    ),
+  }),
+  { minLength: 1, maxLength: 8 },
+)
 
-  expect(await GraphPinsService.set("video", ["seedance-2-0", "veo-3-1"])).toEqual({
-    video: ["seedance-2-0", "veo-3-1"],
-    image: ["seedream-5-0"],
-  })
-})
+it.prop([changes], { numRuns: 25 })(
+  "keeps each tab's latest pins in Redis and Neon, null handing a tab back to the code, and puts them back once Redis loses them",
+  async (sets) => {
+    const { db } = await useTestDatabase()
+    cache = new SourceCache(new MemoryStore())
+    const expected: Record<string, ReadonlyArray<string>> = {}
+
+    for (const { tab, models } of sets) {
+      if (models == null) delete expected[tab]
+      else expected[tab] = models
+      expect(await GraphPinsService.set(tab, models)).toEqual(expected)
+    }
+    expect(await GraphPinsService.read()).toEqual(expected)
+    const rows = await db.select().from(graphPins)
+    expect(Object.fromEntries(rows.map((row) => [row.tab, row.models]))).toEqual(expected)
+
+    cache = new SourceCache(new MemoryStore())
+    expect(await GraphPinsService.read()).toEqual(expected)
+  },
+  30_000,
+)
 
 it("keeps both of two tabs pinned at the same time", async () => {
   await Promise.all([
@@ -41,27 +67,11 @@ it("keeps both of two tabs pinned at the same time", async () => {
   })
 })
 
-it("hands a tab back to the code's pins on null, and keeps an empty list as no pins", async () => {
-  await GraphPinsService.set("video", ["seedance-2-5"])
-  await GraphPinsService.set("image", [])
-
-  expect(await GraphPinsService.set("video", null)).toEqual({ image: [] })
-})
-
 it("leaves a tab whose pins it can't read to the code, and reads the rest", async () => {
   await GraphPinsService.set("image", ["seedream-5-0"])
   await cache.writeSharedHashField("llm-scores:graph-pins:v1", "video", "seedance")
 
   expect(await GraphPinsService.read()).toEqual({ image: ["seedream-5-0"] })
-})
-
-it("keeps the pins in Neon too, where they outlive Redis", async () => {
-  const { db } = await useTestDatabase()
-  await GraphPinsService.set("video", ["seedance-2-5"])
-  await GraphPinsService.set("image", ["seedream-5-0"])
-  await GraphPinsService.set("image", null)
-
-  expect(await db.select().from(graphPins)).toEqual([{ tab: "video", models: ["seedance-2-5"] }])
 })
 
 it("puts the pins back from Neon once, when Redis lost them", async () => {

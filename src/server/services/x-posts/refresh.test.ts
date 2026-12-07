@@ -1,17 +1,22 @@
+import { isDeepStrictEqual } from "node:util"
+
+import { fc, it } from "@fast-check/vitest"
 import { eq, sql } from "drizzle-orm"
-import { beforeEach, expect, it, vi } from "vitest"
+import { beforeEach, expect, vi } from "vitest"
 
 import { MemoryStore, SourceCache } from "../cache/cache"
 import { database, useDatabase, type Database } from "../db/client"
-import { posts, revisions } from "../db/schema"
+import { blocks, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { XPostsService } from "./index"
 import { refreshPosts } from "./refresh"
-import { forgetView } from "./view"
+import { examplesView, forgetView } from "./view"
 import { PostGoneError, type XPost } from "./x-posts"
 
 /** What X answers for each post id: the post, or the error its load throws. */
 const answers = new Map<string, XPost | Error>()
+/** The ids X was asked for, in order. */
+const asked: Array<string> = []
 let cache = new SourceCache(new MemoryStore())
 let db: Database
 
@@ -23,6 +28,7 @@ vi.mock("../cache/cache", async (original) => ({
 vi.mock("./x-posts", async (original) => ({
   ...(await original<typeof import("./x-posts")>()),
   loadPost: async (id: string) => {
+    asked.push(id)
     const answer = answers.get(id)
     if (!answer) throw new Error(`No answer for ${id}`)
     if (answer instanceof Error) throw answer
@@ -32,14 +38,14 @@ vi.mock("./x-posts", async (original) => ({
 
 const NOW = Date.parse("2026-12-01T06:00:00.000Z")
 
-function xPost(id: string, likes: number): XPost {
+function xPost(id: string, likes: number, postedAt = "2026-11-30T00:00:00.000Z"): XPost {
   return {
     source: "x",
     id,
     url: `https://x.com/maker/status/${id}`,
     author: { name: "Maker", handle: "maker", avatarUrl: "" },
     text: "",
-    postedAt: "2026-11-30T00:00:00.000Z",
+    postedAt,
     likes,
     media: [],
   }
@@ -68,104 +74,196 @@ function row(id: string, extra: Partial<typeof posts.$inferInsert> = {}) {
 const revision = async () =>
   (await db.select().from(revisions).where(eq(revisions.record, "examples")))[0]?.revision
 
-beforeEach(async () => {
-  vi.spyOn(console, "warn").mockImplementation(() => {})
+async function fresh() {
   answers.clear()
+  asked.length = 0
   cache = new SourceCache(new MemoryStore())
   forgetView()
   ;({ db } = await useTestDatabase())
+}
+
+beforeEach(async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+  await fresh()
 })
 
-it("takes new like counts, and rebuilds the examples once", async () => {
-  await db.insert(posts).values([row("1"), row("2")])
-  answers.set("1", xPost("1", 50))
-  answers.set("2", xPost("2", 10))
+const DAY_MS = 24 * 60 * 60 * 1000
+const RECENT = "2026-11-30T00:00:00.000Z"
+const OLD = "2026-10-01T00:00:00.000Z"
 
-  expect(await XPostsService.refresh("all")).toMatchObject({ checked: 2, updated: 1, unchanged: 1 })
+/** What X says of one post in one run: here with these likes, or the same as last time, or not. */
+type Signal =
+  | { kind: "alive"; likes: number | "same" }
+  | { kind: "gone" }
+  | { kind: "failed" }
+  | { kind: "refused" }
 
-  expect(
-    await db.select({ id: posts.id, score: posts.score }).from(posts).orderBy(posts.id),
-  ).toEqual([
-    { id: "1", score: 50 },
-    { id: "2", score: 10 },
-  ])
-  expect(await revision()).toBe(1)
-  expect((await XPostsService.examples())?.posts).toMatchObject([
-    { id: "1", likes: 50 },
-    { id: "2" },
-  ])
+const signalArb: fc.Arbitrary<Signal> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      kind: fc.constant("alive"),
+      likes: fc.oneof(fc.constant("same"), fc.nat(99)),
+    }),
+  },
+  { weight: 3, arbitrary: fc.record({ kind: fc.constant("gone") }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant("failed") }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant("refused") }) },
+)
+
+const storedArb = fc.record({
+  likes: fc.nat(99),
+  /** A score the content doesn't show, as discovery's count before the first load. */
+  score: fc.option(fc.nat(99), { freq: 3 }),
+  loaded: fc.oneof({ weight: 4, arbitrary: fc.constant(true) }, fc.constant(false)),
+  recent: fc.boolean(),
+  goneSignals: fc.constantFrom(0, 0, 1),
+  blocked: fc.oneof({ weight: 9, arbitrary: fc.constant(false) }, fc.constant(true)),
 })
 
-it("leaves the examples alone when nothing changed", async () => {
-  await db.insert(posts).values(row("1"))
-  answers.set("1", xPost("1", 10))
+const scenarioArb = fc.array(storedArb, { minLength: 1, maxLength: 12 }).chain((stored) =>
+  fc.record({
+    stored: fc.constant(stored),
+    runs: fc.array(
+      fc.record({
+        scope: fc.constantFrom("all", "recent"),
+        signals: fc.oneof(
+          { weight: 4, arbitrary: fc.tuple(...stored.map(() => signalArb)) },
+          // X answering every post as gone at once.
+          fc.constant(stored.map((): Signal => ({ kind: "gone" }))),
+        ),
+      }),
+      { minLength: 1, maxLength: 4 },
+    ),
+  }),
+)
 
-  expect(await XPostsService.refresh("all")).toMatchObject({ updated: 0, unchanged: 1 })
-  expect(await revision()).toBe(0)
+type Stored = typeof posts.$inferSelect
+
+const likesOf = (content: unknown) =>
+  typeof content === "object" && content != null && "likes" in content ? content.likes : 0
+
+function answerTo(id: string, signal: Signal, stored: Stored, recent: boolean) {
+  if (signal.kind === "gone") return new PostGoneError(`X post ${id}`)
+  if (signal.kind === "failed") return new Error("X returned 500")
+  if (signal.kind === "refused") return new Error("X returned 429")
+  const likes = signal.likes === "same" ? Number(likesOf(stored.content)) : signal.likes
+  return xPost(id, likes, recent ? RECENT : OLD)
+}
+
+const shownColumns = (post?: Stored) => ({
+  content: post?.content,
+  score: post?.score,
+  goneAt: post?.goneAt,
 })
 
-it("hides a post only once X says it's gone twice in a row, and keeps it through a failure", async () => {
-  await db.insert(posts).values(row("1"))
+it.prop([scenarioArb], { numRuns: 25 })(
+  "hides a post only after X says it's gone twice in a row, distrusts X saying many are gone at once, and moves the revision only when what the page shows changed",
+  async ({ stored, runs }) => {
+    await fresh()
+    const ids = stored.map((_, index) => String(index + 1))
+    const blocked = new Set(ids.filter((_, index) => stored[index]?.blocked))
+    await db.insert(posts).values(
+      stored.map((post, index) => {
+        const id = String(index + 1)
+        const postedAt = post.recent ? RECENT : OLD
+        return row(id, {
+          content: post.loaded ? xPost(id, post.likes, postedAt) : null,
+          postedAt: post.loaded ? postedAt : null,
+          score: post.score ?? post.likes,
+          goneSignals: post.goneSignals,
+        })
+      }),
+    )
+    if (blocked.size > 0) {
+      await db
+        .insert(blocks)
+        .values([...blocked].map((id) => ({ kind: "author", key: `maker${id}` })))
+    }
+    await examplesView()
 
-  answers.set("1", new PostGoneError("1"))
-  expect(await XPostsService.refresh("all")).toMatchObject({ goneSignals: 1, gone: 0 })
-  answers.set("1", new Error("X returned 500"))
-  expect(await XPostsService.refresh("all")).toMatchObject({ failed: 1, gone: 0 })
-  answers.set("1", new PostGoneError("1"))
-  expect(await XPostsService.refresh("all")).toMatchObject({ goneSignals: 1, gone: 0 })
-  expect((await XPostsService.examples())?.posts).toHaveLength(1)
+    for (const { scope, signals } of runs) {
+      const read = async () =>
+        new Map((await db.select().from(posts)).map((post) => [post.id, post]))
+      const before = await read()
+      const revisionBefore = await revision()
+      const signalOf = (id: string) => signals[Number(id) - 1] ?? { kind: "failed" }
+      answers.clear()
+      asked.length = 0
+      for (const [index, id] of ids.entries()) {
+        const was = before.get(id)
+        if (was) answers.set(id, answerTo(id, signalOf(id), was, stored[index]?.recent ?? true))
+      }
 
-  expect(await XPostsService.refresh("all")).toMatchObject({ gone: 1 })
-  const [stored] = await db.select().from(posts)
-  expect(stored).toMatchObject({ content: null, goneSignals: 2 })
-  expect(stored?.goneAt).not.toBeNull()
-  expect((await XPostsService.examples())?.posts).toEqual([])
-})
+      const report = await refreshPosts(scope, NOW)
+      const after = await read()
 
-it("counts many posts gone at once as X failing, not as the posts going", async () => {
-  const ids = Array.from({ length: 8 }, (_, index) => String(index + 1))
-  await db.insert(posts).values(ids.map((id) => row(id, { goneSignals: 1 })))
-  for (const id of ids) answers.set(id, new PostGoneError(id))
+      const due = ids.filter((id) => {
+        const was = before.get(id)
+        if (!was || was.goneAt != null || blocked.has(id)) return false
+        const recent = was.postedAt != null && Date.parse(was.postedAt) > NOW - 7 * DAY_MS
+        return scope === "all" || recent || was.goneSignals > 0 || was.content == null
+      })
+      expect(new Set(asked).size).toBe(asked.length)
+      for (const id of asked) expect(due).toContain(id)
+      const refusal = asked.findIndex((id) => signalOf(id).kind === "refused")
+      if (refusal === -1) expect(asked.toSorted()).toEqual(due.toSorted())
+      else expect(asked.length - refusal - 1).toBeLessThan(4)
+      if (asked.some((id) => before.get(id)?.content != null)) {
+        for (const unloaded of due.filter((id) => before.get(id)?.content == null)) {
+          expect(asked).toContain(unloaded)
+        }
+      }
 
-  expect(await XPostsService.refresh("all")).toMatchObject({ failed: 8, gone: 0, goneSignals: 0 })
-  expect(await db.select({ goneSignals: posts.goneSignals }).from(posts)).toEqual(
-    ids.map(() => ({ goneSignals: 0 })),
-  )
-})
+      const answered = asked.filter((id) => signalOf(id).kind !== "refused")
+      const saidGone = answered.filter((id) => signalOf(id).kind === "gone")
+      const outage = saidGone.length >= 5 && saidGone.length > answered.length * 0.2
+      expect(report).toMatchObject({
+        checked: answered.length,
+        skipped: due.length - answered.length,
+      })
+      expect(
+        report.updated + report.unchanged + report.failed + report.goneSignals + report.gone,
+      ).toBe(report.checked)
 
-it("stops asking X once it refuses, and says how many posts it skipped", async () => {
-  const ids = Array.from({ length: 12 }, (_, index) => String(index + 1))
-  await db.insert(posts).values(ids.map((id) => row(id)))
-  for (const id of ids) answers.set(id, new Error("X returned 429"))
+      for (const id of ids) {
+        const was = before.get(id)
+        const now = after.get(id)
+        const signal = signalOf(id)
+        if (!was || !now) throw new Error(`Post ${id} went missing`)
+        if (!answered.includes(id)) {
+          expect(now).toEqual(was)
+        } else if (signal.kind === "alive") {
+          const likes = likesOf(answers.get(id))
+          expect(now).toMatchObject({ score: likes, goneSignals: 0, goneAt: null, failures: 0 })
+          expect(now.content).toMatchObject({ likes })
+        } else if (signal.kind === "gone" && !outage) {
+          const inARow = was.goneSignals + 1
+          expect(now.goneSignals).toBe(inARow)
+          expect(now.goneAt != null).toBe(inARow >= 2)
+          expect(now.content).toEqual(inARow >= 2 ? null : was.content)
+        } else {
+          expect(now).toMatchObject({ goneSignals: 0, goneAt: null, failures: was.failures + 1 })
+          expect(now.content).toEqual(was.content)
+        }
+      }
 
-  const report = await XPostsService.refresh("all")
-  expect(report.checked).toBe(0)
-  expect(report.skipped).toBe(12)
-})
+      const changed = ids.some(
+        (id) => !isDeepStrictEqual(shownColumns(before.get(id)), shownColumns(after.get(id))),
+      )
+      expect((await revision()) - (revisionBefore ?? 0)).toBe(changed ? 1 : 0)
 
-it("loads a post that was never loaded first, and checks only recent ones twice a day", async () => {
-  await db
-    .insert(posts)
-    .values([
-      row("1", { content: null }),
-      row("2", { postedAt: "2026-10-01T00:00:00.000Z" }),
-      row("3"),
-    ])
-  answers.set("1", xPost("1", 5))
-  answers.set("3", xPost("3", 10))
-
-  expect(await refreshPosts("recent", NOW)).toMatchObject({ checked: 2, updated: 1, unchanged: 1 })
-  expect((await XPostsService.examples())?.posts.map((post) => post.id)).toEqual(["2", "3", "1"])
-})
-
-it("takes the count a post's content shows as its score, even when the content is the same", async () => {
-  await db.insert(posts).values(row("1", { score: 3 }))
-  answers.set("1", xPost("1", 10))
-
-  expect(await XPostsService.refresh("all")).toMatchObject({ updated: 1, unchanged: 0 })
-  expect(await db.select({ score: posts.score }).from(posts)).toEqual([{ score: 10 }])
-  expect(await revision()).toBe(1)
-})
+      const showable = ids.filter((id) => {
+        const now = after.get(id)
+        return now?.goneAt == null && now?.content != null && !blocked.has(id)
+      })
+      expect((await examplesView())?.posts.map((post) => post.id).toSorted()).toEqual(
+        showable.toSorted(),
+      )
+    }
+  },
+  30_000,
+)
 
 it("saves every change and the revision in one transaction, so a failure saves none of them", async () => {
   const ids = Array.from({ length: 60 }, (_, index) => String(index + 1))

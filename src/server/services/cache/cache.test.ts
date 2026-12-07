@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, describe, expect, vi } from "vitest"
 
 import type { SourceDefinition } from "../providers"
 
@@ -380,18 +381,60 @@ describe("semantic source validation", () => {
   })
 })
 
+const publishes = fc.array(
+  fc.record({ instance: fc.nat({ max: 2 }), revision: fc.nat({ max: 12 }), body: fc.string() }),
+  { minLength: 1, maxLength: 30 },
+)
+
+async function storedMarker(store: CountingStore) {
+  return new SourceCache(store).changeMarker("examples")
+}
+
 describe("SourceCache.publish", () => {
-  it("keeps the newer of two publishes that land out of order, and takes a repair at the same revision", async () => {
-    const store = new CountingStore()
-    const cache = new SourceCache(store)
+  it.prop([publishes])(
+    "keeps the copy of the highest revision published so far, taking a repair at that revision",
+    async (sequence) => {
+      const store = new CountingStore()
+      const instances = [new SourceCache(store), new SourceCache(store), new SourceCache(store)]
+      let highest: { revision: number; value: unknown } | undefined
 
-    expect(await cache.publish("view", { revision: 13 }, "examples", 13)).toBe(true)
-    expect(await cache.publish("view", { revision: 12 }, "examples", 12)).toBe(false)
-    // A copy rebuilt at the marker's revision repairs a lost or stale one.
-    expect(await cache.publish("view", { revision: 13 }, "examples", 13)).toBe(true)
+      for (const [index, { instance, revision, body }] of sequence.entries()) {
+        const value = { index, revision, body }
+        const wrote = await instances[instance].publish("view", value, "examples", revision)
 
-    expect(await cache.readShared("view")).toEqual({ revision: 13 })
-    expect(await cache.changeMarker("examples")).toBe("13")
-    expect(await cache.publish("view", { revision: 14 }, "examples", 14)).toBe(true)
-  })
+        expect(wrote).toBe(highest == null || revision >= highest.revision)
+        if (wrote) highest = { revision, value }
+        expect(await store.get("view")).toEqual(highest?.value)
+        expect(await storedMarker(store)).toBe(String(highest?.revision))
+      }
+    },
+  )
+
+  it.prop([publishes, fc.scheduler()])(
+    "keeps a copy at the highest revision however racing publishes land",
+    async (sequence, scheduler) => {
+      const store = new CountingStore()
+      const write = store.setIfNewerRevision.bind(store)
+      store.setIfNewerRevision = async (...args) => {
+        await scheduler.schedule(Promise.resolve(), `revision ${args[4]}`)
+        return write(...args)
+      }
+      const instances = [new SourceCache(store), new SourceCache(store), new SourceCache(store)]
+
+      const racing = Promise.all(
+        sequence.map(({ instance, revision, body }, index) =>
+          instances[instance].publish("view", { index, revision, body }, "examples", revision),
+        ),
+      )
+      await scheduler.waitAll()
+      const wrote = await racing
+
+      const top = Math.max(...sequence.map(({ revision }) => revision))
+      expect(await store.get("view")).toMatchObject({ revision: top })
+      expect(await storedMarker(store)).toBe(String(top))
+      sequence.forEach(({ revision }, index) => {
+        if (revision === top) expect(wrote[index]).toBe(true)
+      })
+    },
+  )
 })
