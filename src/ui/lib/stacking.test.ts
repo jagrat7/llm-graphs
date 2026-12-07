@@ -1,144 +1,130 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 
 import type { Model } from "#/ui/lib/model-view"
 
+import { makeModel, modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
-import { metricRecord } from "#/ui/lib/metrics"
-import { barGroups, stackedAxis } from "#/ui/lib/stacking"
+import { barGroups, isFlat, stackedAxis } from "#/ui/lib/stacking"
 
-function makeModel({
-  model,
-  effort = "default",
-  effortOrder = 0,
-  score = 50,
-  costPerMTokens = 4,
-  costPerTask = 10,
-}: Partial<Model> & { model: string }): Model {
-  return {
-    ...metricRecord<number | null>(() => null),
-    model,
-    displayName: model,
-    vendor: model,
-    releaseDate: null,
-    chartColor: "oklch(0.62 0.15 339)",
-    logoUrl: null,
-    mode: effort === "default" ? "unknown" : "on",
-    level: effort === "default" ? "unknown" : effort,
-    effort,
-    effortOrder,
-    score,
-    costPerTask,
-    costPerMTokens,
-    sources: metricRecord<Model["sources"]["score"]>(() => null),
-  }
-}
+const pair = fc.constantFrom(
+  { x: "price", y: "score" } as const,
+  { x: "cost", y: "score" } as const,
+  { x: "price", y: "cost" } as const,
+)
+/**
+ * Token price is the same for every effort of a model; score and cost are not, though a
+ * few values each make runs flat on one axis or the other often enough to tie.
+ */
+const models = modelsArb(["price", "score", "cost"], {
+  perModel: ["price"],
+  maxLength: 20,
+  value: fc.integer({ min: 1, max: 3 }),
+})
 
-function run(model: string, price: number, scores: Array<number>, costs?: Array<number>) {
+function run(model: string, scores: Array<number>, costs: Array<number>): Array<Model> {
   return scores.map((score, index) =>
     makeModel({
       model,
       effort: ["low", "medium", "high", "xhigh"][index],
       effortOrder: index,
       score,
-      costPerMTokens: price,
-      costPerTask: costs?.[index] ?? 10,
+      costPerTask: costs[index],
+      costPerMTokens: 4,
     }),
   )
 }
 
 describe("stacked axis detection", () => {
-  it("flags token price, which every effort of a model shares", () => {
+  it.prop([models])("flags token price, which every effort of a model shares", (list) => {
+    const data = buildPlotData(list, { x: "price", y: "score" })
+    const climbs = data.series.some((series) => !isFlat(series, "y"))
+
+    expect(stackedAxis(data)).toBe(climbs ? "x" : null)
+    expect(stackedAxis(buildPlotData(list, { x: "score", y: "price" }))).toBe(climbs ? "y" : null)
+  })
+
+  it.prop([models, pair])("names the same stack with the axes swapped", (list, metrics) => {
+    const swap = { x: "y", y: "x" } as const
+    const axis = stackedAxis(buildPlotData(list, metrics))
+    const swapped = stackedAxis(buildPlotData(list, { x: metrics.y, y: metrics.x }))
+
+    expect(swapped).toBe(axis == null ? null : swap[axis])
+  })
+
+  it.prop([models, pair, fc.integer({ min: 2, max: 4 }), fc.integer({ min: 1, max: 9 })])(
+    "ignores a run that sits on one spot",
+    (list, metrics, efforts, value) => {
+      const still = run(
+        "still",
+        Array.from({ length: efforts }, () => value),
+        Array.from({ length: efforts }, () => value),
+      )
+
+      expect(stackedAxis(buildPlotData([...list, ...still], metrics))).toBe(
+        stackedAxis(buildPlotData(list, metrics)),
+      )
+    },
+  )
+
+  it.prop([models, pair])("needs a model with several efforts, and a 2D plot", (list, metrics) => {
+    const single = list.filter(
+      (model, index) => list.findIndex((other) => other.model === model.model) === index,
+    )
+
+    expect(stackedAxis(buildPlotData(single, metrics))).toBeNull()
+    expect(stackedAxis(buildPlotData(list, { ...metrics, z: "speed" }))).toBeNull()
+  })
+
+  it.prop([
+    fc.integer({ min: 0, max: 4 }),
+    fc.integer({ min: 0, max: 4 }),
+    fc.integer({ min: 0, max: 2 }),
+    fc.integer({ min: 1, max: 9 }),
+  ])("picks the axis most runs stack on, and none on an even split", (onX, onY, still, value) => {
+    const climb = [value, value + 1]
+    const level = [value, value]
     const data = buildPlotData(
       [
-        ...run("sonnet", 4, [18, 29, 45]),
-        ...run("astra", 20, [25, 34, 41]),
-        ...run("kimi", 6, [22]),
-      ],
-      { x: "price", y: "score" },
-    )
-
-    expect(stackedAxis(data)).toBe("x")
-  })
-
-  it("flags the vertical axis when the shared metric is on y", () => {
-    const data = buildPlotData([...run("sonnet", 4, [18, 29]), ...run("astra", 20, [25, 34])], {
-      x: "score",
-      y: "price",
-    })
-
-    expect(stackedAxis(data)).toBe("y")
-  })
-
-  it("leaves a scatter alone when efforts move along both axes", () => {
-    const data = buildPlotData(
-      [...run("sonnet", 4, [18, 29, 45], [2, 5, 9]), ...run("astra", 20, [25, 34], [3, 8])],
+        ...Array.from({ length: onX }, (_, index) => run(`x${index}`, climb, level)),
+        ...Array.from({ length: onY }, (_, index) => run(`y${index}`, level, climb)),
+        ...Array.from({ length: still }, (_, index) => run(`still${index}`, level, level)),
+      ].flat(),
       { x: "cost", y: "score" },
     )
 
-    expect(stackedAxis(data)).toBeNull()
-  })
-
-  it("ignores runs that sit on one spot when picking the stacked axis", () => {
-    // Sonnet stacks on price; Astra is flat on both axes and stacks nowhere.
-    const data = buildPlotData([...run("sonnet", 4, [18, 45]), ...run("astra", 20, [30, 30])], {
-      x: "price",
-      y: "score",
-    })
-
-    expect(stackedAxis(data)).toBe("x")
-  })
-
-  it("does not pick an axis when runs split evenly between them", () => {
-    const data = buildPlotData(
-      [...run("sonnet", 4, [18, 45], [5, 5]), ...run("astra", 20, [30, 30], [3, 8])],
-      { x: "cost", y: "score" },
-    )
-
-    expect(stackedAxis(data)).toBeNull()
-  })
-
-  it("needs at least one model with several efforts", () => {
-    const data = buildPlotData([...run("sonnet", 4, [18]), ...run("astra", 20, [25])], {
-      x: "price",
-      y: "score",
-    })
-
-    expect(stackedAxis(data)).toBeNull()
+    expect(stackedAxis(data)).toBe(onX > onY ? "x" : onY > onX ? "y" : null)
   })
 })
 
 describe("bar groups", () => {
-  it("orders models along the flat metric, best result first on a tie", () => {
-    const data = buildPlotData(
-      [...run("astra", 20, [25, 41]), ...run("sonnet", 4, [18, 45]), ...run("kimi", 4, [22])],
-      { x: "price", y: "score" },
-    )
+  it.prop([models, fc.constantFrom("x" as const, "y" as const)])(
+    "orders every model once along the flat metric, best result first on a tie",
+    (list, flat) => {
+      const data = buildPlotData(
+        list,
+        flat === "x" ? { x: "price", y: "cost" } : { x: "cost", y: "price" },
+      )
+      const spread = flat === "x" ? "y" : "x"
+      const groups = barGroups(data, flat)
+      const best = (index: number) =>
+        Math.max(...groups[index].series.points.map((point) => point.values[spread]))
 
-    expect(barGroups(data, "x").map(({ series, fixed }) => [series.key, fixed])).toEqual([
-      ["sonnet", { min: 4, max: 4 }],
-      ["kimi", { min: 4, max: 4 }],
-      ["astra", { min: 20, max: 20 }],
-    ])
-  })
+      expect(
+        groups.map((group) => group.series).toSorted((a, b) => a.key.localeCompare(b.key)),
+      ).toEqual(data.series.toSorted((a, b) => a.key.localeCompare(b.key)))
+      for (const [index, { series, fixed }] of groups.entries()) {
+        const values = series.points.map((point) => point.values[flat])
 
-  it("keeps the full span of a model whose efforts differ on the flat metric", () => {
-    const data = buildPlotData(
-      [
-        ...run("sonnet", 4, [18, 45]),
-        ...run("astra", 20, [25, 41]),
-        makeModel({ model: "mixed", effort: "low", score: 30, costPerMTokens: 2 }),
-        makeModel({
-          model: "mixed",
-          effort: "high",
-          effortOrder: 1,
-          score: 40,
-          costPerMTokens: 20,
-        }),
-      ],
-      { x: "price", y: "score" },
-    )
-    const mixed = barGroups(data, "x").find((row) => row.series.key === "mixed")
+        expect(fixed).toEqual({ min: Math.min(...values), max: Math.max(...values) })
+        if (index === 0) continue
+        const previous = groups[index - 1].fixed
 
-    expect(mixed?.fixed).toEqual({ min: 2, max: 20 })
-  })
+        expect(previous.min).toBeLessThanOrEqual(fixed.min)
+        if (previous.min === fixed.min) expect(previous.max).toBeLessThanOrEqual(fixed.max)
+        if (previous.min === fixed.min && previous.max === fixed.max)
+          expect(best(index - 1)).toBeGreaterThanOrEqual(best(index))
+      }
+    },
+  )
 })

@@ -1,130 +1,144 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 
-import type { Model } from "#/ui/lib/model-view"
+import type { PlotPoint } from "#/ui/lib/comparison-plot-data"
 
-import { buildPlotData, type PlotMetrics } from "#/ui/lib/comparison-plot-data"
-import { metricRecord } from "#/ui/lib/metrics"
+import { modelsArb } from "#/ui/lib/chart-test-arbitraries"
+import { buildPlotData } from "#/ui/lib/comparison-plot-data"
+import { METRIC_CONFIG, METRICS, type Metric } from "#/ui/lib/metrics"
 import { drawnFrontier, hasParetoFrontier, paretoFrontier } from "#/ui/lib/pareto"
 
-function makeModel({
-  model,
-  effort = "default",
-  effortOrder = 0,
-  ...values
-}: Partial<Model> & { model: string }): Model {
-  return {
-    ...metricRecord<number | null>(() => null),
-    model,
-    displayName: model,
-    vendor: model,
-    releaseDate: null,
-    chartColor: "oklch(0.62 0.15 339)",
-    logoUrl: null,
-    mode: effort === "default" ? "unknown" : "on",
-    level: effort === "default" ? "unknown" : effort,
-    effort,
-    effortOrder,
-    sources: metricRecord<Model["sources"]["score"]>(() => null),
-    ...values,
-  }
+const pairs = METRICS.flatMap((x) => METRICS.map((y) => ({ x, y })))
+const tradeOffs = pairs.filter((metrics) => hasParetoFrontier(buildPlotData([], metrics)))
+
+/** A pair of metrics with a frontier, and models measured on both. */
+const frontierCase = fc
+  .constantFrom(...tradeOffs)
+  .chain((metrics) =>
+    fc.tuple(fc.constant(metrics), modelsArb([metrics.x, metrics.y], { maxLength: 20 })),
+  )
+  .map(([metrics, models]) => ({ metrics, data: buildPlotData(models, metrics) }))
+
+const sign = (metric: Metric) => (METRIC_CONFIG[metric].better === "higher" ? 1 : -1)
+
+/** A point's values turned so that higher is better on both axes. */
+function goodness(metrics: { x: Metric; y: Metric }, point: PlotPoint) {
+  return { x: sign(metrics.x) * point.values.x, y: sign(metrics.y) * point.values.y }
 }
 
-const models = [
-  makeModel({ model: "alpha", effort: "low", effortOrder: 1, score: 40, costPerTask: 2 }),
-  makeModel({ model: "alpha", effort: "high", effortOrder: 3, score: 60, costPerTask: 6 }),
-  // Dearer and worse than alpha high, so it is beaten on both axes.
-  makeModel({ model: "beta", score: 52, costPerTask: 12 }),
-  makeModel({ model: "gamma", score: 70, costPerTask: 20 }),
-]
+function beats(metrics: { x: Metric; y: Metric }, left: PlotPoint, right: PlotPoint) {
+  const a = goodness(metrics, left)
+  const b = goodness(metrics, right)
 
-function frontierIds(metrics: PlotMetrics, input = models) {
-  return paretoFrontier(buildPlotData(input, metrics)).map((point) => point.id)
+  return a.x >= b.x && a.y >= b.y && (a.x > b.x || a.y > b.y)
 }
 
-function drawn(input: Array<Model>) {
-  return drawnFrontier(buildPlotData(input, { x: "cost", y: "score" })).map((point) => point.id)
-}
+const ids = (points: ReadonlyArray<PlotPoint>) => points.map((point) => point.id)
+const has = (metrics: { x: Metric; y: Metric; z?: Metric }) =>
+  hasParetoFrontier(buildPlotData([], metrics))
 
 describe("pareto frontier", () => {
-  it("keeps the variants nothing beats, from the cheapest to the best score", () => {
-    expect(frontierIds({ x: "cost", y: "score" })).toEqual([
-      "alpha-on-low",
-      "alpha-on-high",
-      "gamma-unknown-unknown",
-    ])
+  it.prop([frontierCase])(
+    "keeps only points nothing beats, each a distinct input point",
+    ({ metrics, data }) => {
+      const frontier = paretoFrontier(data)
+
+      expect(new Set(ids(frontier)).size).toBe(frontier.length)
+      for (const point of frontier) {
+        expect(data.points).toContain(point)
+        expect(data.points.filter((other) => beats(metrics, other, point))).toEqual([])
+      }
+    },
+  )
+
+  it.prop([frontierCase])(
+    "leaves out only points some frontier point beats or repeats",
+    ({ metrics, data }) => {
+      const frontier = paretoFrontier(data)
+
+      for (const point of data.points.filter((each) => !frontier.includes(each))) {
+        expect(
+          frontier.some(
+            (kept) =>
+              beats(metrics, kept, point) ||
+              (kept.values.x === point.values.x && kept.values.y === point.values.y),
+          ),
+        ).toBe(true)
+      }
+    },
+  )
+
+  it.prop([frontierCase])("runs from the best on x to the best on y", ({ metrics, data }) => {
+    const turned = paretoFrontier(data).map((point) => goodness(metrics, point))
+
+    for (const [index, point] of turned.entries()) {
+      if (index === 0) continue
+      expect(point.x).toBeLessThan(turned[index - 1].x)
+      expect(point.y).toBeGreaterThan(turned[index - 1].y)
+    }
   })
 
-  it("reads the same with the axes swapped", () => {
-    expect(frontierIds({ x: "score", y: "cost" })).toEqual([
-      "gamma-unknown-unknown",
-      "alpha-on-high",
-      "alpha-on-low",
-    ])
+  it.prop([frontierCase])("keeps the first of identical variants", ({ data }) => {
+    const frontier = paretoFrontier(data)
+
+    for (const point of frontier) {
+      const first = data.points.find(
+        (other) => other.values.x === point.values.x && other.values.y === point.values.y,
+      )
+
+      expect(first).toBe(point)
+    }
   })
 
-  it("can keep one effort of a model and drop another", () => {
-    const input = [
-      makeModel({ model: "alpha", effort: "low", effortOrder: 1, score: 40, costPerTask: 2 }),
-      makeModel({ model: "alpha", effort: "high", effortOrder: 3, score: 55, costPerTask: 15 }),
-      makeModel({ model: "beta", score: 60, costPerTask: 8 }),
-    ]
+  it.prop([frontierCase])(
+    "reads the same, reversed, with the axes swapped",
+    ({ metrics, data }) => {
+      const models = data.points.map((point) => point.model)
+      const swapped = buildPlotData(models, { x: metrics.y, y: metrics.x })
 
-    expect(frontierIds({ x: "cost", y: "score" }, input)).toEqual([
-      "alpha-on-low",
-      "beta-unknown-unknown",
-    ])
+      expect(ids(paretoFrontier(swapped))).toEqual(ids(paretoFrontier(data)).toReversed())
+    },
+  )
+
+  it.prop([frontierCase])("is its own frontier", ({ metrics, data }) => {
+    const frontier = paretoFrontier(data)
+    const again = buildPlotData(
+      frontier.map((point) => point.model),
+      metrics,
+    )
+
+    expect(ids(paretoFrontier(again))).toEqual(ids(frontier))
   })
 
-  it("treats higher output speed as better", () => {
-    const input = [
-      makeModel({ model: "fast", score: 40, tokensPerSecond: 200 }),
-      makeModel({ model: "slow", score: 70, tokensPerSecond: 50 }),
-      makeModel({ model: "worse", score: 35, tokensPerSecond: 100 }),
-    ]
+  it.prop([fc.constantFrom(...METRICS), fc.constantFrom(...METRICS), fc.constantFrom(...METRICS)])(
+    "needs Score on one axis of a 2D plot, either way round",
+    (x, y, z) => {
+      expect(has({ x, y })).toBe(has({ x: y, y: x }))
+      expect(has({ x, y, z })).toBe(false)
+      if (x !== "score" && y !== "score") expect(has({ x, y })).toBe(false)
+    },
+  )
 
-    expect(frontierIds({ x: "speed", y: "score" }, input)).toEqual([
-      "fast-unknown-unknown",
-      "slow-unknown-unknown",
-    ])
-  })
-
-  it("keeps one of two variants with identical values", () => {
-    const input = [
-      makeModel({ model: "alpha", score: 50, costPerTask: 5 }),
-      makeModel({ model: "beta", score: 50, costPerTask: 5 }),
-    ]
-
-    expect(frontierIds({ x: "cost", y: "score" }, input)).toEqual(["alpha-unknown-unknown"])
-  })
-
-  it("only draws for Score against cost, duration or speed", () => {
-    const plot = (metrics: PlotMetrics) => hasParetoFrontier(buildPlotData(models, metrics))
-
-    expect(plot({ x: "cost", y: "score" })).toBe(true)
-    expect(plot({ x: "duration", y: "score" })).toBe(true)
-    expect(plot({ x: "score", y: "speed" })).toBe(true)
-    expect(plot({ x: "price", y: "score" })).toBe(false)
-    expect(plot({ x: "cost", y: "duration" })).toBe(false)
-    expect(plot({ x: "cost", y: "score", z: "duration" })).toBe(false)
-    expect(frontierIds({ x: "price", y: "score" })).toEqual([])
-  })
-
-  it("draws a frontier only when some variant falls off it", () => {
-    // Each dearer model scores higher, so all of them are on it and nothing is muted.
-    const climbing = [
-      makeModel({ model: "alpha", score: 40, costPerTask: 2 }),
-      makeModel({ model: "beta", score: 55, costPerTask: 5 }),
-      makeModel({ model: "gamma", score: 70, costPerTask: 20 }),
-    ]
-
-    expect(drawn(climbing)).toEqual([])
-    expect(drawn(models)).toEqual(["alpha-on-low", "alpha-on-high", "gamma-unknown-unknown"])
-    // One variant beating every other leaves a single point, which draws no line.
-    expect(
-      drawn([
-        makeModel({ model: "alpha", score: 70, costPerTask: 2 }),
-        makeModel({ model: "beta", score: 50, costPerTask: 5 }),
+  it("only draws for Score against a metric it trades off with", () => {
+    expect(tradeOffs).toEqual(
+      expect.arrayContaining([
+        { x: "cost", y: "score" },
+        { x: "duration", y: "score" },
+        { x: "score", y: "speed" },
       ]),
-    ).toEqual([])
+    )
+    expect(tradeOffs).not.toContainEqual({ x: "price", y: "score" })
+    expect(tradeOffs).not.toContainEqual({ x: "cost", y: "duration" })
   })
+
+  it.prop([frontierCase])(
+    "draws a frontier of two or more only when some variant falls off it",
+    ({ data }) => {
+      const drawn = drawnFrontier(data)
+      const frontier = paretoFrontier(data)
+      const worthDrawing = frontier.length > 1 && frontier.length < data.points.length
+
+      expect(drawn).toEqual(worthDrawing ? frontier : [])
+    },
+  )
 })

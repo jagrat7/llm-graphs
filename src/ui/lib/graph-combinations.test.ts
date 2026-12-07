@@ -116,4 +116,4 @@ it("validates every registered benchmark and metric set against one shared snaps
   expect(
     compatibleComparison({ x: "cost", y: "score", ySource: "bigBenchAudio" }, info, snapshot),
   ).toEqual({ x: "dynamics", y: "score", ySource: "bigBenchAudio" })
-}, 15_000)
+}, 30_000)

@@ -1,17 +1,121 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 
 import { ProvidersService } from "#/server/services/providers"
 import {
   formatMetric,
   isRatioMetric,
+  METRIC_CONFIG,
+  METRICS,
   metricAxisLabel,
   metricAxisTitle,
+  metricPresentation,
   metricProviders,
   resolveSource,
-} from "./metrics"
-import { isSource, sourceLabel } from "./sources"
+} from "#/ui/lib/metrics"
+import { isSource, sourceLabel } from "#/ui/lib/sources"
 
 const info = ProvidersService.info()
+
+const anyMetric = fc.constantFrom(...METRICS)
+const provider = fc.constantFrom(...ProvidersService.names)
+/** A `?source=` value as a URL may carry it: a real source, a removed one, or junk. */
+const sourceParam = fc.option(
+  fc.oneof(provider, fc.constantFrom("removed-provider", "toString", "__proto__"), fc.string()),
+  { nil: undefined },
+)
+/** A metric with one of the sources that reports it, or none. */
+const reported = anyMetric.chain((each) =>
+  fc.tuple(fc.constant(each), fc.option(fc.constantFrom(...metricProviders(each, info)))),
+)
+
+describe("resolveSource", () => {
+  it.prop([anyMetric, sourceParam, fc.option(provider)])(
+    "always lands on a registered source, keeping a requested one that reports the metric",
+    (chosen, source, scoreSource) => {
+      const resolved = resolveSource(chosen, source, info, scoreSource)
+      const offered = metricProviders(chosen, info)
+
+      expect(isSource(resolved, info)).toBe(true)
+      if (chosen === "cost" || chosen === "duration") {
+        if (scoreSource != null)
+          expect([scoreSource, info.sources[scoreSource].taskCostsFrom]).toContain(resolved)
+        else
+          expect(resolved).toBe(
+            resolveSource(chosen === "cost" ? "duration" : "cost", source, info),
+          )
+        return
+      }
+      expect(offered).toContain(resolved)
+      if (offered.some((each) => each === source)) expect(resolved).toBe(source)
+    },
+  )
+})
+
+describe("formatMetric", () => {
+  it.prop([reported, fc.double({ min: -1e9, max: 1e9, noNaN: true })])(
+    "writes any finite value as text, and a missing one as a dash",
+    ([chosen, source], value) => {
+      const text = formatMetric(value, chosen, source, info)
+
+      expect(text).not.toMatch(/NaN|Infinity|undefined/)
+      expect(text).not.toBe("")
+      for (const missing of [null, NaN, Infinity, -Infinity])
+        expect(formatMetric(missing, chosen, source, info)).toBe("—")
+    },
+  )
+
+  it.prop([fc.double({ min: 0, max: 1e6, noNaN: true })])(
+    "writes a duration as clock time to the second under an hour and to the minute above",
+    (seconds) => {
+      const text = formatMetric(seconds, "duration")
+      const match = /^(?:(\d+)h)? ?(?:(\d+)m)? ?(?:(\d+)s)?$/.exec(text)
+      const [hours, minutes, rest] = (match ?? []).slice(1).map((part) => Number(part ?? 0))
+      const total = Math.round(seconds)
+
+      expect(match).not.toBeNull()
+      expect(minutes).toBeLessThan(60)
+      expect(rest).toBeLessThan(60)
+      expect(hours * 3600 + minutes * 60 + rest).toBe(total < 3600 ? total : total - (total % 60))
+      if (total >= 3600) expect(rest).toBe(0)
+    },
+  )
+
+  it("formats seconds as human-readable elapsed time", () => {
+    expect(formatMetric(594.2, "duration")).toBe("9m 54s")
+    expect(formatMetric(4320, "duration")).toBe("1h 12m")
+  })
+})
+
+describe("axis captions", () => {
+  it.prop([reported, fc.constantFrom("linear" as const, "log" as const)])(
+    "start with the metric's name and keep one parenthesis, saying when the scale is log",
+    ([chosen, source], scale) => {
+      const caption = metricAxisLabel(chosen, source, info, scale)
+      const { label } = metricPresentation(chosen, source, info)
+
+      expect(caption.startsWith(label.replace(/\)$/, ""))).toBe(true)
+      expect(caption.match(/\(/g)?.length ?? 0).toBeLessThanOrEqual(1)
+      expect(caption.match(/\(/g)?.length ?? 0).toBe(caption.match(/\)/g)?.length ?? 0)
+      expect(caption.endsWith("log scale)")).toBe(scale === "log")
+      if (scale === "log")
+        expect(caption.replace(/(, )?log scale\)$/, ")").replace(/ \(\)$/, "")).toBe(
+          metricAxisLabel(chosen, source, info),
+        )
+    },
+  )
+})
+
+describe("ratio metrics", () => {
+  it.prop([reported])(
+    "lets every ratio metric go log, whichever source reports it",
+    ([chosen, source]) => {
+      if (METRIC_CONFIG[chosen].ratio) expect(isRatioMetric(chosen, source, info)).toBe(true)
+      if (metricPresentation(chosen, source, info).format === "percent")
+        expect(isRatioMetric(chosen, source, info)).toBe(false)
+    },
+  )
+})
 
 describe("provider metadata", () => {
   it("binds task cost to the score benchmark, including a benchmark with no task cost", () => {
@@ -112,15 +216,6 @@ describe("ratio metrics", () => {
     expect(isRatioMetric("score", "deepswe", info)).toBe(false)
     expect(isRatioMetric("score", "arena", info)).toBe(false)
     expect(isRatioMetric("taskScore", "metr", info)).toBe(false)
-  })
-})
-
-describe("formatMetric duration", () => {
-  it("formats seconds as human-readable elapsed time", () => {
-    expect(formatMetric(42, "duration")).toBe("42s")
-    expect(formatMetric(594.2, "duration")).toBe("9m 54s")
-    expect(formatMetric(800.5, "duration")).toBe("13m 21s")
-    expect(formatMetric(4320, "duration")).toBe("1h 12m")
   })
 })
 

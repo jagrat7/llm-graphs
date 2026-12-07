@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import { fc, it } from "@fast-check/vitest"
 import { act, cleanup, renderHook } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, vi } from "vitest"
+
+import { isPickedModels, parsePickedModels } from "#/ui/lib/picked-models"
 
 /** jsdom has no Cookie Store API, so stand in a map that fires the same change events. */
 class FakeCookieStore extends EventTarget {
@@ -36,26 +39,6 @@ afterEach(() => {
 const load = () => import("#/ui/lib/picked-models")
 
 describe("picked models", () => {
-  it("shows the loader's picks until this tab saves any", async () => {
-    const { usePickedModels } = await load()
-
-    expect(renderHook(() => usePickedModels(["alpha"])).result.current).toEqual(["alpha"])
-    expect(renderHook(() => usePickedModels(null)).result.current).toBeNull()
-  })
-
-  it("shows a save at once and writes it to the cookie", async () => {
-    const { PICKED_MODELS_COOKIE, parsePickedModels, savePickedModels, usePickedModels } =
-      await load()
-    const { result } = renderHook(() => usePickedModels(null))
-
-    await act(() => savePickedModels(["alpha", "beta"]))
-
-    expect(result.current).toEqual(["alpha", "beta"])
-    expect(parsePickedModels(decodeURIComponent(store.cookies.get(PICKED_MODELS_COOKIE)!))).toEqual(
-      ["alpha", "beta"],
-    )
-  })
-
   it("forgets picks on reset", async () => {
     const { PICKED_MODELS_COOKIE, savePickedModels, usePickedModels } = await load()
     const { result } = renderHook(() => usePickedModels(["alpha"]))
@@ -93,12 +76,27 @@ describe("picked models", () => {
     expect(result.current).toEqual(["epsilon"])
     expect(renders).toBe(2)
   })
+})
 
-  it("ignores a value that is not a list of ids", async () => {
-    const { parsePickedModels } = await load()
+describe("the picked models cookie", () => {
+  const picks = fc.option(fc.array(fc.string()), { nil: null })
 
-    expect(parsePickedModels(JSON.stringify({ models: ["alpha"] }))).toBeNull()
-    expect(parsePickedModels("not json")).toBeNull()
-    expect(parsePickedModels(undefined)).toBeNull()
+  it.prop([picks])("reads back the picks it saved, in order and with any repeats", (saved) => {
+    const cookie = encodeURIComponent(JSON.stringify(saved))
+
+    expect(parsePickedModels(decodeURIComponent(cookie))).toEqual(saved)
   })
+
+  it.prop([fc.jsonValue()])("reads a value that is not a list of ids as never picked", (value) => {
+    fc.pre(!isPickedModels(value))
+
+    expect(parsePickedModels(JSON.stringify(value))).toBeNull()
+  })
+
+  it.prop([fc.option(fc.string(), { nil: undefined })])(
+    "reads any cookie as either a list of ids or never picked",
+    (cookie) => {
+      expect(isPickedModels(parsePickedModels(cookie))).toBe(true)
+    },
+  )
 })

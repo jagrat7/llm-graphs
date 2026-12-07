@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { it } from "@fast-check/vitest"
+import { describe, expect } from "vitest"
 
 import type { GraphSearch } from "#/ui/lib/graph-state"
 
@@ -11,18 +12,27 @@ import {
   categoryGraphModels,
   compatibleComparison,
   hasMeaningfulComparison,
+  scoreSourceOf,
   shareSources,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
 import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
+import { graphSearchArbitrary } from "#/ui/lib/graph-arbitraries"
+import { metricProviders } from "#/ui/lib/metrics"
 import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
+const { snapshot } = aggregateModels(allFixtureInputs())
 
 /** What a recipient's page reads from a shared link. */
 function openShared(search: GraphSearch) {
   return upgradeLegacySearch({ ...search, ...shareSources(search, info) })
 }
+
+/** A link as the page reads it, old AA cost links already upgraded. */
+const searchArbitrary = graphSearchArbitrary(info).map((search) =>
+  upgradeLegacySearch({ ...search }),
+)
 
 describe("shared link sources", () => {
   it("keeps task cost on a link whose score comes from Artificial Analysis", () => {
@@ -34,16 +44,29 @@ describe("shared link sources", () => {
     expect(axisSettings(opened, info)).toEqual(axisSettings(search, info))
   })
 
-  it("pins every chosen axis's source, the depth axis included", () => {
-    const search: GraphSearch = { x: "price", y: "score", z: "speed" }
-    const settings = axisSettings(search, info)
-    const opened = openShared(search)
+  it.prop([searchArbitrary])(
+    "opens a shared link on the same axes and sources the sharer saw",
+    (search) => {
+      expect(axisSettings(openShared(search), info)).toEqual(axisSettings(search, info))
+    },
+  )
 
-    expect(opened.xSource).toBe(settings.x.source)
-    expect(opened.ySource).toBe(settings.y.source)
-    expect(opened.zSource).toBe(settings.z.source)
-    expect(axisSettings(opened, info)).toEqual(settings)
-  })
+  it.prop([searchArbitrary])(
+    "pins each axis to one of its metric's sources, but never task cost or duration, and sharing again changes nothing",
+    (search) => {
+      const sources = shareSources(search, info)
+
+      for (const axis of ["x", "y", "z"] as const) {
+        const metric = search[axis]
+        const source = sources[`${axis}Source`]
+
+        if (metric == null || metric === "cost" || metric === "duration")
+          expect(source).toBeUndefined()
+        else expect(metricProviders(metric, info)).toContain(source)
+      }
+      expect(shareSources(openShared(search), info)).toEqual(sources)
+    },
+  )
 
   it("still reads an old explicit AA cost link as token price", () => {
     expect(upgradeLegacySearch({ x: "cost", xSource: "artificialAnalysis", y: "score" }).x).toBe(
@@ -53,8 +76,6 @@ describe("shared link sources", () => {
 })
 
 describe("ratings-only arenas", () => {
-  const { snapshot } = aggregateModels(allFixtureInputs())
-
   it.each([
     ["artificialAnalysisImage", "designArena"],
     ["artificialAnalysisVideo", "designArenaVideo"],
@@ -100,8 +121,25 @@ describe("ratings-only arenas", () => {
   )
 })
 
+describe("switching benchmarks", () => {
+  it.prop([searchArbitrary], { numRuns: 60 })(
+    "keeps a chart that compares, and otherwise moves only to one that does, on the same score benchmark",
+    (search) => {
+      const kept = compatibleComparison(search, info, snapshot)
+
+      if (hasMeaningfulComparison(search, info, snapshot)) expect(kept).toBe(search)
+      else if (kept !== search) {
+        expect(hasMeaningfulComparison(kept, info, snapshot)).toBe(true)
+        expect(scoreSourceOf(axisSettings(kept, info))).toBe(
+          scoreSourceOf(axisSettings(search, info)),
+        )
+        if (search.z == null) expect(kept.z).toBeUndefined()
+      }
+    },
+  )
+})
+
 describe("the models a graph tab draws", () => {
-  const { snapshot } = aggregateModels(allFixtureInputs())
   const [coding, video] = (["coding", "video"] as const).map((key) =>
     CATEGORY_GRAPHS.find((graph) => graph.key === key)!,
   )

@@ -1,21 +1,33 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 
+import { idealEnd, METRICS } from "#/ui/lib/metrics"
 import { optimalRegion } from "#/ui/lib/optimal-region"
 
+const metric = fc.constantFrom(...METRICS)
+
 describe("optimalRegion", () => {
-  it("takes the better half of every axis", () => {
-    expect(optimalRegion({ x: "cost", y: "score", z: "price" })).toEqual({
-      spans: { x: { from: 0, to: 0.5 }, y: { from: 0.5, to: 1 }, z: { from: 0, to: 0.5 } },
-    })
-  })
+  it.prop({ x: metric, y: metric, z: metric })(
+    "takes the better half of every axis that has one and the whole of any other",
+    (metrics) => {
+      const region = optimalRegion(metrics)
+      const directed = Object.values(metrics).filter((each) => idealEnd(each) != null)
 
-  it("runs the whole way along an axis with no better end", () => {
-    expect(optimalRegion({ x: "votes", y: "score", z: "speed" })).toEqual({
-      spans: { x: { from: 0, to: 1 }, y: { from: 0.5, to: 1 }, z: { from: 0.5, to: 1 } },
-    })
-  })
+      if (directed.length < 2) {
+        expect(region).toBeNull()
+        return
+      }
+      for (const axis of ["x", "y", "z"] as const) {
+        const end = idealEnd(metrics[axis])
 
-  it("draws none when fewer than two axes have a better end", () => {
-    expect(optimalRegion({ x: "votes", y: "score", z: "votes" })).toBeNull()
-  })
+        expect(region?.spans[axis]).toEqual(
+          end === "higher"
+            ? { from: 0.5, to: 1 }
+            : end === "lower"
+              ? { from: 0, to: 0.5 }
+              : { from: 0, to: 1 },
+        )
+      }
+    },
+  )
 })

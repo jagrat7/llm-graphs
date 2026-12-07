@@ -1,8 +1,9 @@
 import { createChartRuntime, renderChartSvg } from "@tanstack/charts"
 import type { ChartScene, SceneNode } from "@tanstack/charts"
-import { describe, expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 
-import type { PlotPoint } from "#/ui/lib/comparison-plot-data"
+import type { PlotData, PlotPoint } from "#/ui/lib/comparison-plot-data"
 import type { Model } from "#/ui/lib/model-view"
 
 import { ProvidersService } from "#/server/services/providers"
@@ -13,43 +14,30 @@ import {
   effortLetter,
   layoutBars,
 } from "#/ui/lib/bar-definition"
+import { CHART_COLOR, makeModel as baseModel, modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { metricRecord } from "#/ui/lib/metrics"
+import { effortLabel } from "#/ui/lib/model-view"
 import { barGroups } from "#/ui/lib/stacking"
 
 const info = ProvidersService.info()
 const SIZE = { width: 1200, height: 640 }
-const COLOR = "oklch(0.62 0.15 339)"
 
 function makeModel({
-  model,
-  effort = "default",
-  effortOrder = 0,
   score = 50,
   costPerMTokens = 4,
-  configuration,
+  ...overrides
 }: Partial<Model> & { model: string }): Model {
-  return {
-    ...metricRecord<number | null>(() => null),
-    model,
-    displayName: model,
-    vendor: model,
-    releaseDate: null,
-    chartColor: COLOR,
-    logoUrl: null,
-    mode: effort === "default" ? "unknown" : "on",
-    level: effort === "default" ? "unknown" : effort,
-    effort,
-    effortOrder,
+  return baseModel({
     score,
     costPerMTokens,
-    ...(configuration ? { configuration } : {}),
     sources: {
       ...metricRecord<Model["sources"]["score"]>(() => null),
       score: "deepswe",
       costPerMTokens: "artificialAnalysis",
     },
-  }
+    ...overrides,
+  })
 }
 
 const models = [
@@ -60,6 +48,11 @@ const models = [
   makeModel({ model: "sonnet", effort: "high", effortOrder: 3, score: 45 }),
   makeModel({ model: "sonnet", effort: "high", score: 19, configuration: "between tools" }),
 ]
+
+/** Models priced per model, as token price is, with scores that vary by effort. */
+const priced = modelsArb(["price", "score"], { perModel: ["price"], minLength: 1, maxLength: 12 })
+const flatAxis = fc.constantFrom("x" as const, "y" as const)
+const SCENE_RUNS = { numRuns: 25 }
 
 type Size = { width: number; height: number }
 
@@ -112,60 +105,76 @@ function labels(chartScene: ChartScene, suffix: string) {
   )
 }
 
-describe("bar definition", () => {
-  it("draws one interactive bar per effort, as tall as the varying metric", () => {
-    const chartScene = barScene(models)
-    const low = bar(chartScene, "sonnet-on-low")
-    const medium = bar(chartScene, "sonnet-on-medium")
-    const high = bar(chartScene, "sonnet-on-high")
+/** The width the groups' cells need on their own, without the y axis's room. */
+function cellsMinWidth(data: PlotData) {
+  return barsMinWidth(data) - barsMinWidth({ ...data, series: [] })
+}
 
-    expect(chartScene.points).toHaveLength(models.length)
-    expect(low.height).toBeLessThan(medium.height)
-    expect(medium.height).toBeLessThan(high.height)
-    // A model's efforts stand side by side, lowest first.
-    expect(low.x).toBeLessThan(medium.x)
-    expect(medium.x).toBeLessThan(high.x)
+describe("bar definition", () => {
+  it.prop([priced, flatAxis], SCENE_RUNS)(
+    "draws one bar per effort, lowest effort first, as tall as its value and standing on zero",
+    (list, flat) => {
+      const data = plotData(list, flat)
+      const spread = flat === "x" ? "y" : "x"
+      const chartScene = barScene(list, { flat })
+      const baseline = find(chartScene, "effort-bars-0:baseline")
+      const bars = data.points.map((point) => ({ point, node: bar(chartScene, point.id) }))
+
+      expect(chartScene.points).toHaveLength(data.points.length)
+      expect(baseline).toMatchObject({ kind: "rule" })
+      if (baseline?.kind !== "rule") return
+      for (const { node } of bars) expect(node.y + node.height).toBeCloseTo(baseline.y1)
+      for (const series of data.series) {
+        const xs = series.points.map((point) => bar(chartScene, point.id).x)
+
+        expect(xs).toEqual(xs.toSorted((left, right) => left - right))
+      }
+      for (const left of bars) {
+        for (const right of bars) {
+          if (left.point.values[spread] < right.point.values[spread])
+            expect(left.node.height).toBeLessThanOrEqual(right.node.height)
+        }
+      }
+    },
+  )
+
+  it.prop([priced, flatAxis], SCENE_RUNS)("orders groups along the shared metric", (list, flat) => {
+    const data = plotData(list, flat)
+    const chartScene = barScene(list, { flat })
+    const lefts = barGroups(data, flat).map(({ series }) =>
+      Math.min(...series.points.map((point) => bar(chartScene, point.id).x)),
+    )
+
+    expect(lefts).toEqual(lefts.toSorted((left, right) => left - right))
   })
 
-  it("stands every bar on zero", () => {
-    const chartScene = barScene(models)
-    const baseline = find(chartScene, "effort-bars-0:baseline")
+  it.prop(
+    [priced.chain((list) => fc.tuple(fc.constant(list), fc.constantFrom(...list)))],
+    SCENE_RUNS,
+  )("dims every other group while one model is highlighted", ([list, picked]) => {
+    const chartScene = barScene(list, { highlight: picked.model })
 
-    expect(baseline).toMatchObject({ kind: "rule" })
-    if (baseline?.kind !== "rule") return
-    for (const id of ["sonnet-on-low", "astra-on-high"]) {
-      const node = bar(chartScene, id)
+    for (const point of plotData(list).points) {
+      const opacity = bar(chartScene, point.id).style?.opacity
 
-      expect(node.y + node.height).toBeCloseTo(baseline.y1)
+      if (point.model.model === picked.model) expect(opacity).toBe(1)
+      else expect(opacity).toBeLessThan(1)
     }
   })
 
-  it("orders groups by the shared metric, cheapest first", () => {
-    const chartScene = barScene(models)
-    const sonnet = bar(chartScene, "sonnet-on-high")
-    const between = bar(chartScene, "sonnet-on-high-between tools")
-    const astra = bar(chartScene, "astra-on-low")
-
-    expect(Math.max(sonnet.x, between.x)).toBeLessThan(astra.x)
-  })
-
   it("lays groups out the same way when the shared metric is on the vertical axis", () => {
-    const chartScene = barScene(models, { flat: "y" })
-    const low = bar(chartScene, "sonnet-on-low")
-    const high = bar(chartScene, "sonnet-on-high")
-
-    expect(low.x).toBeLessThan(high.x)
-    expect(low.height).toBeLessThan(high.height)
-    expect(renderChartSvg(chartScene, { ariaLabel: "Bars" })).toContain("Score (%)")
+    expect(renderChartSvg(barScene(models, { flat: "y" }), { ariaLabel: "Bars" })).toContain(
+      "Score (%)",
+    )
   })
 
   it("fades lower efforts toward the sheet and keeps the top effort's own colour", () => {
     const chartScene = barScene(models)
 
-    expect(bar(chartScene, "sonnet-on-high").style?.fill).toBe(COLOR)
+    expect(bar(chartScene, "sonnet-on-high").style?.fill).toBe(CHART_COLOR)
     expect(bar(chartScene, "sonnet-on-low").style?.fill).toContain("var(--effort-fade)")
     // A single-effort model has nothing to fade from.
-    expect(bar(chartScene, "sonnet-on-high-between tools").style?.fill).toBe(COLOR)
+    expect(bar(chartScene, "sonnet-on-high-between tools").style?.fill).toBe(CHART_COLOR)
   })
 
   it("letters each effort under its bar and captions each group by model and fixed value", () => {
@@ -219,13 +228,6 @@ describe("bar definition", () => {
     expect(svg).toMatch(/>\$2(\.00)?–\$20</)
   })
 
-  it("dims every other group while one model is highlighted", () => {
-    const chartScene = barScene(models, { highlight: "astra" })
-
-    expect(bar(chartScene, "sonnet-on-low").style?.opacity).toBeLessThan(1)
-    expect(bar(chartScene, "astra-on-low").style?.opacity).toBe(1)
-  })
-
   it("drops a value label that would collide with its neighbour's, never overlapping two", () => {
     const even = Array.from({ length: 6 }, (_, index) =>
       makeModel({
@@ -270,36 +272,60 @@ describe("bar definition", () => {
 })
 
 describe("bar layout", () => {
-  const data = plotData(models)
-  const groups = barGroups(data, "x")
-
-  it("gives a group with more efforts a wider cell, and keeps every bar inside the plot", () => {
-    const layout = layoutBars(groups, 50, 600).cells
-    const widths = layout.map((group) => group.right - group.left)
-
-    expect(layout.map((group) => group.group.series.key)).toEqual([
-      "sonnet",
-      "sonnet/between tools",
-      "astra",
-    ])
-    expect(widths[0]).toBeGreaterThan(widths[2])
-    expect(layout[0].left).toBe(50)
-    expect(layout.at(-1)!.right).toBeCloseTo(650)
-    for (const slot of layout.flatMap((group) => group.bars)) {
-      expect(slot.center - slot.width / 2).toBeGreaterThanOrEqual(50)
-      expect(slot.center + slot.width / 2).toBeLessThanOrEqual(650)
-    }
+  const layoutCase = fc.record({
+    data: priced.map((list) => plotData(list)),
+    left: fc.integer({ min: 0, max: 200 }),
+    // Often narrower than the groups' minimum cells, as on a phone before the chart scrolls.
+    width: fc.oneof(fc.integer({ min: 0, max: 600 }), fc.integer({ min: 0, max: 4000 })),
   })
 
-  it("stops bars growing on a wide plot and spreads the groups out instead", () => {
-    const wider = layoutBars(groups, 0, 4000).cells
-    const wide = layoutBars(groups, 0, 3000).cells
-    const narrow = layoutBars(groups, 0, 300).cells
+  it.prop([layoutCase])(
+    "sets the groups side by side, each bar inside its cell, filling a plot with room",
+    ({ data, left, width }) => {
+      const { slot, cells } = layoutBars(barGroups(data, "x"), left, width)
 
-    expect(wide[0].bars[0].width).toBeGreaterThan(narrow[0].bars[0].width)
-    expect(wider[0].bars[0].width).toBe(wide[0].bars[0].width)
-    expect(wider[1].center - wider[0].center).toBeGreaterThan(wide[1].center - wide[0].center)
-  })
+      expect(cells[0].left).toBe(left)
+      if (width >= cellsMinWidth(data)) expect(cells.at(-1)!.right).toBeCloseTo(left + width)
+      expect(cells.at(-1)!.right - left).toBeLessThanOrEqual(
+        Math.max(width, cellsMinWidth(data)) + 1e-6,
+      )
+      for (const [index, cell] of cells.entries()) {
+        if (index > 0) expect(cell.left).toBe(cells[index - 1].right)
+        expect(cell.center).toBeCloseTo((cell.left + cell.right) / 2)
+        for (const [position, { center, width: barWidth }] of cell.bars.entries()) {
+          expect(center - barWidth / 2).toBeGreaterThanOrEqual(cell.left)
+          expect(center + barWidth / 2).toBeLessThanOrEqual(cell.right)
+          if (position > 0) expect(center - cell.bars[position - 1].center).toBeCloseTo(slot)
+        }
+      }
+    },
+  )
+
+  it.prop([layoutCase])(
+    "gives a group with more efforts a cell no narrower",
+    ({ data, left, width }) => {
+      const { cells } = layoutBars(barGroups(data, "x"), left, width)
+
+      for (const wide of cells)
+        for (const narrow of cells)
+          if (wide.bars.length > narrow.bars.length)
+            expect(wide.right - wide.left).toBeGreaterThanOrEqual(narrow.right - narrow.left - 1e-9)
+    },
+  )
+
+  it.prop([layoutCase, fc.integer({ min: 0, max: 4000 })])(
+    "widens bars with the plot up to a cap, then spreads the groups out instead",
+    ({ data, left, width }, extra) => {
+      const groups = barGroups(data, "x")
+      const narrow = layoutBars(groups, left, width)
+      const wide = layoutBars(groups, left, width + extra)
+      const widest = layoutBars(groups, left, 1e6)
+
+      expect(wide.slot).toBeGreaterThanOrEqual(narrow.slot)
+      expect(wide.slot).toBeLessThanOrEqual(widest.slot)
+      expect(layoutBars(groups, left, 2e6).slot).toBe(widest.slot)
+    },
+  )
 
   it("keeps a caption's cell readable however many bars its neighbours have", () => {
     const crowd = [
@@ -314,35 +340,65 @@ describe("bar layout", () => {
     expect(lone.right - lone.left).toBeGreaterThanOrEqual(64)
   })
 
-  it("asks for more width as groups and efforts are added", () => {
-    const more = plotData([
-      ...models,
-      makeModel({ model: "kimi", effort: "low", effortOrder: 1, score: 22, costPerMTokens: 6 }),
-      makeModel({ model: "kimi", effort: "high", effortOrder: 3, score: 30, costPerMTokens: 6 }),
-    ])
+  it.prop([priced, priced])("asks for more width as groups and efforts are added", (list, more) => {
+    const extra = more.map((model) => ({ ...model, model: `${model.model}-more` }))
 
-    expect(barsMinWidth(more)).toBeGreaterThan(barsMinWidth(data))
+    expect(barsMinWidth(plotData([...list, ...extra]))).toBeGreaterThan(
+      barsMinWidth(plotData(list)),
+    )
   })
 })
 
 describe("bar captions", () => {
-  it("keeps a name that fits on one line", () => {
-    expect(captionLines("Kimi K3", 200)).toEqual(["Kimi K3"])
+  const name = fc
+    .array(fc.stringMatching(/^[A-Za-z0-9.-]{1,14}$/), { minLength: 1, maxLength: 5 })
+    .map((words) => words.join(" "))
+
+  it.prop([name, fc.integer({ min: 20, max: 400 })])(
+    "keeps every word on at most two lines, cutting a line short only when it must",
+    (text, width) => {
+      const lines = captionLines(text, width)
+      const cut = lines.some((line) => line.endsWith("…"))
+
+      expect(lines.length).toBeGreaterThanOrEqual(1)
+      expect(lines.length).toBeLessThanOrEqual(2)
+      if (!cut) expect(lines.join(" ")).toBe(text)
+      if (lines.length === 1 && !cut) expect(lines).toEqual([text])
+      // Every cut line is no longer than the widest line that fits.
+      const fits = Math.max(...captionLines("x".repeat(400), width).map((line) => line.length))
+
+      for (const line of lines)
+        if (line.endsWith("…")) expect(line.length).toBeLessThanOrEqual(fits)
+    },
+  )
+
+  it.prop([name])("keeps a name that fits on one line", (text) => {
+    expect(captionLines(text, 10_000)).toEqual([text])
   })
 
   it("splits a long name between words where the longer line is shortest", () => {
     expect(captionLines("Gemini 3.8 Flash", 70)).toEqual(["Gemini", "3.8 Flash"])
   })
-
-  it("cuts a line short only when even its own words are too wide", () => {
-    const [line] = captionLines("a-very-long-model-name-from-a-vendor", 60)
-
-    expect(line.endsWith("…")).toBe(true)
-    expect(line.length).toBeLessThan(12)
-  })
 })
 
 describe("effort letters", () => {
+  const level = fc.oneof(
+    fc.constantFrom("default", "unknown", "minimal", "low", "medium", "high", "xhigh", "max"),
+    fc.integer({ min: 1, max: 64 }).map((budget) => `${budget}k`),
+  )
+
+  it.prop([fc.constantFrom("on" as const, "off" as const, "unknown" as const), level])(
+    "letters every effort a model can carry, and none for a model without one",
+    (mode, value) => {
+      const letter = effortLetter(effortLabel(mode, value))
+
+      if (value === "default") expect(letter).toBeNull()
+      else if (mode === "off") expect(letter).toBe("Off")
+      else if (value === "unknown") expect(letter).toBe("?")
+      else expect(letter).toMatch(/^([A-Z][a-z]?|\d+K)$/)
+    },
+  )
+
   it("abbreviates the usual levels and keeps budgets as they are", () => {
     expect(["minimal", "low", "medium", "high", "xhigh", "max"].map(effortLetter)).toEqual([
       "Mn",
@@ -353,8 +409,5 @@ describe("effort letters", () => {
       "Mx",
     ])
     expect(effortLetter("16K")).toBe("16K")
-    expect(effortLetter("non-reasoning")).toBe("Off")
-    expect(effortLetter("effort unknown")).toBe("?")
-    expect(effortLetter("default")).toBeNull()
   })
 })
