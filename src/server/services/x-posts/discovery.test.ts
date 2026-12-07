@@ -366,3 +366,41 @@ it("skips a Hacker News story whose site has no preview image, checked or not", 
   )
   expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
 })
+
+it("saves a few of a model's places for its best posts off X, whatever their likes", async () => {
+  const stored = { model: astra.id, modelName: astra.name, category: "coding", pOutput: 1 }
+  const xPosts = Array.from({ length: 30 }, (_, index) => ({
+    ...stored,
+    url: `https://x.com/maker${index}/status/20590000000000${String(index).padStart(5, "0")}`,
+    alt: "",
+    likes: 1_000 - index,
+    foundAt: "2026-11-20T00:00:00.000Z",
+  }))
+  const offX = [
+    { url: "https://news.ycombinator.com/item?id=50681407", source: "hn", author: "a", points: 32 },
+    { url: "https://news.ycombinator.com/item?id=50681408", source: "hn", author: "b", points: 12 },
+    { url: "https://bsky.app/profile/c.bsky.social/post/3n3kgrlewxc2d", likes: 20 },
+    { url: "https://bsky.app/profile/d.bsky.social/post/3n3kgrlewxc2e", likes: 6 },
+  ].map((post) => ({ ...stored, alt: "", foundAt: "2026-11-20T00:00:00.000Z", ...post }))
+  await new SourceCache().writeShared(
+    "llm-scores:x-posts:discovered:v1",
+    {
+      posts: [...xPosts, ...offX],
+      seen: [],
+      filters: 4,
+      blockedPosts: [],
+      blockedAuthors: [],
+      runs: [],
+    },
+    60,
+  )
+
+  const shown = (await listPosts({ limit: 100 })).posts.filter((post) => post.shown)
+  expect(shown).toHaveLength(24)
+  expect(
+    shown.filter((post) => !post.url.startsWith("https://x.com/")).map((post) => post.url),
+  ).toEqual([offX[0].url, offX[2].url, offX[1].url])
+  expect(shown.filter((post) => post.url.startsWith("https://x.com/"))).toEqual(
+    xPosts.slice(0, 21).map((post) => expect.objectContaining({ url: post.url })),
+  )
+})
