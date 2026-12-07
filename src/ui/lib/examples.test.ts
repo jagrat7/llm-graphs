@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ModelExamples } from "#/server/api"
 
-import { chartExamples, postsByModel } from "#/ui/lib/examples"
+import { chartExamples, filterOptions, postsByModel } from "#/ui/lib/examples"
 
 function examples(groups: Array<Omit<ModelExamples["groups"][number], "label">>): ModelExamples {
   return {
@@ -47,5 +47,35 @@ describe("chart examples", () => {
   it("keeps the graph's category only when one of the models has posts in it", () => {
     expect(chartExamples(posts, ["beta"], "image")?.search.category).toBe("image")
     expect(chartExamples(posts, ["beta"], "coding")?.search.category).toBeUndefined()
+  })
+})
+
+const ids = (offered: ReadonlyArray<{ model: string }>) => offered.map(({ model }) => model)
+
+describe("the examples filter", () => {
+  const options = ["alpha", "beta", "gamma", "delta"].map((model) => ({ model }))
+
+  it("offers every model with no category picked", () => {
+    expect(ids(filterOptions(options, posts, undefined, []))).toEqual([
+      "alpha",
+      "beta",
+      "gamma",
+      "delta",
+    ])
+  })
+
+  it("offers only the models with posts in the picked category", () => {
+    expect(ids(filterOptions(options, posts, "coding", []))).toEqual(["alpha"])
+    expect(ids(filterOptions(options, posts, "image", []))).toEqual(["alpha", "beta"])
+    // A group with no posts doesn't put its model on the tab.
+    expect(ids(filterOptions(options, posts, "chat", []))).toEqual([])
+  })
+
+  it("keeps a pick from another category, so it can be removed", () => {
+    expect(ids(filterOptions(options, posts, "coding", ["beta", "delta"]))).toEqual([
+      "alpha",
+      "beta",
+      "delta",
+    ])
   })
 })

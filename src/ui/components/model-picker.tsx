@@ -423,7 +423,12 @@ export function ModelPicker({
             <ComboboxCollection>
               {(model: PickableModel) => (
                 // Says what a click will do, so the row needs no check of its own.
-                <ComboboxItem key={model.model} value={model} showIndicator={false}>
+                <ComboboxItem
+                  key={model.model}
+                  value={model}
+                  showIndicator={false}
+                  data-model={model.model}
+                >
                   <ModelLogo
                     logoUrl={model.logoUrl}
                     color={model.chartColor}
