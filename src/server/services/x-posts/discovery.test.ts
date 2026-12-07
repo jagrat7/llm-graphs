@@ -28,7 +28,9 @@ vi.mock("./x-posts", async (original) => ({
       handle: /profile\/([^/]+)/.exec(url)?.[1] ?? "someone",
       avatarUrl: "",
     },
-    text: "",
+    text: url.endsWith("/2059000000000000005")
+      ? "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI"
+      : "",
     postedAt: "2026-11-20T00:00:00.000Z",
     likes: 2,
     media: [
@@ -298,7 +300,7 @@ it("keeps a post an agent checked without Jev or the like minimum, even one Jev 
   const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
   await new SourceCache().writeShared(
     "llm-scores:x-posts:discovered:v1",
-    { posts: [], seen: [id], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    { posts: [], seen: [id], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
     60,
   )
 
@@ -326,7 +328,7 @@ it("keeps a checked Hacker News story by its points, where a build without Hacke
   const cache = new SourceCache()
   await cache.writeShared(
     key,
-    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    { posts: [], seen: [], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
     60,
   )
   const link = "https://news.ycombinator.com/item?id=49928566"
@@ -352,7 +354,7 @@ it("keeps a checked Hacker News story by its points, where a build without Hacke
 it("skips a Hacker News story whose site has no preview image, checked or not", async () => {
   await new SourceCache().writeShared(
     "llm-scores:x-posts:discovered:v1",
-    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    { posts: [], seen: [], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
     60,
   )
   const report = await submit(
@@ -365,6 +367,15 @@ it("skips a Hacker News story whose site has no preview image, checked or not", 
     },
   )
   expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
+})
+
+it("skips a fetish post, even one an agent checked", async () => {
+  const magi = model("magi-2", "MAGI-2", "2026-11-01", { makes: "video" })
+  const fetish = "https://x.com/i/status/2059000000000000005"
+  const fine = "https://x.com/i/status/2059000000000000006"
+
+  const report = await submit([fetish, fine], magi.id, [magi], { checked: true })
+  expect(report.accepted.map((post) => post.url)).toEqual([fine])
 })
 
 it("saves a few of a model's places for its best posts off X, whatever their likes", async () => {
@@ -387,7 +398,7 @@ it("saves a few of a model's places for its best posts off X, whatever their lik
     {
       posts: [...xPosts, ...offX],
       seen: [],
-      filters: 4,
+      filters: 5,
       blockedPosts: [],
       blockedAuthors: [],
       runs: [],

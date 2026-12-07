@@ -16,6 +16,7 @@ import {
   BLOCKED_AUTHOR_PATTERNS,
   BLOCKED_AUTHORS,
   BLOCKED_POSTS,
+  BLOCKED_TEXT,
   type ExampleCategory,
   type ModelExamples,
 } from "./examples"
@@ -29,6 +30,7 @@ import {
   searchHn,
   type HnStory,
 } from "./hn-posts"
+import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
 import { leadMedia, loadLinkedPost, type XPost, type XPostBody } from "./x-posts"
 
@@ -111,7 +113,7 @@ const BLUESKY_SEARCHES = 20
 const BLUESKY_GAP_MS = 3_000
 
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 4
+const FILTERS_VERSION = 5
 const MIN_LIKES = 5
 const MIN_POINTS = 10
 const MIN_P_OUTPUT = 0.7
@@ -306,57 +308,73 @@ function describeX(post: XPost) {
   return lines.join("\n")
 }
 
-/** The JPEG or PNG resizes a site serves an image at, each with the longest side it fits in. */
+/** The JPEG or PNG resizes a site serves an image at, smallest first, each with the longest side it fits in. */
 function resizes(previewUrl: string): ReadonlyArray<readonly [string, number]> {
   if (isBlueskyThumbnail(previewUrl)) return [[`${previewUrl}@jpeg`, THUMBNAIL_SIDE]]
   if (!previewUrl.startsWith("https://pbs.twimg.com/")) return [[previewUrl, Infinity]]
   return [
     [`${previewUrl}?name=small`, 680],
     [`${previewUrl}?name=medium`, 1200],
+    [`${previewUrl}?name=large`, 2048],
   ]
 }
 
-/** The site's own resize that fits Jev's limits, or null when none does. */
-function coverForJev(post: XPostBody) {
-  const cover = post.media[0]
-  if (!cover) return null
-  for (const [url, longest] of resizes(cover.previewUrl)) {
+/** The smallest resize the site serves that fits Jev's limits as it is, else its largest, to be refitted here. */
+function coverUrl(cover: XPostBody["media"][number]) {
+  const sizes = resizes(cover.previewUrl)
+  const fitting = sizes.find(([, longest]) => {
     const scale = Math.min(1, longest / Math.max(cover.width, cover.height))
     const sides = [cover.width * scale, cover.height * scale]
-    if (sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)) {
-      const format: JevImage["format"] = cover.previewUrl.endsWith(".png") ? "png" : "jpeg"
-      return { url, format }
-    }
-  }
-  return null
+    return sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)
+  })
+  return (fitting ?? sizes.at(-1))?.[0] ?? null
 }
 
 type JevImage = { format: "png" | "jpeg"; data: Buffer }
 
-async function loadXImage(post: XPostBody): Promise<JevImage | null> {
-  const image = coverForJev(post)
-  if (!image) return null
-  const response = await fetchOk("Post media", image.url, { timeoutMs: 10_000 })
-  return { format: image.format, data: Buffer.from(await response.arrayBuffer()) }
+const JEV_IMAGE_BYTES = 5 * 1024 * 1024
+/** The most of a site's preview image downloaded: anything up to it can be refitted for Jev. */
+const SITE_IMAGE_BYTES = 15 * 1024 * 1024
+
+/** A PNG or JPEG as Jev takes it: as it is when it fits Jev's limits, else refitted to a JPEG, or null. */
+function forJev(data: Buffer): JevImage | null {
+  const size = imageSize(data)
+  if (size?.format !== "png" && size?.format !== "jpeg") return null
+  const sides = [size.width, size.height]
+  if (
+    data.length < JEV_IMAGE_BYTES &&
+    sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)
+  ) {
+    return { format: size.format, data }
+  }
+  const fitted = fitImage(
+    data,
+    { ...size, format: size.format },
+    {
+      minSide: JEV_MIN_SIDE,
+      maxSide: JEV_MAX_SIDE,
+    },
+  )
+  return fitted ? { format: "jpeg", data: fitted } : null
 }
 
-const JEV_IMAGE_BYTES = 5 * 1024 * 1024
+async function loadXImage(post: XPostBody): Promise<JevImage | null> {
+  const cover = post.media[0]
+  const url = cover ? coverUrl(cover) : null
+  if (!url) return null
+  const response = await fetchOk("Post media", url, { timeoutMs: 10_000 })
+  return forJev(Buffer.from(await response.arrayBuffer()))
+}
 
-/** A site's preview image, when it's a whole PNG or JPEG of a size Jev takes. */
+/** A site's preview image as Jev takes it, when it's a whole PNG or JPEG. */
 async function loadSiteImage(post: HnStory): Promise<JevImage | null> {
   if (!post.cover) return null
   const { body } = await fetchPublic(post.cover.url, {
     accept: "image/png,image/jpeg",
-    maxBytes: JEV_IMAGE_BYTES,
+    maxBytes: SITE_IMAGE_BYTES,
     timeoutMs: 10_000,
   })
-  const size = imageSize(body)
-  if (body.length >= JEV_IMAGE_BYTES || (size?.format !== "png" && size?.format !== "jpeg")) {
-    return null
-  }
-  const sides = [size.width, size.height]
-  if (sides.some((side) => side < JEV_MIN_SIDE || side > JEV_MAX_SIDE)) return null
-  return { format: size.format, data: body }
+  return body.length < SITE_IMAGE_BYTES ? forJev(body) : null
 }
 
 /** What screening needs from a post, whichever site it's on. */
@@ -369,6 +387,8 @@ type Candidate = {
   /** Whether it shows the output itself: media on X, the linked site's preview image on Hacker News. */
   showsOutput: boolean
   alt: string | null
+  /** Everything it says in words: its text, a quoted post's and its media's alt text. */
+  text: string
   description: string
   covers: Array<{ label: string; load: () => Promise<JevImage | null> }>
 }
@@ -382,6 +402,9 @@ function xCandidate(post: XPost): Candidate {
     standing: { likes: post.likes },
     showsOutput: leadMedia(post).length > 0,
     alt: leadMedia(post)[0]?.alt ?? null,
+    text: [post, ...(quote ? [quote] : [])]
+      .flatMap((body) => [body.text, ...body.media.map((item) => item.alt ?? "")])
+      .join("\n"),
     description: describeX(post),
     covers: [
       { label: "cover image", load: () => loadXImage(post) },
@@ -398,6 +421,7 @@ function hnCandidate(post: HnStory): Candidate {
     standing: { source: "hn", author: post.author, points: post.points },
     showsOutput: post.cover != null,
     alt: post.cover?.alt ?? null,
+    text: [post.title, post.text, post.cover?.alt ?? ""].join("\n"),
     description: [
       "A Show HN post on Hacker News, a candidate for a gallery of real AI model outputs.",
       "Its link goes to the site the poster made or shows; that site is the post's media.",
@@ -750,7 +774,8 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       !post.showsOutput ||
       (!checked && scoreOf(post.standing) < minimum) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
-      post.authors.some(blocked.hasAuthor)
+      post.authors.some(blocked.hasAuthor) ||
+      BLOCKED_TEXT.some((pattern) => pattern.test(post.text))
     ) {
       return
     }
