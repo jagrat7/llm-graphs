@@ -8,7 +8,7 @@ import { vendorLabel } from "#/ui/lib/model-view"
 /** Task cost and duration read the Score axis's benchmark, so a link never names their source. */
 const FOLLOWS_SCORE = new Set(["cost", "duration"])
 
-/** Charts the guide links to as a starting point. A test checks that each one draws. */
+/** Charts the guide links to as a starting point. */
 export const EXAMPLES: Array<{ title: string; purpose: string; search: GraphSearch }> = [
   {
     title: "Score against task cost on SWE-bench Verified",

@@ -1,7 +1,7 @@
 import { describe, expect } from "vitest"
 import { fc, it } from "@fast-check/vitest"
 
-import { makeModel, modelsArb } from "#/ui/lib/chart-test-arbitraries"
+import { modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import {
   axisTicks,
   buildPlotData,
@@ -25,6 +25,10 @@ const AXES = ["x", "y", "z"] as const
 const plotMetrics = fc.constantFrom<{ x: "cost"; y: "score"; z?: "speed" }>(XY, XYZ)
 const someMissing = modelsArb(["cost", "score", "speed"], { missing: true, maxLength: 20 })
 const measured = modelsArb(["cost", "score", "speed"], { maxLength: 20 })
+const harnessed = modelsArb(["cost", "score"], {
+  maxLength: 20,
+  configurations: ["agent A", "agent B"],
+})
 const scale = fc.constantFrom<AxisScale>("linear", "log")
 const perAxis = <T>(arb: fc.Arbitrary<T>) =>
   fc.record({ x: arb, y: arb, z: arb }, { requiredKeys: [] })
@@ -120,6 +124,12 @@ describe("buildPlotData", () => {
           expect(left.unit[axis]).toBeLessThanOrEqual(1 + 1e-12)
           if (flat) expect(left.unit[axis]).toBe(0.5)
           else if (left.values[axis] === min) expect(left.unit[axis]).toBe(0)
+          // A log axis places a point by its decades from the low end: $1 sits a third of the
+          // way from $0.10 to $100.
+          else if (data.scales[axis] === "log")
+            expect(left.unit[axis]).toBeCloseTo(
+              Math.log10(left.values[axis] / min) / Math.log10(max / min),
+            )
           for (const right of data.points) {
             if (left.values[axis] < right.values[axis])
               expect(left.unit[axis]).toBeLessThanOrEqual(right.unit[axis])
@@ -150,6 +160,26 @@ describe("buildPlotData", () => {
         for (const point of series.points) expect(point.seriesKey).toBe(series.key)
         expect(orders).toEqual(orders.toSorted((left, right) => left - right))
         expect(series.anchorId).toBe((high ?? top).id)
+      }
+    },
+  )
+
+  it.prop([harnessed])(
+    "keeps each harness its own run, naming the harness only where two runs share a name",
+    (models) => {
+      const data = buildPlotData(models, XY)
+
+      for (const series of data.series) {
+        const { model, displayName, configuration } = series.points[0].model
+        const twins = data.series.filter(
+          (other) => other.points[0].model.displayName === displayName,
+        )
+
+        expect(series.key).toBe(configuration ? `${model}/${configuration}` : model)
+        for (const point of series.points) expect(point.model.configuration).toBe(configuration)
+        expect(series.label).toBe(
+          configuration && twins.length > 1 ? `${displayName} (${configuration})` : displayName,
+        )
       }
     },
   )
@@ -185,16 +215,6 @@ describe("buildPlotData", () => {
       }
     },
   )
-
-  it("places points on a log axis by their decade", () => {
-    const spread = [0.1, 0.2, 0.3, 1, 100].map((costPerTask, index) =>
-      makeModel({ model: `m${index}`, costPerTask, score: 10 + index * 10 }),
-    )
-    const data = buildPlotData(spread, XY, {}, { x: "log" })
-
-    // $1 is a third of the way from $0.10 to $100 in decades, not 1% of the dollars.
-    expect(data.pointById.get("m3-unknown-unknown")?.unit.x).toBeCloseTo(1 / 3)
-  })
 })
 
 describe("logAllowed", () => {
@@ -292,12 +312,6 @@ describe("timeTicks", () => {
       for (const tick of ticks) expect(tick % step).toBe(0)
     },
   )
-
-  it("steps by whole minutes where 1-2-5 seconds would read as 8m 20s", () => {
-    // About 5 to 43 minutes, as in a task-duration axis.
-    expect(timeTicks({ min: 300, max: 2600 }, 5)).toEqual([600, 1200, 1800, 2400])
-    expect(axisTicks({ min: 300, max: 2600 }, 5)).toContain(500)
-  })
 })
 
 describe("logTicks", () => {
@@ -331,12 +345,10 @@ describe("logTicks", () => {
 
     expectInside(ticks, input)
     expect(ticks.length).toBeGreaterThanOrEqual(1)
-  })
-
-  it("picks clock decades for a duration and 2× or 5× steps for a short span", () => {
-    expect(logTicks("cost", { min: 0.4, max: 22 }, 5)).toEqual([0.5, 1, 2, 5, 10, 20])
-    expect(logTicks("duration", { min: 5, max: 20_000 }, 5)).toEqual([10, 60, 600, 3600])
-    expect(logTicks("duration", { min: 150, max: 5700 }, 5)).toEqual([300, 600, 1800, 3600])
+    // Several clock decades inside the axis: it ticks those alone, never 1-2-5 seconds.
+    const decades = [1, 10, 60, 600, 3600, 36_000, 86_400, 864_000]
+    if (decades.filter((tick) => tick >= input.min && tick <= input.max).length >= 3)
+      for (const tick of ticks) expect(decades).toContain(tick)
   })
 })
 
@@ -367,6 +379,7 @@ describe("describePlot", () => {
       const data = buildPlotData(models, metrics, {}, scales)
       const text = describePlot(data)
 
+      expect(text.endsWith(". Use arrow keys to move between points.")).toBe(true)
       expect(text).toContain(
         `${data.is3D ? "3D" : "2D"} scatter plot of ${plural(data.modelCount, "model")}`,
       )
@@ -381,16 +394,6 @@ describe("describePlot", () => {
       )
     },
   )
-
-  it("reads as one sentence", () => {
-    const models = [
-      makeModel({ model: "a", effort: "high", effortOrder: 2, score: 50, costPerTask: 10 }),
-    ]
-
-    expect(describePlot(buildPlotData(models, XY))).toBe(
-      "2D scatter plot of 1 model (1 effort variant) by X Task cost, Y Score. Use arrow keys to move between points.",
-    )
-  })
 })
 
 describe("plotQuality", () => {

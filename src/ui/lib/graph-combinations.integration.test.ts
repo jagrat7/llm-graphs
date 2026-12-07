@@ -1,7 +1,8 @@
-import { expect, it } from "vitest"
-import { aggregateModels } from "#/server/services/model-aggregator/derive"
-import { buildDiagnostics } from "#/server/services/model-aggregator/diagnostics"
-import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+import { MemoryStore, SOURCE_STAMPS_KEY, SourceCache } from "#/server/services/cache/cache"
+import { ModelAggregatorService } from "#/server/services/model-aggregator"
+import { fixtures } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
 import { buildPlotData, plotQuality } from "./comparison-plot-data"
 import {
@@ -16,10 +17,43 @@ import {
 import { defaultPicks, offeredVariants } from "./model-view"
 import { METRICS, METRIC_CONFIG } from "./metrics"
 
-it("validates every registered benchmark and metric set against one shared snapshot", () => {
+/** Every source's committed payload, as the refresh job leaves it in the store. */
+const payloads = [
+  ...Object.values(ProvidersService.metricSources).map((source) => ({
+    key: source.cacheKey,
+    value: fixtures[source.name],
+  })),
+  { key: ProvidersService.catalog.cacheKey, value: fixtures.modelsDev },
+]
+/** The earliest fixture's fetch time, so no payload is stale and nothing reaches the network. */
+const now = () => Math.min(...payloads.map(({ value }) => Date.parse(value.fetchedAt)))
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(new Error("the sweep reads the store, never the network"))),
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+async function aggregator() {
+  const store = new MemoryStore(now)
+
+  for (const { key, value } of payloads)
+    await store.setWithHashField(key, value, SOURCE_STAMPS_KEY, key, value.fetchedAt)
+
+  return new ModelAggregatorService(new SourceCache(store, now), "build-1", now, false, (task) => {
+    void task
+  })
+}
+
+it("draws every registered benchmark and metric set from the snapshot the service builds", async () => {
   const info = ProvidersService.info()
-  const derivation = aggregateModels(allFixtureInputs())
-  const { snapshot } = derivation
+  const service = await aggregator()
+  const snapshot = await service.getSnapshot()
   const measuredByEntry = ProvidersService.record((source) => {
     const rows = new Map<string, (typeof snapshot.variants)[typeof source]>()
     for (const row of snapshot.variants[source]) {
@@ -35,7 +69,8 @@ it("validates every registered benchmark and metric set against one shared snaps
   expect(new Set(METRICS.map((metric) => METRIC_CONFIG[metric].dataKey))).toEqual(
     new Set(Object.keys(info.metricProviders)),
   )
-  expect(buildDiagnostics(derivation).counts.failures).toBe(0)
+  expect((await service.getDiagnostics()).counts.failures).toBe(0)
+  expect(fetch).not.toHaveBeenCalled()
   for (const source of ProvidersService.names)
     expect(snapshot.variants[source].length, source).toBeGreaterThan(0)
 
@@ -116,4 +151,4 @@ it("validates every registered benchmark and metric set against one shared snaps
   expect(
     compatibleComparison({ x: "cost", y: "score", ySource: "bigBenchAudio" }, info, snapshot),
   ).toEqual({ x: "dynamics", y: "score", ySource: "bigBenchAudio" })
-}, 30_000)
+})

@@ -4,10 +4,10 @@ import type { Model } from "#/ui/lib/model-view"
 
 import { METRIC_CONFIG, metricRecord, type Metric } from "#/ui/lib/metrics"
 
-export const CHART_COLOR = "oklch(0.62 0.15 339)"
+const CHART_COLOR = "oklch(0.62 0.15 339)"
 
 /** Effort labels in their usual order, so a model's `effortOrder` is its index here. */
-export const EFFORTS = ["default", "minimal", "low", "medium", "high", "xhigh", "max"] as const
+const EFFORTS = ["default", "minimal", "low", "medium", "high", "xhigh", "max"] as const
 
 const MODEL_VENDORS: Record<string, string | null> = {
   alpha: "openai",
@@ -19,7 +19,7 @@ const MODEL_VENDORS: Record<string, string | null> = {
   zeta: null,
 }
 
-export const MODEL_NAMES = Object.keys(MODEL_VENDORS)
+const MODEL_NAMES = Object.keys(MODEL_VENDORS)
 
 export function makeModel({
   model,
@@ -45,7 +45,7 @@ export function makeModel({
 }
 
 /** A positive metric value: often a small whole number, so ties and flat runs come up. */
-export const metricValue = fc.oneof(
+const metricValue = fc.oneof(
   fc.integer({ min: 1, max: 6 }),
   fc.double({ min: 0.01, max: 1000, noNaN: true, noDefaultInfinity: true }),
 )
@@ -58,6 +58,8 @@ type ModelsOptions = {
   /** Values a metric takes per model rather than per effort, as token price does. */
   perModel?: ReadonlyArray<Metric>
   value?: fc.Arbitrary<number>
+  /** Harnesses a variant may run under, each its own run, as two agents on one benchmark are. */
+  configurations?: ReadonlyArray<string>
 }
 
 /**
@@ -72,6 +74,7 @@ export function modelsArb(
     missing = false,
     perModel = [],
     value: measurement = metricValue,
+    configurations = [],
   }: ModelsOptions = {},
 ) {
   const value = missing ? fc.option(measurement, { freq: 6 }) : measurement
@@ -90,17 +93,23 @@ export function modelsArb(
         fc.record({
           model: fc.constantFrom(...MODEL_NAMES),
           effort: fc.constantFrom(...EFFORTS),
+          configuration: fc.constantFrom(undefined, ...configurations),
           values: fc.array(value, { minLength: metrics.length, maxLength: metrics.length }),
         }),
-        { minLength, maxLength, selector: ({ model, effort }) => `${model}/${effort}` },
+        {
+          minLength,
+          maxLength,
+          selector: ({ model, effort, configuration }) => `${model}/${effort}/${configuration}`,
+        },
       ),
       fixed,
     )
     .map(([variants, perModelValues]) =>
-      variants.map(({ model, effort, values }) =>
+      variants.map(({ model, effort, configuration, values }) =>
         makeModel({
           model,
           effort,
+          ...(configuration ? { configuration } : {}),
           effortOrder: EFFORTS.indexOf(effort),
           vendor: MODEL_VENDORS[model],
           ...Object.fromEntries(

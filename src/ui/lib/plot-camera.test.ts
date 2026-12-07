@@ -7,6 +7,7 @@ import { PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
 const aspect = fc.double({ min: 0.2, max: 5, noNaN: true })
 
 describe("perspective chart framing", () => {
+  // Regression: dabab1c, a phone-width viewport clipped the 3D cube's corners.
   it.prop([aspect])("keeps every cube corner visible at any viewport aspect", (ratio) => {
     const camera = new PerspectiveCamera(plotCameraFov(ratio), ratio, 0.1, 60)
     camera.position.set(3.2512149975, 2.2019064465, 3.7069136813)

@@ -53,17 +53,16 @@ describe("chart examples", () => {
     },
   )
 
-  it("has nothing while X is unreachable", () => {
-    expect(postsByModel(null).size).toBe(0)
-    expect(chartExamples(undefined, ["alpha"], "coding")).toBeUndefined()
-  })
-
   it.prop([groupsArbitrary, fc.array(fc.constantFrom(...MODELS, "unknown")), category])(
     "leads only to charted models that have posts, once each and in chart order",
     (groups, charted, tab) => {
       const posts = postsByModel(examples(groups))
       const result = chartExamples(posts, charted, tab)
       const withPosts = [...new Set(charted)].filter((id) => posts.has(id))
+
+      // While X is unreachable there are no posts, so nothing leads to examples.
+      expect(postsByModel(null).size).toBe(0)
+      expect(chartExamples(undefined, charted, tab)).toBeUndefined()
 
       if (withPosts.length === 0) {
         expect(result).toBeUndefined()

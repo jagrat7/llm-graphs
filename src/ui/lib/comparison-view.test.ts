@@ -5,19 +5,19 @@ import { aggregateModels } from "#/server/services/model-aggregator/derive"
 import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
 
-import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "./category-graphs"
+import { type CategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "./category-graphs"
 import { comparisonModels, comparisonSlice } from "./comparison-view"
 import { graphSearchArbitrary } from "./graph-arbitraries"
-import { axisBindings, axisSettings, graphCases } from "./graph-state"
+import { axisBindings, axisSettings, categoryGraphModels, graphCases } from "./graph-state"
 import { METRICS, metricProviders } from "./metrics"
 import { PHONE_PICK_LIMITS } from "./model-view"
 import { DEFAULT_SETTINGS } from "./settings"
 
 const info = ProvidersService.info()
 const { snapshot } = aggregateModels(allFixtureInputs())
-const search = { x: "cost", y: "score" } as const
 const settings = DEFAULT_SETTINGS
 
+const vendorOf = new Map(snapshot.entries.map((entry) => [entry.id, entry.vendor]))
 const VENDORS = [...new Set(snapshot.entries.flatMap((entry) => entry.vendor ?? []))]
 
 /** Mostly charts the site offers, so most draw models; some with sources a link got wrong. */
@@ -85,31 +85,17 @@ describe("comparison models", () => {
     "leave hidden providers out of the picker and the opening picks alike",
     (chart, device) => {
       const { models, defaultModels } = comparisonModels(snapshot, info, chart, device)
-      const vendorOf = new Map(models.map((model) => [model.model, model.vendor]))
+      const offered = new Set(models.map((model) => model.model))
 
       for (const model of models)
         expect(model.vendor != null && device.hiddenProviders.includes(model.vendor)).toBe(false)
-      expect(defaultModels.every((id) => vendorOf.has(id))).toBe(true)
+      expect(defaultModels.every((id) => offered.has(id))).toBe(true)
       expect(new Set(defaultModels).size).toBe(defaultModels.length)
     },
   )
 })
 
 describe("on a phone", () => {
-  const phone = { ...settings, phone: true }
-
-  it("opens on a few of the desktop's strongest labs, one model each", () => {
-    const desktop = comparisonModels(snapshot, info, search, settings)
-    const { models, defaultModels } = comparisonModels(snapshot, info, search, phone)
-    const vendorOf = new Map(models.map((model) => [model.model, model.vendor]))
-    const vendors = defaultModels.map((id) => vendorOf.get(id))
-
-    expect(defaultModels).toHaveLength(PHONE_PICK_LIMITS.count)
-    expect(new Set(vendors).size).toBe(defaultModels.length)
-    expect(defaultModels[0]).toBe(desktop.defaultModels[0])
-    expect(models).toEqual(desktop.models)
-  })
-
   it.prop([searchArbitrary, settingsArbitrary])(
     "offers what the desktop offers, and opens on at most a few labs, one model each",
     (chart, device) => {
@@ -123,91 +109,95 @@ describe("on a phone", () => {
       expect(defaultModels.length).toBeLessThanOrEqual(PHONE_PICK_LIMITS.count)
       expect(defaultModels.length).toBeLessThanOrEqual(desktop.defaultModels.length)
       const unpinned = comparisonModels(snapshot, info, chart, { ...device, phone: true, pins: {} })
-      const vendorOf = new Map(models.map((model) => [model.model, model.vendor]))
-      const vendors = unpinned.defaultModels.map((id) => vendorOf.get(id))
+      const vendorOfModel = new Map(models.map((model) => [model.model, model.vendor]))
+      // A model without a vendor counts as its own lab.
+      const vendors = unpinned.defaultModels.map((id) => vendorOfModel.get(id) ?? id)
       expect(new Set(vendors).size).toBe(vendors.length)
     },
   )
 })
 
 describe("a saved DesignArena pick", () => {
-  // Artificial Analysis spells it "Seedream 5.0 Lite", which sorts before DesignArena's spelling.
-  const picks = ["seedream-lite-5-0"]
+  // Regression: 930feb9, AA's "Seedream 5.0 Lite" renamed DesignArena's seedream-lite-5-0 and broke
+  // links and saved picks to it.
+  it("still loads on either arena's chart once both list the model", () => {
+    const picks = ["seedream-lite-5-0"]
 
-  it.each(["designArena", "artificialAnalysisImage"] as const)(
-    "still loads on %s's chart once both arenas list the model",
-    (ySource) => {
+    for (const ySource of ["designArena", "artificialAnalysisImage"] as const) {
       const picked = { x: "cost", y: "score", ySource } as const
       const slice = comparisonSlice(snapshot, info, picked, picks, settings)
       const { models } = comparisonModels(slice.snapshot, info, picked, settings)
 
-      expect(snapshot.variants.designArena.some((row) => row.entryId === picks[0])).toBe(true)
       expect(
-        snapshot.variants.artificialAnalysisImage.some((row) => row.entryId === picks[0]),
+        snapshot.variants[ySource].some((row) => row.entryId === picks[0]),
+        ySource,
       ).toBe(true)
-      expect(models.map((model) => model.model)).toEqual(picks)
-    },
-  )
-})
-
-describe("on a graph tab", () => {
-  // Every benchmark of the tab's category on Y, against every X metric.
-  const charts = CATEGORY_GRAPHS.flatMap((graph) =>
-    metricProviders(graph.y, info)
-      .filter((source) => info.sources[source].category === graph.category)
-      .flatMap((ySource) => METRICS.map((x) => ({ graph, chart: { x, y: graph.y, ySource } }))),
-  ).filter(({ graph, chart }) => activeCategoryGraph(axisSettings(chart, info), info) === graph.key)
-
-  it("offers only models with a row in the tab's category", () => {
-    expect(charts.length).toBeGreaterThan(CATEGORY_GRAPHS.length)
-    for (const { graph, chart } of charts) {
-      const inCategory = new Set(
-        [...new Set(Object.values(info.metricProviders).flat())]
-          .filter((source) => info.sources[source].category === graph.category)
-          .flatMap((source) => snapshot.variants[source].map((row) => row.entryId)),
-      )
-      const { models } = comparisonModels(snapshot, info, chart, settings)
-
       expect(
-        models.filter((model) => !inCategory.has(model.model)),
-        JSON.stringify(chart),
-      ).toEqual([])
+        models.map((model) => model.model),
+        ySource,
+      ).toEqual(picks)
     }
   })
 })
 
-describe("the Video tab", () => {
-  const video = CATEGORY_GRAPHS.find((graph) => graph.key === "video")!
-  const videoSearch = categoryGraphSearch(video, info)!
+/** A tab, one of its category's benchmarks on Y, and any X. */
+const onTab = fc.constantFrom(...CATEGORY_GRAPHS).chain((graph) =>
+  fc.record({
+    graph: fc.constant(graph),
+    chart: fc.record({
+      x: fc.constantFrom(...METRICS.filter((metric) => metric !== graph.y)),
+      y: fc.constant(graph.y),
+      ySource: fc.constantFrom(
+        ...metricProviders(graph.y, info).filter(
+          (source) => info.sources[source].category === graph.category,
+        ),
+      ),
+    }),
+  }),
+)
 
-  it.each([
-    ["a desktop", settings],
-    ["a phone", { ...settings, phone: true }],
-  ])("opens on Seedance on %s", (_, device) => {
-    const { defaultModels } = comparisonModels(snapshot, info, videoSearch, device)
-
-    expect(defaultModels).toContain("seedance-2-5")
-    expect(comparisonSlice(snapshot, info, videoSearch, null, device).defaultModels).toEqual(
-      defaultModels,
+describe("on a graph tab", () => {
+  it.prop([onTab])("offers only models with a row in the tab's category", ({ graph, chart }) => {
+    const inCategory = new Set(
+      [...new Set(Object.values(info.metricProviders).flat())]
+        .filter((source) => info.sources[source].category === graph.category)
+        .flatMap((source) => snapshot.variants[source].map((row) => row.entryId)),
     )
+    const { models } = comparisonModels(snapshot, info, chart, settings)
+
+    expect(models.filter((model) => !inCategory.has(model.model))).toEqual([])
   })
 
-  it("opens on the pins set through the MCP in place of the code's", () => {
-    const { defaultModels } = comparisonModels(snapshot, info, videoSearch, {
-      ...settings,
-      pins: { video: ["seedance-2-0"] },
-    })
+  it.prop([
+    fc.constantFrom(...CATEGORY_GRAPHS).chain((graph) => {
+      const offered = [...categoryGraphModels(graph, info, snapshot)]
 
-    expect(defaultModels).toContain("seedance-2-0")
-    expect(defaultModels).not.toContain("seedance-2-5")
-  })
+      return fc.record({
+        graph: fc.constant(graph),
+        // Pins stay within the vendor cap, so a phone's one model per lab keeps them to one each.
+        mcp: fc.option(
+          fc
+            .subarray(offered, { maxLength: 2 })
+            .filter((ids) => new Set(ids.map((id) => vendorOf.get(id))).size === ids.length),
+          { nil: undefined },
+        ),
+      })
+    }),
+    fc.boolean(),
+  ])(
+    "opens on every model pinned for it that it offers, the MCP's pins over the code's, on a phone too",
+    ({ graph, mcp }, phone) => {
+      const search = categoryGraphSearch(graph, info)!
+      const drawable = categoryGraphModels(graph, info, snapshot)
+      const codePins: ReadonlyArray<string> = (graph as CategoryGraph).pinned ?? []
+      const pinned = (mcp ?? codePins).filter((id) => drawable.has(id))
+      const { defaultModels } = comparisonModels(snapshot, info, search, {
+        ...settings,
+        phone,
+        pins: mcp == null ? {} : { [graph.key]: mcp },
+      })
 
-  it("opens on the strongest models alone once the MCP pins nothing", () => {
-    const unpinned = comparisonModels(snapshot, info, videoSearch, {
-      ...settings,
-      pins: { video: [] },
-    })
-
-    expect(unpinned.defaultModels).not.toContain("seedance-2-5")
-  })
+      for (const id of pinned) expect(defaultModels).toContain(id)
+    },
+  )
 })

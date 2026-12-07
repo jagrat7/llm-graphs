@@ -1,4 +1,4 @@
-import { it } from "@fast-check/vitest"
+import { fc, it } from "@fast-check/vitest"
 import { describe, expect } from "vitest"
 
 import type { GraphSearch } from "#/ui/lib/graph-state"
@@ -9,16 +9,14 @@ import { ProvidersService } from "#/server/services/providers"
 import {
   axisBindings,
   axisSettings,
-  categoryGraphModels,
   compatibleComparison,
   hasMeaningfulComparison,
   scoreSourceOf,
   shareSources,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
-import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 import { graphSearchArbitrary } from "#/ui/lib/graph-arbitraries"
-import { metricProviders } from "#/ui/lib/metrics"
+import { METRIC_CONFIG, metricProviders } from "#/ui/lib/metrics"
 import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
@@ -35,15 +33,6 @@ const searchArbitrary = graphSearchArbitrary(info).map((search) =>
 )
 
 describe("shared link sources", () => {
-  it("keeps task cost on a link whose score comes from Artificial Analysis", () => {
-    const search: GraphSearch = { x: "cost", y: "score", ySource: "artificialAnalysis" }
-    const opened = openShared(search)
-
-    expect(opened.x).toBe("cost")
-    expect(opened.xSource).toBeUndefined()
-    expect(axisSettings(opened, info)).toEqual(axisSettings(search, info))
-  })
-
   it.prop([searchArbitrary])(
     "opens a shared link on the same axes and sources the sharer saw",
     (search) => {
@@ -68,57 +57,61 @@ describe("shared link sources", () => {
     },
   )
 
-  it("still reads an old explicit AA cost link as token price", () => {
-    expect(upgradeLegacySearch({ x: "cost", xSource: "artificialAnalysis", y: "score" }).x).toBe(
-      "price",
-    )
-  })
+  it.prop([graphSearchArbitrary(info), fc.subarray(["x", "y", "z"] as const)])(
+    "reads an old link's explicit AA cost as token price, touches nothing else, and upgrades once",
+    (search, legacy) => {
+      const old: GraphSearch = { ...search }
+      for (const axis of legacy) {
+        if (old[axis] == null) continue
+        old[axis] = "cost"
+        old[`${axis}Source`] = "artificialAnalysis"
+      }
+      const upgraded = upgradeLegacySearch({ ...old })
+
+      for (const axis of ["x", "y", "z"] as const) {
+        const wasLegacy = old[axis] === "cost" && old[`${axis}Source`] === "artificialAnalysis"
+
+        expect(upgraded[axis]).toBe(wasLegacy ? "price" : old[axis])
+        expect(upgraded[`${axis}Source`]).toBe(old[`${axis}Source`])
+      }
+      expect(upgradeLegacySearch({ ...upgraded })).toEqual(upgraded)
+    },
+  )
 })
 
-describe("ratings-only arenas", () => {
-  it.each([
-    ["artificialAnalysisImage", "designArena"],
-    ["artificialAnalysisVideo", "designArenaVideo"],
-  ])("plots %s's rating against what %s measures, never an empty chart", (score, costs) => {
-    for (const x of ["cost", "duration"] as const) {
-      const search: GraphSearch = { x, y: "score", ySource: score }
-      const axes = axisSettings(search, info)
+describe("the points a chart offers", () => {
+  it.prop([searchArbitrary])(
+    "read every value from its own axis's source, so a rating and a board's cost never mix",
+    (search) => {
+      const bindings = axisBindings(axisSettings(search, info), info)
 
-      expect(axes.y.source).toBe(score)
-      expect(axes.x.source).toBe(costs)
-      expect(compatibleComparison(search, info, snapshot)).toEqual(search)
-      expect(hasMeaningfulComparison(search, info, snapshot)).toBe(true)
-      // Every point's rating is the arena's own, and its cost the board's: two sources, no diagonal.
-      for (const model of offeredVariants(snapshot, axisBindings(axes, info))) {
-        expect(model.sources.score).toBe(score)
-        expect(model.sources[x === "cost" ? "costPerTask" : "durationSeconds"]).toBe(costs)
-      }
-    }
-  })
+      for (const model of offeredVariants(snapshot, bindings))
+        for (const { metric, source } of bindings)
+          if (model[metric] != null) expect(model.sources[metric]).toBe(source)
+    },
+  )
 
-  // HappyHorse-1.1 is Happy Horse 1.1 there, and Nano Banana 2 Lite is Gemini 3.1 Flash Lite Image.
-  it.each([
-    ["artificialAnalysisVideo", "designArenaVideo", "happy-horse-1-1", 1035, 0.9, 191.344],
-    ["artificialAnalysisVideo", "designArenaVideo", "happy-horse-1-0", 1030, 1.4, 201.553],
-    ["artificialAnalysisImage", "designArena", "gemini-3-1-flash-lite-image", 1110, 0.034, 6.147],
-  ] as const)(
-    "plots %s's rating against %s's cost and time for %s",
-    (score, costs, id, rating, cost, seconds) => {
-      for (const [x, metric, value] of [
-        ["cost", "costPerTask", cost],
-        ["duration", "durationSeconds", seconds],
-      ] as const) {
+  // Regression: 1c0a71c, AA's HappyHorse-1.1 and Nano Banana 2 Lite stayed apart from DesignArena's
+  // spellings, so AA's arena charts dropped them for want of DesignArena's cost and time.
+  it("plots AA's arena ratings against DesignArena's cost and time for models the two spell apart", () => {
+    const joined = [
+      ["artificialAnalysisVideo", "designArenaVideo", "happy-horse-1-1"],
+      ["artificialAnalysisVideo", "designArenaVideo", "happy-horse-1-0"],
+      ["artificialAnalysisImage", "designArena", "gemini-3-1-flash-lite-image"],
+    ] as const
+
+    for (const [score, costs, id] of joined)
+      for (const x of ["cost", "duration"] as const) {
         const axes = axisSettings({ x, y: "score", ySource: score }, info)
         const model = offeredVariants(snapshot, axisBindings(axes, info)).find(
           (candidate) => candidate.model === id,
         )
+        const metric = METRIC_CONFIG[x].dataKey
 
-        expect(model?.score).toBe(rating)
-        expect(model?.[metric]).toBeCloseTo(value)
-        expect(model?.sources).toMatchObject({ score, [metric]: costs })
+        expect(model?.[metric] ?? null, `${id} ${x}`).not.toBeNull()
+        expect(model?.sources, `${id} ${x}`).toMatchObject({ score, [metric]: costs })
       }
-    },
-  )
+  })
 })
 
 describe("switching benchmarks", () => {
@@ -137,18 +130,4 @@ describe("switching benchmarks", () => {
       }
     },
   )
-})
-
-describe("the models a graph tab draws", () => {
-  const [coding, video] = (["coding", "video"] as const).map((key) =>
-    CATEGORY_GRAPHS.find((graph) => graph.key === key)!,
-  )
-
-  it("are the ones its opening chart offers, so a pin can be checked against them", () => {
-    const drawn = categoryGraphModels(video, info, snapshot)
-
-    expect(drawn.has("seedance-2-5")).toBe(true)
-    expect(drawn.has("claude-opus-5-5")).toBe(false)
-    expect(categoryGraphModels(coding, info, snapshot).has("claude-opus-5-5")).toBe(true)
-  })
 })

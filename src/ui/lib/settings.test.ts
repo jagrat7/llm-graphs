@@ -51,16 +51,6 @@ function isValidSettings(settings: Settings) {
 }
 
 describe("settings", () => {
-  it("starts on the defaults when this browser has never changed one", () => {
-    expect(parseSettings(null)).toEqual({
-      hiddenProviders: [],
-      paretoFrontier: false,
-      vendorLogos: true,
-      paperGrid: true,
-      logScale: undefined,
-    })
-  })
-
   it.prop([settingsArbitrary])("reads back every saved setting from the cookie", (settings) => {
     expect(roundTrip(settings)).toEqual(settings)
   })

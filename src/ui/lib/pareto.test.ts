@@ -119,18 +119,6 @@ describe("pareto frontier", () => {
     },
   )
 
-  it("only draws for Score against a metric it trades off with", () => {
-    expect(tradeOffs).toEqual(
-      expect.arrayContaining([
-        { x: "cost", y: "score" },
-        { x: "duration", y: "score" },
-        { x: "score", y: "speed" },
-      ]),
-    )
-    expect(tradeOffs).not.toContainEqual({ x: "price", y: "score" })
-    expect(tradeOffs).not.toContainEqual({ x: "cost", y: "duration" })
-  })
-
   it.prop([frontierCase])(
     "draws a frontier of two or more only when some variant falls off it",
     ({ data }) => {

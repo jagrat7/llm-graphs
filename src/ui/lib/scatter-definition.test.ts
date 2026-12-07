@@ -3,13 +3,13 @@ import type { SceneNode } from "@tanstack/charts"
 import { describe, expect } from "vitest"
 import { fc, it } from "@fast-check/vitest"
 
-import type { PlotData } from "#/ui/lib/comparison-plot-data"
+import type { AxisScale, PlotData } from "#/ui/lib/comparison-plot-data"
 import type { Model } from "#/ui/lib/model-view"
 
 import { ProvidersService } from "#/server/services/providers"
-import { makeModel as baseModel, modelsArb } from "#/ui/lib/chart-test-arbitraries"
+import { modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
-import { metricRecord } from "#/ui/lib/metrics"
+import { metricAxisLabel } from "#/ui/lib/metrics"
 import { drawnFrontier } from "#/ui/lib/pareto"
 import {
   boxesOverlap,
@@ -25,39 +25,19 @@ import { scatterDefinition } from "#/ui/lib/scatter-definition"
 const info = ProvidersService.info()
 const SIZE = { width: 1200, height: 640 }
 const XY = { x: "cost", y: "score" } as const
-
-function makeModel(overrides: Partial<Model> & { model: string }): Model {
-  return baseModel({
-    sources: {
-      ...metricRecord<Model["sources"]["score"]>(() => null),
-      score: "deepswe",
-      costPerTask: "deepswe",
-    },
-    ...overrides,
-  })
-}
-
-const models = [
-  makeModel({ model: "alpha", effort: "low", effortOrder: 1, score: 40, costPerTask: 2 }),
-  makeModel({ model: "alpha", effort: "high", effortOrder: 3, score: 60, costPerTask: 6 }),
-  makeModel({
-    model: "beta",
-    score: 52,
-    costPerTask: 12,
-    logoUrl: "data:image/svg+xml,beta",
-  }),
-]
-
-const scored = modelsArb(["cost", "score", "price"], { minLength: 1, maxLength: 10 })
 const SCENE_RUNS = { numRuns: 25 }
+
+/** Every openai model carries its vendor's logo; the others draw a dot. */
+const LOGO = "data:image/svg+xml,openai"
+const logoClass = new Map([[LOGO, "logo-openai"]])
+const scored = modelsArb(["cost", "score", "price"], { minLength: 1, maxLength: 10 }).map(
+  (list): Array<Model> =>
+    list.map((model) => (model.vendor === "openai" ? { ...model, logoUrl: LOGO } : model)),
+)
 
 function render(
   data: PlotData,
-  {
-    highlight = null,
-    frontier,
-    logoClass = new Map<string, string>(),
-  }: { highlight?: string | null; frontier?: boolean; logoClass?: Map<string, string> } = {},
+  { highlight = null, frontier }: { highlight?: string | null; frontier?: boolean } = {},
 ) {
   return createChartScene(
     scatterDefinition(data, {
@@ -69,13 +49,6 @@ function render(
     }),
     SIZE,
   )
-}
-
-function scene(highlight: string | null = null) {
-  return render(buildPlotData(models, XY), {
-    highlight,
-    logoClass: new Map([["data:image/svg+xml,beta", "logo-beta"]]),
-  })
 }
 
 function flatten(nodes: ReadonlyArray<SceneNode>): Array<SceneNode> {
@@ -90,16 +63,13 @@ function distance(a: { x: number; y: number }, b: { x: number; y: number }) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
-function svgOf(data: PlotData) {
-  return renderChartSvg(render(data), { ariaLabel: "Comparison" })
-}
-
 describe("scatter definition", () => {
   it.prop([scored], SCENE_RUNS)(
-    "makes every effort variant one interactive point, grouped by its run",
+    "makes every effort variant one interactive marker, a logo where its vendor has one",
     (list) => {
       const data = buildPlotData(list, XY)
       const chartScene = render(data)
+      const nodes = flatten(chartScene.nodes)
       const seriesOf = new Map(data.points.map((point) => [point.id, point.seriesKey]))
 
       expect(chartScene.points.map((point) => point.key).toSorted()).toEqual(
@@ -107,6 +77,46 @@ describe("scatter definition", () => {
       )
       for (const point of chartScene.points)
         expect(point.group).toBe(seriesOf.get(point.key.replace(/^model-runs-3:/, "")))
+      for (const point of data.points) {
+        const marker = nodes.find((node) => node.key === `model-runs-3:${point.id}`)
+
+        expect(marker).toMatchObject(
+          point.logoUrl == null ? { kind: "dot" } : { kind: "rect", className: "logo-openai" },
+        )
+      }
+    },
+  )
+
+  it.prop([scored], SCENE_RUNS)(
+    "names each run at most once, by its name and the effort tier of one of its variants",
+    (list) => {
+      const data = buildPlotData(list, XY)
+      const nodes = flatten(render(data).nodes)
+
+      for (const series of data.series) {
+        const label = (part: string) =>
+          nodes.flatMap((node) =>
+            node.kind === "label" && node.key === `model-labels-4:${series.key}:${part}`
+              ? [node.text]
+              : [],
+          )
+        const tiers = series.points.map((point) => point.model.effort.toUpperCase())
+
+        expect(label("name").length).toBeLessThanOrEqual(1)
+        for (const name of label("name")) expect(name).toBe(series.label)
+        for (const tier of label("effort")) expect(tiers).toContain(tier)
+      }
+    },
+  )
+
+  it.prop([scored, fc.constantFrom<AxisScale>("linear", "log")], SCENE_RUNS)(
+    "titles both axes with their metric, saying when one is on a log scale",
+    (list, scale) => {
+      const data = buildPlotData(list, XY, {}, { x: scale })
+      const svg = renderChartSvg(render(data), { ariaLabel: "Comparison" })
+
+      expect(svg).toContain(metricAxisLabel("cost", "deepswe", info, data.scales.x))
+      expect(svg).toContain(metricAxisLabel("score", "deepswe", info))
     },
   )
 
@@ -128,106 +138,51 @@ describe("scatter definition", () => {
   it.prop(
     [scored, fc.constantFrom(XY, { x: "price", y: "score" } as const), fc.boolean()],
     SCENE_RUNS,
-  )("mutes exactly the variants off a drawn frontier", (list, metrics, shown) => {
-    const data = buildPlotData(list, metrics)
-    const nodes = flatten(render(data, { frontier: shown }).nodes)
-    const front = shown ? drawnFrontier(data) : []
-    const opacity = opacities(nodes)
+  )(
+    "draws a drawn frontier as one dashed line through its variants, under the runs, muting the rest",
+    (list, metrics, shown) => {
+      const data = buildPlotData(list, metrics)
+      const chartScene = render(data, { frontier: shown })
+      const nodes = flatten(chartScene.nodes)
+      const front = shown ? drawnFrontier(data) : []
+      const opacity = opacities(nodes)
+      const pareto = nodes.filter((node) => node.key.startsWith("pareto-frontier-2:"))
+      const at = (id: string) => {
+        const point = chartScene.points.find((each) => each.key === `model-runs-3:${id}`)!
 
-    expect(nodes.some((node) => node.key.startsWith("pareto-frontier-2:"))).toBe(front.length > 0)
-    for (const point of data.points) {
-      if (front.length === 0 || front.includes(point)) expect(opacity(point.id)).toBe(1)
-      else expect(opacity(point.id)).toBeLessThan(1)
-    }
-  })
+        return [point.x, point.y]
+      }
+
+      if (front.length === 0) expect(pareto).toEqual([])
+      else {
+        expect(pareto).toHaveLength(1)
+        expect(pareto[0]).toMatchObject({
+          kind: "polyline",
+          points: front.map((point) => at(point.id)),
+        })
+        expect(pareto[0].style?.strokeDasharray).toBeTruthy()
+        expect(nodes.indexOf(pareto[0])).toBeLessThan(
+          nodes.findIndex((node) => node.key.startsWith("model-runs-3:")),
+        )
+      }
+      for (const point of data.points) {
+        if (front.length === 0 || front.includes(point)) expect(opacity(point.id)).toBe(1)
+        else expect(opacity(point.id)).toBeLessThan(1)
+      }
+    },
+  )
 
   it.prop(
     [scored.chain((list) => fc.tuple(fc.constant(list), fc.constantFrom(...list)))],
     SCENE_RUNS,
   )("dims every other model while one is highlighted, over the frontier", ([list, picked]) => {
     const data = buildPlotData(list, XY)
-    const highlight = data.points.find((point) => point.model === picked)!.seriesKey
-    const opacity = opacities(flatten(render(data, { highlight }).nodes))
+    const opacity = opacities(flatten(render(data, { highlight: picked.model }).nodes))
 
     for (const point of data.points) {
-      if (point.seriesKey === highlight) expect(opacity(point.id)).toBe(1)
+      if (point.model.model === picked.model) expect(opacity(point.id)).toBe(1)
       else expect(opacity(point.id)).toBeLessThan(1)
     }
-  })
-
-  it("paints a logo as a masked rect and a logo-less model as a dot", () => {
-    const nodes = flatten(scene().nodes)
-    const beta = nodes.find((node) => node.key === "model-runs-3:beta-unknown-unknown")
-    const alpha = nodes.find((node) => node.key === "model-runs-3:alpha-on-high")
-
-    expect(beta).toMatchObject({ kind: "rect", className: "logo-beta", width: 16, height: 16 })
-    expect(alpha).toMatchObject({ kind: "dot" })
-    expect(nodes.some((node) => node.kind === "polyline")).toBe(true)
-  })
-
-  it("names each model once, with its effort tier", () => {
-    const text = flatten(scene().nodes).flatMap((node) =>
-      node.kind === "label" ? [node.text] : [],
-    )
-
-    expect(text.filter((label) => label === "alpha")).toHaveLength(1)
-    expect(text).toContain("HIGH")
-    expect(text).toContain("beta")
-  })
-
-  it("serializes to SVG with axis titles and formatted ticks", () => {
-    const svg = renderChartSvg(scene(), { ariaLabel: "Comparison" })
-
-    expect(svg).toContain("Task cost ($/task)")
-    expect(svg).toContain("Score (%)")
-    expect(svg).not.toContain("Task cost · $/task")
-    expect(svg).toMatch(/\$\d/)
-    expect(svg).toContain('class="logo-beta"')
-  })
-
-  it("ticks a duration axis on whole minutes", () => {
-    const timed = models.map((model, index) => ({
-      ...model,
-      durationSeconds: [310, 1180, 2560][index],
-      sources: { ...model.sources, durationSeconds: "deepswe" as const },
-    }))
-    const svg = svgOf(buildPlotData(timed, { x: "duration", y: "score" }))
-
-    expect(svg).toContain(">Task duration<")
-    expect(svg).toMatch(/>\d+m</)
-    expect(svg).not.toMatch(/>\d+m \d+s</)
-  })
-
-  it("draws the Pareto frontier as a dashed line under the runs", () => {
-    const chartScene = scene()
-    const nodes = flatten(chartScene.nodes)
-    const pareto = nodes.filter((node) => node.key.startsWith("pareto-frontier-2:"))
-    const firstRun = nodes.findIndex((node) => node.key.startsWith("model-runs-3:"))
-    const at = (id: string) => {
-      const point = chartScene.points.find((each) => each.key === `model-runs-3:${id}`)!
-
-      return [point.x, point.y]
-    }
-
-    expect(pareto.map((node) => node.key)).toEqual(["pareto-frontier-2:line"])
-    // Straight segments through alpha's two efforts, the variants nothing beats.
-    expect(pareto[0]).toMatchObject({
-      kind: "polyline",
-      points: [at("alpha-on-low"), at("alpha-on-high")],
-    })
-    expect(pareto[0].kind === "polyline" && pareto[0].path).toBeUndefined()
-    expect(pareto[0].style?.strokeDasharray).toBeTruthy()
-    expect(nodes.indexOf(pareto[0])).toBeLessThan(firstRun)
-  })
-
-  it("draws a log cost axis with decade ticks", () => {
-    const priced = [0.05, 0.1, 0.2, 0.4, 60].map((costPerTask, index) =>
-      makeModel({ model: `m${index}`, costPerTask, score: 20 + index * 10 }),
-    )
-    const svg = svgOf(buildPlotData(priced, XY, {}, { x: "log" }))
-
-    expect(svg).toContain("Task cost ($/task, log scale)")
-    for (const tick of ["$0.1", "$1", "$10"]) expect(svg).toContain(`>${tick}<`)
   })
 })
 
@@ -288,20 +243,4 @@ describe("label placement", () => {
       }
     },
   )
-
-  it("drops a name that cannot fit without leaving the plot", () => {
-    const data = buildPlotData(models, XY)
-    const placed = placeSeriesLabels(
-      data,
-      new Map([
-        ["alpha-on-low", { x: 10, y: 10 }],
-        ["alpha-on-high", { x: 10, y: 10 }],
-        ["beta-unknown-unknown", { x: 30, y: 10 }],
-      ]),
-      { left: 0, top: 0, right: 40, bottom: 20 },
-      () => MARKER_HALF,
-    )
-
-    expect(placed).toEqual([])
-  })
 })

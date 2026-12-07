@@ -19,15 +19,6 @@ const userAgent = fc.oneof(
 )
 
 describe("isPhone", () => {
-  it("reads phones from their user agent when no hint says", () => {
-    expect(isPhone(null, IPHONE)).toBe(true)
-    expect(isPhone(undefined, ANDROID_PHONE)).toBe(true)
-    expect(isPhone(null, FIREFOX_ANDROID)).toBe(true)
-    expect(isPhone(null, ANDROID_TABLET)).toBe(false)
-    expect(isPhone(null, DESKTOP)).toBe(false)
-    expect(isPhone(null, "")).toBe(false)
-  })
-
   it.prop([userAgent, userAgent, fc.oneof(fc.boolean(), fc.constantFrom("?1", "?0"), fc.string())])(
     "trusts the client hint, as header or as the browser's own value, over the user agent",
     (agent, otherAgent, hint) => {

@@ -6,9 +6,9 @@ import { fc, it } from "@fast-check/vitest"
 import type { Metric } from "#/ui/lib/metrics"
 
 import { ProvidersService } from "#/server/services/providers"
-import { makeModel, modelsArb } from "#/ui/lib/chart-test-arbitraries"
+import { modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
-import { METRIC_CONFIG } from "#/ui/lib/metrics"
+import { METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
 import { bestEffortData, quadrantDefinition } from "#/ui/lib/quadrant-definition"
 
 const info = ProvidersService.info()
@@ -95,47 +95,34 @@ describe("quadrantDefinition", () => {
   )
 
   it.prop([quadrantCase], { numRuns: 40 })(
-    "names each tip in the metric's words and draws one marker per model",
+    "names each tip in the metric's words, with one marker and a bare name per model",
     (data) => {
       const best = bestEffortData(data)
       const scene = createChartScene(quadrantDefinition(best, options), {
         width: 1200,
         height: 640,
       })
-      const words = flatten(scene.nodes).flatMap((node) =>
-        node.kind === "label" && node.key.startsWith("quadrant-0:") ? [node.text] : [],
-      )
+      const nodes = flatten(scene.nodes)
+      const texts = (prefix: string) =>
+        nodes.flatMap((node) =>
+          node.kind === "label" && node.key.startsWith(prefix) ? [node.text] : [],
+        )
       const ends = (axis: "x" | "y") => METRIC_CONFIG[data.metrics[axis]!].ends
+      const svg = renderChartSvg(scene, { ariaLabel: "Comparison" })
 
-      expect(words).toEqual([ends("y").high, ends("y").low, ends("x").low, ends("x").high])
+      expect(texts("quadrant-0:")).toEqual([
+        ends("y").high,
+        ends("y").low,
+        ends("x").low,
+        ends("x").high,
+      ])
       expect(scene.points).toHaveLength(data.series.length)
+      // The words stand in for axis titles and ticks, and a model has no effort tier or run.
+      for (const name of texts("model-labels-2:"))
+        expect(data.series.map((series) => series.label)).toContain(name)
+      for (const axis of ["x", "y"] as const)
+        expect(svg).not.toContain(metricAxisLabel(data.metrics[axis]!, "deepswe", info))
+      expect(nodes.some((node) => node.key.startsWith("model-runs-1:line"))).toBe(false)
     },
   )
-
-  it("shows no axis titles, tick values, effort tiers or run lines", () => {
-    const data = buildPlotData(
-      [
-        makeModel({ model: "alpha", effort: "low", effortOrder: 1, score: 40, costPerTask: 2 }),
-        makeModel({ model: "alpha", effort: "high", effortOrder: 3, score: 60, costPerTask: 6 }),
-        makeModel({ model: "beta", score: 52, costPerTask: 12 }),
-      ],
-      { x: "cost", y: "score" },
-    )
-    const scene = createChartScene(quadrantDefinition(bestEffortData(data), options), {
-      width: 1200,
-      height: 640,
-    })
-    const nodes = flatten(scene.nodes)
-    const svg = renderChartSvg(scene, { ariaLabel: "Comparison" })
-    const names = nodes.flatMap((node) =>
-      node.kind === "label" && node.key.startsWith("model-labels-2:") ? [node.text] : [],
-    )
-
-    expect(svg).not.toContain("Task cost ($/task)")
-    expect(svg).not.toContain("Score (%)")
-    expect(svg).not.toMatch(/\$\d/)
-    expect(names).toEqual(expect.arrayContaining(["alpha", "beta"]))
-    expect(names).not.toContain("HIGH")
-    expect(nodes.some((node) => node.key.startsWith("model-runs-1:line"))).toBe(false)
-  })
 })

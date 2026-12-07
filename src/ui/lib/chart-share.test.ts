@@ -9,6 +9,7 @@ import { coversText } from "#/ui/lib/chart-image"
 import { plotCsv, shareFilename, shareTitle } from "#/ui/lib/chart-share"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { METRIC_CONFIG, METRICS, metricRecord } from "#/ui/lib/metrics"
+import { providerNames } from "#/ui/lib/graph-arbitraries"
 
 const info = ProvidersService.info()
 
@@ -114,15 +115,6 @@ const modelsArbitrary = (metrics: ReadonlyArray<Metric>) =>
 const FORMULA_START = ["=", "+", "-", "@", "\t", "\r"]
 
 describe("chart share text", () => {
-  it("titles the comparison vertical metric first", () => {
-    const models = [makeModel({ model: "alpha", tokensPerSecond: 80 })]
-
-    expect(shareTitle(buildPlotData(models, { x: "cost", y: "score" }))).toBe("Score vs Task cost")
-    expect(shareTitle(buildPlotData(models, { x: "cost", y: "score", z: "speed" }))).toBe(
-      "Score vs Task cost vs Output speed",
-    )
-  })
-
   it.prop([axesArbitrary, axesArbitrary, fc.constantFrom("csv" as const, "png" as const)])(
     "names files after the metrics compared, safely, and never two comparisons alike",
     (first, second, extension) => {
@@ -143,29 +135,6 @@ describe("chart share text", () => {
 })
 
 describe("plot CSV", () => {
-  it("writes raw values per effort, grouped by model in effort order", () => {
-    const models = [
-      makeModel({ model: "alpha", effort: "high", effortOrder: 3, score: 60, costPerTask: 6 }),
-      makeModel({ model: "alpha", effort: "low", effortOrder: 1, score: 40.25, costPerTask: 2 }),
-      makeModel({ model: "beta", displayName: 'Beta "Pro", v2', score: 52, costPerTask: 12 }),
-    ]
-    const csv = plotCsv(
-      buildPlotData(models, { x: "cost", y: "score" }),
-      { x: "deepswe", y: "deepswe" },
-      info,
-    )
-    const [header, ...rows] = csv.split("\r\n")
-
-    expect(header).toBe(
-      `Model,Vendor,Effort,Task cost ($/task) [${info.displayNames.deepswe}],Score (%) [${info.displayNames.deepswe}]`,
-    )
-    expect(rows).toEqual([
-      "Alpha,OpenAI,low,2,40.25",
-      "Alpha,OpenAI,high,6,60",
-      '"Beta ""Pro"", v2",OpenAI,default,12,52',
-    ])
-  })
-
   it.prop([
     axesArbitrary.chain((axes) =>
       fc.tuple(
@@ -173,9 +142,17 @@ describe("plot CSV", () => {
         modelsArbitrary(Object.values(axes).filter((metric) => metric != null)),
       ),
     ),
+    fc.record(
+      {
+        x: fc.constantFrom(...providerNames(info)),
+        y: fc.constantFrom(...providerNames(info)),
+        z: fc.constantFrom(...providerNames(info)),
+      },
+      { requiredKeys: [] },
+    ),
   ])(
-    "reads back as one row per point, with every name intact, every value raw, and no cell a spreadsheet would run",
-    ([axes, specs]) => {
+    "reads back as one row per point grouped by model in effort order, with every name intact, every value raw, each column naming its source, and no cell a spreadsheet would run",
+    ([axes, specs], sources) => {
       const metrics = [axes.x, axes.y, axes.z].filter((metric) => metric != null)
       const models = specs.map(({ values, ...spec }) => {
         const model = makeModel({ ...spec, score: null, costPerTask: null })
@@ -184,13 +161,29 @@ describe("plot CSV", () => {
       })
       const data = buildPlotData(models, axes)
       const configured = models.some((model) => model.configuration)
-      const [header, ...rows] = parseCsv(plotCsv(data, {}, info))
+      const [header, ...rows] = parseCsv(plotCsv(data, sources, info))
       const points = data.series.flatMap((series) => series.points)
+      const seriesOrder = points.map((point) => point.seriesKey)
+
+      // Each model's points sit together, lowest effort first.
+      expect(seriesOrder.filter((key, i) => key !== seriesOrder[i - 1])).toEqual([
+        ...new Set(seriesOrder),
+      ])
+      points.forEach((point, i) => {
+        if (i > 0 && point.seriesKey === points[i - 1].seriesKey)
+          expect(point.model.effortOrder).toBeGreaterThanOrEqual(points[i - 1].model.effortOrder)
+      })
 
       const labels = ["Model", "Vendor", "Effort", ...(configured ? ["Configuration"] : [])]
 
       expect(header.slice(0, labels.length)).toEqual(labels)
       expect(header).toHaveLength(labels.length + metrics.length)
+      data.axes.forEach((axis, i) => {
+        const source = sources[axis]
+        const tag = / \[([^\]]*)\]$/.exec(header[labels.length + i])?.[1]
+
+        expect(tag ?? null).toBe(source == null ? null : info.displayNames[source])
+      })
       expect(rows).toHaveLength(points.length)
       rows.forEach((row, i) => {
         const { model, values } = points[i]
