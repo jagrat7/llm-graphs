@@ -77,7 +77,7 @@ it("shows Jev a Bluesky video's full-size cover, shrunk to fit, and drops what J
       [magi],
     )
 
-    expect(sent).toEqual([{ width: 960, height: 540, format: "jpeg" }])
+    expect(sent).toEqual([{ width: 1568, height: 882, format: "jpeg" }])
     expect(report).toMatchObject({ screened: 1, accepted: [], errors: [] })
   } finally {
     vi.unstubAllGlobals()
