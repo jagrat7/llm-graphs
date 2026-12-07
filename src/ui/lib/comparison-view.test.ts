@@ -115,23 +115,42 @@ describe("on a graph tab", () => {
 
 describe("the Video tab", () => {
   const video = CATEGORY_GRAPHS.find((graph) => graph.key === "video")!
-  const search = categoryGraphSearch(video, info)!
+  const videoSearch = categoryGraphSearch(video, info)!
 
   it.each([
     ["a desktop", settings],
     ["a phone", { ...settings, phone: true }],
   ])("opens on Seedance on %s", (_, device) => {
-    const { defaultModels } = comparisonModels(snapshot, info, search, device)
+    const { defaultModels } = comparisonModels(snapshot, info, videoSearch, device)
 
     expect(defaultModels).toContain("seedance-2-5")
-    expect(comparisonSlice(snapshot, info, search, null, device).defaultModels).toEqual(
+    expect(comparisonSlice(snapshot, info, videoSearch, null, device).defaultModels).toEqual(
       defaultModels,
     )
   })
 
+  it("opens on the pins set through the MCP in place of the code's", () => {
+    const { defaultModels } = comparisonModels(snapshot, info, videoSearch, {
+      ...settings,
+      pins: { video: ["seedance-2-0"] },
+    })
+
+    expect(defaultModels).toContain("seedance-2-0")
+    expect(defaultModels).not.toContain("seedance-2-5")
+  })
+
+  it("opens on the strongest models alone once the MCP pins nothing", () => {
+    const unpinned = comparisonModels(snapshot, info, videoSearch, {
+      ...settings,
+      pins: { video: [] },
+    })
+
+    expect(unpinned.defaultModels).not.toContain("seedance-2-5")
+  })
+
   it("leaves a reader's own picks alone", () => {
     const picks = ["veo-3-1"]
-    const slice = comparisonSlice(snapshot, info, search, picks, settings)
+    const slice = comparisonSlice(snapshot, info, videoSearch, picks, settings)
 
     expect(slice.snapshot.entries.map((entry) => entry.id)).toEqual(picks)
   })

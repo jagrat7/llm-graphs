@@ -1,4 +1,4 @@
-import type { ModelSnapshot, ProvidersInfo } from "#/server/api"
+import type { GraphPins, ModelSnapshot, ProvidersInfo } from "#/server/api"
 import type { GraphSearch } from "#/ui/lib/graph-state"
 
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
@@ -38,12 +38,14 @@ export function chartMarkdown(
   search: GraphSearch & { models?: Array<string>; log?: Array<Metric> },
   params: URLSearchParams,
   origin: string,
+  pins: GraphPins = {},
 ) {
   const axes = axisSettings(search, info)
   const notes: Array<string> = []
 
   const { models, defaultModels } = comparisonModels(snapshot, info, search, {
     hiddenProviders: [],
+    pins,
   })
   const picked = search.models ?? defaultModels
   const names = new Map(snapshot.entries.map((entry) => [entry.id, entry.name]))

@@ -1,7 +1,7 @@
 import type { AxisState } from "#/ui/components/axis-controls"
-import type { ProvidersInfo, ProviderName, ModelSnapshot } from "#/server/api"
+import type { GraphPins, ProvidersInfo, ProviderName, ModelSnapshot } from "#/server/api"
 import type { MetricBinding } from "./model-view"
-import { pinnedModels } from "./category-graphs"
+import { categoryGraphSearch, pinnedModels, type CategoryGraph } from "./category-graphs"
 import { DEFAULT_PICK_LIMITS, defaultPicks, offeredVariants } from "./model-view"
 import { buildPlotData, plotQuality } from "./comparison-plot-data"
 import { METRICS, METRIC_CONFIG, resolveSource, metricProviders, type Metric } from "./metrics"
@@ -93,6 +93,7 @@ export function hasMeaningfulComparison(
   search: GraphSearch,
   info: ProvidersInfo,
   snapshot: ModelSnapshot,
+  pins: GraphPins = {},
 ) {
   const axes = axisSettings(search, info)
   if (unavailableMetrics(axes, info).length) return false
@@ -106,7 +107,7 @@ export function hasMeaningfulComparison(
       info,
       bindings.map((b) => b.metric),
       DEFAULT_PICK_LIMITS,
-      pinnedModels(axes, info),
+      pinnedModels(axes, info, pins),
     ),
   )
   return plotQuality(
@@ -117,13 +118,27 @@ export function hasMeaningfulComparison(
   ).meaningful
 }
 
+/** The models a graph tab's chart can draw, so a pin is only ever a model the tab can open on. */
+export function categoryGraphModels(
+  graph: CategoryGraph,
+  info: ProvidersInfo,
+  snapshot: ModelSnapshot,
+): Set<string> {
+  const search = categoryGraphSearch(graph, info)
+  if (search == null) return new Set()
+  const bindings = axisBindings(axisSettings(search, info), info)
+
+  return new Set(offeredVariants(snapshot, bindings).map((model) => model.model))
+}
+
 /** Switching benchmarks keeps the closest usable graph, rather than leaving incompatible axes. */
 export function compatibleComparison(
   search: GraphSearch,
   info: ProvidersInfo,
   snapshot: ModelSnapshot,
+  pins: GraphPins = {},
 ): GraphSearch {
-  if (hasMeaningfulComparison(search, info, snapshot)) return search
+  if (hasMeaningfulComparison(search, info, snapshot, pins)) return search
   const source = scoreSourceOf(axisSettings(search, info))
   if (source == null) return search
   const distance = (candidate: GraphSearch) =>
@@ -137,7 +152,7 @@ export function compatibleComparison(
       .filter((item) => item.source === source && (search.z != null || item.search.z == null))
       .map((item) => item.search)
       .toSorted((a, b) => distance(a) - distance(b))
-      .find((candidate) => hasMeaningfulComparison(candidate, info, snapshot)) ?? search
+      .find((candidate) => hasMeaningfulComparison(candidate, info, snapshot, pins)) ?? search
   )
 }
 

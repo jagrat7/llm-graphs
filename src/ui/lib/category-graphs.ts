@@ -1,5 +1,5 @@
 import type { AxisState } from "#/ui/components/axis-controls"
-import type { ProviderName, ProvidersInfo } from "#/server/api"
+import type { GraphPins, ProviderName, ProvidersInfo } from "#/server/api"
 import type { GraphSearch } from "./graph-state"
 
 import { metricProviders, type Metric } from "./metrics"
@@ -135,10 +135,18 @@ export function tabSources(
   return sources.filter((source) => info.sources[source].category === category)
 }
 
-/** The models the chart on screen always opens on: its category's pinned models, if any. */
-export function pinnedModels(axes: AxisState, info: ProvidersInfo): ReadonlyArray<string> {
+/**
+ * The models the chart on screen always opens on: its category's pins set through the MCP, or
+ * else its pins in code.
+ */
+export function pinnedModels(
+  axes: AxisState,
+  info: ProvidersInfo,
+  pins: GraphPins = {},
+): ReadonlyArray<string> {
   const key = activeCategoryGraph(axes, info)
+  if (key == null) return []
   const graph: CategoryGraph | undefined = CATEGORY_GRAPHS.find((each) => each.key === key)
 
-  return graph?.pinned ?? []
+  return pins[key] ?? graph?.pinned ?? []
 }

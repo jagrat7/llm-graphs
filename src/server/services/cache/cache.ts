@@ -279,7 +279,7 @@ export class SourceCache {
     return this.store.get(key)
   }
 
-  async writeShared(key: string, value: unknown, ttlSeconds: number) {
+  async writeShared(key: string, value: unknown, ttlSeconds?: number) {
     await this.store.set(key, value, ttlSeconds)
   }
 
