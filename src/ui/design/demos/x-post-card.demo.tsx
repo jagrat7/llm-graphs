@@ -66,6 +66,22 @@ const photo: XPost["media"][number] = {
 }
 const wide = { ...photo, width: 2560, height: 1440 }
 
+const BLUESKY_DID = "did:plc:727oeq2js3j7ukz3tndao4sd"
+const BLUESKY_CID = "bafkreieznjl5j72bzglkve32v5ikf4g2y4mes3jf6xmreupwwfcol3p2za"
+const blueskyVideo = `https://video.bsky.app/watch/${encodeURIComponent(BLUESKY_DID)}/${BLUESKY_CID}`
+
+function blueskyPost(id: string, text: string, media: XPost["media"]): XPost {
+  return {
+    ...post(id, text, media),
+    url: `https://bsky.app/profile/theo.io/post/${id}`,
+    author: {
+      name: "Theo Sanderson",
+      handle: "theo.io",
+      avatarUrl: `https://cdn.bsky.app/img/avatar_thumbnail/plain/${BLUESKY_DID}/bafkreidjlw37ynhv2dwx6dq7v67rk6eymlxijmi7z2o7wknhetbcpshpie`,
+    },
+  }
+}
+
 const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
   { post: post("1", "A photo the model made.", [photo]), models: [ASTRA] },
   {
@@ -105,6 +121,33 @@ const CARDS: Array<{ post: XPost; models: Array<PostModel> }> = [
       [photo],
       post("70", "The demo this post points to.", [{ ...wide, kind: "video", durationMs: 9000 }]),
     ),
+    models: [ASTRA],
+  },
+  {
+    post: blueskyPost("3n3kgrlewxc2a", "A Bluesky post credits Bluesky; its video streams.", [
+      {
+        ...photo,
+        kind: "video",
+        previewUrl: `${blueskyVideo}/thumbnail.jpg`,
+        width: 1080,
+        height: 1920,
+        alt: null,
+        videoUrl: `${blueskyVideo}/playlist.m3u8`,
+      },
+    ]),
+    models: [FABLE],
+  },
+  {
+    post: blueskyPost("3n362rp4pbs2x", "Bluesky images, at its own thumbnail size.", [
+      {
+        ...photo,
+        previewUrl:
+          "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:2ld5533celpgrbhzrqzlkaqz/bafkreietn7wnc2amqypn2nqjspqbezvygdqafyr7jhcor77cuupoz3wgjy",
+        width: 972,
+        height: 1459,
+        alt: null,
+      },
+    ]),
     models: [ASTRA],
   },
 ]
