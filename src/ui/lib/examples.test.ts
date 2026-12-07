@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ModelExamples } from "#/server/api"
 
-import { chartExamples, filterOptions, postsByModel } from "#/ui/lib/examples"
+import { chartExamples, filterOptions, postsByModel, sortPosts } from "#/ui/lib/examples"
 
 function examples(groups: Array<Omit<ModelExamples["groups"][number], "label">>): ModelExamples {
   return {
@@ -77,5 +77,31 @@ describe("the examples filter", () => {
       "beta",
       "delta",
     ])
+  })
+})
+
+function dated(id: string, postedAt: string, score: number, source: "x" | "hn") {
+  return {
+    post:
+      source === "hn"
+        ? { id, source, postedAt, points: score }
+        : { id, source, postedAt, likes: score },
+  }
+}
+
+describe("sortPosts", () => {
+  const entries = [
+    dated("old", "2026-09-01T00:00:00.000Z", 5_000, "x"),
+    dated("new", "2026-11-30T00:00:00.000Z", 50, "x"),
+    dated("show-hn", "2026-11-01T00:00:00.000Z", 320, "hn"),
+  ]
+  const order = (sorted: typeof entries) => sorted.map((entry) => entry.post.id)
+
+  it("puts the newest post first, whoever posted it", () => {
+    expect(order(sortPosts(entries, "newest"))).toEqual(["new", "show-hn", "old"])
+  })
+
+  it("puts the most liked first, counting Hacker News points as likes", () => {
+    expect(order(sortPosts(entries, "liked"))).toEqual(["old", "show-hn", "new"])
   })
 })

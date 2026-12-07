@@ -107,7 +107,7 @@ const DAILY_SEARCHES = 15
 const SEARCH_GAP_MS = 7_000
 /** Algolia allows 10,000 requests an hour; the gap keeps the searches polite all the same. */
 const HN_SEARCH_GAP_MS = 1_000
-const PHRASES = ["one-shot", "built with OR made with", "prompt"]
+const PHRASES = ["one-shot", '("built with" OR "made with")', "prompt"]
 /** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
 const BLUESKY_SEARCHES = 20
 const BLUESKY_GAP_MS = 3_000
@@ -118,9 +118,15 @@ const MIN_LIKES = 5
 const MIN_POINTS = 10
 const MIN_P_OUTPUT = 0.7
 const MIN_P_SUITABLE = 0.5
+const MIN_P_CREDITED = 0.1
 const SWITCH_MARGIN = 0.1
 const KEEP_PER_MODEL = 24
 const KEEP_PER_AUTHOR = 4
+/**
+ * Of each model and category's posts, how many go to the best Bluesky and Hacker News posts
+ * first. Their likes and points run far below X likes, so by count alone they'd never make it.
+ */
+const KEEP_OFF_X = 3
 const SCREENS_AT_ONCE = 6
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
@@ -239,7 +245,7 @@ type Screen = {
   pSuitable: number
   verdict: string
   categories: Record<string, number>
-  models: Record<string, number>
+  credited: Record<string, number>
 }
 
 /** The model shown, the category it belongs in, or null when the post isn't a sure output. */
@@ -256,13 +262,17 @@ export function judge(
     return null
   }
 
-  // Another version takes the post only when Jev clearly prefers it: its scores run low and close.
-  const score = (model: DiscoveryModel) => screen.models[model.id] ?? 0
+  const credit = (model: DiscoveryModel) => screen.credited[model.id] ?? 0
   const rival = family.reduce<DiscoveryModel | null>(
-    (best, candidate) => (best == null || score(candidate) > score(best) ? candidate : best),
+    (best, candidate) => (best == null || credit(candidate) > credit(best) ? candidate : best),
     null,
   )
-  const model = rival && score(rival) >= score(searched) + SWITCH_MARGIN ? rival : searched
+  const model =
+    rival &&
+    (credit(rival) >= credit(searched) + SWITCH_MARGIN || credit(searched) < MIN_P_CREDITED)
+      ? rival
+      : searched
+  if (credit(model) < MIN_P_CREDITED) return null
   if (model.makes) return { model, category: model.makes }
 
   const [category] = Object.entries(screen.categories)
@@ -464,9 +474,9 @@ async function screenPost(
     },
   }
   for (const model of [searched, ...family]) {
-    questions[`m:${model.id}`] = {
+    questions[`credited:${model.id}`] = {
       type: "noul",
-      instructions: `The output shown in this post was made by exactly ${model.name} (that exact version, not a similarly named one). A model that is only mentioned does not count.`,
+      instructions: `The post itself (its text, a post it quotes, or text in its media) credits ${model.name} as the AI model that made what it shows. A shortened or informal form of the name counts, such as one without the lab's name, a codename or a suffix like Preview. A post that never names this model does not count.`,
     }
   }
 
@@ -498,10 +508,12 @@ async function screenPost(
     body: JSON.stringify(request),
   })
   const { answers } = jevSchema.parse(await response.json())
-  const models: Record<string, number> = {}
+  const credited: Record<string, number> = {}
   for (const [key, value] of Object.entries(answers)) {
     const noul = noulSchema.safeParse(value)
-    if (key.startsWith("m:") && noul.success) models[key.slice(2)] = noul.data.noul
+    if (key.startsWith("credited:") && noul.success) {
+      credited[key.slice("credited:".length)] = noul.data.noul
+    }
   }
 
   return {
@@ -509,7 +521,7 @@ async function screenPost(
     pOutput: answers.verdict.probabilities.output ?? 0,
     pSuitable: answers.suitable.noul,
     categories: answers.category.probabilities,
-    models,
+    credited,
   }
 }
 
@@ -644,24 +656,34 @@ function blocklist(state: DiscoveryState) {
   }
 }
 
-/** The posts the page shows: most liked first, capped per model and per author, blocked ones left out. */
+const postedOnX = (post: DiscoveredPost) => post.url.startsWith("https://x.com/")
+
+/**
+ * The posts the page shows: most liked first, capped per model and per author, blocked ones left
+ * out. A few of each model and category's places go to the best posts off X first.
+ */
 function shownPosts(state: DiscoveryState) {
   const blocked = blocklist(state)
+  const ranked = state.posts
+    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
+    .filter((post) => !blocked.posts.has(idOf(post.url)) && !blocked.hasAuthor(authorOf(post)))
+  const kept = new Set<DiscoveredPost>()
   const perGroup = new Map<string, number>()
   const perAuthor = new Map<string, number>()
-  return state.posts
-    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
-    .filter((post) => {
-      if (blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post))) return false
-      const group = `${post.category}:${post.model}`
-      const author = `${group}:${authorOf(post)}`
-      const fromGroup = perGroup.get(group) ?? 0
-      const fromAuthor = perAuthor.get(author) ?? 0
-      if (fromGroup >= KEEP_PER_MODEL || fromAuthor >= KEEP_PER_AUTHOR) return false
-      perGroup.set(group, fromGroup + 1)
-      perAuthor.set(author, fromAuthor + 1)
-      return true
-    })
+  const keep = (limit: number) => (post: DiscoveredPost) => {
+    if (kept.has(post)) return
+    const group = `${post.category}:${post.model}`
+    const author = `${group}:${authorOf(post)}`
+    const fromGroup = perGroup.get(group) ?? 0
+    const fromAuthor = perAuthor.get(author) ?? 0
+    if (fromGroup >= limit || fromAuthor >= KEEP_PER_AUTHOR) return
+    kept.add(post)
+    perGroup.set(group, fromGroup + 1)
+    perAuthor.set(author, fromAuthor + 1)
+  }
+  ranked.filter((post) => !postedOnX(post)).forEach(keep(KEEP_OFF_X))
+  ranked.forEach(keep(KEEP_PER_MODEL))
+  return ranked.filter((post) => kept.has(post))
 }
 
 /** The discovered posts as example groups, one per model and category. */

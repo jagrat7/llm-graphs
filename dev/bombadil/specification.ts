@@ -103,6 +103,7 @@ const page = extract((state) => {
   const category = url.searchParams.get("category")
   const section = category == null ? null : document.getElementById(category)
   const examplesSection = section?.tagName === "SECTION" ? section : null
+  const sortMenu = document.querySelector('[data-slot="select-trigger"][aria-label="Sort posts"]')
   const plotText = Array.from(
     document.querySelectorAll("svg.ts-chart text"),
     (text) => text.textContent ?? "",
@@ -203,6 +204,9 @@ const page = extract((state) => {
         }),
       ),
       filter: box(document.querySelector('[data-slot="input-group"]')),
+      sort: box(sortMenu),
+      sortInLink: url.searchParams.get("sort"),
+      shownSort: sortMenu?.querySelector('[data-slot="select-value"]')?.textContent?.trim() ?? null,
     },
     text: `${document.body.innerText} ${plotText}`,
   }
@@ -381,16 +385,35 @@ export const examplesFilterOffersTheTabsModels = always(
   ),
 )
 
-/** The examples page's category tabs span exactly the model filter under them. */
+/** The examples page's category tabs span exactly the model filter and sort menu under them. */
 export const examplesTabsSpanTheFilter = always(() => {
   const { path, examples } = page.current
   if (path !== "/examples" || examples.tabs == null || examples.filter == null) return true
+  if (examples.sort == null) return false
 
   return (
     Math.abs(examples.tabs.left - examples.filter.left) <= 1 &&
-    Math.abs(examples.tabs.right - examples.filter.right) <= 1
+    Math.abs(examples.tabs.right - examples.sort.right) <= 1
   )
 })
+
+// A link without a sort, or with one the page doesn't know, shows the newest first.
+const examplesSortMatchesLink = () => {
+  const { path, examples } = page.current
+  if (path !== "/examples" || examples.shownSort == null) return true
+
+  return examples.shownSort === (examples.sortInLink === "liked" ? "Most liked" : "Newest")
+}
+
+/**
+ * The examples page's sort menu shows the link's order. The page redraws a moment after the
+ * link changes.
+ */
+export const examplesSortMatchesTheLink = always(
+  now(() => !examplesSortMatchesLink()).implies(
+    eventually(examplesSortMatchesLink).within(1, "seconds"),
+  ),
+)
 
 /** A point's card stays on screen. */
 export const tooltipStaysOnScreen = always(() => {
@@ -437,6 +460,9 @@ const LINKS = PAIRS.flatMap(([x, y], index) => {
     "/examples",
     "/examples?category=coding",
     "/examples?category=video",
+    "/examples?sort=liked",
+    "/examples?category=coding&sort=liked",
+    "/examples?sort=oldest",
     `/examples?category=image&models=${encodeURIComponent(JSON.stringify(["claude-opus-5-5"]))}`,
     `/examples?models=${encodeURIComponent(JSON.stringify(["claude-fable-5-2", "gpt-6-2-sol"]))}`,
     `/examples?models=${encodeURIComponent(JSON.stringify(["no-such-model"]))}`,

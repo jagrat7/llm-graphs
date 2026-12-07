@@ -38,7 +38,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 - [Comparison axes](./comparison-axes.md) covers metric and benchmark choice per axis, the 3D Z axis, swapping, legacy links, and the unavailable-metric empty state.
 - [Model picks](./model-picks.md) covers default picks, picking from the URL and the picker, persistence in the `picked-models` cookie, reset, and too-few or unknown picks.
-- [Examples](./examples.md) covers the Examples page's Show more cap, the pinned Show less, closing back to the next section, keyboard and Find reveal, and the cap tracking filters and window size.
+- [Examples](./examples.md) covers the Examples page's sort, Show more cap, the pinned Show less, closing back to the next section, keyboard and Find reveal, and the cap tracking filters and window size.
 - [Settings](./settings.md) covers starting-model count, hidden providers, effort levels, Pareto frontier, and provider logos, all kept in the `settings` cookie.
 - [Share and export](./share-and-export.md) covers Copy link, opening a shared link, and the PNG and CSV downloads.
 - [Model data API](./model-data-api.md) covers the public snapshot JSON with ETag revalidation, and the diagnostics route.
