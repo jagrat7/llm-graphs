@@ -3,7 +3,15 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { createServerOnlyFn } from "@tanstack/react-start"
 import { z } from "zod"
 
+import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
+import { categoryGraphModels } from "#/ui/lib/graph-state"
+
+import type { ModelSnapshot } from "./index"
+
+import { GraphPinsService, type GraphPins } from "../services/graph-pins"
+import { ProvidersService } from "../services/providers"
 import { XPostsService } from "../services/x-posts"
+import { snapshot } from "./models"
 import { discoveryModels } from "./x-posts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -26,6 +34,19 @@ const MEDIA = ["image", "video", "text-to-speech", "speech-to-speech", "speech-t
 const reply = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 1) }],
 })
+
+/** A graph tab's pins, with each model's name, and whether they were set here or come from code. */
+function tabPins(graph: CategoryGraph, pins: GraphPins, entries: ModelSnapshot["entries"]) {
+  const set = pins[graph.key]
+  const names = new Map(entries.map((entry) => [entry.id, entry.name]))
+
+  return {
+    tab: graph.key,
+    label: graph.label,
+    from: set == null ? "code" : "pin_models",
+    pins: (set ?? graph.pinned ?? []).map((id) => ({ id, name: names.get(id) ?? null })),
+  }
+}
 
 function examplesServer() {
   const server = new McpServer({ name: "llm-graphs-examples", version: "1.0.0" })
@@ -174,6 +195,46 @@ function examplesServer() {
       annotations: { readOnlyHint: true },
     },
     async () => reply(await XPostsService.stats()),
+  )
+
+  server.registerTool(
+    "list_pins",
+    {
+      description:
+        "The models each graph tab always opens on, ahead of its strongest models. `from` says whether the tab's pins were set with pin_models or are the defaults in code.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      const [pins, { entries }] = await Promise.all([GraphPinsService.read(), snapshot()])
+      return reply(CATEGORY_GRAPHS.map((graph) => tabPins(graph, pins, entries)))
+    },
+  )
+
+  server.registerTool(
+    "pin_models",
+    {
+      description:
+        "Sets the models a graph tab always opens on, replacing its pins, for every reader without their own picks or a link that names models. Pinned models go first and count toward the tab's 9 opening models (4 on a phone) and 3 per vendor (1 on a phone). Takes effect on the next page load. `null` goes back to the defaults in code; `[]` pins nothing.",
+      inputSchema: {
+        tab: z.enum(CATEGORY_GRAPHS.map((graph) => graph.key)).describe("Graph tab"),
+        models: z
+          .array(z.string())
+          .max(9)
+          .nullable()
+          .describe("Model ids from list_models, in the order they claim places"),
+      },
+      annotations: { destructiveHint: true },
+    },
+    async ({ tab, models }) => {
+      const graph: CategoryGraph = CATEGORY_GRAPHS.find((each) => each.key === tab)!
+      const modelSnapshot = await snapshot()
+      const offered = categoryGraphModels(graph, ProvidersService.info(), modelSnapshot)
+      const missing = (models ?? []).filter((id) => !offered.has(id))
+      if (missing.length > 0) {
+        throw new Error(`The ${graph.label} tab doesn't draw ${missing.join(", ")}`)
+      }
+      return reply(tabPins(graph, await GraphPinsService.set(tab, models), modelSnapshot.entries))
+    },
   )
 
   // McpServer advertises tools.listChanged once a tool is registered, which tells clients to
