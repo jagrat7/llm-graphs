@@ -581,6 +581,7 @@ function ComparePage() {
           onSwapAxes={handleSwapAxes}
           disabled={controlsDisabled}
           unavailableMetrics={unavailableChoices}
+          graph={category}
         >
           {picker}
         </AxisControls>

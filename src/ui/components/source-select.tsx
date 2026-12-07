@@ -1,6 +1,7 @@
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
+import type { CategoryKey } from "#/ui/lib/category-graphs"
 
 import { SourceLogo } from "#/ui/components/source-logo"
 import {
@@ -11,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/ui/components/ui/select"
+import { tabSources } from "#/ui/lib/category-graphs"
 import { metricProviders } from "#/ui/lib/metrics"
 import { isSource, sourceLabel } from "#/ui/lib/sources"
 import { cn } from "#/ui/lib/utils"
@@ -33,6 +35,7 @@ export function SourceSelect({
   onChange,
   className,
   disabled = false,
+  graph = null,
 }: {
   axis: string
   metric: Metric
@@ -40,9 +43,11 @@ export function SourceSelect({
   onChange: (source: ProviderName) => void
   className?: string
   disabled?: boolean
+  /** The graph tab the chart is on; given, only that tab's benchmarks are offered. */
+  graph?: CategoryKey | null
 }) {
   const info = useProvidersInfo()
-  const sources = metricProviders(metric, info)
+  const sources = tabSources(metricProviders(metric, info), graph, info)
 
   if (metric === "cost" || metric === "duration" || sources.length < 2) {
     return (
@@ -94,7 +99,13 @@ export function SourceSelect({
               hierarchy, so the items ride the same annotation step. */}
           <SelectGroup>
             {sources.map((source) => (
-              <SelectItem key={source} value={source} className="pr-7">
+              <SelectItem
+                key={source}
+                value={source}
+                data-axis={axis}
+                data-source-category={info.sources[source].category}
+                className="pr-7"
+              >
                 <SourceLogo source={source} className="size-3" />
                 {sourceLabel(source, info)}
               </SelectItem>

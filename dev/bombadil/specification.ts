@@ -145,6 +145,12 @@ const page = extract((state) => {
       pressed: button.getAttribute("aria-pressed") === "true",
     })),
     frontierPressed: frontierToggle ? frontierToggle.getAttribute("aria-pressed") === "true" : null,
+    activeGraph,
+    // The categories of the Y benchmarks on offer, while that menu is open.
+    ySourceCategories: Array.from(
+      document.querySelectorAll('[data-axis="Y"][data-source-category]'),
+      (option) => option.getAttribute("data-source-category") ?? "",
+    ),
     axes: {
       x: url.searchParams.get("x"),
       y: url.searchParams.get("y"),
@@ -321,6 +327,21 @@ export const examplesFilterMatchesTheLink = always(
   now(() => !examplesFilterMatchesLink()).implies(
     eventually(examplesFilterMatchesLink).within(1, "seconds"),
   ),
+)
+
+// The current benchmark is one of the tab's, so on a tab every one offered shares its category.
+const ySourcesStayOnTheTab = () => {
+  const { activeGraph, ySourceCategories } = page.current
+
+  return activeGraph == null || new Set(ySourceCategories).size <= 1
+}
+
+/**
+ * On a graph tab, the Y axis offers only that tab's benchmarks, so picking one never moves the
+ * chart to another tab. The menu redraws a moment after the link changes.
+ */
+export const yBenchmarksStayOnTheTab = always(
+  now(() => !ySourcesStayOnTheTab()).implies(eventually(ySourcesStayOnTheTab).within(1, "seconds")),
 )
 
 /** The examples page's category tabs span exactly the model filter under them. */
