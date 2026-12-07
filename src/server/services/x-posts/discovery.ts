@@ -856,7 +856,8 @@ export async function discover(
   return run.finish()
 }
 
-const X_POST_LINK = /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})/
+const X_POST_LINK =
+  /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})(?!\d)/
 const HN_LINK = /^(?:https?:\/\/)?news\.ycombinator\.com\/item\?id=(\d{1,10})(?:[&#]|$)/
 
 /**
@@ -892,15 +893,15 @@ export async function submit(
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
   const filed = model.makes ?? category
   if (checked && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
-  const links = [...new Set(posts.map(toPostLink))]
-  const valid = links.filter((link): link is string => link != null)
+  const links = posts.map(toPostLink)
+  const valid = [...new Set(links.filter((link): link is string => link != null))]
 
   const run = await screening("submitted", now, checked && filed ? { category: filed } : undefined)
   run.offer(valid, model, siblings(model, models))
   const report = await run.finish(model.id)
   return {
     ...report,
-    invalid: links.length - valid.length,
+    invalid: links.filter((link) => link == null).length,
     alreadySeen: valid.length - report.candidates,
   }
 }
