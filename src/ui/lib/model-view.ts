@@ -349,8 +349,9 @@ function compareCandidates(left: Candidate, right: Candidate) {
 }
 
 /**
- * The models the chart opens on: the `count` strongest models offered, with no vendor taking more
- * than `perVendor` of them. A model no score source lists is never pre-selected.
+ * The models the chart opens on: the `pinned` models first, then the strongest models offered,
+ * `count` in all, with no vendor taking more than `perVendor` of them. A model no score source
+ * lists is never pre-selected, pinned or not.
  */
 export function defaultPicks(
   snapshot: ModelSnapshot,
@@ -359,6 +360,7 @@ export function defaultPicks(
   info: ProvidersInfo,
   metrics: ReadonlyArray<MetricKey> = [],
   { count, perVendor: vendorCap }: PickLimits = DEFAULT_PICK_LIMITS,
+  pinned: ReadonlyArray<string> = [],
 ) {
   const strength = strengths(snapshot, scoreSource, info)
   const candidates = new Map<string, Candidate & { vendor: string }>()
@@ -377,14 +379,19 @@ export function defaultPicks(
   }
 
   const perVendor = new Map<string, number>()
-  const picks: string[] = []
-  for (const candidate of [...candidates.values()].toSorted(compareCandidates)) {
-    if (picks.length === count) break
+  const chosen = new Set<string>()
+  const ranked = [...candidates.values()].toSorted(compareCandidates)
+  const pinnedCandidates = pinned.flatMap((id) => candidates.get(id) ?? [])
+  for (const candidate of [...pinnedCandidates, ...ranked]) {
+    if (chosen.size === count) break
     const taken = perVendor.get(candidate.vendor) ?? 0
-    if (taken === vendorCap) continue
+    if (chosen.has(candidate.id) || taken === vendorCap) continue
     perVendor.set(candidate.vendor, taken + 1)
-    picks.push(candidate.id)
+    chosen.add(candidate.id)
   }
+  const picks = ranked
+    .filter((candidate) => chosen.has(candidate.id))
+    .map((candidate) => candidate.id)
   // Widen only a degenerate default selection, within both limits; never jitter or alter
   // published measurements.
   const widened: string[] = []
@@ -395,12 +402,13 @@ export function defaultPicks(
       offered.filter((model) => picks.includes(model.model)).map((model) => model[metric]),
     )
     if (values.size !== 1) continue
-    // A full selection trades its weakest original pick whose loss flattens no other axis.
+    // A full selection trades its weakest original, unpinned pick whose loss flattens no other axis.
     const dropped =
       picks.length === count
         ? picks.findLast(
             (id) =>
               !widened.includes(id) &&
+              !pinned.includes(id) &&
               metrics.every(
                 (other) =>
                   other === metric ||

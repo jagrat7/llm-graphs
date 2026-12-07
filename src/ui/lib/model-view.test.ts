@@ -11,6 +11,7 @@ import {
   defaultPicks,
   offeredVariants,
   effortLabel,
+  PHONE_PICK_LIMITS,
 } from "#/ui/lib/model-view"
 import { buildPlotData } from "./comparison-plot-data"
 import { metricRecord } from "./metrics"
@@ -338,6 +339,79 @@ describe("defaultPicks", () => {
         DEFAULT_PICKS_PER_VENDOR,
       )
     }
+  })
+
+  describe("with a pinned model", () => {
+    const offered = offeredVariants(snapshot, COST_BY_SCORE)
+    const original = defaultPicks(snapshot, offered, "deepswe", info)
+    const vendorOf = new Map(offered.map((model) => [model.model, model.vendor]))
+    const room = (picks: ReadonlyArray<string>, vendor: string | null, cap: number) =>
+      picks.filter((id) => vendorOf.get(id) === vendor).length < cap
+    const pin = (count: number, cap: number) =>
+      offered.findLast(
+        (model) =>
+          !original.slice(0, count).includes(model.model) &&
+          room(original.slice(0, count - 1), model.vendor, cap),
+      )!.model
+
+    it("opens on it and fills the other places with the strongest models", () => {
+      const pinned = pin(DEFAULT_PICK_COUNT, DEFAULT_PICKS_PER_VENDOR)
+      const picks = defaultPicks(snapshot, offered, "deepswe", info, [], undefined, [pinned])
+
+      expect(picks.toSorted()).toEqual([...original.slice(0, -1), pinned].toSorted())
+    })
+
+    it("counts it toward the vendor cap", () => {
+      const full = original.find(
+        (id) => !room(original, vendorOf.get(id)!, DEFAULT_PICKS_PER_VENDOR),
+      )
+      const pinned = offered.find(
+        (model) => model.vendor === vendorOf.get(full!) && !original.includes(model.model),
+      )!.model
+      const picks = defaultPicks(snapshot, offered, "deepswe", info, [], undefined, [pinned])
+
+      expect(picks).toContain(pinned)
+      expect(picks).toHaveLength(DEFAULT_PICK_COUNT)
+      expect(picks.filter((id) => vendorOf.get(id) === vendorOf.get(pinned))).toHaveLength(
+        DEFAULT_PICKS_PER_VENDOR,
+      )
+    })
+
+    it("still opens on it on a phone", () => {
+      const pinned = pin(PHONE_PICK_LIMITS.count, PHONE_PICK_LIMITS.perVendor)
+      const picks = defaultPicks(snapshot, offered, "deepswe", info, [], PHONE_PICK_LIMITS, [
+        pinned,
+      ])
+
+      expect(picks).toContain(pinned)
+      expect(picks).toHaveLength(PHONE_PICK_LIMITS.count)
+      expect(new Set(picks.map((id) => vendorOf.get(id))).size).toBe(PHONE_PICK_LIMITS.count)
+    })
+
+    it("skips it quietly when the axes don't offer it", () => {
+      expect(
+        defaultPicks(snapshot, offered, "deepswe", info, [], undefined, ["no-such-model"]),
+      ).toEqual(original)
+    })
+
+    it("keeps it when widening a flat axis", () => {
+      const pinned = original.at(-1)!
+      const kept = original.slice(0, -2)
+      const extra = offered.find(
+        (model) =>
+          !original.includes(model.model) &&
+          room([...kept, pinned], model.vendor, DEFAULT_PICKS_PER_VENDOR),
+      )!
+      const flat = offered.map((model) => ({
+        ...model,
+        costPerTask: model.model === extra.model ? 2 : 1,
+      }))
+      const picks = defaultPicks(snapshot, flat, "deepswe", info, ["costPerTask"], undefined, [
+        pinned,
+      ])
+
+      expect(picks).toEqual([...kept, pinned, extra.model])
+    })
   })
 
   it("picks nothing when no offered model has a score", () => {
