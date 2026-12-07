@@ -4,6 +4,7 @@ import { Fragment } from "react"
 import type { Axis } from "#/ui/components/metric-select"
 import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
+import type { CategoryKey } from "#/ui/lib/category-graphs"
 
 import { MetricSelect } from "#/ui/components/metric-select"
 import { SourceSelect } from "#/ui/components/source-select"
@@ -47,6 +48,7 @@ export function AxisControls({
   onSwapAxes,
   disabled = false,
   unavailableMetrics,
+  graph = null,
   children,
 }: {
   axes: AxisState
@@ -54,6 +56,8 @@ export function AxisControls({
   onSwapAxes: (first: AxisKey, second: AxisKey) => void
   disabled?: boolean
   unavailableMetrics?: Partial<Record<AxisKey, ReadonlyArray<Metric>>>
+  /** The graph tab the chart is on. Its Y benchmarks stay within the tab's category. */
+  graph?: CategoryKey | null
   /** The strip's right-hand side — the model picker in practice. */
   children?: React.ReactNode
 }) {
@@ -99,6 +103,8 @@ export function AxisControls({
                 rowStartClass={AXIS_ROW_START_CLASSES[index]}
                 metric={metric}
                 source={source}
+                // The tab follows the Y benchmark, so only Y's choices could leave it.
+                graph={key === "y" ? graph : null}
                 unavailable={[
                   ...used.filter((candidate) => candidate !== metric),
                   ...(unavailableMetrics?.[key] ?? []),
@@ -182,6 +188,7 @@ function AxisRow({
   rowStartClass,
   metric,
   source,
+  graph,
   unavailable,
   onMetricChange,
   onSourceChange,
@@ -192,6 +199,7 @@ function AxisRow({
   rowStartClass: string
   metric: Metric | null
   source: ProviderName | null
+  graph: CategoryKey | null
   unavailable: ReadonlyArray<Metric>
   onMetricChange: (metric: Metric) => void
   onSourceChange: (source: ProviderName) => void
@@ -223,6 +231,7 @@ function AxisRow({
           metric={metric}
           value={source}
           onChange={onSourceChange}
+          graph={graph}
           className={cn("col-start-3", rowStartClass)}
           disabled={disabled}
         />

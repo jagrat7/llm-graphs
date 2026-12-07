@@ -1,8 +1,14 @@
 import { expect, test } from "vitest"
 
 import { ProvidersService } from "#/server/services/providers"
-import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "./category-graphs"
+import {
+  activeCategoryGraph,
+  CATEGORY_GRAPHS,
+  categoryGraphSearch,
+  tabSources,
+} from "./category-graphs"
 import { axisSettings } from "./graph-state"
+import { metricProviders } from "./metrics"
 
 const info = ProvidersService.info()
 
@@ -48,4 +54,28 @@ test("speech to speech compares speech reasoning with conversational dynamics", 
     xSource: "fullDuplexBench",
     ySource: "bigBenchAudio",
   })
+})
+
+test("a tab's Y axis offers only its own benchmarks, and every one of them", () => {
+  const scores = metricProviders("score", info)
+
+  for (const graph of CATEGORY_GRAPHS) {
+    const offered = tabSources(metricProviders(graph.y, info), graph.key, info)
+    const ySource = axisSettings(categoryGraphSearch(graph, info)!, info).y.source!
+
+    expect(offered, graph.key).toContain(ySource)
+    for (const source of offered) {
+      expect(info.sources[source].category, source).toBe(graph.category)
+      // Any of them keeps the chart on the tab.
+      const axes = axisSettings({ x: graph.x, y: graph.y, ySource: source }, info)
+      expect(activeCategoryGraph(axes, info), source).toBe(graph.key)
+    }
+  }
+  expect(tabSources(scores, "video", info).length).toBeLessThan(scores.length)
+})
+
+test("a chart off every tab offers every benchmark", () => {
+  const scores = metricProviders("score", info)
+
+  expect(tabSources(scores, null, info)).toEqual(scores)
 })

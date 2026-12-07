@@ -107,3 +107,18 @@ export function activeCategoryGraph(axes: AxisState, info: ProvidersInfo): Categ
     )?.key ?? null
   )
 }
+
+/**
+ * The benchmarks the Y axis may switch between on a tab: only its own category's, since another
+ * category's benchmark would move the chart to another tab. Off a tab, every one of them.
+ */
+export function tabSources(
+  sources: ReadonlyArray<ProviderName>,
+  graph: CategoryKey | null,
+  info: ProvidersInfo,
+): Array<ProviderName> {
+  const category = CATEGORY_GRAPHS.find((candidate) => candidate.key === graph)?.category
+  if (category == null) return [...sources]
+
+  return sources.filter((source) => info.sources[source].category === category)
+}
