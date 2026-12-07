@@ -32,7 +32,7 @@ export const BLOCKED_AUTHORS: ReadonlyArray<string> = []
 export const BLOCKED_TEXT: ReadonlyArray<RegExp> = [
   /#(?:giantess\w*|gts|nsfw|fetish\w*|feet|footfetish|vore|ecchi|hentai|lewd|r-?18|onlyfans|fansly|bikini|lingerie|sexy|thirsttrap|gravure|pinup|boudoir|naked|nude\w*)\b/i,
   /\b(?:nsfw|porn\w*|nudes?|nudity|hentai|onlyfans|fansly|fetish\w*|giantess\w*|lewd|erotic\w*|ecchi|thirst ?trap)\b/i,
-  /巨大娘|フェチ|(?<![ァ-ヺー])エロ(?![ァ-ヺー])|18禁|グラビア|下着|水着|色情/,
+  /巨大娘|フェチ|(?<![ァ-ヺー])エロ(?![ァ-ヺー])|18禁|グラビア|下着|水着|色情(?!報)/,
 ]
 
 /** Bluesky bots that repost X, whose copies would show X posts twice. */
