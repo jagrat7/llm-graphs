@@ -1,6 +1,6 @@
 # Deploying
 
-Production is <https://llm-graphs.jr7.dev>, served by Railway: one project, `llm-graphs`, in the Virginia region, next to the Upstash Redis database in AWS `us-east-1`.
+Production is <https://aiempirically.fyi>, served by Railway: one project, `llm-graphs`, in the Virginia region, next to the Upstash Redis database in AWS `us-east-1`.
 
 A push to `main` that touches a watched path deploys. Railpack runs `bun install --frozen-lockfile` and `bun run build`, which produces a Nitro `node-server` in `.output/`. The container starts `bun run start` on `PORT`, and Railway moves traffic over once `GET /api/health` answers 200. `.dockerignore` keeps the agent folders out of the build: their skill symlinks break Railpack's copy step.
 
@@ -10,7 +10,7 @@ Set in the Railway dashboard. The `llm-graphs` service, under Settings:
 
 - **Source:** `jagrat7/llm-graphs`, branch `main`. Watch paths `src/**`, `public/**`, `package.json`, `bun.lock`, `vite.config.ts`, `tsconfig.json`, `tsr.config.json`, `.dockerignore`.
 - **Deploy:** healthcheck `/api/health`, timeout 60 s. Region Virginia. Restart on failure, 10 retries. Limits 1 vCPU, 1 GB.
-- **Networking:** `llm-graphs.jr7.dev` and a generated `*.up.railway.app` domain, both on port 8080.
+- **Networking:** `aiempirically.fyi`, `llm-graphs.jr7.dev` and a generated `*.up.railway.app` domain, all on port 8080. `llm-graphs.jr7.dev` is the old domain. It stays attached so it keeps its certificate, and an edge rule (Settings → Edge → Edge Rules) redirects it with a 308 to `aiempirically.fyi`, keeping the path and query. The Hobby plan allows 2 custom domains per service, so there's no `www`.
 
 Variables, on the service. Railway passes them to the build too, which is where `VITE_` ones are read:
 
@@ -63,7 +63,7 @@ The server uses about 250–300 MB and almost no CPU at idle: around $3–4 a mo
 
 ## Notes
 
-- **The examples MCP** is at `https://llm-graphs.jr7.dev/api/mcp`, with `Authorization: Bearer $MCP_SECRET`.
+- **The examples MCP** is at `https://aiempirically.fyi/api/mcp`, with `Authorization: Bearer $MCP_SECRET`.
 - **The CDN is on, with HTML caching set to Never.** Pages are built from each reader's cookies, so they must never be cached. Built files under `/assets/` are cached and gzipped at the edge. The edge gzips only responses that carry a `Content-Length` ([#130](https://github.com/jagrat7/llm-graphs/pull/130)), which Railway's docs don't mention, and it never uses Brotli. Responses the app streams in chunks, the pages, the snapshot and `/llms.txt`, reach the browser uncompressed.
 - **TLS ends at Railway's edge.** A Nitro middleware ([`forwarded-proto.ts`](../src/server/middleware/forwarded-proto.ts)) applies `X-Forwarded-Proto` to each request's URL, so links and TanStack Start's same-origin check see `https://`.
 - **Requests in flight during a redeploy are cut**, and the proxy closes a request after 15 minutes, or after 5 with no data.

@@ -6,13 +6,13 @@
 
 **Every LLM leaderboard, plotted on one chart.**
 
-[**Open LLM Graphs →**](https://llm-graphs.jr7.dev)
+[**Open LLM Graphs →**](https://aiempirically.fyi)
 
 </div>
 
 <br />
 
-<a href="https://llm-graphs.jr7.dev/?x=cost&y=score">
+<a href="https://aiempirically.fyi/?x=cost&y=score">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/chart-dark.png" />
     <img src="images/chart-light.png" alt="DeepSWE score plotted against task cost for nine frontier models, with the Pareto frontier drawn as a dashed line" />
@@ -75,13 +75,13 @@ So LLM Graphs pulls those sources into one place and plots them against each oth
 <table>
   <tr>
     <td valign="top">
-      <a href="https://llm-graphs.jr7.dev/?x=cost&y=score&z=duration&ySource=deepswe">
+      <a href="https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=deepswe">
         <img src="images/chart-3d.png" width="620" alt="3D chart of DeepSWE score, task cost and task duration" />
       </a>
       <p align="center"><sub>Score, cost and duration on DeepSWE, in 3D</sub></p>
     </td>
     <td valign="top">
-      <a href="https://llm-graphs.jr7.dev/?x=cost&y=score">
+      <a href="https://aiempirically.fyi/?x=cost&y=score">
         <img src="images/mobile.png" width="196" alt="The chart on a phone-sized screen" />
       </a>
       <p align="center"><sub>On a phone</sub></p>
@@ -93,12 +93,12 @@ So LLM Graphs pulls those sources into one place and plots them against each oth
 
 | Question                                                         | Chart                                                                                             |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Which coding model gives the most for its cost?                  | [Score vs task cost on SWE-bench Verified](https://llm-graphs.jr7.dev/?x=cost&y=score&ySource=sweBench) |
-| Do people prefer the expensive models?                           | [Arena rating vs token price](https://llm-graphs.jr7.dev/?x=price&y=score&ySource=arena)          |
-| What's the tradeoff between quality, cost and speed on agent work? | [DeepSWE score, cost and duration in 3D](https://llm-graphs.jr7.dev/?x=cost&y=score&z=duration&ySource=deepswe) |
-| How long a task can a model handle?                              | [METR task horizon vs token price](https://llm-graphs.jr7.dev/?x=price&y=score&ySource=metr)            |
+| Which coding model gives the most for its cost?                  | [Score vs task cost on SWE-bench Verified](https://aiempirically.fyi/?x=cost&y=score&ySource=sweBench) |
+| Do people prefer the expensive models?                           | [Arena rating vs token price](https://aiempirically.fyi/?x=price&y=score&ySource=arena)          |
+| What's the tradeoff between quality, cost and speed on agent work? | [DeepSWE score, cost and duration in 3D](https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=deepswe) |
+| How long a task can a model handle?                              | [METR task horizon vs token price](https://aiempirically.fyi/?x=price&y=score&ySource=metr)            |
 
-<a href="https://llm-graphs.jr7.dev/?x=price&y=score&ySource=arena">
+<a href="https://aiempirically.fyi/?x=price&y=score&ySource=arena">
   <img src="images/chart-arena.png" alt="Arena Text preference rating plotted against blended token price" />
 </a>
 
@@ -131,7 +131,7 @@ The exact meaning of terms like _score_, _task cost_ and _task horizon_ is in [C
 
 ## For AI agents
 
-Ask your assistant for a chart and it can build the link for you. [`/llms.txt`](https://llm-graphs.jr7.dev/llms.txt) explains how chart links work and lists every metric, source and model id. An agent that requests any chart link with `Accept: text/markdown` gets that chart described in words.
+Ask your assistant for a chart and it can build the link for you. [`/llms.txt`](https://aiempirically.fyi/llms.txt) explains how chart links work and lists every metric, source and model id. An agent that requests any chart link with `Accept: text/markdown` gets that chart described in words.
 
 ## Contributing
 
