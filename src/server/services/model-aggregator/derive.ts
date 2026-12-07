@@ -467,11 +467,19 @@ export function aggregateModels(inputs: AggregatorInputs): Derivation {
     ...joined,
     ...isolated
       .filter((model) => isMetricSource(model.source))
+      .toSorted(
+        (left, right) => left.source.localeCompare(right.source) || left.id.localeCompare(right.id),
+      )
       .map((model) => {
         const cluster: Cluster = { members: [model], joinedBy: "key" }
-        const id = entryId(cluster)
-        // Without its vendor prefix, a clashing id can land on a joined entry's id.
-        return { id: taken.has(id) ? normalizeId(model.id.replaceAll("/", "-")) : id, cluster }
+        const own = entryId(cluster)
+        // Without its vendor prefix, a clashing id can land on a joined entry's id, and two
+        // spellings that clash (`GPT 5`, `gpt-5`) normalize to one id.
+        const base = taken.has(own) ? normalizeId(model.id.replaceAll("/", "-")) : own
+        let id = base
+        for (let copy = 2; taken.has(id); copy += 1) id = `${base}-${copy}`
+        taken.add(id)
+        return { id, cluster }
       }),
   ].toSorted((left, right) => left.id.localeCompare(right.id))
   const { vendorByCreator, splitCreators } = resolveCreators(clusters, catalog)
