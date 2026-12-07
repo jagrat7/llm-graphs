@@ -58,6 +58,17 @@ export interface CacheStore {
   /** With `ttlSeconds`, the value expires on its own. */
   set(key: string, value: unknown, ttlSeconds?: number): Promise<void>
   getHash(key: string): Promise<Record<string, unknown> | null>
+  /** The named fields' values in order, null for each the hash lacks. */
+  getHashFields(key: string, fields: ReadonlyArray<string>): Promise<Array<unknown>>
+  /** The hash's field names, without downloading their values. */
+  getHashFieldNames(key: string): Promise<Array<string>>
+  /** Sets some fields, deletes others and pushes the hash's expiry out, in one step. */
+  updateHash(
+    key: string,
+    set: Record<string, string>,
+    remove: ReadonlyArray<string>,
+    ttlSeconds: number,
+  ): Promise<void>
   /** Saves the value and one hash field in one step: a reader sees both or neither. */
   setWithHashField(
     key: string,
@@ -125,6 +136,36 @@ class RedisStore implements CacheStore {
 
   getHash(key: string) {
     return this.command(`read ${key}`, () => this.redis.hgetall<Record<string, unknown>>(key))
+  }
+
+  async getHashFields(key: string, fields: ReadonlyArray<string>) {
+    if (fields.length === 0) return []
+    const values = await this.command(`read ${key}`, () =>
+      this.redis.hmget<Record<string, unknown>>(key, ...fields),
+    )
+
+    return fields.map((field) => values?.[field] ?? null)
+  }
+
+  async getHashFieldNames(key: string) {
+    const names = await this.command(`read ${key}`, () => this.redis.hkeys(key))
+    // The client reads an all-digit name back as a number.
+    return names.map(String)
+  }
+
+  async updateHash(
+    key: string,
+    set: Record<string, string>,
+    remove: ReadonlyArray<string>,
+    ttlSeconds: number,
+  ) {
+    await this.command(`write ${key}`, () => {
+      const transaction = this.redis.multi()
+      if (Object.keys(set).length > 0) transaction.hset(key, set)
+      if (remove.length > 0) transaction.hdel(key, ...remove)
+      transaction.expire(key, ttlSeconds)
+      return transaction.exec()
+    })
   }
 
   async setWithHashField(
@@ -211,6 +252,25 @@ export class MemoryStore implements CacheStore {
 
   async getHash(key: string) {
     return this.hash(key)
+  }
+
+  async getHashFields(key: string, fields: ReadonlyArray<string>) {
+    const hash = this.hash(key)
+    return fields.map((field) => hash?.[field] ?? null)
+  }
+
+  async getHashFieldNames(key: string) {
+    return Object.keys(this.hash(key) ?? {})
+  }
+
+  async updateHash(
+    key: string,
+    set: Record<string, string>,
+    remove: ReadonlyArray<string>,
+    _ttlSeconds?: number,
+  ) {
+    const kept = Object.entries(this.hash(key) ?? {}).filter(([field]) => !remove.includes(field))
+    this.values.set(key, { ...Object.fromEntries(kept), ...set })
   }
 
   private hash(key: string) {
@@ -445,7 +505,7 @@ export class SourceCache {
     return wrote
   }
 
-  /** A value shared across instances, such as a built snapshot. */
+  /** A value shared across instances. */
   async readShared(key: string) {
     return this.store.get(key)
   }
@@ -457,6 +517,25 @@ export class SourceCache {
   /** Sets only the fields a shared hash lacks, so it never replaces a value written since. */
   async fillSharedHash(key: string, fields: Record<string, string>) {
     await this.store.fillHashFields(key, fields)
+  }
+
+  /** Some fields of a shared hash, null for each it lacks. */
+  async readSharedFields(key: string, fields: ReadonlyArray<string>) {
+    return this.store.getHashFields(key, fields)
+  }
+
+  async sharedFieldNames(key: string) {
+    return this.store.getHashFieldNames(key)
+  }
+
+  /** Sets and deletes fields of a shared hash, which expires `ttlSeconds` after the last update. */
+  async updateSharedHash(
+    key: string,
+    set: Record<string, string>,
+    remove: ReadonlyArray<string>,
+    ttlSeconds: number,
+  ) {
+    await this.store.updateHash(key, set, remove, ttlSeconds)
   }
 
   /** Sets or, with null, deletes one field of a shared hash. */

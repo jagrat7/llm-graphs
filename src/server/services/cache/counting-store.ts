@@ -27,6 +27,9 @@ export class CountingStore extends MemoryStore {
   readonly valueReads: Array<string> = []
   readonly hashReads: Array<string> = []
   readonly valueWrites: Array<string> = []
+  /** One `key field` per field read or written one at a time, as parts of a hash are. */
+  readonly fieldReads: Array<string> = []
+  readonly fieldWrites: Array<string> = []
 
   reset() {
     this.commands = 0
@@ -35,6 +38,8 @@ export class CountingStore extends MemoryStore {
     this.valueReads.length = 0
     this.hashReads.length = 0
     this.valueWrites.length = 0
+    this.fieldReads.length = 0
+    this.fieldWrites.length = 0
   }
 
   private command(operation: string) {
@@ -63,6 +68,33 @@ export class CountingStore extends MemoryStore {
     this.hashReads.push(key)
     this.bytesRead += sizeOf(hash)
     return hash
+  }
+
+  override async getHashFields(key: string, fields: ReadonlyArray<string>) {
+    this.command(`read ${key}`)
+    const values = await super.getHashFields(key, fields)
+    for (const field of fields) this.fieldReads.push(`${key} ${field}`)
+    this.bytesRead += values.reduce<number>((total, value) => total + sizeOf(value), 0)
+    return values
+  }
+
+  override async getHashFieldNames(key: string) {
+    this.command(`read ${key}`)
+    const names = await super.getHashFieldNames(key)
+    this.bytesRead += sizeOf(names)
+    return names
+  }
+
+  override async updateHash(
+    key: string,
+    set: Record<string, string>,
+    remove: ReadonlyArray<string>,
+    ttlSeconds: number,
+  ) {
+    this.command(`write ${key}`)
+    for (const field of Object.keys(set)) this.fieldWrites.push(`${key} ${field}`)
+    this.bytesWritten += sizeOf(set) + sizeOf(remove)
+    await super.updateHash(key, set, remove, ttlSeconds)
   }
 
   override async setWithHashField(
