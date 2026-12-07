@@ -225,7 +225,11 @@ function ExamplesPage() {
         <DataState className="min-h-80" title="The examples aren't loading right now." />
       ) : shown.length === 0 ? (
         <DataState className="min-h-80" title="No examples for these models yet.">
-          <Link to="/examples" className={cn(buttonVariants({ variant: "outline", size: "xl" }))}>
+          <Link
+            to="/examples"
+            search={(previous) => ({ sort: previous.sort })}
+            className={cn(buttonVariants({ variant: "outline", size: "xl" }))}
+          >
             All examples
           </Link>
         </DataState>
