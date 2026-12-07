@@ -337,7 +337,14 @@ function forJev(data: Buffer): JevImage | null {
   ) {
     return { format: size.format, data }
   }
-  const fitted = fitImage(data, size.format, { minSide: JEV_MIN_SIDE, maxSide: JEV_MAX_SIDE })
+  const fitted = fitImage(
+    data,
+    { ...size, format: size.format },
+    {
+      minSide: JEV_MIN_SIDE,
+      maxSide: JEV_MAX_SIDE,
+    },
+  )
   return fitted ? { format: "jpeg", data: fitted } : null
 }
 

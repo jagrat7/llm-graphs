@@ -1,6 +1,9 @@
 import { decode, encode } from "jpeg-js"
 import { PNG } from "pngjs"
 
+/** The most pixels decoded, read from the header first, so a small file claiming huge sides is refused. */
+const MAX_PIXELS = 40_000_000
+
 /** The source rows or columns, `[start, end)`, that output row or column `index` of `size` covers. */
 function span(index: number, size: number, limit: number) {
   const start = Math.min(limit - 1, Math.floor((index * limit) / size))
@@ -13,13 +16,18 @@ function span(index: number, size: number, limit: number) {
  */
 export function fitImage(
   bytes: Buffer,
-  format: "png" | "jpeg",
+  size: { format: "png" | "jpeg"; width: number; height: number },
   { minSide, maxSide }: { minSide: number; maxSide: number },
 ) {
+  if (size.width * size.height > MAX_PIXELS) return null
   const source =
-    format === "png"
+    size.format === "png"
       ? PNG.sync.read(bytes)
-      : decode(bytes, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 40 })
+      : decode(bytes, {
+          useTArray: true,
+          formatAsRGBA: true,
+          maxResolutionInMP: MAX_PIXELS / 1_000_000,
+        })
   const longest = Math.max(source.width, source.height)
   const shortest = Math.min(source.width, source.height)
   const scale = longest > maxSide ? maxSide / longest : shortest < minSide ? minSide / shortest : 1
