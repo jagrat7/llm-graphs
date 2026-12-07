@@ -12,6 +12,11 @@ import { catalogInput, inputsVersion, metricSourceInput } from "./inputs"
 const CHECK_INTERVAL_MS = 5_000
 /** A deploy's built snapshot outlives it briefly; the next deploy builds and stores its own. */
 const BUILT_SNAPSHOT_TTL_SECONDS = 7 * 24 * 60 * 60
+/**
+ * How often an instance shares a rebuilt snapshot. Each copy is over a megabyte, and one is only
+ * read by an instance starting cold, which catches up from whatever copy it finds.
+ */
+const SHARE_INTERVAL_MS = 6 * 60 * 60 * 1000
 
 /** Listed in metadata order, the catalog last: the order `inputsVersion` joins fetch times in. */
 const SOURCES: ReadonlyArray<SourceDefinition<unknown>> = [
@@ -63,6 +68,7 @@ export class ModelAggregatorService {
   private building: Promise<FullAggregation> | undefined
   /** One catch-up at a time; a failure keeps the snapshot on hand, and the next check retries. */
   private catchingUp: Promise<void> | undefined
+  private sharedAt = Number.NEGATIVE_INFINITY
 
   constructor(
     private readonly cache = new SourceCache(),
@@ -135,7 +141,7 @@ export class ModelAggregatorService {
     }
     if (!this.latest) return this.rebuild()
     if (this.latest.version !== version) {
-      this.catchingUp ??= this.catchUp(sharedRead ? null : version).finally(() => {
+      this.catchingUp ??= this.catchUp().finally(() => {
         this.catchingUp = undefined
       })
       this.background(this.catchingUp)
@@ -145,18 +151,11 @@ export class ModelAggregatorService {
   }
 
   /**
-   * Brings an outdated snapshot up to `version` after the response: from the copy another
-   * instance of this deploy saved when it has one, by building otherwise. With no version to
-   * look for, it builds.
+   * Brings an outdated snapshot up to date after the response by building it. Building reads only
+   * the sources that changed, which costs far less than downloading another instance's copy.
    */
-  private async catchUp(version: string | null) {
+  private async catchUp() {
     try {
-      const built = version == null ? null : await this.readBuilt()
-      if (built != null && built.version === version) {
-        this.latest = { ...built, derivation: null, report: null }
-        return
-      }
-
       await this.rebuild()
     } catch (error) {
       console.error("[aggregator] background update failed:", error)
@@ -222,6 +221,8 @@ export class ModelAggregatorService {
   private async writeBuilt({ version, snapshot }: Aggregation) {
     const key = this.builtKey()
     if (!key || version.split("|").includes("none")) return
+    if (this.now() - this.sharedAt < SHARE_INTERVAL_MS) return
+    this.sharedAt = this.now()
 
     const built: BuiltSnapshot = { version, snapshot }
     const startedAt = performance.now()
