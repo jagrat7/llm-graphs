@@ -1,21 +1,17 @@
 import { z } from "zod"
 
-import { SourceCache } from "../cache/cache"
+import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 
 /** One field per graph tab, so changing one tab's pins never rewrites another's. */
 const PINS_KEY = "llm-scores:graph-pins:v1"
+const CHANGE_RECORD = "graph-pins"
 
 const tabPinsSchema = z.array(z.string())
 
 /** Each graph tab's pinned model ids, for the tabs whose pins were set here rather than in code. */
 export type GraphPins = Record<string, ReadonlyArray<string>>
 
-let cache: SourceCache | undefined
-
-function sharedCache() {
-  cache ??= new SourceCache()
-  return cache
-}
+let latest: { marker: string | null; pins: GraphPins } | undefined
 
 /** A tab whose pins this build can't read keeps the pins in code; the other tabs are unaffected. */
 function parseTabPins(raw: unknown) {
@@ -32,8 +28,8 @@ function safeJson(text: string): unknown {
   }
 }
 
-async function read(): Promise<GraphPins> {
-  const stored = (await sharedCache().readSharedHash(PINS_KEY)) ?? {}
+async function readStored(): Promise<GraphPins> {
+  const stored = (await sharedSourceCache().readSharedHash(PINS_KEY)) ?? {}
 
   return Object.fromEntries(
     Object.entries(stored).flatMap(([tab, raw]) => {
@@ -44,16 +40,27 @@ async function read(): Promise<GraphPins> {
 }
 
 export const GraphPinsService = {
-  read,
+  /**
+   * The pins from memory, read again only once a change is marked. With the store unreachable
+   * it answers the last pins read, or none, which leaves every tab to the pins in code.
+   */
+  async read(): Promise<GraphPins> {
+    try {
+      const marker = await sharedSourceCache().changeMarker(CHANGE_RECORD)
+      if (latest?.marker !== marker) latest = { marker, pins: await readStored() }
+      return latest.pins
+    } catch (error) {
+      if (!(error instanceof StoreUnreachableError)) throw error
+      return latest?.pins ?? {}
+    }
+  },
 
   /** Replaces one tab's pins; null hands the tab back to the pins in code. Answers what's stored. */
   async set(tab: string, models: ReadonlyArray<string> | null) {
-    await sharedCache().writeSharedHashField(
-      PINS_KEY,
-      tab,
-      models == null ? null : JSON.stringify(models),
-    )
+    const cache = sharedSourceCache()
+    await cache.writeSharedHashField(PINS_KEY, tab, models == null ? null : JSON.stringify(models))
+    latest = { marker: await cache.markChanged(CHANGE_RECORD), pins: await readStored() }
 
-    return read()
+    return latest.pins
   },
 }

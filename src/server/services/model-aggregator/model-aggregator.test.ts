@@ -338,6 +338,7 @@ describe("media arenas join their cost boards' models", () => {
     const input = (name: MetricSourceInput["name"], ids: Array<string>): MetricSourceInput => ({
       name,
       fetchedAt: null,
+      version: null,
       rows: ids.map(row),
       dropped: [],
     })
@@ -346,7 +347,7 @@ describe("media arenas join their cost boards' models", () => {
         input("designArenaVideo", ["Happy Horse 9", "Happyhorse 9"]),
         input("artificialAnalysisVideo", ["HappyHorse-9"]),
       ],
-      catalog: { fetchedAt: null, payload: null },
+      catalog: { fetchedAt: null, version: null, payload: null },
     })
 
     expect(apart.every((candidate) => candidate.joinedBy !== "spacing")).toBe(true)

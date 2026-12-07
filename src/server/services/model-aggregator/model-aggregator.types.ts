@@ -13,14 +13,17 @@ import type {
 
 export type MetricSourceInput = {
   name: ProviderName
+  /** When the source last confirmed these rows, which is what readers see as the data's age. */
   fetchedAt: string | null
+  /** Names the rows' content: it stays the same through refreshes that find nothing new. */
+  version: string | null
   rows: Array<MetricRow>
   dropped: Array<DroppedRow>
 }
 
 export type AggregatorInputs = {
   metricSources: Array<MetricSourceInput>
-  catalog: { fetchedAt: string | null; payload: ModelsDevPayload | null }
+  catalog: { fetchedAt: string | null; version: string | null; payload: ModelsDevPayload | null }
 }
 
 export type ModelEntry = {

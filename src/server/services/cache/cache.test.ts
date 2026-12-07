@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { SourceDefinition } from "../providers"
 
-import { MemoryStore, SourceCache } from "./cache"
+import { MemoryStore, SOURCE_STAMPS_KEY, SourceCache } from "./cache"
+import { CountingStore } from "./counting-store"
 
 vi.mock("#/env", () => ({ env: {} }))
 
@@ -54,6 +55,7 @@ describe("SourceCache", () => {
     await expect(cache.read(source(fetchPayload))).resolves.toEqual({
       payload: "v1",
       fetchedAt: new Date(0).toISOString(),
+      checkedAt: new Date(0).toISOString(),
     })
     await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({ payload: "v1" })
     expect(fetchPayload).toHaveBeenCalledTimes(1)
@@ -91,7 +93,7 @@ describe("SourceCache", () => {
     await cache.read(source(fetchPayload))
     await flush()
 
-    await expect(cache.read(source(fetchPayload))).resolves.toEqual({
+    await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({
       payload: "v1",
       fetchedAt: new Date(0).toISOString(),
     })
@@ -204,59 +206,121 @@ describe("SourceCache", () => {
   })
 })
 
-/** Counts payload downloads, apart from stamp reads and locks. */
-class CountingStore extends MemoryStore {
-  payloadReads = 0
-
-  override async get(key: string) {
-    if (!key.endsWith(":lock")) this.payloadReads += 1
-    return super.get(key)
-  }
-}
+const STAMP_POLL_MS = 5_000
 
 describe("SourceCache's copy in memory", () => {
-  it("downloads a payload once, then checks only its stamp until a refresh moves it", async () => {
+  it("downloads a payload once, then reads only the stamps until another instance's refresh moves its stamp", async () => {
+    const clock = { now: 0 }
     const store = new CountingStore()
-    const writer = new SourceCache(store, () => 0)
-    await writer.read(source(async () => "v1"))
-    const reader = new SourceCache(store, () => 0)
-
+    await new SourceCache(store, () => 0).read(source(async () => "v1"))
+    const reader = new SourceCache(store, () => clock.now)
     await reader.read(source(async () => "unused"))
-    store.payloadReads = 0
-    await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
-      payload: "v1",
-    })
-    expect(store.payloadReads).toBe(0)
 
-    await new SourceCache(store, () => 1).refreshNow(source(async () => "v2"))
+    store.reset()
+    for (let request = 0; request < 100; request++) {
+      clock.now += 1_000
+      await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
+        payload: "v1",
+      })
+    }
+    expect(store.valueReads).toEqual([])
+    expect(store.commands).toBe(100_000 / STAMP_POLL_MS)
+
+    await new SourceCache(store, () => clock.now).refreshNow(source(async () => "v2"))
+    store.reset()
+    clock.now += STAMP_POLL_MS
     await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
       payload: "v2",
     })
-    expect(store.payloadReads).toBeGreaterThan(0)
+    expect(store.valueReads).toEqual(["test:source"])
   })
 
-  it("keeps what it saved without downloading it again", async () => {
-    const store = new CountingStore()
-    const cache = new SourceCache(store, () => 0)
-    await cache.read(source(async () => "v1"))
+  it("saves only the time it checked when a refresh finds the same content", async () => {
+    const clock = { now: 0 }
+    const store = new CountingStore(() => clock.now)
+    const cache = new SourceCache(store, () => clock.now)
+    const big = "x".repeat(100_000)
+    const fetchPayload = vi.fn(async () => big)
+    await cache.read(source(fetchPayload))
 
-    store.payloadReads = 0
-    await expect(cache.read(source(async () => "unused"))).resolves.toMatchObject({
-      payload: "v1",
+    store.reset()
+    clock.now = HOUR + 1
+    await cache.read(source(fetchPayload))
+    await flush()
+
+    expect(fetchPayload).toHaveBeenCalledTimes(2)
+    expect(store.valueWrites).toEqual([])
+    expect(store.valueReads).toEqual([])
+    expect(store.bytesWritten).toBeLessThan(200)
+    expect((await store.getHash(SOURCE_STAMPS_KEY))?.["test:source"]).toBe(
+      new Date(0).toISOString(),
+    )
+    await expect(cache.read(source(fetchPayload))).resolves.toEqual({
+      payload: big,
+      fetchedAt: new Date(0).toISOString(),
+      checkedAt: new Date(HOUR + 1).toISOString(),
     })
-    expect(store.payloadReads).toBe(0)
-  })
 
-  it("answers from its copy when the store returns nothing, without fetching again", async () => {
-    const store = new MemoryStore()
-    const cache = new SourceCache(store, () => 0)
+    clock.now = 2 * HOUR
+    await new SourceCache(store, () => clock.now).read(source(fetchPayload))
+    await flush()
+    expect(fetchPayload).toHaveBeenCalledTimes(2)
+
+    clock.now = 2 * HOUR + 2
+    await new SourceCache(store, () => clock.now).read(source(fetchPayload))
+    await flush()
+    expect(fetchPayload).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe("SourceCache with the store unreachable", () => {
+  it("answers from memory without fetching again, and asks the store less and less often", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const clock = { now: 0 }
+    const store = new CountingStore()
+    const cache = new SourceCache(store, () => clock.now)
     const fetchPayload = vi.fn(async () => "v1")
     await cache.read(source(fetchPayload))
 
-    store.get = async () => null
-    store.getHashField = async () => null
+    store.unreachable = true
+    store.reset()
+    for (let second = 0; second < 30 * 60; second++) {
+      clock.now += 1_000
+      await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({ payload: "v1" })
+    }
+    expect(fetchPayload).toHaveBeenCalledTimes(1)
+    expect(store.commands).toBeLessThan(15)
+
+    store.unreachable = false
+    clock.now += 5 * 60 * 1000
+    await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({ payload: "v1" })
+    expect(store.valueReads).toEqual([])
+  })
+
+  it("fetches a source it holds nothing of once, and keeps it for the process", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const store = new CountingStore()
+    store.unreachable = true
+    const cache = new SourceCache(store, () => 0)
+    const fetchPayload = vi.fn(async () => "v1")
+
+    await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({ payload: "v1" })
     await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({ payload: "v1" })
     expect(fetchPayload).toHaveBeenCalledTimes(1)
+  })
+
+  it("saves a copy the store lost, from the one in memory's next refresh", async () => {
+    const clock = { now: 0 }
+    const emptied = new CountingStore(() => clock.now)
+    const moved = new SourceCache(emptied, () => clock.now)
+    await moved.read(source(async () => "v1"))
+    await emptied.set("test:source", null)
+    await emptied.setHashField(SOURCE_STAMPS_KEY, "test:source", null)
+
+    clock.now = STAMP_POLL_MS
+    await expect(moved.read(source(async () => "v1"))).resolves.toMatchObject({ payload: "v1" })
+    await flush()
+    await expect(emptied.get("test:source")).resolves.toMatchObject({ payload: "v1" })
   })
 })
 

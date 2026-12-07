@@ -9,19 +9,22 @@ export function metricSourceInput<TPayload extends SourcePayload<unknown>>(
 ): MetricSourceInput {
   return {
     name: source.name,
-    fetchedAt: cached?.fetchedAt ?? null,
+    fetchedAt: cached?.checkedAt ?? cached?.fetchedAt ?? null,
+    version: cached?.fetchedAt ?? null,
     rows: cached ? source.toMetricRows(cached.payload) : [],
     dropped: cached?.payload.dropped ?? [],
   }
 }
 
 export function catalogInput(cached: CachedPayload<ModelsDevPayload> | null) {
-  return { fetchedAt: cached?.fetchedAt ?? null, payload: cached?.payload ?? null }
+  return {
+    fetchedAt: cached?.checkedAt ?? cached?.fetchedAt ?? null,
+    version: cached?.fetchedAt ?? null,
+    payload: cached?.payload ?? null,
+  }
 }
 
-/** The inputs' fetch times, which is all that can change the result between deploys. */
+/** The inputs' content stamps, which is all that can change the result between deploys. */
 export function inputsVersion(inputs: AggregatorInputs) {
-  return [...inputs.metricSources, inputs.catalog]
-    .map((input) => input.fetchedAt ?? "none")
-    .join("|")
+  return [...inputs.metricSources, inputs.catalog].map((input) => input.version ?? "none").join("|")
 }

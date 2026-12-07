@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { env } from "#/env"
 
 import { runInBackground } from "../background"
-import { SourceCache } from "../cache/cache"
+import { sharedSourceCache } from "../cache/cache"
 import {
   discover,
   discoveryStats,
@@ -17,12 +17,9 @@ import {
 } from "./discovery"
 import { xPostsSource, type XPostsPayload } from "./x-posts"
 
-let cache: SourceCache | undefined
-
 /** Rebuilds the examples so a change to the kept posts shows straight away. */
 async function refresh() {
-  cache ??= new SourceCache()
-  await cache.refreshNow(xPostsSource)
+  await sharedSourceCache().refreshNow(xPostsSource)
 }
 
 export const XPostsService = {
@@ -31,8 +28,7 @@ export const XPostsService = {
       const fixture: XPostsPayload = JSON.parse(await readFile(env.X_POSTS_FIXTURE, "utf8"))
       return fixture
     }
-    cache ??= new SourceCache()
-    return (await cache.read(xPostsSource, runInBackground))?.payload ?? null
+    return (await sharedSourceCache().read(xPostsSource, runInBackground))?.payload ?? null
   },
 
   /** Finds new example posts on X, Bluesky and Hacker News, then refreshes the examples so they show. */

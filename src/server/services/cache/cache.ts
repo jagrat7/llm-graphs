@@ -25,19 +25,39 @@ const EXTEND_LOCK_SCRIPT =
 
 /** One hash of every source's last fetch time, so a reader can tell what changed in one read. */
 export const SOURCE_STAMPS_KEY = "llm-scores:sources"
+const STAMPS_MAX_AGE_MS = 5_000
+const CHECKED_SUFFIX = ":checked"
+const CHANGE_MARKER_PREFIX = "changed:"
+const HELD_LOCK_RETRY_MS = 30_000
+const FIRST_OUTAGE_RETRY_MS = 5_000
+const LONGEST_OUTAGE_RETRY_MS = 5 * 60 * 1000
+
+/** The store couldn't answer. A missing value is null, never this. */
+export class StoreUnreachableError extends Error {
+  constructor(operation: string, options?: ErrorOptions) {
+    super(`The cache store couldn't ${operation}`, options)
+    this.name = "StoreUnreachableError"
+  }
+}
 
 export type CachedPayload<T> = {
   payload: T
+  /** When this content was first fetched. It moves only when the content changes. */
   fetchedAt: string
+  /** When the source last confirmed this content. Absent from copies made before it was kept. */
+  checkedAt?: string
 }
 
+type StoredPayload<T> = { payload: T; fetchedAt: string }
+type KeptPayload<T> = StoredPayload<T> & { checkedAt: string }
+
+/** Every method rejects with `StoreUnreachableError` when the store can't answer. */
 export interface CacheStore {
+  /** Null only when the key is missing. */
   get(key: string): Promise<unknown>
   /** With `ttlSeconds`, the value expires on its own. */
   set(key: string, value: unknown, ttlSeconds?: number): Promise<void>
   getHash(key: string): Promise<Record<string, unknown> | null>
-  /** One field of a hash, or null when the hash or the field is missing. */
-  getHashField(key: string, field: string): Promise<string | null>
   /** Saves the value and one hash field in one step: a reader sees both or neither. */
   setWithHashField(
     key: string,
@@ -64,37 +84,26 @@ export interface CacheStore {
 class RedisStore implements CacheStore {
   constructor(private readonly redis: Redis) {}
 
-  async get(key: string) {
+  private async command<T>(operation: string, run: () => Promise<T>) {
     try {
-      return await this.redis.get(key)
-    } catch {
-      return null
+      return await run()
+    } catch (cause) {
+      throw new StoreUnreachableError(operation, { cause })
     }
+  }
+
+  get(key: string) {
+    return this.command(`read ${key}`, () => this.redis.get(key))
   }
 
   async set(key: string, value: unknown, ttlSeconds?: number) {
-    try {
-      await this.redis.set(key, value, ttlSeconds ? { ex: ttlSeconds } : undefined)
-    } catch {
-      // A failed write keeps the previous copy, which is still the last good one.
-    }
+    await this.command(`write ${key}`, () =>
+      this.redis.set(key, value, ttlSeconds ? { ex: ttlSeconds } : undefined),
+    )
   }
 
-  async getHash(key: string) {
-    try {
-      return await this.redis.hgetall<Record<string, unknown>>(key)
-    } catch {
-      return null
-    }
-  }
-
-  async getHashField(key: string, field: string) {
-    try {
-      const value = await this.redis.hget<unknown>(key, field)
-      return typeof value === "string" ? value : null
-    } catch {
-      return null
-    }
+  getHash(key: string) {
+    return this.command(`read ${key}`, () => this.redis.hgetall<Record<string, unknown>>(key))
   }
 
   async setWithHashField(
@@ -104,59 +113,46 @@ class RedisStore implements CacheStore {
     field: string,
     fieldValue: string,
   ) {
-    try {
-      await this.redis
+    await this.command(`write ${key}`, () =>
+      this.redis
         .multi()
         .set(key, value)
         .hset(hash, { [field]: fieldValue })
-        .exec()
-    } catch {
-      // Neither was written, so the previous copy and its stamp still match.
-    }
+        .exec(),
+    )
   }
 
   async fillHashFields(key: string, fields: Record<string, string>) {
-    try {
+    await this.command(`write ${key}`, () => {
       const pipeline = this.redis.pipeline()
       for (const [field, value] of Object.entries(fields)) pipeline.hsetnx(key, field, value)
-      await pipeline.exec()
-    } catch {
-      // Readers missing a stamp read that source's payload instead.
-    }
+      return pipeline.exec()
+    })
   }
 
   async setHashField(key: string, field: string, value: string | null) {
-    if (value == null) await this.redis.hdel(key, field)
-    else await this.redis.hset(key, { [field]: value })
+    await this.command(`write ${key}`, () =>
+      value == null ? this.redis.hdel(key, field) : this.redis.hset(key, { [field]: value }),
+    )
   }
 
   async acquireLock(key: string, ttlSeconds: number) {
     const token = crypto.randomUUID()
+    const answer = await this.command(`lock ${key}`, () =>
+      this.redis.set(key, token, { nx: true, ex: ttlSeconds }),
+    )
 
-    try {
-      return (await this.redis.set(key, token, { nx: true, ex: ttlSeconds })) === "OK"
-        ? token
-        : null
-    } catch {
-      // With Redis unreachable nothing can be shared, so each request fetches for itself.
-      return token
-    }
+    return answer === "OK" ? token : null
   }
 
   async releaseLock(key: string, token: string) {
-    try {
-      await this.redis.eval(RELEASE_LOCK_SCRIPT, [key], [token])
-    } catch {
-      // The lock expires on its own.
-    }
+    await this.command(`unlock ${key}`, () => this.redis.eval(RELEASE_LOCK_SCRIPT, [key], [token]))
   }
 
   async extendLock(key: string, token: string, ttlSeconds: number) {
-    try {
-      await this.redis.eval(EXTEND_LOCK_SCRIPT, [key], [token, ttlSeconds])
-    } catch {
-      // The next heartbeat tries again.
-    }
+    await this.command(`extend ${key}`, () =>
+      this.redis.eval(EXTEND_LOCK_SCRIPT, [key], [token, ttlSeconds]),
+    )
   }
 }
 
@@ -164,6 +160,8 @@ class RedisStore implements CacheStore {
 export class MemoryStore implements CacheStore {
   private readonly values = new Map<string, unknown>()
   private readonly locks = new Map<string, { token: string; expiresAt: number }>()
+
+  constructor(private readonly now: () => number = () => Date.now()) {}
 
   async get(key: string) {
     return this.values.get(key) ?? null
@@ -175,11 +173,6 @@ export class MemoryStore implements CacheStore {
 
   async getHash(key: string) {
     return this.hash(key)
-  }
-
-  async getHashField(key: string, field: string) {
-    const value = this.hash(key)?.[field]
-    return typeof value === "string" ? value : null
   }
 
   private hash(key: string) {
@@ -195,11 +188,11 @@ export class MemoryStore implements CacheStore {
     fieldValue: string,
   ) {
     this.values.set(key, value)
-    this.values.set(hash, { ...(await this.getHash(hash)), [field]: fieldValue })
+    this.values.set(hash, { ...this.hash(hash), [field]: fieldValue })
   }
 
   async fillHashFields(key: string, fields: Record<string, string>) {
-    this.values.set(key, { ...fields, ...(await this.getHash(key)) })
+    this.values.set(key, { ...fields, ...this.hash(key) })
   }
 
   async setHashField(key: string, field: string, value: string | null) {
@@ -208,7 +201,7 @@ export class MemoryStore implements CacheStore {
   }
 
   async acquireLock(key: string, ttlSeconds: number) {
-    const now = Date.now()
+    const now = this.now()
     if ((this.locks.get(key)?.expiresAt ?? 0) > now) return null
 
     const token = crypto.randomUUID()
@@ -222,8 +215,8 @@ export class MemoryStore implements CacheStore {
 
   async extendLock(key: string, token: string, ttlSeconds: number) {
     const lock = this.locks.get(key)
-    if (lock?.token === token && lock.expiresAt > Date.now()) {
-      lock.expiresAt = Date.now() + ttlSeconds * 1000
+    if (lock?.token === token && lock.expiresAt > this.now()) {
+      lock.expiresAt = this.now() + ttlSeconds * 1000
     }
   }
 }
@@ -239,17 +232,36 @@ function defaultStore(): CacheStore {
   return token && url ? new RedisStore(new Redis({ token, url })) : memoryStore
 }
 
+let processCache: SourceCache | undefined
+
+/** One per server process, so every service shares its copies in memory and its stamp reads. */
+export function sharedSourceCache() {
+  processCache ??= new SourceCache()
+  return processCache
+}
+
+function later(time: string, other: string | undefined) {
+  return other != null && Date.parse(other) > Date.parse(time) ? other : time
+}
+
+function unlessUnreachable(error: unknown) {
+  if (!(error instanceof StoreUnreachableError)) throw error
+}
+
 /**
- * Keeps each source's last good payload with no expiry. Reads always answer from that copy;
- * once it is older than the source's refresh window, one background refresh starts.
+ * Keeps each source's last good payload with no expiry, in the store and in this process. Reads
+ * answer from the copy in memory while the source's stamp still names it, so a payload is
+ * downloaded once per change; once it is older than the source's refresh window, one background
+ * refresh starts. A refresh that finds the same content saves only the time it checked.
  */
 export class SourceCache {
   private resolvedStore: CacheStore | undefined
-  /**
-   * The last copy of each source this instance read or saved. While the source's stamp still
-   * names it, a read checks one small hash field instead of downloading the payload again.
-   */
-  private readonly kept = new Map<string, CachedPayload<unknown>>()
+  private readonly kept = new Map<string, KeptPayload<unknown>>()
+  private stamped: { at: number; fields: Record<string, string> } | undefined
+  private readingStamps: Promise<Record<string, string>> | undefined
+  private outage: { failures: number; retryAt: number } | undefined
+  private readonly lockRetryAt = new Map<string, number>()
+  private readonly coldRetryAt = new Map<string, number>()
 
   constructor(
     store?: CacheStore,
@@ -265,45 +277,67 @@ export class SourceCache {
     return this.resolvedStore
   }
 
+  /**
+   * With the store unreachable it answers from memory, or fetches the source once for this
+   * process when it holds nothing.
+   */
   async read<T>(
     source: SourceDefinition<T>,
     background: (task: Promise<unknown>) => void = (task) => void task,
   ): Promise<CachedPayload<T> | null> {
-    const cached = await this.stored(source)
-    if (!cached) return this.fillCold(source)
+    try {
+      const cached = await this.stored(source)
+      if (cached) {
+        if (this.isStale(source, cached)) background(this.refreshInBackground(source))
+        return cached
+      }
 
-    if (this.now() - Date.parse(cached.fetchedAt) > source.refreshWindowMs) {
+      const kept = this.keptCopy(source)
+      if (!kept) return await this.fillCold(source)
       background(this.refreshInBackground(source))
+      return kept
+    } catch (error) {
+      unlessUnreachable(error)
+      return this.keptCopy(source) ?? this.fetchForThisProcess(source)
     }
-
-    return cached
   }
 
-  /** Each source's last fetch time, from one small read; a source never stored has none. */
-  async stamps(sources: ReadonlyArray<SourceDefinition<unknown>>) {
-    const stored = (await this.store.getHash(SOURCE_STAMPS_KEY)) ?? {}
+  /** A fetch that fails while the store is unreachable isn't tried again until the store is. */
+  private async fetchForThisProcess<T>(source: SourceDefinition<T>) {
+    if (this.now() < (this.coldRetryAt.get(source.cacheKey) ?? 0)) return null
 
-    return Object.fromEntries(
-      sources.map((source) => {
-        const stamp = stored[source.cacheKey]
-        return [source.cacheKey, typeof stamp === "string" ? stamp : null]
-      }),
-    )
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keyed by this source
+    const fetched = (await this.refreshNow(source)) as CachedPayload<T> | null
+    if (!fetched) {
+      this.coldRetryAt.set(
+        source.cacheKey,
+        this.outage?.retryAt ?? this.now() + FIRST_OUTAGE_RETRY_MS,
+      )
+    }
+
+    return fetched
   }
 
   /**
-   * Fills in stamps for copies stored before the stamps existed. A refresh can save a newer copy
-   * and stamp after the caller read its copies, so an existing stamp is never replaced.
+   * Each source's stamp, from one small read: when its stored content was first fetched. It moves
+   * only when the content changes, and a source never stored has none.
    */
-  async recordStamps(stamps: Record<string, string>) {
-    if (Object.keys(stamps).length > 0) await this.store.fillHashFields(SOURCE_STAMPS_KEY, stamps)
+  async stamps(sources: ReadonlyArray<SourceDefinition<unknown>>) {
+    const fields = await this.readStamps()
+
+    return Object.fromEntries(
+      sources.map((source) => [source.cacheKey, fields[source.cacheKey] ?? null]),
+    )
   }
 
-  /** Starts the background refresh `read` would, from a stamp alone, without reading the copy. */
-  refreshIfStale<T>(source: SourceDefinition<T>, fetchedAt: string) {
-    if (this.now() - Date.parse(fetchedAt) > source.refreshWindowMs) {
-      void this.refreshInBackground(source)
-    }
+  /** Starts the background refresh `read` would, from the stamps last read, without reading the copy. */
+  refreshIfStale<T>(source: SourceDefinition<T>) {
+    const fields = this.stamped?.fields
+    const fetchedAt = fields?.[source.cacheKey]
+    if (!fields || !fetchedAt) return
+
+    const checkedAt = later(fetchedAt, fields[source.cacheKey + CHECKED_SUFFIX])
+    if (this.isStale(source, { fetchedAt, checkedAt })) void this.refreshInBackground(source)
   }
 
   /** Fetches and stores a new copy now, for a caller that knows the source changed. */
@@ -311,6 +345,23 @@ export class SourceCache {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keyed by this source
     const running = (await inFlight.get(source.cacheKey)) as CachedPayload<T> | null | undefined
     return running ?? this.refresh(source)
+  }
+
+  /**
+   * Names the latest change to a record kept outside this cache, or null before its first. It
+   * comes with the stamps, so another instance's change shows within seconds at no extra read.
+   */
+  async changeMarker(record: string) {
+    return (await this.recentStamps())[CHANGE_MARKER_PREFIX + record] ?? null
+  }
+
+  /** Tells every instance the record changed, and answers the new marker. */
+  async markChanged(record: string) {
+    const marker = `${new Date(this.now()).toISOString()}#${crypto.randomUUID()}`
+    await this.store.setHashField(SOURCE_STAMPS_KEY, CHANGE_MARKER_PREFIX + record, marker)
+    if (this.stamped) this.stamped.fields[CHANGE_MARKER_PREFIX + record] = marker
+
+    return marker
   }
 
   /** A value shared across instances, such as a built snapshot. */
@@ -322,7 +373,7 @@ export class SourceCache {
     return this.store.getHash(key)
   }
 
-  /** Sets or, with null, deletes one field of a shared hash; a failed write throws. */
+  /** Sets or, with null, deletes one field of a shared hash. */
   async writeSharedHashField(key: string, field: string, value: string | null) {
     await this.store.setHashField(key, field, value)
   }
@@ -331,26 +382,98 @@ export class SourceCache {
     await this.store.set(key, value, ttlSeconds)
   }
 
-  private async stored<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
-    const kept = this.kept.get(source.cacheKey)
-    if (
-      kept &&
-      (await this.store.getHashField(SOURCE_STAMPS_KEY, source.cacheKey)) === kept.fetchedAt
-    ) {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept under this source's key
-      return kept as CachedPayload<T>
+  private isStale<T>(source: SourceDefinition<T>, copy: { fetchedAt: string; checkedAt?: string }) {
+    return this.now() - Date.parse(copy.checkedAt ?? copy.fetchedAt) > source.refreshWindowMs
+  }
+
+  private readStamps() {
+    this.readingStamps ??= this.pollStamps().finally(() => {
+      this.readingStamps = undefined
+    })
+
+    return this.readingStamps
+  }
+
+  private async recentStamps() {
+    if (this.stamped && this.now() - this.stamped.at < STAMPS_MAX_AGE_MS) {
+      return this.stamped.fields
+    }
+
+    return this.readStamps()
+  }
+
+  /** After a failed read it waits longer each time before asking the store again. */
+  private async pollStamps() {
+    if (this.outage && this.now() < this.outage.retryAt) {
+      throw new StoreUnreachableError(`be asked for ${SOURCE_STAMPS_KEY} again yet`)
+    }
+
+    try {
+      const stored = (await this.store.getHash(SOURCE_STAMPS_KEY)) ?? {}
+      const fields: Record<string, string> = {}
+      for (const [field, value] of Object.entries(stored)) {
+        if (typeof value === "string") fields[field] = value
+      }
+      this.outage = undefined
+      this.stamped = { at: this.now(), fields }
+
+      return fields
+    } catch (error) {
+      unlessUnreachable(error)
+      const failures = (this.outage?.failures ?? 0) + 1
+      const wait = Math.min(FIRST_OUTAGE_RETRY_MS * 2 ** (failures - 1), LONGEST_OUTAGE_RETRY_MS)
+      this.outage = { failures, retryAt: this.now() + wait }
+      console.warn(
+        `[source-cache] the store is unreachable, so memory answers for ${wait / 1000} s:`,
+        error,
+      )
+      throw error
+    }
+  }
+
+  private keptCopy<T>(source: SourceDefinition<T>) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept under this source's key
+    return (this.kept.get(source.cacheKey) as KeptPayload<T> | undefined) ?? null
+  }
+
+  private keep<T>(source: SourceDefinition<T>, copy: KeptPayload<T>) {
+    this.kept.set(source.cacheKey, copy)
+    return copy
+  }
+
+  /** The store's copy: the one in memory while the stamp names it, a download otherwise. */
+  private async stored<T>(source: SourceDefinition<T>): Promise<KeptPayload<T> | null> {
+    const stamps = await this.recentStamps()
+    const stamp = stamps[source.cacheKey]
+    const checked = stamps[source.cacheKey + CHECKED_SUFFIX]
+    const kept = this.keptCopy(source)
+    if (kept && kept.fetchedAt === stamp) {
+      const checkedAt = later(kept.checkedAt, checked)
+      return checkedAt === kept.checkedAt ? kept : this.keep(source, { ...kept, checkedAt })
     }
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only this source writes its key
-    const cached = (await this.store.get(source.cacheKey)) as CachedPayload<T> | null
-    if (!cached) {
-      // With the store unreachable, the copy on hand is still the last good one.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept under this source's key
-      return (kept as CachedPayload<T> | undefined) ?? null
-    }
+    const cached = (await this.store.get(source.cacheKey)) as StoredPayload<T> | null
+    if (!cached) return null
+    if (stamp == null) this.stampUnstamped(source, cached.fetchedAt)
 
-    this.kept.set(source.cacheKey, cached)
-    return cached
+    return this.keep(source, {
+      payload: cached.payload,
+      fetchedAt: cached.fetchedAt,
+      checkedAt: cached.fetchedAt === stamp ? later(cached.fetchedAt, checked) : cached.fetchedAt,
+    })
+  }
+
+  /**
+   * Stamps a copy stored before stamps existed. A refresh can save a newer copy and stamp after
+   * this read, so an existing stamp is never replaced.
+   */
+  private stampUnstamped<T>(source: SourceDefinition<T>, fetchedAt: string) {
+    if (this.stamped) this.stamped.fields[source.cacheKey] ??= fetchedAt
+    this.store
+      .fillHashFields(SOURCE_STAMPS_KEY, { [source.cacheKey]: fetchedAt })
+      .catch(unlessUnreachable)
+      .catch((error: unknown) => console.warn(`[source-cache] ${source.name} stamp failed:`, error))
   }
 
   private lockKey<T>(source: SourceDefinition<T>) {
@@ -366,8 +489,8 @@ export class SourceCache {
   private async fillCold<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
     const lockKey = this.lockKey(source)
 
-    // Unbounded on purpose: a live holder keeps the lock only while its fetch runs, a dead one's
-    // lock frees within COLD_LOCK_SECONDS, and an unreachable store hands out a turn.
+    // Unbounded on purpose: a live holder keeps the lock only while its fetch runs, and a dead
+    // one's lock frees within COLD_LOCK_SECONDS.
     for (;;) {
       const running = inFlight.get(source.cacheKey)
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keyed by this source
@@ -376,7 +499,7 @@ export class SourceCache {
       const token = await this.store.acquireLock(lockKey, COLD_LOCK_SECONDS)
       if (token) {
         const heartbeat = setInterval(
-          () => void this.store.extendLock(lockKey, token, COLD_LOCK_SECONDS),
+          () => void this.store.extendLock(lockKey, token, COLD_LOCK_SECONDS).catch(() => {}),
           COLD_HEARTBEAT_MS,
         )
 
@@ -385,7 +508,7 @@ export class SourceCache {
         } finally {
           clearInterval(heartbeat)
           // A failed cold fetch has nothing to protect, so the next request may try again.
-          await this.store.releaseLock(lockKey, token)
+          await this.store.releaseLock(lockKey, token).catch(() => {})
         }
       }
 
@@ -397,10 +520,19 @@ export class SourceCache {
 
   private async refreshInBackground<T>(source: SourceDefinition<T>) {
     if (inFlight.has(source.cacheKey)) return
+    if (this.now() < (this.lockRetryAt.get(source.cacheKey) ?? 0)) return
+    this.lockRetryAt.set(source.cacheKey, this.now() + HELD_LOCK_RETRY_MS)
 
-    // Left to expire rather than released, so a failed refresh isn't retried on every read.
-    const token = await this.store.acquireLock(this.lockKey(source), REFRESH_LOCK_SECONDS)
-    if (token) await this.refresh(source)
+    try {
+      // Left to expire rather than released, so a failed refresh isn't retried on every read.
+      const token = await this.store.acquireLock(this.lockKey(source), REFRESH_LOCK_SECONDS)
+      if (!token) return
+
+      this.lockRetryAt.set(source.cacheKey, this.now() + REFRESH_LOCK_SECONDS * 1000)
+      await this.refresh(source)
+    } catch (error) {
+      console.warn(`[source-cache] ${source.name} refresh failed:`, error)
+    }
   }
 
   private refresh<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
@@ -412,7 +544,8 @@ export class SourceCache {
 
   /**
    * A failed fetch leaves the stored copy untouched, and so does one that finishes after a newer
-   * copy landed: an older response never overwrites fresher data.
+   * copy landed: an older response never overwrites fresher data. Content the store already
+   * holds isn't written again, so its stamp stays and nothing downstream rebuilds.
    */
   private async fetchAndStore<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
     const startedAt = this.now()
@@ -425,27 +558,63 @@ export class SourceCache {
       return null
     }
 
-    const current = await this.stored(source)
+    let stored: KeptPayload<T> | null = null
+    let reachable = true
     try {
-      source.validatePayload?.(payload, current?.payload)
+      await this.readStamps()
+      stored = await this.stored(source)
+    } catch (error) {
+      unlessUnreachable(error)
+      reachable = false
+    }
+
+    const kept = this.keptCopy(source)
+    try {
+      source.validatePayload?.(payload, (stored ?? kept)?.payload)
     } catch (error) {
       console.warn(`[source-cache] ${source.name} refresh failed:`, error)
       return null
     }
 
-    if (current && Date.parse(current.fetchedAt) > startedAt) return current
+    if (stored && Date.parse(stored.fetchedAt) > startedAt) return stored
 
-    const entry = { payload, fetchedAt: new Date(this.now()).toISOString() }
-    // Together, so a stamp never names an older copy than the one stored.
-    await this.store.setWithHashField(
-      source.cacheKey,
-      entry,
-      SOURCE_STAMPS_KEY,
-      source.cacheKey,
-      entry.fetchedAt,
-    )
-    this.kept.set(source.cacheKey, entry)
+    const checkedAt = new Date(this.now()).toISOString()
+    const current = reachable ? stored : kept
+    if (current && JSON.stringify(current.payload) === JSON.stringify(payload)) {
+      if (reachable) await this.saveCheck(source, checkedAt)
+      return this.keep(source, { ...current, checkedAt })
+    }
 
-    return entry
+    const entry = { payload, fetchedAt: checkedAt }
+    if (reachable) await this.save(source, entry)
+    return this.keep(source, { ...entry, checkedAt })
+  }
+
+  private async saveCheck<T>(source: SourceDefinition<T>, checkedAt: string) {
+    const field = source.cacheKey + CHECKED_SUFFIX
+    try {
+      await this.store.setHashField(SOURCE_STAMPS_KEY, field, checkedAt)
+      if (this.stamped) this.stamped.fields[field] = checkedAt
+    } catch (error) {
+      unlessUnreachable(error)
+      console.warn(`[source-cache] ${source.name} check wasn't saved:`, error)
+    }
+  }
+
+  private async save<T>(source: SourceDefinition<T>, entry: StoredPayload<T>) {
+    try {
+      // Together, so a stamp never names an older copy than the one stored.
+      await this.store.setWithHashField(
+        source.cacheKey,
+        entry,
+        SOURCE_STAMPS_KEY,
+        source.cacheKey,
+        entry.fetchedAt,
+      )
+      if (this.stamped) this.stamped.fields[source.cacheKey] = entry.fetchedAt
+    } catch (error) {
+      unlessUnreachable(error)
+      console.warn(`[source-cache] ${source.name} copy wasn't saved:`, error)
+    }
   }
 }

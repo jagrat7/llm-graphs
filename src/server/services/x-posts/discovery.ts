@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { env } from "#/env"
 
-import { SourceCache } from "../cache/cache"
+import { sharedSourceCache } from "../cache/cache"
 import { fetchOk } from "../providers/utils"
 import {
   blueskyLink,
@@ -589,13 +589,20 @@ const stateSchema = z.object({
   runs: z.array(runSchema).default([]),
 })
 
-let cache: SourceCache | undefined
-
+/**
+ * Throws when the record can't be read or isn't one this build understands, so no caller takes
+ * a failed read for an empty record and saves over the real one.
+ */
 async function readState(): Promise<DiscoveryState> {
-  cache ??= new SourceCache()
-  const parsed = stateSchema.safeParse(await cache.readShared(STATE_KEY))
-  if (!parsed.success) {
+  const stored = await sharedSourceCache().readShared(STATE_KEY)
+  if (stored == null) {
     return { posts: [], seen: [], blockedPosts: [], blockedAuthors: [], runs: [] }
+  }
+  const parsed = stateSchema.safeParse(stored)
+  if (!parsed.success) {
+    throw new Error("The discovered posts record isn't in a shape this build reads", {
+      cause: parsed.error,
+    })
   }
   // One post this build can't read sets only that post aside, never the record and its blocklists.
   const posts: Array<DiscoveredPost> = []
@@ -613,8 +620,7 @@ async function readState(): Promise<DiscoveryState> {
 /** Applies `change` to the latest state, so a write never drops what another run saved meanwhile. */
 async function updateState(change: (state: DiscoveryState) => DiscoveryState) {
   const { unreadPosts = [], ...next } = change(await readState())
-  cache ??= new SourceCache()
-  await cache.writeShared(
+  await sharedSourceCache().writeShared(
     STATE_KEY,
     {
       ...next,
