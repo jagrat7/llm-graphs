@@ -27,8 +27,11 @@ const config = defineConfig({
         "x-posts:discover": {
           handler: fileURLToPath(new URL("src/server/tasks/x-posts-discover.ts", import.meta.url)),
         },
+        "x-posts:refresh": {
+          handler: fileURLToPath(new URL("src/server/tasks/x-posts-refresh.ts", import.meta.url)),
+        },
       },
-      scheduledTasks: { "0 6 * * *": ["x-posts:discover"] },
+      scheduledTasks: { "0 6 * * *": ["x-posts:discover"], "0 18 * * *": ["x-posts:refresh"] },
     }),
     tailwindcss(),
     tanstackStart({

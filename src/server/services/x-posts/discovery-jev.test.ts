@@ -1,8 +1,9 @@
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
-import { expect, it, vi } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
 
+import { useTestDatabase } from "../db/test-database"
 import { submit } from "./discovery"
 import { imageSize } from "./hn-posts"
 
@@ -83,6 +84,10 @@ vi.mock("./public-fetch", async (original) => ({
   ...(await original<typeof import("./public-fetch")>()),
   fetchPublic: async (url: string) => ({ url, contentType: "image/png", body: SITE_IMAGE.served }),
 }))
+
+beforeEach(async () => {
+  await useTestDatabase()
+})
 
 const magi = {
   id: "magi-2",

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { env } from "#/env"
 
 import { requireDatabase } from "../db/client"
+import { bumpRevision } from "../db/revisions"
 import { blocks, discoveryRuns, posts as postsTable, seenPosts } from "../db/schema"
 import { fetchOk } from "../providers/utils"
 import {
@@ -28,18 +29,12 @@ import {
 } from "./hn-posts"
 import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
+import { blocklist, KEEP_PER_AUTHOR, KEEP_PER_MODEL, shownPosts, type KeptPost } from "./shown"
 import {
-  blocklist,
-  KEEP_PER_AUTHOR,
-  KEEP_PER_MODEL,
-  shownPosts,
-  type KeptPost,
-} from "./shown"
-import {
-  bumpRevision,
   EXAMPLES_RECORD,
   keptPosts,
   readBlockRows,
+  requireCopied,
   selectBlocks,
   type PostContent,
 } from "./store"
@@ -545,7 +540,10 @@ async function storedContent(content: XPost | HnStory, alt: string): Promise<Pos
   // A Bluesky search leaves out video lengths, which only its playlists give.
   const [body, quote] =
     content.source === "bluesky"
-      ? await Promise.all([withDurations(content), content.quote ? withDurations(content.quote) : null])
+      ? await Promise.all([
+          withDurations(content),
+          content.quote ? withDurations(content.quote) : null,
+        ])
       : [content, content.quote ?? null]
   return withLeadAlt({ ...content, ...body, quote }, alt)
 }
@@ -559,8 +557,7 @@ async function postRow({ post, content }: Accepted, now: string) {
     id: idOf(post.url),
     source: content.source,
     url: post.url,
-    authorKey:
-      content.source === "hn" ? hnKey(content.author.toLowerCase()) : linkAuthor(post.url),
+    authorKey: content.source === "hn" ? hnKey(content.author.toLowerCase()) : linkAuthor(post.url),
     authorHandle,
     model: post.model,
     modelName: post.modelName,
@@ -622,14 +619,17 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     throw new Error("TYPESAFE_API_KEY is needed to screen posts")
   }
 
-  const connection = requireDatabase()
+  const connection = await requireCopied()
   const { db } = connection
   const [keptIds, seenIds, blockRows] = await Promise.all([
     db.select({ id: postsTable.id }).from(postsTable),
     // Posts turned down under older filters get another look.
     checked
       ? []
-      : db.select({ id: seenPosts.id }).from(seenPosts).where(eq(seenPosts.filters, FILTERS_VERSION)),
+      : db
+          .select({ id: seenPosts.id })
+          .from(seenPosts)
+          .where(eq(seenPosts.filters, FILTERS_VERSION)),
     selectBlocks(db),
   ])
   const blocked = blocklist(readBlockRows(blockRows))
@@ -764,7 +764,11 @@ async function screening(source: RunSource, now: number, checked?: { category: E
           .where(
             inArray(
               seenPosts.id,
-              db.select({ id: seenPosts.id }).from(seenPosts).orderBy(desc(seenPosts.seenAt)).offset(MAX_SEEN),
+              db
+                .select({ id: seenPosts.id })
+                .from(seenPosts)
+                .orderBy(desc(seenPosts.seenAt))
+                .offset(MAX_SEEN),
             ),
           ),
         db
@@ -917,7 +921,7 @@ export async function setBlocked(target: BlockTarget, blocked: boolean) {
     ...(post ? [{ kind: "post", key: post }] : []),
     ...[author, did].flatMap((key) => (key ? [{ kind: "author", key: key.toLowerCase() }] : [])),
   ]
-  const connection = requireDatabase()
+  const connection = await requireCopied()
   const { db } = connection
   await connection.atomic([
     blocked

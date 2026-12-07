@@ -1,4 +1,9 @@
-import { BLOCKED_AUTHOR_PATTERNS, BLOCKED_AUTHORS, BLOCKED_POSTS, type ExampleCategory } from "./examples"
+import {
+  BLOCKED_AUTHOR_PATTERNS,
+  BLOCKED_AUTHORS,
+  BLOCKED_POSTS,
+  type ExampleCategory,
+} from "./examples"
 
 export const KEEP_PER_MODEL = 24
 export const KEEP_PER_AUTHOR = 4

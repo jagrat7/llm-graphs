@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises"
 
 import { env } from "#/env"
 
+import { requireDatabase } from "../db/client"
+import { claimRun } from "../db/job-runs"
 import {
   discover,
   discoveryStats,
@@ -41,6 +43,10 @@ export const XPostsService = {
 
   /** Loads the kept posts again from their sites, for new counts and posts that went. */
   refresh: (scope: RefreshScope) => refreshPosts(scope),
+
+  /** Claims a scheduled job's run, so of several instances only one runs it in each slot. */
+  claim: (job: "discover" | `refresh-${RefreshScope}`, slot: string) =>
+    claimRun(requireDatabase(), job, slot),
 
   list: (filter: PostFilter) => listPosts(filter),
   stats: () => discoveryStats(),

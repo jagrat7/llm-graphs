@@ -1,8 +1,9 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm"
+import { and, isNotNull, isNull, sql } from "drizzle-orm"
 
-import type { Database } from "../db/client"
+import { requireDatabase, type Database } from "../db/client"
 
-import { blocks, posts, revisions } from "../db/schema"
+import { selectRevision } from "../db/revisions"
+import { blocks, posts } from "../db/schema"
 import type { ExampleCategory } from "./examples"
 import type { HnPost } from "./hn-posts"
 import type { BlockLists, KeptPost } from "./shown"
@@ -94,19 +95,16 @@ export async function keptPosts(db: Database) {
   }
 }
 
-export const selectRevision = (db: Database, record: string) =>
-  db
-    .select({ revision: revisions.revision })
-    .from(revisions)
-    .where(eq(revisions.record, record))
-
-/** Counts one more change to `record`. It updates nothing in a database that wasn't migrated. */
-export const bumpRevision = (db: Database, record: string) =>
-  db
-    .update(revisions)
-    .set({ revision: sql`${revisions.revision} + 1` })
-    .where(eq(revisions.record, record))
-    .returning({ revision: revisions.revision })
+/**
+ * The database, once the examples were copied into it. Before that it's empty, and a write would
+ * save over the examples still waiting to be copied.
+ */
+export async function requireCopied() {
+  const connection = requireDatabase()
+  const [found] = await selectRevision(connection.db, EXAMPLES_RECORD)
+  if (!found) throw new NotMigratedError()
+  return connection
+}
 
 /** The posts that can be shown: not gone and loaded, with their content. */
 export const selectShowable = (db: Database) =>

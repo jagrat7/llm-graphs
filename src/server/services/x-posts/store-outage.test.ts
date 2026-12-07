@@ -1,15 +1,19 @@
+import { eq } from "drizzle-orm"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { SourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
+import { useDatabase, type Connection } from "../db/client"
+import { blocks, posts, revisions } from "../db/schema"
+import { useTestDatabase } from "../db/test-database"
 import { GraphPinsService } from "../graph-pins"
-import { discoveryStats, setBlocked } from "./discovery"
+import { setBlocked } from "./discovery"
 import { XPostsService } from "./index"
+import { forgetView } from "./view"
 
-const STATE_KEY = "llm-scores:x-posts:discovered:v1"
 const clock = { now: 0 }
-const store = new CountingStore(() => clock.now)
-const cache = new SourceCache(store, () => clock.now)
+let store = new CountingStore(() => clock.now)
+let cache = new SourceCache(store, () => clock.now)
 
 vi.mock("#/env", () => ({ env: {} }))
 vi.mock("../cache/cache", async (original) => ({
@@ -18,59 +22,86 @@ vi.mock("../cache/cache", async (original) => ({
 }))
 
 const post = {
+  id: "2059000000000000001",
+  source: "x",
   url: "https://x.com/someone/status/2059000000000000001",
-  alt: "A clip",
+  authorKey: "someone",
   model: "veo-3-1",
   modelName: "Veo 3.1",
   category: "video",
-  likes: 10,
+  alt: "A clip",
   pOutput: 0.9,
+  score: 10,
   foundAt: "2026-11-30T00:00:00.000Z",
+  content: {
+    source: "x",
+    id: "2059000000000000001",
+    url: "https://x.com/someone/status/2059000000000000001",
+  },
 }
-const record = { posts: [post], seen: ["1"], blockedPosts: [], blockedAuthors: ["kept"], runs: [] }
 
-beforeEach(async () => {
+/** Counts every query that reaches the database. */
+function countQueries(connection: Connection) {
+  const counted = { queries: 0 }
+  const db = new Proxy(connection.db, {
+    get(target, property, receiver) {
+      counted.queries++
+      return Reflect.get(target, property, receiver)
+    },
+  })
+  useDatabase({
+    db,
+    atomic: (queries) => {
+      counted.queries++
+      return connection.atomic(queries)
+    },
+  })
+  return counted
+}
+
+beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {})
-  store.unreachable = false
   clock.now += 60 * 60 * 1000
-  await store.set(STATE_KEY, structuredClone(record))
-  store.reset()
+  store = new CountingStore(() => clock.now)
+  cache = new SourceCache(store, () => clock.now)
+  forgetView()
 })
 
-it("refuses to change the discovered posts when it can't read them, and writes nothing", async () => {
-  store.unreachable = true
-  await expect(setBlocked({ author: "another" }, true)).rejects.toThrow("couldn't read")
-  await expect(discoveryStats()).rejects.toThrow("couldn't read")
+it("refuses to change the examples in a database they weren't copied into", async () => {
+  const { db } = await useTestDatabase({ copied: false })
 
-  store.unreachable = false
-  expect(store.valueWrites).toEqual([])
-  expect(await discoveryStats()).toMatchObject({ kept: 1, blockedAuthors: ["kept"] })
+  await expect(setBlocked({ author: "another" }, true)).rejects.toThrow("hasn't been migrated")
+  expect(await db.select().from(blocks)).toEqual([])
+  expect(await XPostsService.examples()).toBeNull()
 })
 
-it("refuses to save over a record it can't make sense of", async () => {
-  await store.set(STATE_KEY, { posts: "not a list" })
-  store.reset()
-
-  await expect(setBlocked({ author: "another" }, true)).rejects.toThrow("isn't in a shape")
-  expect(store.valueWrites).toEqual([])
-})
-
-it("says the examples aren't loading, not that there are none, when it starts with the store unreachable", async () => {
+it("says the examples aren't loading, not that there are none, when it starts with both stores unreachable", async () => {
+  useDatabase(null)
   store.unreachable = true
 
   expect(await XPostsService.examples()).toBeNull()
 })
 
+it("starts from the copy in Redis without waking the database", async () => {
+  const { db, connection } = await useTestDatabase()
+  await db.insert(posts).values(post)
+  const shown = await XPostsService.examples()
+  expect(shown?.posts).toMatchObject([{ id: post.id }])
+
+  forgetView()
+  const counted = countQueries(connection)
+  expect(await XPostsService.examples()).toEqual(shown)
+  expect(counted.queries).toBe(0)
+})
+
 it("keeps showing the examples it has, and the pins it last read, through an outage", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Promise.reject(new Error("offline"))),
-  )
-  await store.set(STATE_KEY, { ...record, posts: [] })
+  const { db } = await useTestDatabase()
+  await db.insert(posts).values(post)
   await GraphPinsService.set("video", ["veo-3-1"])
   const shown = await XPostsService.examples()
-  expect(shown).toEqual({ groups: [], posts: [], dropped: [] })
+  expect(shown?.posts).toHaveLength(1)
 
+  useDatabase(null)
   store.unreachable = true
   store.reset()
   for (let request = 0; request < 600; request++) {
@@ -79,23 +110,43 @@ it("keeps showing the examples it has, and the pins it last read, through an out
     expect(await GraphPinsService.read()).toEqual({ video: ["veo-3-1"] })
   }
   expect(store.commands).toBeLessThan(10)
-  vi.unstubAllGlobals()
 })
 
-it("serves a page's examples and pins from memory, with one small read every few seconds", async () => {
-  await store.set(STATE_KEY, { ...record, posts: [] })
+it("serves a page's examples and pins from memory, with one small read every few seconds and no database", async () => {
+  const { db, connection } = await useTestDatabase()
+  await db.insert(posts).values(post)
   await GraphPinsService.set("video", ["veo-3-1"])
   await XPostsService.examples()
   await GraphPinsService.read()
 
   store.reset()
+  const counted = countQueries(connection)
   for (let request = 0; request < 600; request++) {
     clock.now += 100
     await XPostsService.examples()
     await GraphPinsService.read()
   }
 
+  expect(counted.queries).toBe(0)
   expect(store.valueReads).toEqual([])
   expect(store.hashReads.filter((key) => key !== "llm-scores:sources")).toEqual([])
   expect(store.commands).toBe(60_000 / 5_000)
+})
+
+it("catches up in the background with a change another instance saved but couldn't share", async () => {
+  const { db } = await useTestDatabase()
+  await db.insert(posts).values(post)
+  const before = await XPostsService.examples()
+  expect(before?.posts).toHaveLength(1)
+
+  // Another instance blocked the post and bumped the revision, then its copy never reached Redis.
+  await db.insert(blocks).values({ kind: "post", key: post.id })
+  await db.update(revisions).set({ revision: 1 }).where(eq(revisions.record, "examples"))
+  await store.setHashField("llm-scores:sources", "changed:examples", "1")
+
+  clock.now += 5_000
+  expect(await XPostsService.examples()).toBe(before)
+  await vi.waitFor(async () => {
+    expect(await XPostsService.examples()).toMatchObject({ posts: [] })
+  })
 })

@@ -5,13 +5,13 @@ import { z } from "zod"
 import { runInBackground } from "../background"
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { database, type Connection } from "../db/client"
+import { selectRevision } from "../db/revisions"
 import { shownPosts, type BlockLists, type KeptPost } from "./shown"
 import {
   EXAMPLES_RECORD,
   NotMigratedError,
   readBlockRows,
   selectBlocks,
-  selectRevision,
   selectShowable,
   selectUnloaded,
   showable,
@@ -80,14 +80,19 @@ async function readFromDatabase(connection: Connection): Promise<View> {
 }
 
 function encode(view: View) {
-  return { revision: view.revision, gzip: gzipSync(JSON.stringify(view.payload)).toString("base64") }
+  return {
+    revision: view.revision,
+    gzip: gzipSync(JSON.stringify(view.payload)).toString("base64"),
+  }
 }
 
 function decode(raw: unknown): View | null {
   const copy = copySchema.safeParse(raw)
   if (!copy.success) return null
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `publish` writes the copy
-  const payload = JSON.parse(gunzipSync(Buffer.from(copy.data.gzip, "base64")).toString("utf8")) as XPostsPayload
+  const payload = JSON.parse(
+    gunzipSync(Buffer.from(copy.data.gzip, "base64")).toString("utf8"),
+  ) as XPostsPayload
   return { revision: copy.data.revision, payload }
 }
 
@@ -99,7 +104,12 @@ function adopt(view: View) {
 
 async function publish(view: View) {
   try {
-    await sharedSourceCache().publish(VIEW_KEY, encode(view), EXAMPLES_RECORD, String(view.revision))
+    await sharedSourceCache().publish(
+      VIEW_KEY,
+      encode(view),
+      EXAMPLES_RECORD,
+      String(view.revision),
+    )
   } catch (error) {
     if (!(error instanceof StoreUnreachableError)) throw error
     console.warn("[examples] the shared copy wasn't saved; other instances catch up later:", error)

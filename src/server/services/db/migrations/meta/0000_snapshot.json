@@ -33,10 +33,7 @@
       "compositePrimaryKeys": {
         "blocks_kind_key_pk": {
           "name": "blocks_kind_key_pk",
-          "columns": [
-            "kind",
-            "key"
-          ]
+          "columns": ["kind", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -176,10 +173,7 @@
       "compositePrimaryKeys": {
         "job_runs_job_slot_pk": {
           "name": "job_runs_job_slot_pk",
-          "columns": [
-            "job",
-            "slot"
-          ]
+          "columns": ["job", "slot"]
         }
       },
       "uniqueConstraints": {},
@@ -321,9 +315,7 @@
         "posts_url_unique": {
           "name": "posts_url_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "url"
-          ]
+          "columns": ["url"]
         }
       },
       "policies": {},

@@ -11,8 +11,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.{ts,tsx}", "dev/**/*.test.{ts,tsx}"],
     environment: "node",
-    // Tests keep their cache in memory, even from a shell that exported the shared Redis's keys.
-    env: { UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "" },
+    // Tests keep their cache in memory and their database in PGlite, even from a shell that
+    // exported the shared Redis's keys or Neon's URL.
+    env: { UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", DATABASE_URL: "" },
     // Node 25+ defines its own `localStorage`, which is undefined without a backing file and
     // hides jsdom's from tests that render in a browser environment.
     execArgv: ["--no-experimental-webstorage"],

@@ -1,8 +1,15 @@
+import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
+import { database } from "../db/client"
+import { bumpRevision } from "../db/revisions"
+import { graphPins } from "../db/schema"
 
-/** One field per graph tab, so changing one tab's pins never rewrites another's. */
+/**
+ * One field per graph tab, so changing one tab's pins never rewrites another's. Pages read them
+ * here; Neon keeps the copy that outlives Redis.
+ */
 const PINS_KEY = "llm-scores:graph-pins:v1"
 const CHANGE_RECORD = "graph-pins"
 
@@ -39,6 +46,22 @@ async function readStored(): Promise<GraphPins> {
   )
 }
 
+/** Saves the pins in Neon first, so Redis never holds pins Neon would lose. */
+async function saveToDatabase(tab: string, models: ReadonlyArray<string> | null) {
+  const connection = database()
+  if (!connection) return
+  const { db } = connection
+  await connection.atomic([
+    models == null
+      ? db.delete(graphPins).where(eq(graphPins.tab, tab))
+      : db
+          .insert(graphPins)
+          .values({ tab, models: [...models] })
+          .onConflictDoUpdate({ target: graphPins.tab, set: { models: [...models] } }),
+    bumpRevision(db, CHANGE_RECORD),
+  ])
+}
+
 export const GraphPinsService = {
   /**
    * The pins from memory, read again only once a change is marked. With the store unreachable
@@ -57,6 +80,7 @@ export const GraphPinsService = {
 
   /** Replaces one tab's pins; null hands the tab back to the pins in code. Answers what's stored. */
   async set(tab: string, models: ReadonlyArray<string> | null) {
+    await saveToDatabase(tab, models)
     const cache = sharedSourceCache()
     await cache.writeSharedHashField(PINS_KEY, tab, models == null ? null : JSON.stringify(models))
     latest = { marker: await cache.markChanged(CHANGE_RECORD), pins: await readStored() }

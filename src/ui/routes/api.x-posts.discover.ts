@@ -1,16 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { env } from "#/env"
-import { discoverPosts } from "#/server/api/x-posts"
+import { refuseUnscheduled } from "#/server/api/cron"
+import { claimScheduledRun, discoverPosts } from "#/server/api/x-posts"
 
-/** Called daily by the `x-posts:discover` Nitro task, and by hand, with `Authorization: Bearer $CRON_SECRET`. */
+/**
+ * Called daily by the `x-posts:discover` Nitro task, and by hand, with `Authorization: Bearer
+ * $CRON_SECRET`. The task passes `?slot=`, so of several instances only one searches.
+ */
 export const Route = createFileRoute("/api/x-posts/discover")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!env.CRON_SECRET) return new Response("Discovery isn't set up", { status: 503 })
-        if (request.headers.get("Authorization") !== `Bearer ${env.CRON_SECRET}`) {
-          return new Response("Unauthorized", { status: 401 })
+        const refused = refuseUnscheduled(request)
+        if (refused) return refused
+        const slot = new URL(request.url).searchParams.get("slot")
+        if (slot && !(await claimScheduledRun("discover", slot))) {
+          return Response.json({ skipped: "another instance runs this one" })
         }
 
         const report = await discoverPosts()

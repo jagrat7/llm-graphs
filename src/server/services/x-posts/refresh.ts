@@ -1,6 +1,9 @@
+import { isDeepStrictEqual } from "node:util"
+
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
 
 import { requireDatabase } from "../db/client"
+import { bumpRevision } from "../db/revisions"
 import { posts } from "../db/schema"
 import {
   blueskyPostRef,
@@ -12,13 +15,7 @@ import {
 } from "./bluesky"
 import { hnItemId, loadHnPost, readHit, searchHn, type HnPost } from "./hn-posts"
 import { blocklist } from "./shown"
-import {
-  bumpRevision,
-  EXAMPLES_RECORD,
-  readBlockRows,
-  selectBlocks,
-  type PostContent,
-} from "./store"
+import { EXAMPLES_RECORD, readBlockRows, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { loadPost, PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
 
@@ -107,9 +104,7 @@ async function keepDurations(body: XPostBody, stored: XPostBody | null | undefin
     return known ? { ...item, durationMs: known.durationMs } : item
   })
   const kept = { ...body, media }
-  return media.some((item) => item.videoUrl && item.durationMs == null)
-    ? withDurations(kept)
-    : kept
+  return media.some((item) => item.videoUrl && item.durationMs == null) ? withDurations(kept) : kept
 }
 
 async function blueskyContent(post: XPost, row: Row): Promise<PostContent> {
@@ -217,6 +212,10 @@ function distrustMassGone(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcom
   }
 }
 
+/** Postgres keeps jsonb keys in its own order, and drops the ones left undefined. */
+const sameContent = (loaded: PostContent, stored: PostContent | null) =>
+  isDeepStrictEqual(JSON.parse(JSON.stringify(loaded)), stored)
+
 const scoreOf = (content: PostContent) => (content.source === "hn" ? content.points : content.likes)
 
 /**
@@ -301,7 +300,7 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
     const outcome = outcomes.get(row.id)
     if (!outcome) continue
     if (outcome.kind === "loaded") {
-      if (JSON.stringify(outcome.content) === JSON.stringify(row.content)) {
+      if (sameContent(outcome.content, row.content)) {
         report.unchanged++
         unchanged.push(row.id)
         continue

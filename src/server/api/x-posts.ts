@@ -1,7 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start"
 
 import { ProvidersService, type MetricKey, type ProviderName } from "../services/providers"
-import { XPostsService, type DiscoveryModel } from "../services/x-posts"
+import { XPostsService, type DiscoveryModel, type RefreshScope } from "../services/x-posts"
 import { snapshot } from "./models"
 
 const HIGHER_IS_BETTER: ReadonlyArray<MetricKey> = ["score", "tokensPerSecond"]
@@ -114,4 +114,14 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
 /** Searches X, Bluesky and Hacker News for new examples of every benchmarked model. Run daily through the discover route. */
 export const discoverPosts = createServerOnlyFn(async () =>
   XPostsService.discover(await discoveryModels()),
+)
+
+/** Loads the kept posts again from their sites. Run twice a day through the refresh route. */
+export const refreshExamples = createServerOnlyFn((scope: RefreshScope) =>
+  XPostsService.refresh(scope),
+)
+
+/** Of several instances on the same schedule, true for only the first to ask for `slot`. */
+export const claimScheduledRun = createServerOnlyFn(
+  (job: "discover" | `refresh-${RefreshScope}`, slot: string) => XPostsService.claim(job, slot),
 )

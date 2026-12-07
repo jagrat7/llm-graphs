@@ -1,7 +1,9 @@
-import { expect, it, vi } from "vitest"
-import { z } from "zod"
+import { beforeEach, expect, it, vi } from "vitest"
 
-import { SourceCache } from "../cache/cache"
+import { MemoryStore, SourceCache } from "../cache/cache"
+import type { Database } from "../db/client"
+import { blocks, posts, seenPosts } from "../db/schema"
+import { useTestDatabase } from "../db/test-database"
 
 import {
   discoveryStats,
@@ -16,6 +18,42 @@ import {
   toPostLink,
   type DiscoveryModel,
 } from "./discovery"
+import { XPostsService } from "./index"
+import { forgetView } from "./view"
+
+let cache = new SourceCache(new MemoryStore())
+let db: Database
+
+vi.mock("../cache/cache", async (original) => ({
+  ...(await original<typeof import("../cache/cache")>()),
+  sharedSourceCache: () => cache,
+}))
+
+beforeEach(async () => {
+  cache = new SourceCache(new MemoryStore())
+  forgetView()
+  ;({ db } = await useTestDatabase())
+})
+
+/** A kept X post's row, loaded, as discovery stores it. */
+function xRow(url: string, extra: Partial<typeof posts.$inferInsert> = {}) {
+  const id = url.split("/").at(-1) ?? url
+  return {
+    id,
+    source: "x",
+    url,
+    authorKey: /x\.com\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? "i",
+    model: "veo-3-1",
+    modelName: "Veo 3.1",
+    category: "video",
+    alt: "",
+    pOutput: 0.9,
+    score: 10,
+    foundAt: "2026-11-30T00:00:00.000Z",
+    content: { source: "x", id, url },
+    ...extra,
+  }
+}
 
 vi.mock("./x-posts", async (original) => ({
   ...(await original<typeof import("./x-posts")>()),
@@ -261,48 +299,24 @@ it("blocks a Bluesky handle's DID with it, since kept Bluesky posts link by DID"
   }
 })
 
-it("keeps a post it can't read, and its blocklists, through a write", async () => {
-  const key = "llm-scores:x-posts:discovered:v1"
-  const known = {
-    url: "https://x.com/someone/status/2059000000000000002",
-    alt: "",
-    model: "veo-3-1",
-    modelName: "Veo 3.1",
-    category: "video",
-    likes: 10,
-    pOutput: 0.9,
-    foundAt: "2026-11-30T00:00:00.000Z",
-  }
+it("keeps a post filed under a category it doesn't know, and the blocklists, through a write", async () => {
+  const known = xRow("https://x.com/someone/status/2059000000000000002")
   // A newer build filed this under a category this one doesn't know.
-  const newer = {
-    ...known,
-    url: "https://x.com/someone/status/2059000000000000003",
-    category: "music",
-  }
-  const cache = new SourceCache()
-  await cache.writeShared(
-    key,
-    { posts: [known, newer], seen: [], blockedPosts: [], blockedAuthors: ["kept"], runs: [] },
-    60,
-  )
+  const newer = xRow("https://x.com/someone/status/2059000000000000003", { category: "music" })
+  await db.insert(posts).values([known, newer])
+  await db.insert(blocks).values({ kind: "author", key: "kept" })
 
   await setBlocked({ author: "another" }, true)
 
-  expect(await discoveryStats()).toMatchObject({ blockedAuthors: ["kept", "another"] })
-  const stored = z
-    .object({ posts: z.array(z.object({ url: z.string() })) })
-    .parse(await cache.readShared(key))
-  expect(stored.posts.map((post) => post.url)).toEqual([known.url, newer.url])
+  expect(await discoveryStats()).toMatchObject({ kept: 1, blockedAuthors: ["kept", "another"] })
+  const stored = await db.select({ url: posts.url }).from(posts).orderBy(posts.url)
+  expect(stored.map((post) => post.url)).toEqual([known.url, newer.url])
 })
 
 it("keeps a post an agent checked without Jev or the like minimum, even one Jev turned down", async () => {
   const id = "2059000000000000004"
   const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
-  await new SourceCache().writeShared(
-    "llm-scores:x-posts:discovered:v1",
-    { posts: [], seen: [id], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
-    60,
-  )
+  await db.insert(seenPosts).values({ id, filters: 5 })
 
   // No TYPESAFE_API_KEY here, so asking Jev would throw.
   const report = await submit([id], veo.id, [veo], { checked: true })
@@ -323,40 +337,37 @@ it("skips Bluesky bots that repost X", async () => {
   expect(report.accepted.map((post) => post.url)).toEqual([person])
 })
 
-it("keeps a checked Hacker News story by its points, where a build without Hacker News can't read it", async () => {
-  const key = "llm-scores:x-posts:discovered:v1"
-  const cache = new SourceCache()
-  await cache.writeShared(
-    key,
-    { posts: [], seen: [], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
-    60,
-  )
+it("keeps a checked Hacker News story by its points, with its content, and shows it", async () => {
   const link = "https://news.ycombinator.com/item?id=49928566"
 
   const report = await submit([link], astra.id, [astra], { checked: true, category: "coding" })
   expect(report.accepted).toEqual([
     expect.objectContaining({ url: link, source: "hn", author: "Alstonite", points: 3 }),
   ])
-  const [stored] = z
-    .object({ posts: z.array(z.record(z.string(), z.unknown())) })
-    .parse(await cache.readShared(key)).posts
-  // The `likes` every older build needs is missing, so one sets the story aside untouched.
-  expect(stored).not.toHaveProperty("likes")
+  expect(await db.select().from(posts)).toMatchObject([
+    {
+      id: "hn:49928566",
+      source: "hn",
+      authorKey: "hn:alstonite",
+      score: 3,
+      content: { id: "hn:49928566", title: "Giving Opus 5.5 a simulated paint canvas" },
+    },
+  ])
+  expect(await XPostsService.examples()).toMatchObject({
+    groups: [{ label: astra.name, category: "coding", posts: ["hn:49928566"] }],
+    posts: [{ id: "hn:49928566" }],
+  })
 
   expect((await listPosts({})).posts).toMatchObject([{ url: link, shown: true }])
   await setBlocked({ author: "hn:alstonite" }, true)
   expect((await listPosts({})).posts).toMatchObject([{ url: link, shown: false, blocked: true }])
+  expect(await XPostsService.examples()).toMatchObject({ groups: [], posts: [] })
   await setBlocked({ author: "hn:alstonite" }, false)
   await setBlocked({ post: link }, true)
   expect(await discoveryStats()).toMatchObject({ blockedPosts: ["hn:49928566"], shown: 0 })
 })
 
 it("skips a Hacker News story whose site has no preview image, checked or not", async () => {
-  await new SourceCache().writeShared(
-    "llm-scores:x-posts:discovered:v1",
-    { posts: [], seen: [], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
-    60,
-  )
   const report = await submit(
     ["https://news.ycombinator.com/item?id=50137820"],
     astra.id,
@@ -380,31 +391,43 @@ it("skips a fetish post, even one an agent checked", async () => {
 
 it("saves a few of a model's places for its best posts off X, whatever their likes", async () => {
   const stored = { model: astra.id, modelName: astra.name, category: "coding", pOutput: 1 }
-  const xPosts = Array.from({ length: 30 }, (_, index) => ({
-    ...stored,
-    url: `https://x.com/maker${index}/status/20590000000000${String(index).padStart(5, "0")}`,
-    alt: "",
-    likes: 1_000 - index,
-    foundAt: "2026-11-20T00:00:00.000Z",
-  }))
-  const offX = [
-    { url: "https://news.ycombinator.com/item?id=50681407", source: "hn", author: "a", points: 32 },
-    { url: "https://news.ycombinator.com/item?id=50681408", source: "hn", author: "b", points: 12 },
-    { url: "https://bsky.app/profile/c.bsky.social/post/3n3kgrlewxc2d", likes: 20 },
-    { url: "https://bsky.app/profile/d.bsky.social/post/3n3kgrlewxc2e", likes: 6 },
-  ].map((post) => ({ ...stored, alt: "", foundAt: "2026-11-20T00:00:00.000Z", ...post }))
-  await new SourceCache().writeShared(
-    "llm-scores:x-posts:discovered:v1",
-    {
-      posts: [...xPosts, ...offX],
-      seen: [],
-      filters: 5,
-      blockedPosts: [],
-      blockedAuthors: [],
-      runs: [],
-    },
-    60,
+  const xPosts = Array.from({ length: 30 }, (_, index) =>
+    xRow(`https://x.com/maker${index}/status/20590000000000${String(index).padStart(5, "0")}`, {
+      ...stored,
+      score: 1_000 - index,
+    }),
   )
+  const offX = [
+    {
+      id: "hn:50681407",
+      url: "https://news.ycombinator.com/item?id=50681407",
+      source: "hn",
+      authorKey: "hn:a",
+      score: 32,
+    },
+    {
+      id: "hn:50681408",
+      url: "https://news.ycombinator.com/item?id=50681408",
+      source: "hn",
+      authorKey: "hn:b",
+      score: 12,
+    },
+    {
+      id: "3n3kgrlewxc2d",
+      url: "https://bsky.app/profile/c.bsky.social/post/3n3kgrlewxc2d",
+      source: "bluesky",
+      authorKey: "c.bsky.social",
+      score: 20,
+    },
+    {
+      id: "3n3kgrlewxc2e",
+      url: "https://bsky.app/profile/d.bsky.social/post/3n3kgrlewxc2e",
+      source: "bluesky",
+      authorKey: "d.bsky.social",
+      score: 6,
+    },
+  ].map((post) => ({ ...xRow(post.url, stored), ...post }))
+  await db.insert(posts).values([...xPosts, ...offX])
 
   const shown = (await listPosts({ limit: 100 })).posts.filter((post) => post.shown)
   expect(shown).toHaveLength(24)
