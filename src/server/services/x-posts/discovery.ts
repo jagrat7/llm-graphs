@@ -30,6 +30,7 @@ import {
   type HnStory,
 } from "./hn-posts"
 import { fetchPublic } from "./public-fetch"
+import { shrinkJpeg } from "./shrink-jpeg"
 import { leadMedia, loadLinkedPost, type XPost, type XPostBody } from "./x-posts"
 
 export type DiscoveryModel = {
@@ -306,28 +307,37 @@ function resizes(previewUrl: string): ReadonlyArray<readonly [string, number]> {
   ]
 }
 
-/** The site's own resize that fits Jev's limits, or null when none does. */
-function coverForJev(post: XPostBody) {
-  const cover = post.media[0]
-  if (!cover) return null
+/**
+ * The site's own resize that fits Jev's limits, else its largest when that is only too big, to be
+ * shrunk here, or null.
+ */
+function coverForJev(cover: XPostBody["media"][number]) {
+  const format: JevImage["format"] = cover.previewUrl.endsWith(".png") ? "png" : "jpeg"
+  let largest: string | null = null
   for (const [url, longest] of resizes(cover.previewUrl)) {
     const scale = Math.min(1, longest / Math.max(cover.width, cover.height))
     const sides = [cover.width * scale, cover.height * scale]
-    if (sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)) {
-      const format: JevImage["format"] = cover.previewUrl.endsWith(".png") ? "png" : "jpeg"
-      return { url, format }
-    }
+    if (sides.some((side) => side < JEV_MIN_SIDE)) continue
+    if (sides.every((side) => side <= JEV_MAX_SIDE)) return { url, format, shrink: false }
+    largest = url
   }
-  return null
+  return largest ? { url: largest, format, shrink: true } : null
 }
 
 type JevImage = { format: "png" | "jpeg"; data: Buffer }
 
+/** A Bluesky video's cover comes only at full size, so a large one is shrunk to fit Jev. */
 async function loadXImage(post: XPostBody): Promise<JevImage | null> {
-  const image = coverForJev(post)
+  const cover = post.media[0]
+  const image = cover ? coverForJev(cover) : null
   if (!image) return null
   const response = await fetchOk("Post media", image.url, { timeoutMs: 10_000 })
-  return { format: image.format, data: Buffer.from(await response.arrayBuffer()) }
+  const data = Buffer.from(await response.arrayBuffer())
+  if (!image.shrink) return { format: image.format, data }
+  if (imageSize(data)?.format !== "jpeg") return null
+  const shrunk = shrinkJpeg(data, JEV_MAX_SIDE)
+  if (Math.min(shrunk.width, shrunk.height) < JEV_MIN_SIDE) return null
+  return { format: "jpeg", data: shrunk.data }
 }
 
 const JEV_IMAGE_BYTES = 5 * 1024 * 1024

@@ -53,6 +53,7 @@
     "d3-scale": "^4",
     "hls.js": "^1.7.4",
     "hyparquet": "^1.31.5",
+    "jpeg-js": "0.4.4",
     "nitro": "npm:nitro-nightly@latest",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
