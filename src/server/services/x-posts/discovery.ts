@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { env } from "#/env"
 
-import { requireDatabase } from "../db/client"
+import { database } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { blocks, discoveryRuns, posts as postsTable, seenPosts } from "../db/schema"
 import { fetchOk } from "../providers/utils"
@@ -938,6 +938,9 @@ export async function setBlocked(target: BlockTarget, blocked: boolean) {
   return { post, author, blocked }
 }
 
+/** What a server without a database reads, as a server without Redis read an empty store. */
+const NOTHING_KEPT = { posts: [], blocks: { posts: [], authors: [] } }
+
 export type PostFilter = { model?: string; category?: ExampleCategory; limit?: number }
 
 /** The posts the page can show: not gone, and loaded. */
@@ -946,7 +949,8 @@ const showable = <Post extends { gone: boolean; loaded: boolean }>(kept: Readonl
 
 /** Kept posts, most liked first, each marked with whether the page shows it. */
 export async function listPosts({ model, category, limit = 50 }: PostFilter) {
-  const kept = await keptPosts(requireDatabase().db)
+  const connection = database()
+  const kept = connection ? await keptPosts(connection.db) : NOTHING_KEPT
   const shown = new Set(shownPosts(showable(kept.posts), kept.blocks).map((post) => post.id))
   const blocked = blocklist(kept.blocks)
   const matching = kept.posts
@@ -969,12 +973,14 @@ export async function listPosts({ model, category, limit = 50 }: PostFilter) {
 
 /** Posts kept and shown per model, the block lists, and the latest runs. */
 export async function discoveryStats() {
-  const { db } = requireDatabase()
-  const [kept, [seen], runs] = await Promise.all([
-    keptPosts(db),
-    db.select({ count: count() }).from(seenPosts).where(eq(seenPosts.filters, FILTERS_VERSION)),
-    db.select().from(discoveryRuns).orderBy(desc(discoveryRuns.id)).limit(10),
-  ])
+  const db = database()?.db
+  const [kept, [seen], runs] = db
+    ? await Promise.all([
+        keptPosts(db),
+        db.select({ count: count() }).from(seenPosts).where(eq(seenPosts.filters, FILTERS_VERSION)),
+        db.select().from(discoveryRuns).orderBy(desc(discoveryRuns.id)).limit(10),
+      ])
+    : [NOTHING_KEPT, [], []]
   const live = kept.posts.filter((post) => !post.gone)
   const shown = shownPosts(showable(kept.posts), kept.blocks)
   const perModel = new Map<

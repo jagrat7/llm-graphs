@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { MemoryStore, SourceCache } from "../cache/cache"
-import type { Database } from "../db/client"
+import { useDatabase, type Database } from "../db/client"
 import { blocks, posts, seenPosts } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 
@@ -437,4 +437,12 @@ it("saves a few of a model's places for its best posts off X, whatever their lik
   expect(shown.filter((post) => post.url.startsWith("https://x.com/"))).toEqual(
     xPosts.slice(0, 21).map((post) => expect.objectContaining({ url: post.url })),
   )
+})
+
+it("reads nothing kept without a database, and refuses to change anything", async () => {
+  useDatabase(null)
+
+  expect(await discoveryStats()).toMatchObject({ kept: 0, shown: 0, seen: 0, runs: [] })
+  expect(await listPosts({})).toEqual({ total: 0, posts: [] })
+  await expect(setBlocked({ author: "spammer" }, true)).rejects.toThrow("DATABASE_URL isn't set")
 })
