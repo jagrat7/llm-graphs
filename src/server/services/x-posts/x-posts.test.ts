@@ -1,145 +1,78 @@
 import { fc, it } from "@fast-check/vitest"
-import { expect, vi } from "vitest"
+import { expect } from "vitest"
 
-import {
-  leadMedia,
-  loadPost,
-  parseEmbed,
-  postId,
-  PostGoneError,
-  withLeadAlt,
-  type XPost,
-  type XPostBody,
-} from "./x-posts"
+import { leadMedia, parseEmbed, postId, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
 
-it("reads a post from X's embed data without its trailing media link", () => {
-  const post = parseEmbed({
-    id_str: "2097402355251593558",
-    text: "Passed the mirror test 🧊 https://t.co/dmH0AAdk2z",
-    display_text_range: [0, 24],
-    created_at: "2026-09-08T19:11:04.000Z",
-    favorite_count: 2905,
-    user: {
-      name: "Dan",
-      screen_name: "DanDr1s",
-      profile_image_url_https: "https://pbs.twimg.com/profile_images/1/a_normal.jpg",
+const embedArb = fc
+  .record({
+    id: fc.stringMatching(/^\d{5,25}$/),
+    shown: fc.string({ unit: "grapheme", maxLength: 40 }),
+    link: fc.constantFrom("", " https://t.co/dmH0AAdk2z"),
+    postedAt: fc
+      .date({ min: new Date("2006-03-21"), max: new Date("2100-01-01"), noInvalidDate: true })
+      .map((date) => date.toISOString()),
+    likes: fc.nat(),
+    name: fc.string(),
+    handle: fc.stringMatching(/^[A-Za-z0-9_]{1,15}$/),
+    avatar: fc.webUrl(),
+  })
+  .map((post) => ({
+    post,
+    embed: {
+      id_str: post.id,
+      text: `${post.shown}${post.link}`,
+      // X counts the range in code points, so an emoji is one.
+      display_text_range: [0, Array.from(post.shown).length],
+      created_at: post.postedAt,
+      favorite_count: post.likes,
+      user: {
+        name: post.name,
+        screen_name: post.handle,
+        profile_image_url_https: `${post.avatar}/a_normal.jpg`,
+      },
     },
-    mediaDetails: [
-      {
-        type: "animated_gif",
-        media_url_https: "https://pbs.twimg.com/tweet_video_thumb/a.jpg",
-        original_info: { width: 2530, height: 2506 },
-        ext_alt_text: "Two cubes and their reflection",
-        video_info: {
-          duration_millis: 16068,
-          variants: [
-            { content_type: "application/x-mpegURL", url: "https://video.twimg.com/a.m3u8" },
-            { content_type: "video/mp4", bitrate: 832000, url: "https://video.twimg.com/360.mp4" },
-            { content_type: "video/mp4", bitrate: 2176000, url: "https://video.twimg.com/720.mp4" },
-            { content_type: "video/mp4", bitrate: 10368000, url: "https://video.twimg.com/4k.mp4" },
-          ],
-        },
-      },
-    ],
-  })
+  }))
 
-  expect(post).toMatchObject({
-    url: "https://x.com/DanDr1s/status/2097402355251593558",
-    text: "Passed the mirror test 🧊",
-    author: { avatarUrl: "https://pbs.twimg.com/profile_images/1/a_bigger.jpg" },
-    media: [
-      {
-        kind: "gif",
-        width: 2530,
-        height: 2506,
-        alt: "Two cubes and their reflection",
-        videoUrl: "https://video.twimg.com/720.mp4",
-        durationMs: 16068,
-      },
-    ],
-  })
-})
-
-const quoted = {
-  id_str: "2001810875485950383",
-  text: "Gemini flaunting in Tamil at Devhouse SF! https://t.co/PKuL5sT0d1",
-  display_text_range: [0, 41],
-  created_at: "2025-12-19T00:24:39.000Z",
-  favorite_count: 14,
-  user: {
-    name: "Dhanush",
-    screen_name: "geeky_dan",
-    profile_image_url_https: "https://pbs.twimg.com/profile_images/2/b_normal.jpg",
+it.prop([embedArb])(
+  "reads a post's text within X's display range, without its trailing link, and its author, count and link",
+  ({ post, embed }) => {
+    const read = parseEmbed(embed)
+    expect(read).toMatchObject({
+      source: "x",
+      id: post.id,
+      text: post.shown.trim(),
+      postedAt: post.postedAt,
+      likes: post.likes,
+      author: { name: post.name, handle: post.handle, avatarUrl: `${post.avatar}/a_bigger.jpg` },
+      media: [],
+      quote: null,
+    })
+    expect(postId(read.url)).toBe(post.id)
   },
-  mediaDetails: [
-    {
-      type: "video",
-      media_url_https: "https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg",
-      original_info: { width: 3840, height: 2160 },
-      video_info: {
-        duration_millis: 42000,
-        variants: [
-          { content_type: "video/mp4", bitrate: 2176000, url: "https://video.twimg.com/a.mp4" },
-        ],
-      },
-    },
-  ],
-}
+)
 
-function quotePost(media: Array<unknown>, quotedTweet: unknown) {
-  return parseEmbed({
-    id_str: "2001830523711426644",
-    text: "Demo below showing Gemini Live speaking Tamil: https://t.co/x",
-    display_text_range: [0, 46],
-    created_at: "2025-12-19T01:42:43.000Z",
-    favorite_count: 70,
-    user: {
-      name: "Paige",
-      screen_name: "DynamicWebPaige",
-      profile_image_url_https: "https://pbs.twimg.com/a.jpg",
-    },
-    mediaDetails: media,
-    quoted_tweet: quotedTweet,
-  })
-}
-
-it("reads the post a quote post quotes, and leads with its media when the quote has none", () => {
-  const post = quotePost([], quoted)
-
-  expect(post.quote).toMatchObject({
-    url: "https://x.com/geeky_dan/status/2001810875485950383",
-    text: "Gemini flaunting in Tamil at Devhouse SF!",
-    author: {
-      handle: "geeky_dan",
-      avatarUrl: "https://pbs.twimg.com/profile_images/2/b_bigger.jpg",
-    },
-    media: [{ kind: "video", videoUrl: "https://video.twimg.com/a.mp4", durationMs: 42000 }],
-  })
-  expect(leadMedia(post)).toEqual(post.quote?.media)
-})
-
-it("keeps a post whose quoted post X can't show", () => {
-  const post = quotePost([], { __typename: "TweetTombstone" })
-
-  expect(post.quote).toBeNull()
-  expect(post.text).toBe("Demo below showing Gemini Live speaking Tamil:")
-})
-
-it.each([
-  ["a 404", () => new Response("", { status: 404 })],
-  ["an empty answer", () => Response.json({})],
-  ["a tombstone", () => Response.json({ __typename: "TweetTombstone" })],
+it.prop([
+  embedArb,
+  fc.oneof(
+    embedArb.map(({ embed }) => embed),
+    fc.constant({ __typename: "TweetTombstone" }),
+    fc.constant({}),
+    fc.anything(),
+  ),
 ])(
-  "reads %s from X as a post that's gone, and anything else wrong as a failure",
-  async (_, answer) => {
-    vi.stubGlobal("fetch", async () => answer())
-    try {
-      await expect(loadPost("2059000000000000001")).rejects.toBeInstanceOf(PostGoneError)
-      vi.stubGlobal("fetch", async () => Response.json({ id_str: "2059000000000000001" }))
-      await expect(loadPost("2059000000000000001")).rejects.not.toBeInstanceOf(PostGoneError)
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  "reads the post a post quotes as it reads the post itself, and keeps the post when X can't show the quote",
+  ({ embed }, quoted) => {
+    const unquoted = parseEmbed(embed)
+    const read = parseEmbed({ ...embed, quoted_tweet: quoted })
+    const readable = (() => {
+      try {
+        const { source: _source, quote: _quote, ...body } = parseEmbed(quoted)
+        return body
+      } catch {
+        return null
+      }
+    })()
+    expect(read).toEqual({ ...unquoted, quote: readable })
   },
 )
 

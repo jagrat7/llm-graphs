@@ -1,25 +1,17 @@
 import { eq } from "drizzle-orm"
-import { beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { SourceCache } from "../cache/cache"
+import { SourceCache, useSourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
 import { useDatabase, type Connection } from "../db/client"
 import { blocks, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { GraphPinsService } from "../graph-pins"
-import { setBlocked } from "./discovery"
 import { XPostsService } from "./index"
 import { forgetView } from "./view"
 
 const clock = { now: 0 }
 let store = new CountingStore(() => clock.now)
-let cache = new SourceCache(store, () => clock.now)
-
-vi.mock("#/env", () => ({ env: {} }))
-vi.mock("../cache/cache", async (original) => ({
-  ...(await original<typeof import("../cache/cache")>()),
-  sharedSourceCache: () => cache,
-}))
 
 const post = {
   id: "2059000000000000001",
@@ -63,14 +55,20 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {})
   clock.now += 60 * 60 * 1000
   store = new CountingStore(() => clock.now)
-  cache = new SourceCache(store, () => clock.now)
+  useSourceCache(new SourceCache(store, () => clock.now))
   forgetView()
+})
+
+afterEach(() => {
+  useSourceCache(undefined)
 })
 
 it("refuses to change the examples in a database they weren't copied into", async () => {
   const { db } = await useTestDatabase({ copied: false })
 
-  await expect(setBlocked({ author: "another" }, true)).rejects.toThrow("hasn't been migrated")
+  await expect(XPostsService.setBlocked({ author: "another" }, true)).rejects.toThrow(
+    "hasn't been migrated",
+  )
   expect(await db.select().from(blocks)).toEqual([])
   expect(await XPostsService.examples()).toBeNull()
 })

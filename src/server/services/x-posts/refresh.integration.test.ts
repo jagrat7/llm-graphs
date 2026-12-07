@@ -2,53 +2,75 @@ import { isDeepStrictEqual } from "node:util"
 
 import { fc, it } from "@fast-check/vitest"
 import { eq, sql } from "drizzle-orm"
-import { beforeEach, expect, vi } from "vitest"
+import { afterEach, beforeEach, expect, vi } from "vitest"
 
-import { MemoryStore, SourceCache } from "../cache/cache"
+import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { database, useDatabase, type Database } from "../db/client"
 import { blocks, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { XPostsService } from "./index"
-import { refreshPosts } from "./refresh"
-import { examplesView, forgetView } from "./view"
-import { PostGoneError, type XPost } from "./x-posts"
+import { forgetView } from "./view"
+import type { XPost } from "./x-posts"
 
-/** What X answers for each post id: the post, or the error its load throws. */
-const answers = new Map<string, XPost | Error>()
+/** How X's embed data answers for a post: its data, or a gone or failed answer as X sends it. */
+type XAnswer =
+  | { kind: "post"; post: XPost }
+  | { kind: "gone"; as: "404" | "empty" | "tombstone" }
+  | { kind: "failed"; as: "500" | "unreadable" }
+  | { kind: "refused" }
+
+const answers = new Map<string, XAnswer>()
 /** The ids X was asked for, in order. */
 const asked: Array<string> = []
-let cache = new SourceCache(new MemoryStore())
 let db: Database
 
-vi.mock("../cache/cache", async (original) => ({
-  ...(await original<typeof import("../cache/cache")>()),
-  sharedSourceCache: () => cache,
-}))
-
-vi.mock("./x-posts", async (original) => ({
-  ...(await original<typeof import("./x-posts")>()),
-  loadPost: async (id: string) => {
-    asked.push(id)
-    const answer = answers.get(id)
-    if (!answer) throw new Error(`No answer for ${id}`)
-    if (answer instanceof Error) throw answer
-    return answer
-  },
-}))
-
 const NOW = Date.parse("2026-12-01T06:00:00.000Z")
+const DAY_MS = 24 * 60 * 60 * 1000
+const RECENT = "2026-11-30T00:00:00.000Z"
+const OLD = "2026-10-01T00:00:00.000Z"
 
-function xPost(id: string, likes: number, postedAt = "2026-11-30T00:00:00.000Z"): XPost {
+function xPost(id: string, likes: number, postedAt = RECENT): XPost {
   return {
     source: "x",
     id,
     url: `https://x.com/maker/status/${id}`,
-    author: { name: "Maker", handle: "maker", avatarUrl: "" },
+    author: { name: "Maker", handle: "maker", avatarUrl: "https://pbs.twimg.com/a_bigger.jpg" },
     text: "",
     postedAt,
     likes,
     media: [],
+    quote: null,
   }
+}
+
+/** The answer X's embed data endpoint sends. */
+function answerX(url: string) {
+  const id = new URL(url).searchParams.get("id") ?? ""
+  asked.push(id)
+  const answer = answers.get(id)
+  if (!answer) throw new Error(`No answer for ${id}`)
+  if (answer.kind === "refused") return new Response("", { status: 429 })
+  if (answer.kind === "gone") {
+    if (answer.as === "404") return new Response("", { status: 404 })
+    return Response.json(answer.as === "empty" ? {} : { __typename: "TweetTombstone" })
+  }
+  if (answer.kind === "failed") {
+    return answer.as === "500" ? new Response("", { status: 500 }) : Response.json({ id_str: id })
+  }
+  const { post } = answer
+  return Response.json({
+    id_str: post.id,
+    text: post.text,
+    display_text_range: [0, 0],
+    created_at: post.postedAt,
+    favorite_count: post.likes,
+    user: {
+      name: post.author.name,
+      screen_name: post.author.handle,
+      profile_image_url_https: post.author.avatarUrl,
+    },
+    mediaDetails: [],
+  })
 }
 
 function row(id: string, extra: Partial<typeof posts.$inferInsert> = {}) {
@@ -77,25 +99,30 @@ const revision = async () =>
 async function fresh() {
   answers.clear()
   asked.length = 0
-  cache = new SourceCache(new MemoryStore())
+  useSourceCache(new SourceCache(new MemoryStore()))
   forgetView()
   ;({ db } = await useTestDatabase())
 }
 
 beforeEach(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {})
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(NOW)
+  vi.stubGlobal("fetch", async (url: string) => answerX(url))
   await fresh()
 })
 
-const DAY_MS = 24 * 60 * 60 * 1000
-const RECENT = "2026-11-30T00:00:00.000Z"
-const OLD = "2026-10-01T00:00:00.000Z"
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  useSourceCache(undefined)
+})
 
 /** What X says of one post in one run: here with these likes, or the same as last time, or not. */
 type Signal =
   | { kind: "alive"; likes: number | "same" }
-  | { kind: "gone" }
-  | { kind: "failed" }
+  | { kind: "gone"; as: "404" | "empty" | "tombstone" }
+  | { kind: "failed"; as: "500" | "unreadable" }
   | { kind: "refused" }
 
 const signalArb: fc.Arbitrary<Signal> = fc.oneof(
@@ -106,8 +133,17 @@ const signalArb: fc.Arbitrary<Signal> = fc.oneof(
       likes: fc.oneof(fc.constant("same"), fc.nat(99)),
     }),
   },
-  { weight: 3, arbitrary: fc.record({ kind: fc.constant("gone") }) },
-  { weight: 2, arbitrary: fc.record({ kind: fc.constant("failed") }) },
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      kind: fc.constant("gone"),
+      as: fc.constantFrom("404", "empty", "tombstone"),
+    }),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.record({ kind: fc.constant("failed"), as: fc.constantFrom("500", "unreadable") }),
+  },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("refused") }) },
 )
 
@@ -130,7 +166,7 @@ const scenarioArb = fc.array(storedArb, { minLength: 1, maxLength: 12 }).chain((
         signals: fc.oneof(
           { weight: 4, arbitrary: fc.tuple(...stored.map(() => signalArb)) },
           // X answering every post as gone at once.
-          fc.constant(stored.map((): Signal => ({ kind: "gone" }))),
+          fc.constant(stored.map((): Signal => ({ kind: "gone", as: "404" }))),
         ),
       }),
       { minLength: 1, maxLength: 4 },
@@ -143,12 +179,10 @@ type Stored = typeof posts.$inferSelect
 const likesOf = (content: unknown) =>
   typeof content === "object" && content != null && "likes" in content ? content.likes : 0
 
-function answerTo(id: string, signal: Signal, stored: Stored, recent: boolean) {
-  if (signal.kind === "gone") return new PostGoneError(`X post ${id}`)
-  if (signal.kind === "failed") return new Error("X returned 500")
-  if (signal.kind === "refused") return new Error("X returned 429")
+function answerTo(id: string, signal: Signal, stored: Stored, recent: boolean): XAnswer {
+  if (signal.kind !== "alive") return signal
   const likes = signal.likes === "same" ? Number(likesOf(stored.content)) : signal.likes
-  return xPost(id, likes, recent ? RECENT : OLD)
+  return { kind: "post", post: xPost(id, likes, recent ? RECENT : OLD) }
 }
 
 const shownColumns = (post?: Stored) => ({
@@ -180,14 +214,15 @@ it.prop([scenarioArb], { numRuns: 25 })(
         .insert(blocks)
         .values([...blocked].map((id) => ({ kind: "author", key: `maker${id}` })))
     }
-    await examplesView()
+    await XPostsService.examples()
 
     for (const { scope, signals } of runs) {
       const read = async () =>
         new Map((await db.select().from(posts)).map((post) => [post.id, post]))
       const before = await read()
       const revisionBefore = await revision()
-      const signalOf = (id: string) => signals[Number(id) - 1] ?? { kind: "failed" }
+      const signalOf = (id: string): Signal =>
+        signals[Number(id) - 1] ?? { kind: "failed", as: "500" }
       answers.clear()
       asked.length = 0
       for (const [index, id] of ids.entries()) {
@@ -195,7 +230,7 @@ it.prop([scenarioArb], { numRuns: 25 })(
         if (was) answers.set(id, answerTo(id, signalOf(id), was, stored[index]?.recent ?? true))
       }
 
-      const report = await refreshPosts(scope, NOW)
+      const report = await XPostsService.refresh(scope)
       const after = await read()
 
       const due = ids.filter((id) => {
@@ -230,11 +265,12 @@ it.prop([scenarioArb], { numRuns: 25 })(
         const was = before.get(id)
         const now = after.get(id)
         const signal = signalOf(id)
+        const answer = answers.get(id)
         if (!was || !now) throw new Error(`Post ${id} went missing`)
         if (!answered.includes(id)) {
           expect(now).toEqual(was)
-        } else if (signal.kind === "alive") {
-          const likes = likesOf(answers.get(id))
+        } else if (answer?.kind === "post") {
+          const { likes } = answer.post
           expect(now).toMatchObject({ score: likes, goneSignals: 0, goneAt: null, failures: 0 })
           expect(now.content).toMatchObject({ likes })
         } else if (signal.kind === "gone" && !outage) {
@@ -257,18 +293,18 @@ it.prop([scenarioArb], { numRuns: 25 })(
         const now = after.get(id)
         return now?.goneAt == null && now?.content != null && !blocked.has(id)
       })
-      expect((await examplesView())?.posts.map((post) => post.id).toSorted()).toEqual(
+      expect((await XPostsService.examples())?.posts.map((post) => post.id).toSorted()).toEqual(
         showable.toSorted(),
       )
     }
   },
-  30_000,
 )
 
+// Regression: f480604, a refresh saved in several transactions, so a failure kept changes the revision missed.
 it("saves every change and the revision in one transaction, so a failure saves none of them", async () => {
   const ids = Array.from({ length: 60 }, (_, index) => String(index + 1))
   await db.insert(posts).values(ids.map((id) => row(id)))
-  for (const id of ids) answers.set(id, xPost(id, 99))
+  for (const id of ids) answers.set(id, { kind: "post", post: xPost(id, 99) })
   const connection = database()
   if (!connection) throw new Error("No test database")
   let transactions = 0
@@ -289,6 +325,7 @@ it("saves every change and the revision in one transaction, so a failure saves n
   expect(await db.select({ score: posts.score }).from(posts).where(eq(posts.score, 99))).toEqual([])
 })
 
+// Regression: 74eb7a6, a post its site answered with in a shape this build can't read was hidden.
 it("keeps a Bluesky post and a Hacker News story their sites answer with in a shape it can't read", async () => {
   const blueskyUrl = "https://bsky.app/profile/did:plc:artist/post/3n3kgrlewxc2a"
   const hnUrl = "https://news.ycombinator.com/item?id=49928566"
@@ -309,24 +346,20 @@ it("keeps a Bluesky post and a Hacker News story their sites answer with in a sh
       ? Response.json({ posts: [{ uri: "at://did:plc:artist/app.bsky.feed.post/3n3kgrlewxc2a" }] })
       : Response.json({ hits: [{ objectID: "49928566" }] }),
   )
-  try {
-    for (let run = 0; run < 3; run++) {
-      expect(await XPostsService.refresh("all")).toMatchObject({
-        failed: 2,
-        goneSignals: 0,
-        gone: 0,
-      })
-    }
-    expect(await db.select({ goneSignals: posts.goneSignals }).from(posts)).toEqual([
-      { goneSignals: 0 },
-      { goneSignals: 0 },
-    ])
-
-    vi.stubGlobal("fetch", async (url: string) =>
-      url.includes("getPosts") ? Response.json({ posts: [] }) : Response.json({ hits: [] }),
-    )
-    expect(await XPostsService.refresh("all")).toMatchObject({ goneSignals: 2 })
-  } finally {
-    vi.unstubAllGlobals()
+  for (let run = 0; run < 3; run++) {
+    expect(await XPostsService.refresh("all")).toMatchObject({
+      failed: 2,
+      goneSignals: 0,
+      gone: 0,
+    })
   }
+  expect(await db.select({ goneSignals: posts.goneSignals }).from(posts)).toEqual([
+    { goneSignals: 0 },
+    { goneSignals: 0 },
+  ])
+
+  vi.stubGlobal("fetch", async (url: string) =>
+    url.includes("getPosts") ? Response.json({ posts: [] }) : Response.json({ hits: [] }),
+  )
+  expect(await XPostsService.refresh("all")).toMatchObject({ goneSignals: 2 })
 })

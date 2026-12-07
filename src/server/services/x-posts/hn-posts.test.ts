@@ -1,6 +1,8 @@
 import { fc, it } from "@fast-check/vitest"
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
+import { isIP } from "node:net"
+
 import { expect } from "vitest"
 
 import {
@@ -12,48 +14,24 @@ import {
   imageSize,
   metaTags,
   plainText,
-  readHit,
 } from "./hn-posts"
 import { fetchPublic, isPublicAddress } from "./public-fetch"
 
-it("reads a Show HN story, its text as plain paragraphs", () => {
-  const hit = hitSchema.parse({
-    objectID: "50137820",
-    title: "Show HN: 500 clocks in one 6.3 MB HTML file by Opus 5.5",
-    url: "https://tkgally.github.io/500-clocks/",
-    author: "tkgally",
-    created_at: "2026-10-18T04:04:58Z",
-    points: 75,
-    num_comments: 32,
-    story_text:
-      'I&#x27;ve been testing models.<p>Summary: <a href="https:&#x2F;&#x2F;github.com&#x2F;a" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;a</a>',
-  })
+const story = {
+  objectID: "1",
+  title: "Show HN: x",
+  author: "a",
+  created_at: "2026-10-18T04:04:58Z",
+  points: 1,
+}
 
-  expect(readHit(hit)).toEqual({
-    source: "hn",
-    id: "hn:50137820",
-    url: "https://news.ycombinator.com/item?id=50137820",
-    site: "https://tkgally.github.io/500-clocks/",
-    title: "500 clocks in one 6.3 MB HTML file by Opus 5.5",
-    text: "I've been testing models.\n\nSummary: https://github.com/a",
-    author: "tkgally",
-    postedAt: "2026-10-18T04:04:58.000Z",
-    points: 75,
-    comments: 32,
-  })
-})
-
-it("takes only stories that link somewhere on the web", () => {
-  const story = {
-    objectID: "1",
-    title: "Show HN: x",
-    author: "a",
-    created_at: "2026-10-18T04:04:58Z",
-    points: 1,
-  }
+it.prop([
+  fc.webUrl({ validSchemes: ["http", "https"] }),
+  fc.constantFrom("javascript", "data", "file", "ftp", "mailto", "chrome"),
+])("takes only stories that link somewhere on the web", (url, scheme) => {
+  expect(hitSchema.safeParse({ ...story, url }).success).toBe(true)
+  expect(hitSchema.safeParse({ ...story, url: url.replace(/^https?/, scheme) }).success).toBe(false)
   expect(hitSchema.safeParse({ ...story, url: null }).success).toBe(false)
-  expect(hitSchema.safeParse({ ...story, url: "javascript:alert(1)" }).success).toBe(false)
-  expect(hitSchema.safeParse({ ...story, url: "https://a.dev" }).success).toBe(true)
 })
 
 const itemId = fc.stringMatching(/^[1-9]\d{0,9}$/)
@@ -159,7 +137,7 @@ const link = fc.oneof(
 )
 
 it.prop([fc.dictionary(fc.constantFrom(...COVER_TAGS), link), fc.webUrl()])(
-  "takes a site's preview image only over https, whenever one of its tags gives one",
+  "takes a site's preview image only over https, whenever one of its tags gives one, its secure link first",
   (tags, page) => {
     const cover = coverLink(new Map(Object.entries(tags)), page)
 
@@ -167,43 +145,12 @@ it.prop([fc.dictionary(fc.constantFrom(...COVER_TAGS), link), fc.webUrl()])(
     if (Object.values(tags).some((value) => URL.canParse(value) && value.startsWith("https://"))) {
       expect(cover).not.toBeNull()
     }
+    const secure = tags["og:image:secure_url"]
+    if (secure && URL.canParse(secure) && secure.startsWith("https://")) {
+      expect(cover).toBe(new URL(secure).href)
+    }
   },
 )
-
-it("finds a site's preview image, resolved against the page and only over https", () => {
-  const tags = metaTags(`<head>
-    <meta charset="utf-8">
-    <meta content="/img/card.jpg?a=1&amp;b=2" property="og:image">
-    <meta property='og:image:alt' content='A painted canvas'>
-    <meta name="twitter:image" content="https://cdn.dev/other.png">
-  </head>`)
-
-  expect(tags.get("og:image:alt")).toBe("A painted canvas")
-  expect(coverLink(tags, "https://stillwet.art/")).toBe("https://stillwet.art/img/card.jpg?a=1&b=2")
-  expect(coverLink(tags, "http://stillwet.art/")).toBe("https://cdn.dev/other.png")
-  expect(coverLink(new Map([["twitter:image", "https://cdn.dev/a.png"]]), "https://a.dev/")).toBe(
-    "https://cdn.dev/a.png",
-  )
-  expect(coverLink(new Map(), "https://a.dev/")).toBeNull()
-  expect(
-    coverLink(
-      new Map([
-        ["og:image", "http://a.dev/card.jpg"],
-        ["og:image:secure_url", "https://a.dev/card.jpg"],
-      ]),
-      "https://a.dev/",
-    ),
-  ).toBe("https://a.dev/card.jpg")
-  expect(
-    coverLink(
-      new Map([
-        ["og:image", "https://[bad"],
-        ["twitter:image", "https://a.dev/card.png"],
-      ]),
-      "https://a.dev/",
-    ),
-  ).toBe("https://a.dev/card.png")
-})
 
 const side = fc.integer({ min: 1, max: 48 })
 
@@ -297,14 +244,6 @@ it.prop([
   }
 })
 
-it("tells public addresses from private ones", () => {
-  expect(isPublicAddress("93.184.216.34")).toBe(true)
-  expect(isPublicAddress("2606:4700::1111")).toBe(true)
-  for (const address of ["::1", "::", "fd00::1", "fe80::1", "not an address"]) {
-    expect(isPublicAddress(address), address).toBe(false)
-  }
-})
-
 const PRIVATE_V4 = [
   ["0.0.0.0", 8],
   ["10.0.0.0", 8],
@@ -335,29 +274,88 @@ const privateV4 = fc
   .record({ range: fc.constantFrom(...PRIVATE_V4), host: fc.nat({ max: 2 ** 32 - 1 }) })
   .map(({ range: [network, prefix], host }) => toNumber(network) + (host % 2 ** (32 - prefix)))
 
-it.prop([privateV4])(
-  "never takes a private IPv4 address as public, however it's written",
-  (address) => {
-    for (const form of [dotted(address), ...mapped(address)]) {
-      expect(isPublicAddress(form), form).toBe(false)
-    }
-  },
-)
+const inPrivateRange = (value: number) =>
+  PRIVATE_V4.some(
+    ([network, prefix]) =>
+      Math.floor(value / 2 ** (32 - prefix)) === Math.floor(toNumber(network) / 2 ** (32 - prefix)),
+  )
 
 it.prop([fc.oneof(privateV4, fc.nat({ max: 2 ** 32 - 1 }))])(
-  "judges an IPv4 address the same written as IPv6",
+  "takes an IPv4 address as public exactly when it's outside every private range, however it's written",
   (address) => {
-    for (const form of mapped(address)) {
-      expect(isPublicAddress(form), form).toBe(isPublicAddress(dotted(address)))
+    for (const form of [dotted(address), ...mapped(address)]) {
+      expect(isPublicAddress(form), form).toBe(!inPrivateRange(address))
     }
   },
 )
 
-it("won't fetch a private address, an odd port or a non-web scheme", async () => {
-  const options = { accept: "text/html", maxBytes: 1024, timeoutMs: 1_000 }
-  await expect(fetchPublic("http://127.0.0.1/", options)).rejects.toThrow("Won't fetch")
-  await expect(fetchPublic("http://[::1]/", options)).rejects.toThrow("Won't fetch")
-  await expect(fetchPublic("https://a.dev:8443/", options)).rejects.toThrow("Won't fetch")
-  await expect(fetchPublic("file:///etc/passwd", options)).rejects.toThrow("Won't fetch")
-  await expect(fetchPublic("http://localhost/", options)).rejects.toThrow("not a public address")
-})
+const PRIVATE_V6 = [
+  ["::", 127],
+  ["64:ff9b::", 96],
+  ["100::", 64],
+  ["2001:db8::", 32],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+] as const
+
+/** The eight groups of an IPv6 address written with `::`. */
+function groups(address: string) {
+  const [head, tail = ""] = address.split("::")
+  const left = head ? head.split(":") : []
+  const right = tail ? tail.split(":") : []
+  return [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right].map(
+    (group) => Number.parseInt(group, 16),
+  )
+}
+
+/** An address in `network/prefix`, its host bits taken from `host`. */
+function within(network: string, prefix: number, host: ReadonlyArray<number>) {
+  return groups(network)
+    .map((group, index) => {
+      const fixed = Math.min(16, Math.max(0, prefix - 16 * index))
+      const mask = fixed === 0 ? 0 : (0xffff << (16 - fixed)) & 0xffff
+      return ((group & mask) | (host[index] & ~mask & 0xffff)).toString(16)
+    })
+    .join(":")
+}
+
+const hextets = fc.array(fc.integer({ min: 0, max: 0xffff }), { minLength: 8, maxLength: 8 })
+
+it.prop([fc.constantFrom(...PRIVATE_V6), hextets, hextets])(
+  "takes no IPv6 address in a private range as public, and any global one in 2400::/6 as public",
+  ([network, prefix], host, global) => {
+    const address = within(network, prefix, host)
+    expect(isPublicAddress(address), address).toBe(false)
+    const routable = within("2400::", 6, global)
+    expect(isPublicAddress(routable), routable).toBe(true)
+  },
+)
+
+it.prop([fc.string().filter((text) => isIP(text) === 0 && !/^::ffff:/i.test(text))])(
+  "takes nothing that isn't an address as public",
+  (text) => {
+    expect(isPublicAddress(text)).toBe(false)
+  },
+)
+
+const options = { accept: "text/html", maxBytes: 1024, timeoutMs: 1_000 }
+const refused = fc.oneof(
+  privateV4.map((address) => `http://${dotted(address)}/`),
+  privateV4.map((address) => `https://[${mapped(address)[1]}]/card.png`),
+  fc
+    .integer({ min: 1, max: 65_535 })
+    .filter((port) => port !== 80 && port !== 443)
+    .map((port) => `https://a.dev:${port}/`),
+  fc
+    .constantFrom("file", "ftp", "gopher", "data", "ws")
+    .map((scheme) => `${scheme}://a.dev/etc/passwd`),
+  fc.constantFrom("user", "user:secret").map((login) => `https://${login}@a.dev/`),
+)
+
+it.prop([refused])(
+  "won't fetch a private address, an odd port, a non-web scheme or a link with a login",
+  async (url) => {
+    await expect(fetchPublic(url, options)).rejects.toThrow("Won't fetch")
+  },
+)

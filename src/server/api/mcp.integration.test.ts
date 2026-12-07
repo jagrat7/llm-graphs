@@ -1,18 +1,30 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
 import { fc, it } from "@fast-check/vitest"
-import { describe, expect, vi } from "vitest"
+import { afterAll, beforeAll, describe, expect, vi } from "vitest"
 import { z } from "zod"
 
 import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
 import { categoryGraphModels } from "#/ui/lib/graph-state"
 
-import { aggregateModels } from "../services/model-aggregator/derive"
-import { allFixtureInputs } from "../services/model-aggregator/fixture-inputs"
+import {
+  MemoryStore,
+  SOURCE_STAMPS_KEY,
+  SourceCache,
+  useSourceCache,
+} from "../services/cache/cache"
+import { fixtures } from "../services/model-aggregator/fixture-inputs"
 
 import { ProvidersService } from "../services/providers"
 import { handleMcp } from "./mcp"
 import { snapshot } from "./models"
+
+// Without Start's compiler a server function can't run in a test, so each one runs its handler,
+// as it does on the server.
+vi.mock("@tanstack/react-start", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-start")>()),
+  createServerFn: () => ({ handler: <Handler>(handler: Handler) => handler }),
+}))
 
 async function connect() {
   const transport = new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
@@ -26,15 +38,28 @@ async function connect() {
 const toolAnswer = z.object({ content: z.tuple([z.object({ text: z.string() })]) })
 const text = (result: unknown) => toolAnswer.parse(result).content[0].text
 
-vi.mock("./models", () => {
-  let built: ReturnType<typeof aggregateModels>["snapshot"] | undefined
-  return {
-    snapshot: async () => (built ??= aggregateModels(allFixtureInputs()).snapshot),
-    refreshSources: async (names: Array<string>) => ({
-      refreshed: names.map((source) => ({ source, fetchedAt: "2026-12-08T00:00:00.000Z" })),
-      added: [],
-    }),
+const payloads = [
+  ...Object.values(ProvidersService.metricSources).map((source) => ({
+    key: source.cacheKey,
+    value: fixtures[source.name],
+  })),
+  { key: ProvidersService.catalog.cacheKey, value: fixtures.modelsDev },
+]
+/** The earliest fixture's fetch time, so no copy is stale and nothing reaches for the network. */
+const start = Math.min(...payloads.map(({ value }) => Date.parse(value.fetchedAt)))
+
+beforeAll(async () => {
+  vi.stubGlobal("fetch", async () => Response.error())
+  const store = new MemoryStore()
+  for (const { key, value } of payloads) {
+    await store.setWithHashField(key, value, SOURCE_STAMPS_KEY, key, value.fetchedAt)
   }
+  useSourceCache(new SourceCache(store, () => start))
+})
+
+afterAll(() => {
+  vi.unstubAllGlobals()
+  useSourceCache(undefined)
 })
 
 describe("examples MCP", () => {

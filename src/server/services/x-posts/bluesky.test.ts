@@ -44,138 +44,6 @@ const quoted = {
   ],
 }
 
-it("reads a video post into a card's post, linking to it on bsky.app by DID", () => {
-  const post = readBlueskyPost(
-    view({
-      $type: "app.bsky.embed.video#view",
-      cid: "bafkreie",
-      playlist: "https://video.bsky.app/watch/did/bafkreie/playlist.m3u8",
-      thumbnail: "https://video.bsky.app/watch/did/bafkreie/thumbnail.jpg",
-      aspectRatio: { height: 1920, width: 1080 },
-      presentation: "default",
-    }),
-  )
-
-  expect(post).toEqual({
-    source: "bluesky",
-    id: "3n3kgrlewxc2a",
-    url: `https://bsky.app/profile/${DID}/post/3n3kgrlewxc2a`,
-    author: {
-      name: "Theo Sanderson",
-      handle: "theo.io",
-      avatarUrl: `https://cdn.bsky.app/img/avatar_thumbnail/plain/${DID}/bafkreid`,
-    },
-    text: "all opus 5.5\n\nCAD added to the list of things I'll never do",
-    postedAt: "2026-11-30T19:11:58.809Z",
-    likes: 124,
-    media: [
-      {
-        kind: "video",
-        previewUrl: "https://video.bsky.app/watch/did/bafkreie/thumbnail.jpg",
-        width: 1080,
-        height: 1920,
-        alt: null,
-        videoUrl: "https://video.bsky.app/watch/did/bafkreie/playlist.m3u8",
-        durationMs: null,
-      },
-    ],
-    quote: null,
-  })
-})
-
-it("reads images and gallery items, sizing one without an aspect ratio as square", () => {
-  const images = readBlueskyPost(
-    view({
-      $type: "app.bsky.embed.images#view",
-      images: [
-        {
-          thumb: `${CDN}/a`,
-          fullsize: "",
-          alt: "Prunes",
-          aspectRatio: { width: 972, height: 1459 },
-        },
-        { thumb: `${CDN}/b`, fullsize: "", alt: "" },
-      ],
-    }),
-  )
-  expect(
-    images.media.map(({ previewUrl, width, height, alt }) => ({ previewUrl, width, height, alt })),
-  ).toEqual([
-    { previewUrl: `${CDN}/a`, width: 972, height: 1459, alt: "Prunes" },
-    { previewUrl: `${CDN}/b`, width: 1000, height: 1000, alt: null },
-  ])
-
-  const gallery = readBlueskyPost(
-    view({
-      $type: "app.bsky.embed.gallery#view",
-      items: [
-        { $type: "app.bsky.embed.gallery#viewImage", thumbnail: `${CDN}/c`, fullsize: "", alt: "" },
-        { $type: "app.bsky.embed.gallery#viewSomethingNew" },
-      ],
-    }),
-  )
-  expect(gallery.media.map((media) => media.previewUrl)).toEqual([`${CDN}/c`])
-})
-
-it("reads no media from a link card", () => {
-  const post = readBlueskyPost(
-    view({ $type: "app.bsky.embed.external#view", external: { uri: "https://a.test" } }),
-  )
-  expect(post.media).toEqual([])
-})
-
-it("reads a quoted post, and leads with its media when the quote has none", () => {
-  const post = readBlueskyPost(view({ $type: "app.bsky.embed.record#view", record: quoted }))
-
-  expect(post.quote).toMatchObject({
-    url: "https://bsky.app/profile/did:plc:nwjv7rjo5463pko3ndjvngjk/post/3n3ds5aj4g22d",
-    author: { name: "atelier-fan.com", avatarUrl: "" },
-    likes: 36,
-  })
-  expect(leadMedia(post).map((media) => media.previewUrl)).toEqual([`${CDN}/q`])
-})
-
-it("reads a quote post's own media apart from the post it quotes", () => {
-  const post = readBlueskyPost(
-    view({
-      $type: "app.bsky.embed.recordWithMedia#view",
-      record: { $type: "app.bsky.embed.record#view", record: quoted },
-      media: {
-        $type: "app.bsky.embed.images#view",
-        images: [{ thumb: `${CDN}/own`, fullsize: "", alt: "" }],
-      },
-    }),
-  )
-
-  expect(post.media.map((media) => media.previewUrl)).toEqual([`${CDN}/own`])
-  expect(post.quote?.media.map((media) => media.previewUrl)).toEqual([`${CDN}/q`])
-})
-
-it("reads the media of a quoted post that quotes another", () => {
-  const nested = {
-    ...quoted,
-    embeds: [
-      {
-        $type: "app.bsky.embed.recordWithMedia#view",
-        record: { $type: "app.bsky.embed.record#view", record: { uri: "at://carol" } },
-        media: quoted.embeds[0],
-      },
-    ],
-  }
-  const post = readBlueskyPost(view({ $type: "app.bsky.embed.record#view", record: nested }))
-  expect(leadMedia(post).map((media) => media.previewUrl)).toEqual([`${CDN}/q`])
-})
-
-it("keeps a post whose quoted record isn't a readable post", () => {
-  const post = readBlueskyPost(
-    view({
-      $type: "app.bsky.embed.record#view",
-      record: { $type: "app.bsky.embed.record#viewNotFound", uri: "at://x", notFound: true },
-    }),
-  )
-  expect(post.quote).toBeNull()
-})
-
 const rkey = fc.stringMatching(/^[a-z2-7]{13}$/)
 const did = fc.stringMatching(/^did:plc:[a-z2-7]{24}$/)
 const actor = fc.oneof(did, fc.stringMatching(/^[A-Za-z0-9-]{1,12}\.[A-Za-z]{2,8}$/))
@@ -197,19 +65,230 @@ it.prop([
   },
 )
 
-it.prop([did, rkey, fc.constantFrom("theo.io", "atelier-fan.com")])(
-  "links a post at any AT URI to bsky.app by its author's DID, which reads back as that post",
-  (author, key, handle) => {
+const cid = fc.stringMatching(/^baf[a-z2-7]{8}$/)
+
+it.prop([
+  did,
+  rkey,
+  fc.record({
+    handle: fc.constantFrom("theo.io", "atelier-fan.com"),
+    displayName: fc.option(fc.constantFrom("Theo Sanderson", "  Theo  ", "", "   ")),
+    avatar: fc.option(cid),
+    text: fc.string(),
+    likeCount: fc.option(fc.nat(), { nil: undefined }),
+    createdAt: fc.oneof(
+      fc.date({ min: new Date("2023-01-01"), max: new Date("2027-01-01"), noInvalidDate: true }),
+      fc.constant("not a date"),
+    ),
+  }),
+])(
+  "reads a post at any AT URI as a card's post, linked by its author's DID, which reads back as that post",
+  (author, key, { handle, displayName, avatar, text, likeCount, createdAt }) => {
+    const post = readBlueskyPost({
+      uri: `at://${author}/app.bsky.feed.post/${key}`,
+      author: {
+        did: author,
+        handle,
+        ...(displayName == null ? {} : { displayName }),
+        ...(avatar == null
+          ? {}
+          : { avatar: `https://cdn.bsky.app/img/avatar/plain/${author}/${avatar}` }),
+      },
+      record: {
+        text,
+        createdAt: typeof createdAt === "string" ? createdAt : createdAt.toISOString(),
+      },
+      indexedAt: "2026-11-30T19:12:00.000Z",
+      ...(likeCount == null ? {} : { likeCount }),
+    })
+
+    expect(post).toMatchObject({
+      source: "bluesky",
+      id: key,
+      url: blueskyLink({ actor: author, rkey: key }),
+      author: {
+        name: displayName?.trim() || handle,
+        handle,
+        avatarUrl:
+          avatar == null
+            ? ""
+            : `https://cdn.bsky.app/img/avatar_thumbnail/plain/${author}/${avatar}`,
+      },
+      text: text.trim(),
+      postedAt:
+        typeof createdAt === "string" ? "2026-11-30T19:12:00.000Z" : createdAt.toISOString(),
+      likes: likeCount ?? 0,
+      quote: null,
+    })
+    expect(blueskyPostRef(post.url)).toEqual({ actor: author, rkey: key })
+  },
+)
+
+const aspect = fc.option(
+  fc.record({
+    width: fc.integer({ min: 1, max: 4000 }),
+    height: fc.integer({ min: 1, max: 4000 }),
+  }),
+  { nil: undefined },
+)
+const piece = fc.record({
+  kind: fc.constantFrom("photo", "video", "gif", "new"),
+  aspectRatio: aspect,
+  alt: fc.constantFrom("", "  ", "Prunes", " A clip "),
+})
+
+/** A piece of media as the AppView describes it inside an embed, and the card media it reads as. */
+function described(
+  {
+    kind,
+    aspectRatio,
+    alt,
+  }: { kind: string; aspectRatio?: { width: number; height: number }; alt: string },
+  index: number,
+  inImagesEmbed = false,
+): { raw: unknown; media: Array<Record<string, unknown>> } {
+  const size = aspectRatio ?? { width: 1000, height: 1000 }
+  const shared = { alt, ...(aspectRatio ? { aspectRatio } : {}) }
+  if (kind === "new")
+    return { raw: { $type: "app.bsky.embed.gallery#viewSomethingNew" }, media: [] }
+  if (kind === "photo") {
+    const previewUrl = `${CDN}/${index}`
+    return {
+      raw: inImagesEmbed
+        ? { thumb: previewUrl, fullsize: "", ...shared }
+        : {
+            $type: "app.bsky.embed.gallery#viewImage",
+            thumbnail: previewUrl,
+            fullsize: "",
+            ...shared,
+          },
+      media: [
+        { kind, previewUrl, ...size, alt: alt.trim() || null, videoUrl: null, durationMs: null },
+      ],
+    }
+  }
+  const watch = `https://video.bsky.app/watch/${index}`
+  return {
+    raw: {
+      $type: "app.bsky.embed.video#view",
+      playlist: `${watch}/playlist.m3u8`,
+      thumbnail: `${watch}/thumbnail.jpg`,
+      presentation: kind === "gif" ? "gif" : "default",
+      ...shared,
+    },
+    media: [
+      {
+        kind,
+        previewUrl: `${watch}/thumbnail.jpg`,
+        ...size,
+        alt: alt.trim() || null,
+        videoUrl: `${watch}/playlist.m3u8`,
+        durationMs: null,
+      },
+    ],
+  }
+}
+
+const imagesEmbed = (
+  pieces: ReadonlyArray<{ aspectRatio?: { width: number; height: number }; alt: string }>,
+) => {
+  const read = pieces.map((each, index) => described({ ...each, kind: "photo" }, index, true))
+  return {
+    raw: { $type: "app.bsky.embed.images#view", images: read.map(({ raw }) => raw) },
+    media: read.flatMap(({ media }) => media),
+  }
+}
+
+it.prop([
+  fc.constantFrom("images", "gallery", "video"),
+  fc.array(piece, { minLength: 1, maxLength: 4 }),
+])(
+  "reads images, gallery items and videos at their sizes, square without an aspect ratio, skipping kinds it doesn't know",
+  (container, pieces) => {
+    const embed =
+      container === "images"
+        ? imagesEmbed(pieces)
+        : container === "video"
+          ? described({ ...pieces[0], kind: pieces[0].kind === "gif" ? "gif" : "video" }, 0)
+          : (() => {
+              const read = pieces.map((each, index) => described(each, index))
+              return {
+                raw: { $type: "app.bsky.embed.gallery#view", items: read.map(({ raw }) => raw) },
+                media: read.flatMap(({ media }) => media),
+              }
+            })()
+
+    expect(readBlueskyPost(view(embed.raw)).media).toEqual(embed.media)
+  },
+)
+
+const QUOTED_DID = "did:plc:nwjv7rjo5463pko3ndjvngjk"
+const QUOTED_KEY = "3n3ds5aj4g22d"
+const photos = fc.array(fc.record({ aspectRatio: aspect, alt: fc.constant("") }), { maxLength: 2 })
+
+it.prop([
+  photos,
+  fc.option(
+    fc.record({
+      media: photos,
+      nested: fc.boolean(),
+      displayName: fc.option(fc.constantFrom("Atelier", " ")),
+    }),
+  ),
+])(
+  "reads a quoted post apart from the post's own media, leading with the quote's when the post has none",
+  (own, quote) => {
+    const ownEmbed = imagesEmbed(own)
+    const quotedEmbed = imagesEmbed(quote?.media ?? [])
+    const record =
+      quote == null
+        ? { $type: "app.bsky.embed.record#viewNotFound", uri: "at://x", notFound: true }
+        : {
+            ...quoted,
+            author: {
+              did: QUOTED_DID,
+              handle: "atelier-fan.com",
+              ...(quote.displayName == null ? {} : { displayName: quote.displayName }),
+            },
+            embeds:
+              quote.media.length === 0
+                ? []
+                : [
+                    quote.nested
+                      ? {
+                          $type: "app.bsky.embed.recordWithMedia#view",
+                          record: {
+                            $type: "app.bsky.embed.record#view",
+                            record: { uri: "at://carol" },
+                          },
+                          media: quotedEmbed.raw,
+                        }
+                      : quotedEmbed.raw,
+                  ],
+          }
     const post = readBlueskyPost(
-      view(undefined, {
-        uri: `at://${author}/app.bsky.feed.post/${key}`,
-        author: { did: author, handle },
-      }),
+      view(
+        own.length === 0
+          ? { $type: "app.bsky.embed.record#view", record }
+          : {
+              $type: "app.bsky.embed.recordWithMedia#view",
+              record: { $type: "app.bsky.embed.record#view", record },
+              media: ownEmbed.raw,
+            },
+      ),
     )
 
-    expect(post.id).toBe(key)
-    expect(post.url).toBe(blueskyLink({ actor: author, rkey: key }))
-    expect(blueskyPostRef(post.url)).toEqual({ actor: author, rkey: key })
+    expect(post.media).toEqual(ownEmbed.media)
+    if (quote == null) expect(post.quote).toBeNull()
+    else {
+      expect(post.quote).toMatchObject({
+        url: blueskyLink({ actor: QUOTED_DID, rkey: QUOTED_KEY }),
+        author: { name: quote.displayName?.trim() || "atelier-fan.com", avatarUrl: "" },
+        likes: 36,
+        media: quotedEmbed.media,
+      })
+    }
+    expect(leadMedia(post)).toEqual(own.length > 0 ? ownEmbed.media : quotedEmbed.media)
   },
 )
 

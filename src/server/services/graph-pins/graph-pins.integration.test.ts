@@ -1,7 +1,7 @@
 import { fc, it } from "@fast-check/vitest"
-import { beforeEach, expect, vi } from "vitest"
+import { beforeEach, expect } from "vitest"
 
-import { MemoryStore, SourceCache } from "../cache/cache"
+import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { useDatabase } from "../db/client"
 import { graphPins } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
@@ -10,13 +10,14 @@ import { GraphPinsService } from "./index"
 
 let cache = new SourceCache(new MemoryStore())
 
-vi.mock("../cache/cache", async (original) => ({
-  ...(await original<typeof import("../cache/cache")>()),
-  sharedSourceCache: () => cache,
-}))
+/** A new, empty Redis in memory, as the pins see it. */
+function freshRedis() {
+  cache = new SourceCache(new MemoryStore())
+  useSourceCache(cache)
+}
 
 beforeEach(() => {
-  cache = new SourceCache(new MemoryStore())
+  freshRedis()
   useDatabase(null)
 })
 
@@ -37,7 +38,7 @@ it.prop([changes], { numRuns: 25 })(
   "keeps each tab's latest pins in Redis and Neon, null handing a tab back to the code, and puts them back once Redis loses them",
   async (sets) => {
     const { db } = await useTestDatabase()
-    cache = new SourceCache(new MemoryStore())
+    freshRedis()
     const expected: Record<string, ReadonlyArray<string>> = {}
 
     for (const { tab, models } of sets) {
@@ -49,12 +50,12 @@ it.prop([changes], { numRuns: 25 })(
     const rows = await db.select().from(graphPins)
     expect(Object.fromEntries(rows.map((row) => [row.tab, row.models]))).toEqual(expected)
 
-    cache = new SourceCache(new MemoryStore())
+    freshRedis()
     expect(await GraphPinsService.read()).toEqual(expected)
   },
-  30_000,
 )
 
+// Regression: 31fef70, two tabs pinned at once overwrote each other in one shared value.
 it("keeps both of two tabs pinned at the same time", async () => {
   await Promise.all([
     GraphPinsService.set("video", ["seedance-2-5"]),
@@ -74,6 +75,7 @@ it("leaves a tab whose pins it can't read to the code, and reads the rest", asyn
   expect(await GraphPinsService.read()).toEqual({ image: ["seedream-5-0"] })
 })
 
+// Regression: 74eb7a6, pins Redis lost stayed lost though Neon kept them.
 it("puts the pins back from Neon once, when Redis lost them", async () => {
   const { db } = await useTestDatabase()
   await db.insert(graphPins).values([

@@ -2,15 +2,15 @@ import { fc, it } from "@fast-check/vitest"
 import { eq } from "drizzle-orm"
 import { beforeEach, expect } from "vitest"
 
-import type { Connection } from "../db/client"
+import type { Database } from "../db/client"
 import { blocks, graphPins, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
-import { copyToDatabase, redisFromDatabase } from "./copy"
+import { XPostsService } from "./index"
 
-let connection: Connection
+let db: Database
 
 beforeEach(async () => {
-  ;({ connection } = await useTestDatabase({ copied: false }))
+  ;({ db } = await useTestDatabase({ copied: false }))
 })
 
 const kept = {
@@ -88,8 +88,7 @@ const redis = {
 }
 
 it("copies the posts with the content the page held, and the rest of what Redis held", async () => {
-  const { db } = connection
-  const report = await copyToDatabase(connection, redis)
+  const report = await XPostsService.copyFromRedis(redis)
 
   expect(report).toMatchObject({
     posts: 4,
@@ -160,16 +159,16 @@ it("copies the posts with the content the page held, and the rest of what Redis 
   ])
 })
 
+// Regression: f480604, copying again put back a block removed after the first copy.
 it("changes nothing when it runs again, even a block removed since, or in a dry run", async () => {
-  expect(await copyToDatabase(connection, redis, { dryRun: true })).toMatchObject({ posts: 4 })
-  expect(await connection.db.select().from(posts)).toEqual([])
+  expect(await XPostsService.copyFromRedis(redis, { dryRun: true })).toMatchObject({ posts: 4 })
+  expect(await db.select().from(posts)).toEqual([])
 
-  await copyToDatabase(connection, redis)
-  // Unblocked after the copy: running it again mustn't block it again.
-  await connection.db.delete(blocks).where(eq(blocks.key, "spammer"))
-  const before = await redisFromDatabase(connection)
-  expect(await copyToDatabase(connection, redis)).toMatchObject({ alreadyCopied: true })
-  expect(await redisFromDatabase(connection)).toEqual(before)
+  await XPostsService.copyFromRedis(redis)
+  await db.delete(blocks).where(eq(blocks.key, "spammer"))
+  const before = await XPostsService.forRollback()
+  expect(await XPostsService.copyFromRedis(redis)).toMatchObject({ alreadyCopied: true })
+  expect(await XPostsService.forRollback()).toEqual(before)
 })
 
 type Kept = {
@@ -310,12 +309,12 @@ const unordered = <Held extends Record<"seen" | "blockedPosts" | "blockedAuthors
 it.prop([redisArb], { numRuns: 20 })(
   "builds back from Neon what Redis held, with the counts the page last loaded, and again from that",
   async ({ held, entries, duplicates, junk }) => {
-    let { connection: database } = await useTestDatabase({ copied: false })
-    const report = await copyToDatabase(database, held)
+    await useTestDatabase({ copied: false })
+    const report = await XPostsService.copyFromRedis(held)
     expect(report).toMatchObject({ posts: entries.length, duplicates })
     expect(report.unreadable).toHaveLength(junk)
 
-    const rolledBack = await redisFromDatabase(database)
+    const rolledBack = await XPostsService.forRollback()
     expect(unordered(rolledBack.record)).toEqual(
       unordered({
         posts: entries
@@ -338,9 +337,8 @@ it.prop([redisArb], { numRuns: 20 })(
       Object.fromEntries(Object.entries(held.pins).filter(([, models]) => models !== "not json")),
     )
 
-    ;({ connection: database } = await useTestDatabase({ copied: false }))
-    await copyToDatabase(database, { ...rolledBack, examples: null })
-    expect(await redisFromDatabase(database)).toEqual(rolledBack)
+    await useTestDatabase({ copied: false })
+    await XPostsService.copyFromRedis({ ...rolledBack, examples: null })
+    expect(await XPostsService.forRollback()).toEqual(rolledBack)
   },
-  30_000,
 )
