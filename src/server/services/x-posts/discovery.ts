@@ -19,6 +19,17 @@ import {
   type ExampleCategory,
   type ModelExamples,
 } from "./examples"
+import {
+  hnItemId,
+  hnItemUrl,
+  hnKey,
+  imageSize,
+  loadHnPost,
+  readHit,
+  searchHn,
+  type HnStory,
+} from "./hn-posts"
+import { fetchPublic } from "./public-fetch"
 import { leadMedia, loadLinkedPost, type XPost, type XPostBody } from "./x-posts"
 
 export type DiscoveryModel = {
@@ -34,16 +45,21 @@ export type DiscoveryModel = {
   makes: "image" | "video" | "text-to-speech" | "speech-to-speech" | "speech-to-text" | null
 }
 
+/**
+ * What a post's site counts it by. A Hacker News post stores `points`, not `likes`, so a build
+ * from before Hacker News sets it aside in `unreadPosts` rather than show it as an X post.
+ */
+type Standing = { likes: number } | { source: "hn"; author: string; points: number }
+
 export type DiscoveredPost = {
   url: string
   alt: string
   model: string
   modelName: string
   category: ExampleCategory
-  likes: number
   pOutput: number
   foundAt: string
-}
+} & Standing
 
 type RunSource = "search" | "submitted"
 
@@ -87,6 +103,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** Firecrawl's free plan allows 500 searches a month. */
 const DAILY_SEARCHES = 15
 const SEARCH_GAP_MS = 7_000
+/** Algolia allows 10,000 requests an hour; the gap keeps the searches polite all the same. */
+const HN_SEARCH_GAP_MS = 1_000
 const PHRASES = ["one-shot", "built with OR made with", "prompt"]
 /** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
 const BLUESKY_SEARCHES = 20
@@ -95,6 +113,7 @@ const BLUESKY_GAP_MS = 3_000
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
 const FILTERS_VERSION = 4
 const MIN_LIKES = 5
+const MIN_POINTS = 10
 const MIN_P_OUTPUT = 0.7
 const MIN_P_SUITABLE = 0.5
 const SWITCH_MARGIN = 0.1
@@ -173,6 +192,20 @@ export function scheduledBlueskySearches(models: ReadonlyArray<DiscoveryModel>, 
     }))
 }
 
+/** Hacker News calls Anthropic's models by their family name alone, as in "Opus 5.5". */
+const DROPPED_BRANDS = ["Claude"]
+
+/**
+ * A Show HN search for each due model: Algolia is free, so every due model gets one, and one
+ * more under its short name.
+ */
+export function scheduledHnSearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
+  return dueModels(models, now).flatMap((model) => {
+    const short = model.name.replace(new RegExp(`^(?:${DROPPED_BRANDS.join("|")})\\s+`), "")
+    return [...new Set([model.name, short])].map((name) => ({ model, query: `"${name}"` }))
+  })
+}
+
 const familyWord = (name: string) => name.split(/[\s-]/)[0].toLowerCase()
 
 /** Same lab and first word ("GPT", "Gemini"), released within a year of `model`. */
@@ -244,7 +277,7 @@ function describeMedia(post: XPostBody) {
   return media || "none"
 }
 
-function describe(post: XPost) {
+function describeX(post: XPost) {
   const site = blueskyPostRef(post.url) ? "A Bluesky" : "An X"
   const lines = [
     `${site} post, a candidate for a gallery of real AI model outputs.`,
@@ -281,23 +314,118 @@ function coverForJev(post: XPostBody) {
     const scale = Math.min(1, longest / Math.max(cover.width, cover.height))
     const sides = [cover.width * scale, cover.height * scale]
     if (sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)) {
-      return { url, format: cover.previewUrl.endsWith(".png") ? "png" : "jpeg" }
+      const format: JevImage["format"] = cover.previewUrl.endsWith(".png") ? "png" : "jpeg"
+      return { url, format }
     }
   }
   return null
 }
 
+type JevImage = { format: "png" | "jpeg"; data: Buffer }
+
+async function loadXImage(post: XPostBody): Promise<JevImage | null> {
+  const image = coverForJev(post)
+  if (!image) return null
+  const response = await fetchOk("Post media", image.url, { timeoutMs: 10_000 })
+  return { format: image.format, data: Buffer.from(await response.arrayBuffer()) }
+}
+
+const JEV_IMAGE_BYTES = 5 * 1024 * 1024
+
+/** A site's preview image, when it's a whole PNG or JPEG of a size Jev takes. */
+async function loadSiteImage(post: HnStory): Promise<JevImage | null> {
+  if (!post.cover) return null
+  const { body } = await fetchPublic(post.cover.url, {
+    accept: "image/png,image/jpeg",
+    maxBytes: JEV_IMAGE_BYTES,
+    timeoutMs: 10_000,
+  })
+  const size = imageSize(body)
+  if (body.length >= JEV_IMAGE_BYTES || (size?.format !== "png" && size?.format !== "jpeg")) {
+    return null
+  }
+  const sides = [size.width, size.height]
+  if (sides.some((side) => side < JEV_MIN_SIDE || side > JEV_MAX_SIDE)) return null
+  return { format: size.format, data: body }
+}
+
+/** What screening needs from a post, whichever site it's on. */
+type Candidate = {
+  url: string
+  /** Its poster's names in the author block list: a handle and the DID in its link, say. */
+  authors: Array<string>
+  postedAt: string
+  standing: Standing
+  /** Whether it shows the output itself: media on X, the linked site's preview image on Hacker News. */
+  showsOutput: boolean
+  alt: string | null
+  description: string
+  covers: Array<{ label: string; load: () => Promise<JevImage | null> }>
+}
+
+function xCandidate(post: XPost): Candidate {
+  const { quote } = post
+  return {
+    url: post.url,
+    authors: [post.author.handle.toLowerCase(), linkAuthor(post.url)],
+    postedAt: post.postedAt,
+    standing: { likes: post.likes },
+    showsOutput: leadMedia(post).length > 0,
+    alt: leadMedia(post)[0]?.alt ?? null,
+    description: describeX(post),
+    covers: [
+      { label: "cover image", load: () => loadXImage(post) },
+      ...(quote ? [{ label: "quoted post's cover image", load: () => loadXImage(quote) }] : []),
+    ],
+  }
+}
+
+function hnCandidate(post: HnStory): Candidate {
+  return {
+    url: post.url,
+    authors: [hnKey(post.author.toLowerCase())],
+    postedAt: post.postedAt,
+    standing: { source: "hn", author: post.author, points: post.points },
+    showsOutput: post.cover != null,
+    alt: post.cover?.alt ?? null,
+    description: [
+      "A Show HN post on Hacker News, a candidate for a gallery of real AI model outputs.",
+      "Its link goes to the site the poster made or shows; that site is the post's media.",
+      `author: ${post.author}`,
+      `posted: ${post.postedAt.slice(0, 10)}  points: ${post.points}  comments: ${post.comments}`,
+      `link: ${post.site}`,
+      `title: """${post.title}"""`,
+      `text: """${post.text.slice(0, 1200)}"""`,
+    ].join("\n"),
+    // A site that won't serve its image is still judged, on its text alone.
+    covers: [
+      {
+        label: "the linked site's preview image",
+        load: () => loadSiteImage(post).catch(() => null),
+      },
+    ],
+  }
+}
+
+/** Loads a post from its link on X, Bluesky or Hacker News. */
+async function loadCandidate(url: string): Promise<Candidate> {
+  if (hnItemId(url)) return hnCandidate(await loadHnPost(url))
+  return xCandidate(await loadLinkedPost(url))
+}
+
 async function screenPost(
-  post: XPost,
+  post: Candidate,
   searched: DiscoveryModel,
   family: ReadonlyArray<DiscoveryModel>,
 ): Promise<Screen> {
-  const covers = [
-    { label: "cover image", image: coverForJev(post) },
-    { label: "quoted post's cover image", image: post.quote ? coverForJev(post.quote) : null },
-  ].flatMap(({ label, image }) =>
-    image ? [{ label, image, placeholder: crypto.randomUUID() }] : [],
-  )
+  const covers = (
+    await Promise.all(
+      post.covers.map(async ({ label, load }) => {
+        const image = await load()
+        return image ? [{ label, image, placeholder: crypto.randomUUID() }] : []
+      }),
+    )
+  ).flat()
   const questions: Record<string, unknown> = {
     verdict: { type: "choice", instructions: "What is this post?", criteria: VERDICTS },
     category: {
@@ -321,20 +449,18 @@ async function screenPost(
   const request: Record<string, unknown> = {
     model: "jev-latest",
     state: [
-      describe(post),
+      post.description,
       ...covers.map(({ label, placeholder }) => `${label}: ${placeholder}`),
     ].join("\n"),
     questions,
   }
   if (covers.length > 0) {
-    const assets = await Promise.all(
-      covers.map(async ({ image, placeholder }) => {
-        const response = await fetchOk("Post media", image.url, { timeoutMs: 10_000 })
-        const data = Buffer.from(await response.arrayBuffer()).toString("base64")
-        return [placeholder, { type: "image", format: image.format, data_base64: data }] as const
-      }),
+    request.assets = Object.fromEntries(
+      covers.map(({ image, placeholder }) => [
+        placeholder,
+        { type: "image", format: image.format, data_base64: image.data.toString("base64") },
+      ]),
     )
-    request.assets = Object.fromEntries(assets)
   }
 
   const response = await fetchOk("Jev", JEV_URL, {
@@ -381,7 +507,7 @@ async function search(query: string) {
   return data.web.flatMap(({ url }) => toPostLink(url) ?? [])
 }
 
-const postSchema = z.object({
+const storedSchema = z.object({
   url: z.string(),
   alt: z.string(),
   model: z.string(),
@@ -398,10 +524,14 @@ const postSchema = z.object({
     "speech-to-speech",
     "speech-to-text",
   ]),
-  likes: z.number(),
   pOutput: z.number(),
   foundAt: z.string(),
 })
+
+const postSchema = z.union([
+  storedSchema.extend({ likes: z.number() }),
+  storedSchema.extend({ source: z.literal("hn"), author: z.string(), points: z.number() }),
+])
 
 const runSchema = z.object({
   at: z.string(),
@@ -461,10 +591,22 @@ async function updateState(change: (state: DiscoveryState) => DiscoveryState) {
   )
 }
 
-/** A post's id in the records: X's numeric id, or a Bluesky post's record key. */
-const idOf = (url: string) => url.split("/").at(-1) ?? ""
-const authorOf = (url: string) =>
+/** A post's id in the records: X's numeric id, a Bluesky post's record key, or `hn:` and an item id. */
+function idOf(url: string) {
+  const item = hnItemId(url)
+  return item ? hnKey(item) : (url.split("/").at(-1) ?? "")
+}
+
+/** The handle or DID in an X or Bluesky post's link. */
+const linkAuthor = (url: string) =>
   /^https:\/\/(?:x\.com|bsky\.app\/profile)\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? ""
+
+/** The author block list's name for a post's author: a handle or DID, or `hn:` and a username. */
+function authorOf(post: DiscoveredPost) {
+  return "source" in post ? hnKey(post.author.toLowerCase()) : linkAuthor(post.url)
+}
+
+const scoreOf = (standing: Standing) => ("source" in standing ? standing.points : standing.likes)
 
 function blocklist(state: DiscoveryState) {
   const authors = new Set(
@@ -484,11 +626,11 @@ function shownPosts(state: DiscoveryState) {
   const perGroup = new Map<string, number>()
   const perAuthor = new Map<string, number>()
   return state.posts
-    .toSorted((left, right) => right.likes - left.likes)
+    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
     .filter((post) => {
-      if (blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post.url))) return false
+      if (blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post))) return false
       const group = `${post.category}:${post.model}`
-      const author = `${group}:${authorOf(post.url)}`
+      const author = `${group}:${authorOf(post)}`
       const fromGroup = perGroup.get(group) ?? 0
       const fromAuthor = perAuthor.get(author) ?? 0
       if (fromGroup >= KEEP_PER_MODEL || fromAuthor >= KEEP_PER_AUTHOR) return false
@@ -573,21 +715,20 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     model: DiscoveryModel,
     family: Array<DiscoveryModel>,
   ) {
-    let post: XPost
+    const url = typeof candidate === "string" ? candidate : candidate.url
+    let post: Candidate
     try {
-      post = typeof candidate === "string" ? await loadLinkedPost(candidate) : candidate
+      post = typeof candidate === "string" ? await loadCandidate(candidate) : xCandidate(candidate)
     } catch {
-      report.errors.push(
-        `${typeof candidate === "string" ? candidate : candidate.url}: unavailable`,
-      )
+      report.errors.push(`${url}: unavailable`)
       return
     }
+    const minimum = "source" in post.standing ? MIN_POINTS : MIN_LIKES
     if (
-      leadMedia(post).length === 0 ||
-      (!checked && post.likes < MIN_LIKES) ||
+      !post.showsOutput ||
+      (!checked && scoreOf(post.standing) < minimum) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
-      blocked.hasAuthor(post.author.handle) ||
-      blocked.hasAuthor(authorOf(post.url))
+      post.authors.some(blocked.hasAuthor)
     ) {
       return
     }
@@ -596,11 +737,11 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     if (checked) {
       report.accepted.push({
         url: post.url,
-        alt: leadMedia(post)[0]?.alt ?? `Output from ${model.name}`,
+        alt: post.alt ?? `Output from ${model.name}`,
         model: model.id,
         modelName: model.name,
         category: checked.category,
-        likes: post.likes,
+        ...post.standing,
         pOutput: 1,
         foundAt: new Date(now).toISOString(),
       })
@@ -612,16 +753,16 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       if (!verdict) return
       report.accepted.push({
         url: post.url,
-        alt: leadMedia(post)[0]?.alt ?? `Output from ${verdict.model.name}`,
+        alt: post.alt ?? `Output from ${verdict.model.name}`,
         model: verdict.model.id,
         modelName: verdict.model.name,
         category: verdict.category,
-        likes: post.likes,
+        ...post.standing,
         pOutput: screened.pOutput,
         foundAt: new Date(now).toISOString(),
       })
     } catch (error) {
-      report.errors.push(`${post.url}: ${String(error)}`)
+      report.errors.push(`${url}: ${String(error)}`)
     }
   }
 
@@ -673,9 +814,21 @@ async function screening(source: RunSource, now: number, checked?: { category: E
 
 const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Links to the Show HN posts about `model` since the day before it came out. */
+async function searchShowHn(query: string, model: DiscoveryModel) {
+  const since = Math.floor((Date.parse(model.releaseDate ?? "") - DAY_MS) / 1000)
+  const hits = await searchHn({
+    query,
+    tags: "show_hn",
+    numericFilters: `created_at_i>${since},points>=${MIN_POINTS}`,
+    hitsPerPage: "30",
+  })
+  return hits.map((hit) => readHit(hit).url)
+}
+
 /**
- * Searches X and Bluesky for each due model, screens new posts with Jev, and keeps the sure
- * outputs. X is searched only with a Firecrawl key.
+ * Searches X, Bluesky and Hacker News for each due model, screens new posts with Jev, and keeps
+ * the sure outputs. X is searched only with a Firecrawl key.
  */
 export async function discover(
   models: ReadonlyArray<DiscoveryModel>,
@@ -710,17 +863,33 @@ export async function discover(
       }
     },
   )
-  await Promise.all([...xSearches, ...blueskySearches])
+  const hnSearches = scheduledHnSearches(models, now).map(async ({ model, query }, index) => {
+    await after(index * HN_SEARCH_GAP_MS)
+    try {
+      const links = await searchShowHn(query, model)
+      run.report.searches++
+      run.offer(links, model, siblings(model, models))
+    } catch (error) {
+      run.report.errors.push(`Hacker News ${query}: ${String(error)}`)
+    }
+  })
+  await Promise.all([...xSearches, ...blueskySearches, ...hnSearches])
   return run.finish()
 }
 
 const X_POST_LINK = /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})/
+const HN_LINK = /^(?:https?:\/\/)?news\.ycombinator\.com\/item\?id=(\d{1,10})(?:[&#]|$)/
 
-/** The link to a post from an X post id, an X post link or a Bluesky post link, or null. */
+/**
+ * The link to a post from an X post id, an X post link, a Bluesky post link or a Hacker News
+ * discussion link, or null.
+ */
 export function toPostLink(input: string) {
   const trimmed = input.trim()
   const bluesky = blueskyPostRef(trimmed)
   if (bluesky) return blueskyLink(bluesky)
+  const item = HN_LINK.exec(trimmed)?.[1]
+  if (item) return hnItemUrl(item)
   const id = /^\d{5,25}$/.test(trimmed) ? trimmed : X_POST_LINK.exec(trimmed)?.[1]
   return id ? `https://x.com/i/status/${id}` : null
 }
@@ -795,13 +964,13 @@ export async function listPosts({ model, category, limit = 50 }: PostFilter) {
       (post) =>
         (model == null || post.model === model) && (category == null || post.category === category),
     )
-    .toSorted((left, right) => right.likes - left.likes)
+    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
   return {
     total: matching.length,
     posts: matching.slice(0, limit).map((post) => ({
       ...post,
       shown: shown.has(post.url),
-      blocked: blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post.url)),
+      blocked: blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post)),
     })),
   }
 }
@@ -836,6 +1005,7 @@ export async function discoveryStats() {
       perModelAndCategory: KEEP_PER_MODEL,
       perAuthor: KEEP_PER_AUTHOR,
       minLikes: MIN_LIKES,
+      minPoints: MIN_POINTS,
     },
     models: [...perModel.values()].toSorted((left, right) => right.kept - left.kept),
     blockedPosts: state.blockedPosts,
