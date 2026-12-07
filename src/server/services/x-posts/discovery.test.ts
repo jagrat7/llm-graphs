@@ -177,6 +177,11 @@ it("drops a post that doesn't credit the model it was found for", () => {
   expect(judge(filmClip, magi, [])).toBeNull()
 })
 
+it("moves a post to the only version it credits, however narrow the lead", () => {
+  const onlyOlder = { ...sure, credited: { "gpt-6-2-astra": 0.05, "gpt-6-astra": 0.12 } }
+  expect(judge(onlyOlder, astra, [oldAstra])?.model.id).toBe("gpt-6-astra")
+})
+
 it("drops a post that credits neither the model nor its versions", () => {
   expect(
     judge({ ...sure, credited: { "gpt-6-2-astra": 0.05, "gpt-6-astra": 0.08 } }, astra, [oldAstra]),

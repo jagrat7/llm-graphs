@@ -260,7 +260,11 @@ export function judge(
     (best, candidate) => (best == null || credit(candidate) > credit(best) ? candidate : best),
     null,
   )
-  const model = rival && credit(rival) >= credit(searched) + SWITCH_MARGIN ? rival : searched
+  const model =
+    rival &&
+    (credit(rival) >= credit(searched) + SWITCH_MARGIN || credit(searched) < MIN_P_CREDITED)
+      ? rival
+      : searched
   if (credit(model) < MIN_P_CREDITED) return null
   if (model.makes) return { model, category: model.makes }
 
