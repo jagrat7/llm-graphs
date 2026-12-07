@@ -105,7 +105,7 @@ const DAILY_SEARCHES = 15
 const SEARCH_GAP_MS = 7_000
 /** Algolia allows 10,000 requests an hour; the gap keeps the searches polite all the same. */
 const HN_SEARCH_GAP_MS = 1_000
-const PHRASES = ["one-shot", "built with OR made with", "prompt"]
+const PHRASES = ["one-shot", '("built with" OR "made with")', "prompt"]
 /** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
 const BLUESKY_SEARCHES = 20
 const BLUESKY_GAP_MS = 3_000

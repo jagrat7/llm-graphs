@@ -86,6 +86,9 @@ it("searches new models daily, recent ones weekly, and old ones never", () => {
   const queried = new Set(scheduledSearches(models, NOW).map((search) => search.model.id))
   expect(queried).toEqual(new Set(["gpt-6-2-astra", "weekly-due"]))
   expect(scheduledSearches(models, NOW)[0].query).toBe('"GPT-6.2 Astra" one-shot')
+  expect(scheduledSearches(models, NOW).map((search) => search.query)).toContain(
+    '"GPT-6.2 Astra" ("built with" OR "made with")',
+  )
 })
 
 it("searches Bluesky once per due model, from the day before its release", () => {
