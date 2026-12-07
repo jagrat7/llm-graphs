@@ -29,16 +29,14 @@ type Action =
       [kind: string]: unknown
     }
 
-type Violation = { name: string; violation: unknown }
-
-type TraceLine = {
+type State = {
   index: number
-  metadata: { action: unknown; state: { url: string }; violations?: Violation[] }
+  metadata: {
+    action: Action | null
+    state: { url: string }
+    violations?: { name: string; violation: unknown }[]
+  }
 }
-
-type Step = { kind: "open"; url: string } | { kind: "action"; action: Action }
-
-type State = { index: number; url: string; step: Step; violations: Violation[] }
 
 function bombadil(...args: string[]): string {
   return execFileSync("bunx", ["bombadil", ...args], {
@@ -51,21 +49,7 @@ function states(trace: string): State[] {
   return bombadil("trace", "--json", trace)
     .split("\n")
     .filter(Boolean)
-    .map((line) => toState(JSON.parse(line)))
-}
-
-function isAction(value: unknown): value is Action {
-  return typeof value === "string" || (typeof value === "object" && value !== null)
-}
-
-function toState({ index, metadata }: TraceLine): State {
-  const { action, state, violations = [] } = metadata
-  const { url } = state
-  if (isAction(action)) return { index, url, violations, step: { kind: "action", action } }
-  if (index === 0) return { index, url, violations, step: { kind: "open", url } }
-  throw new Error(
-    `State ${index} has ${JSON.stringify(action)} for its action; only state 0 may have none`,
-  )
+    .map((line): State => JSON.parse(line))
 }
 
 function describe(action: Action): string {
@@ -83,8 +67,9 @@ function describe(action: Action): string {
   return `${kind}${detail ? ` ${JSON.stringify(detail).slice(0, 80)}` : ""}`
 }
 
-function describeStep(step: Step): string {
-  return step.kind === "open" ? `Open ${step.url}` : describe(step.action)
+function step({ index, metadata: { action, state } }: State): string {
+  if (action !== null) return describe(action)
+  return index === 0 ? `Open ${state.url}` : "No action recorded"
 }
 
 /** The condition text of the part of the formula that failed. */
@@ -103,9 +88,9 @@ const traces = readdirSync(traceDir)
 for (const file of traces) {
   const trace = join(traceDir, file)
   const all = states(trace)
-  const broken = all.find((state) => state.violations.length > 0)
+  const broken = all.find((state) => (state.metadata.violations?.length ?? 0) > 0)
   if (!broken) continue
-  const { violations } = broken
+  const violations = broken.metadata.violations ?? []
 
   copyFileSync(trace, join(outDir, file))
   const shots = join(outDir, `${basename(file, ".bin")}-screenshots`)
@@ -117,7 +102,7 @@ for (const file of traces) {
     [
       `### ${violations.map((v) => `\`${v.name}\``).join(", ")} in \`${file}\``,
       "",
-      `At state ${broken.index}, on ${broken.url}`,
+      `At state ${broken.index}, on ${broken.metadata.state.url}`,
       "",
       ...violations.flatMap((v) => {
         const failed = condition(v.violation)
@@ -126,7 +111,7 @@ for (const file of traces) {
       "",
       `The last ${leadUp.length} steps:`,
       "",
-      ...leadUp.map((state) => `${state.index}. ${describeStep(state.step)}`),
+      ...leadUp.map((state) => `${state.index}. ${step(state)}`),
       "",
     ].join("\n"),
   )
