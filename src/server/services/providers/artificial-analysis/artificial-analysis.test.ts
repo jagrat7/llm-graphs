@@ -1,12 +1,18 @@
 import { fc, it } from "@fast-check/vitest"
-import { afterEach, describe, expect, vi } from "vitest"
+import { afterAll, afterEach, describe, expect, vi } from "vitest"
 
 import { ArtificialAnalysisProvider } from "./artificial-analysis"
 import type { ArtificialAnalysisRow } from "./artificial-analysis.types"
 
 const originalFetch = globalThis.fetch
 
-vi.mock("#/env", () => ({ env: { AA_API_KEY: "test-api-key" } }))
+vi.hoisted(() => {
+  vi.stubEnv("AA_API_KEY", "test-api-key")
+})
+
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
 
 afterEach(() => {
   globalThis.fetch = originalFetch
@@ -230,11 +236,25 @@ describe("ArtificialAnalysisProvider fetch", () => {
     }
   })
 
-  it("fails when pagination ends before the last page", async () => {
-    globalThis.fetch = vi.fn(async () => page([{ id: "id", slug: "gpt-6-astra" }], true))
+  it.prop([fc.oneof(fc.constantFrom(1, 99, 100, 101), fc.integer({ min: 1, max: 120 }))], {
+    numRuns: 20,
+  })(
+    "follows the pages to their end within 100, and refuses a source still paging after that",
+    async (last) => {
+      const requested = serve(
+        Array.from(
+          { length: last },
+          (_, index) => () =>
+            page([{ id: `id-${index}`, slug: `model-${index}` }], index < last - 1),
+        ),
+      )
+      const read = Math.min(last, 100)
 
-    await expect(provider.fetchPayload()).rejects.toThrow("more pages")
-  })
+      if (last <= 100) expect((await provider.fetchPayload()).rows).toHaveLength(last)
+      else await expect(provider.fetchPayload()).rejects.toThrow("more pages after 100")
+      expect(requested).toEqual(Array.from({ length: read }, (_, index) => index + 1))
+    },
+  )
 
   it.prop([fc.array(fc.tuple(price, price, fc.option(price)), { minLength: 1, maxLength: 6 })])(
     "refuses a payload in which no row has an intelligence score",

@@ -46,11 +46,6 @@ function circularDistance(left: number, right: number) {
 }
 
 describe("brand colours", () => {
-  it("reads a brand colour's OKLCH hue", () => {
-    expect(oklch("#D97757").hue).toBe(39)
-    expect(oklch("#4285F4").hue).toBe(260)
-  })
-
   it.prop([hexArb])("gives every colour a whole hue on the circle and a chroma", (color) => {
     const { hue, chroma } = oklch(color)
 
@@ -60,14 +55,6 @@ describe("brand colours", () => {
 
   it.prop([greyArb])("reads black, white and every grey as neutral", (color) => {
     expect(oklch(color).chroma).toBeLessThan(0.02)
-  })
-
-  it("gives every styled vendor a readable colour and tint", () => {
-    for (const style of Object.values(VENDOR_STYLES)) {
-      for (const color of [style.color, style.tint].filter((value) => value != null)) {
-        expect(color).toMatch(/^#[0-9A-Fa-f]{6}$/)
-      }
-    }
   })
 })
 

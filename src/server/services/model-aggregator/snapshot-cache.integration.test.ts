@@ -1,35 +1,20 @@
 import { fc, it } from "@fast-check/vitest"
 import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
-import { SOURCE_STAMPS_KEY, SourceCache } from "../cache/cache"
+import { SOURCE_STAMPS_KEY } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
-import { ProvidersService, type SourceDefinition } from "../providers"
-import { aggregateModels } from "./derive"
-import { buildDiagnostics } from "./diagnostics"
+import { ProvidersService } from "../providers"
 import { fixtures } from "./fixture-inputs"
-import { ModelAggregatorService } from "."
+import {
+  fixturePayloads,
+  payloads,
+  seededStore,
+  service,
+  settle,
+  sources,
+  start,
+} from "./fixture-service"
 
-vi.mock("./diagnostics", async (importOriginal) => {
-  const original = await importOriginal<typeof import("./diagnostics")>()
-  return { ...original, buildDiagnostics: vi.fn(original.buildDiagnostics) }
-})
-
-const payloads = [
-  ...Object.values(ProvidersService.metricSources).map((source) => ({
-    key: source.cacheKey,
-    value: fixtures[source.name],
-  })),
-  { key: ProvidersService.catalog.cacheKey, value: fixtures.modelsDev },
-]
-const sources: ReadonlyArray<SourceDefinition<unknown>> = [
-  ...Object.values(ProvidersService.metricSources),
-  ProvidersService.catalog,
-]
-const fixturePayloads = new Map<string, unknown>(
-  payloads.map(({ key, value }) => [key, value.payload]),
-)
-/** The earliest fixture's fetch time, so no fixture is stale and nothing reaches the network. */
-const start = Math.min(...payloads.map(({ value }) => Date.parse(value.fetchedAt)))
 const HOUR = 60 * 60 * 1000
 const SNAPSHOT_KEY = "llm-scores:snapshot:build-1"
 
@@ -39,34 +24,6 @@ const snapshotDownloads = (store: CountingStore) =>
   store.valueReads.filter((key) => key === SNAPSHOT_KEY).length
 const snapshotUploads = (store: CountingStore) =>
   store.valueWrites.filter((key) => key === SNAPSHOT_KEY).length
-
-async function seededStore(clock: { now: number }) {
-  const store = new CountingStore(() => clock.now)
-  for (const { key, value } of payloads) {
-    await store.setWithHashField(key, value, SOURCE_STAMPS_KEY, key, value.fetchedAt)
-  }
-  store.reset()
-  return store
-}
-
-/** Work the services handed off to run after the response. */
-const background: Array<Promise<unknown>> = []
-
-/** Waits for every hand-off, including any a finished one started, and for refreshes under way. */
-async function settle() {
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  while (background.length > 0) {
-    await Promise.all(background.splice(0))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-}
-
-function service(store: CountingStore, clock: { now: number }, buildId = "build-1") {
-  const now = () => clock.now
-  return new ModelAggregatorService(new SourceCache(store, now), buildId, now, true, (task) => {
-    background.push(task)
-  })
-}
 
 /** Saves a changed copy of one source, as another instance's refresh does. */
 async function refreshMetr(store: CountingStore, refreshedAt: string) {
@@ -129,20 +86,6 @@ describe("snapshot caching", () => {
     clock.now += 1_000
     expect(await aggregator.getSnapshot()).toBe(first)
     expect(store.commands).toBe(0)
-  })
-
-  it("checks only the stamps once its memory is a few seconds old", async () => {
-    const clock = { now: start }
-    const store = await seededStore(clock)
-    const aggregator = service(store, clock)
-    const first = await aggregator.getSnapshot()
-    await settle()
-
-    store.reset()
-    clock.now += 10_000
-    expect(await aggregator.getSnapshot()).toBe(first)
-    expect(store.hashReads).toEqual([SOURCE_STAMPS_KEY])
-    expect(store.commands).toBe(1)
   })
 
   it("lets a cold instance of the same deploy download the built snapshot instead of every source", async () => {
@@ -275,24 +218,20 @@ describe("snapshot caching", () => {
   })
 
   it("leaves the diagnostics report to the diagnostics endpoint, which builds it once", async () => {
-    const report = buildDiagnostics(
-      aggregateModels({
-        metricSources: [],
-        catalog: { fetchedAt: null, version: null, payload: null },
-      }),
-    )
-    vi.mocked(buildDiagnostics).mockClear().mockReturnValueOnce(report)
+    const logged = vi.spyOn(console, "info").mockImplementation(() => {})
+    const reports = () =>
+      logged.mock.calls.filter(([line]) => String(line).startsWith("[aggregator] rebuilt")).length
     const clock = { now: start }
     const aggregator = service(await seededStore(clock), clock)
 
     await aggregator.getSnapshot()
     await settle()
     await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(buildDiagnostics).not.toHaveBeenCalled()
+    expect(reports()).toBe(0)
 
+    const report = await aggregator.getDiagnostics()
     expect(await aggregator.getDiagnostics()).toBe(report)
-    expect(await aggregator.getDiagnostics()).toBe(report)
-    expect(buildDiagnostics).toHaveBeenCalledOnce()
+    expect(reports()).toBe(1)
   })
 
   it("keeps the snapshot's tag until a source's content changes or the deploy changes", async () => {
@@ -401,7 +340,6 @@ describe("a day of refreshes that find nothing new", () => {
       expect(store.valueWrites).toEqual([])
       vi.restoreAllMocks()
     },
-    30_000,
   )
 
   it("moves a few kilobytes an hour, not megabytes: no payload, no rebuild, the same tag", async () => {

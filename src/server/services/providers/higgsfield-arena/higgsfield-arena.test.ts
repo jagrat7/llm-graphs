@@ -1,7 +1,9 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 import { aggregateModels } from "../../model-aggregator/derive"
-import { allFixtureInputs } from "../../model-aggregator/fixture-inputs"
+import { fixtures } from "../../model-aggregator/fixture-inputs"
+import { catalogInput, metricSourceInput } from "../../model-aggregator/inputs"
+import { ProvidersService } from ".."
 import higgsfieldImageFixture from "../../model-aggregator/fixtures/higgsfield-arena-image.json"
 import {
   HIGGSFIELD_ARENA_IMAGE,
@@ -97,11 +99,24 @@ it.prop({
   expect(higgsfieldModelName(`Claude ${name}`, provider)).toBe(`Claude ${name}`)
 })
 
+// Regression: 13402df, Higgsfield's nickname split Nano Banana Pro from Gemini 3 Pro Image.
 it("joins Nano Banana Pro with the other arenas under its official name", () => {
   const nanoBananaPro = higgsfieldImageFixture.payload.rows.find(
     (row) => row.name === "Nano Banana Pro",
   )
-  const { snapshot } = aggregateModels(allFixtureInputs())
+  const { snapshot } = aggregateModels({
+    metricSources: [
+      metricSourceInput(
+        ProvidersService.metricSources.higgsfieldArenaImage,
+        fixtures.higgsfieldArenaImage,
+      ),
+      metricSourceInput(
+        ProvidersService.metricSources.artificialAnalysisImage,
+        fixtures.artificialAnalysisImage,
+      ),
+    ],
+    catalog: catalogInput(fixtures.modelsDev),
+  })
   const entryId = snapshot.variants.higgsfieldArenaImage.find(
     (variant) => variant.metrics.score === nanoBananaPro?.rating,
   )?.entryId

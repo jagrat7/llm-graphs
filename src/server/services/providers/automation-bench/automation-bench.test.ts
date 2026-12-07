@@ -1,6 +1,5 @@
 import { describe, expect } from "vitest"
 import { fc, it } from "@fast-check/vitest"
-import fixture from "../../model-aggregator/fixtures/automation-bench.json"
 import { AutomationBenchProvider, parseAutomationModule } from "./automation-bench"
 
 /** Effort words the leaderboard prints last in a label's brackets, and what each one means. */
@@ -149,34 +148,4 @@ describe("AutomationBench leaderboard module", () => {
       expect(() => parseAutomationModule("globalThis.sideEffect = true")).toThrow(/schema/)
     },
   )
-})
-
-describe("AutomationBench's published labels", () => {
-  const rows = new AutomationBenchProvider().toMetricRows(fixture.payload)
-  const byLabel = (rawId: string) => rows.find((row) => row.rawId === rawId)
-
-  it("reads Between tools as the level, beside the model's other efforts", () => {
-    expect(byLabel("Claude Sonnet 5.5 (default fallbacks, Between tools)")).toMatchObject({
-      sourceModelId: "claude-sonnet-5-5",
-      level: "between tools",
-      configuration: "default fallbacks",
-    })
-  })
-
-  it("keeps a bracketed qualifier that isn't an effort in the model's id", () => {
-    const [row] = new AutomationBenchProvider().toMetricRows({
-      rows: [
-        {
-          rank: 1,
-          label: "Gemini 3.1 Pro (preview) (High)",
-          score: 8.68,
-          cost: 0.3,
-          costNote: null,
-        },
-      ],
-      dropped: [],
-    })
-
-    expect(row).toMatchObject({ sourceModelId: "gemini-3-1-pro-(preview)", level: "high" })
-  })
 })

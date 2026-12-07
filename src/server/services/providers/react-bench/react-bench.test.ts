@@ -180,6 +180,7 @@ it.prop({
   expect(() => parseReactBenchPage(html)).toThrow(/v1\.2 leaderboard missing/)
 })
 
+// Regression: bb65f1f, damage inside the leaderboard must leave it unread, never read partially.
 it("never reads a leaderboard whose chunk is damaged", () => {
   // The cut falls inside the leaderboard's line, so the damaged chunk holds part of it.
   const html = page([OPUS], { cuts: [60] })

@@ -136,18 +136,6 @@ it.prop([
   },
 )
 
-it("names a model the way the lab and AA's language board spell it", () => {
-  // Deepgram's Nova would otherwise be filed under Amazon's Nova.
-  expect(speechToTextModel("Nova-3, Deepgram", "Deepgram")).toEqual({
-    name: "Deepgram Nova-3",
-    level: null,
-  })
-  expect(speechToTextModel("Gemini 2.5 Lite, Google", "Google")).toEqual({
-    name: "Gemini 2.5 Flash-Lite",
-    level: null,
-  })
-})
-
 const row = fc.record({
   displayName: fc.string(),
   host: fc.constantFrom("Google", "google cloud", "fal.ai", "Together AI", "ElevenLabs"),

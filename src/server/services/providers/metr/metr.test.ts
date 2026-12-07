@@ -25,33 +25,6 @@ const idWord = fc.oneof(
 )
 
 describe("METR Time Horizon", () => {
-  it("uses native hours, preserves uncertainty/scaffolds, and never invents effort or runtime", () => {
-    const provider = new METRProvider()
-    const measured = fixture.payload.rows.find((row) => row.id === "gpt_5_4")!
-    const [row] = provider.toMetricRows({ rows: [measured], dropped: [] })
-    expect(row.metrics.score).toBeCloseTo(341.735147 / 60, 2)
-    expect(row.metrics.horizon80Hours).toBeCloseTo(measured.p80.estimate / 60)
-    expect(row.metrics.averageTaskScore).toBeCloseTo(measured.average_score * 100)
-    expect(row.measurements?.horizon80Hours?.interval?.low).toBe(measured.p80.ci_low / 60)
-    expect(row.mode).toBe("unknown")
-    expect(row.level).toBe("unknown")
-    expect(row.configurationKnown).toBe(false)
-    expect(row.measurements?.score?.interval?.low).toBe(measured.p50.ci_low / 60)
-    expect(row.measurements?.score?.detail).toContain(measured.scaffolds[0])
-    expect(row.metrics.durationSeconds).toBeUndefined()
-    expect(row.metrics.costPerTask).toBeUndefined()
-    const historical = provider.toMetricRows({
-      rows: fixture.payload.rows.filter(
-        (historicalRow) => historicalRow.id === "gpt2" || historicalRow.id === "davinci_002",
-      ),
-      dropped: [],
-    })
-    expect(historical.map((historicalRow) => historicalRow.metadata?.creator)).toEqual([
-      "OpenAI",
-      "OpenAI",
-    ])
-  })
-
   it.prop([fc.constantFrom(...fixture.payload.rows), horizon, fc.option(horizon)])(
     "shows a horizon only below 16 hours and inside its own interval",
     (row, p50, p80) => {

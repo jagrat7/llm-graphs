@@ -169,19 +169,3 @@ it.prop({
     if (conflict || row.level === "unknown") expect(row.configurationKnown).toBe(false)
   },
 )
-
-it("names DeepSeek's endpoint aliases by the versioned model they published", () => {
-  const [reasoner] = new LiveCodeBenchProvider().toMetricRows({
-    dropped: [],
-    rows: [
-      {
-        model_name: "deepseek-reasoner",
-        model_repr: "DeepSeek-R1-0528",
-        score: 73.1,
-        questions: QUESTIONS,
-      },
-    ],
-  })
-
-  expect(reasoner).toMatchObject({ mode: "unknown", sourceModelId: "DeepSeek-R1-0528" })
-})

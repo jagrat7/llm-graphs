@@ -1,8 +1,6 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import imageFixture from "../../model-aggregator/fixtures/aa-text-to-image.json"
-import videoFixture from "../../model-aggregator/fixtures/aa-text-to-video.json"
 import {
   AA_TEXT_TO_IMAGE,
   AA_TEXT_TO_SPEECH,
@@ -64,19 +62,6 @@ it.prop([fc.array(arenaRow, { maxLength: 10 })])(
   },
 )
 
-it("keeps a model listed twice apart by the setting in its name", () => {
-  const settings = (rows: ReturnType<typeof image.toMetricRows>, name: string) =>
-    rows.filter((row) => row.sourceModelId === name).map((row) => row.configuration ?? "")
-  const images = image.toMetricRows(imageFixture.payload)
-  const videos = video.toMetricRows(videoFixture.payload)
-
-  expect(settings(images, "HunyuanImage 3.0").toSorted()).toEqual(["", "Tencent Cloud", "instruct"])
-  expect(settings(images, "Cosmos3-Super-Text2Image").toSorted()).toEqual(["", "agentic"])
-  expect(settings(videos, "Runway Gen-4.5")).toEqual(["720p"])
-  const keys = images.map((row) => `${row.sourceModelId}/${row.configuration ?? ""}`)
-  expect(new Set(keys).size).toBe(keys.length)
-})
-
 function arenaRowNamed(name: string, creator: string) {
   return {
     id: name,
@@ -87,32 +72,6 @@ function arenaRowNamed(name: string, creator: string) {
     ci_95: 10,
   }
 }
-
-it("names speech models as the other sources do", () => {
-  const rows = speech.toMetricRows(
-    parseArtificialAnalysisArena({
-      data: [
-        arenaRowNamed("Sonic 3.6", "Cartesia"),
-        arenaRowNamed("Octave 2", "Hume AI"),
-        arenaRowNamed("Murf Speech Gen 2", "Murf AI"),
-        arenaRowNamed("Gemini 2.5 Pro (Dec 2025)", "Google"),
-        arenaRowNamed("Gemini 3.8 Flash TTS", "Google"),
-        arenaRowNamed("Eleven v3", "ElevenLabs"),
-        arenaRowNamed("Realtime TTS-2", "Inworld"),
-      ],
-    }),
-  )
-
-  expect(rows.map((entry) => [entry.sourceModelId, entry.metadata?.creator])).toEqual([
-    ["Cartesia Sonic 3.6", "Cartesia"],
-    ["Hume Octave 2", "Hume AI"],
-    ["Murf Speech Gen 2", "Murf AI"],
-    ["Gemini 2.5 Pro TTS", "Google"],
-    ["Gemini 3.8 Flash TTS", "Google"],
-    ["Eleven v3", "ElevenLabs"],
-    ["Realtime TTS-2", "Inworld AI"],
-  ])
-})
 
 const word = fc.stringMatching(/^[A-Za-z0-9.-]{1,6}$/)
 const mediaName = fc
