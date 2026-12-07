@@ -167,7 +167,7 @@ export function PostModels({
     hidden copy sizes the box, so a card shows no more than two lines when it sets the row. */
 export function CaptionText({ children }: { children: string }) {
   return (
-    <div className="text-muted-foreground text-control/relaxed relative grow wrap-anywhere">
+    <div className="text-muted-foreground text-control/relaxed pointer-events-none relative grow wrap-anywhere">
       <p aria-hidden="true" className="invisible line-clamp-2">
         {children}
       </p>
