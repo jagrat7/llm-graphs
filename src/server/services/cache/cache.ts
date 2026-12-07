@@ -429,7 +429,8 @@ export class SourceCache {
       const stored = (await this.store.getHash(SOURCE_STAMPS_KEY)) ?? {}
       const fields: Record<string, string> = {}
       for (const [field, value] of Object.entries(stored)) {
-        if (typeof value === "string") fields[field] = value
+        // Upstash answers a field that reads as a number, such as a revision, as a number.
+        if (typeof value === "string" || typeof value === "number") fields[field] = String(value)
       }
       this.outage = undefined
       this.stamped = { at: this.now(), fields }

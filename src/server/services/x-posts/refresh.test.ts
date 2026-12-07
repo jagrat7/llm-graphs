@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { MemoryStore, SourceCache } from "../cache/cache"
-import type { Database } from "../db/client"
+import { database, useDatabase, type Database } from "../db/client"
 import { posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { XPostsService } from "./index"
@@ -156,4 +156,37 @@ it("loads a post that was never loaded first, and checks only recent ones twice 
 
   expect(await refreshPosts("recent", NOW)).toMatchObject({ checked: 2, updated: 1, unchanged: 1 })
   expect((await XPostsService.examples())?.posts.map((post) => post.id)).toEqual(["2", "3", "1"])
+})
+
+it("takes the count a post's content shows as its score, even when the content is the same", async () => {
+  await db.insert(posts).values(row("1", { score: 3 }))
+  answers.set("1", xPost("1", 10))
+
+  expect(await XPostsService.refresh("all")).toMatchObject({ updated: 1, unchanged: 0 })
+  expect(await db.select({ score: posts.score }).from(posts)).toEqual([{ score: 10 }])
+  expect(await revision()).toBe(1)
+})
+
+it("saves every change and the revision in one transaction, so a failure saves none of them", async () => {
+  const ids = Array.from({ length: 60 }, (_, index) => String(index + 1))
+  await db.insert(posts).values(ids.map((id) => row(id)))
+  for (const id of ids) answers.set(id, xPost(id, 99))
+  const connection = database()
+  if (!connection) throw new Error("No test database")
+  let transactions = 0
+  useDatabase({
+    db: connection.db,
+    // Each transaction fails at its end, after every write in it ran.
+    atomic: async (queries) => {
+      transactions++
+      await connection.atomic([...queries, connection.db.execute(sql`select 1 / 0`)])
+      throw new Error("The transaction should have failed")
+    },
+  })
+
+  await expect(XPostsService.refresh("all")).rejects.toThrow("select 1 / 0")
+  useDatabase(connection)
+  expect(transactions).toBe(1)
+  expect(await revision()).toBe(0)
+  expect(await db.select({ score: posts.score }).from(posts).where(eq(posts.score, 99))).toEqual([])
 })

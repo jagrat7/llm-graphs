@@ -1,5 +1,5 @@
-import { expect, it } from "vitest"
-import { leadMedia, parseEmbed, postId } from "./x-posts"
+import { expect, it, vi } from "vitest"
+import { leadMedia, loadPost, parseEmbed, postId, PostGoneError } from "./x-posts"
 
 it("reads a post from X's embed data without its trailing media link", () => {
   const post = parseEmbed({
@@ -131,3 +131,21 @@ it("only takes links to posts on x.com", () => {
   expect(postId("https://x.com/cfryant/status/2107552426148745491")).toBe("2107552426148745491")
   expect(() => postId("https://example.com/cfryant/status/2107552426148745491")).toThrow()
 })
+
+it.each([
+  ["a 404", () => new Response("", { status: 404 })],
+  ["an empty answer", () => Response.json({})],
+  ["a tombstone", () => Response.json({ __typename: "TweetTombstone" })],
+])(
+  "reads %s from X as a post that's gone, and anything else wrong as a failure",
+  async (_, answer) => {
+    vi.stubGlobal("fetch", async () => answer())
+    try {
+      await expect(loadPost("2059000000000000001")).rejects.toBeInstanceOf(PostGoneError)
+      vi.stubGlobal("fetch", async () => Response.json({ id_str: "2059000000000000001" }))
+      await expect(loadPost("2059000000000000001")).rejects.not.toBeInstanceOf(PostGoneError)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  },
+)

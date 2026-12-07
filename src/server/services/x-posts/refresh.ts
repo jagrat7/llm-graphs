@@ -47,13 +47,13 @@ const GONE_AFTER = 2
 /** When this share of one site's posts look gone at once, the site is failing, not the posts. */
 const MASS_GONE_SHARE = 0.2
 const MASS_GONE_MIN = 5
-const WRITES_AT_ONCE = 50
 
 type Row = {
   id: string
   url: string
   source: string
   alt: string
+  score: number
   content: PostContent | null
   goneSignals: number
 }
@@ -236,6 +236,7 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
         authorKey: posts.authorKey,
         authorHandle: posts.authorHandle,
         alt: posts.alt,
+        score: posts.score,
         content: posts.content,
         goneSignals: posts.goneSignals,
       })
@@ -300,7 +301,7 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
     const outcome = outcomes.get(row.id)
     if (!outcome) continue
     if (outcome.kind === "loaded") {
-      if (sameContent(outcome.content, row.content)) {
+      if (sameContent(outcome.content, row.content) && row.score === scoreOf(outcome.content)) {
         report.unchanged++
         unchanged.push(row.id)
         continue
@@ -362,16 +363,15 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
     )
   }
 
-  // Only a new copy or a hidden post changes what the page shows.
+  // Only a new copy or a hidden post changes what the page shows. Every write and the revision go
+  // in one transaction, so the revision never misses a change that was saved.
   const changed = report.updated + report.gone > 0
-  const batches = chunks(writes, WRITES_AT_ONCE)
-  for (const [index, [first, ...rest]] of batches.entries()) {
-    if (!first) continue
-    const last = index === batches.length - 1
+  const [first, ...rest] = writes
+  if (first) {
     await connection.atomic([
       first,
       ...rest,
-      ...(last && changed ? [bumpRevision(db, EXAMPLES_RECORD)] : []),
+      ...(changed ? [bumpRevision(db, EXAMPLES_RECORD)] : []),
     ])
   }
   if (changed) await refreshView(connection)

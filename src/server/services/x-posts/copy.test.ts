@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm"
 import { beforeEach, expect, it } from "vitest"
 
 import type { Connection } from "../db/client"
@@ -60,7 +61,8 @@ const redis = {
           id: "2059000000000000001",
           url: xUrl,
           postedAt: "2026-11-29T00:00:00.000Z",
-          likes: 40,
+          // Loaded since discovery, which saw 40.
+          likes: 55,
         },
         {
           source: "bluesky",
@@ -68,8 +70,15 @@ const redis = {
           url: blueskyUrl,
           postedAt: "2026-11-29T00:00:00.000Z",
           author: { name: "Artist", handle: "Artist.bsky.social", avatarUrl: "" },
+          likes: 12,
         },
-        { source: "hn", id: "hn:49928566", url: hnUrl, postedAt: "2026-11-29T00:00:00.000Z" },
+        {
+          source: "hn",
+          id: "hn:49928566",
+          url: hnUrl,
+          postedAt: "2026-11-29T00:00:00.000Z",
+          points: 30,
+        },
       ],
       dropped: [{ url: unloadedUrl, reason: "X returned 503" }],
     },
@@ -135,7 +144,7 @@ it("copies the posts with the content the page held, and the rest of what Redis 
       source: "x",
       authorKey: "maker",
       authorHandle: null,
-      score: 40,
+      score: 55,
       lastError: null,
     },
   ])
@@ -150,11 +159,13 @@ it("copies the posts with the content the page held, and the rest of what Redis 
   ])
 })
 
-it("changes nothing when it runs again, or in a dry run", async () => {
+it("changes nothing when it runs again, even a block removed since, or in a dry run", async () => {
   expect(await copyToDatabase(connection, redis, { dryRun: true })).toMatchObject({ posts: 4 })
   expect(await connection.db.select().from(posts)).toEqual([])
 
   await copyToDatabase(connection, redis)
+  // Unblocked after the copy: running it again mustn't block it again.
+  await connection.db.delete(blocks).where(eq(blocks.key, "spammer"))
   const before = await redisFromDatabase(connection)
   expect(await copyToDatabase(connection, redis)).toMatchObject({ alreadyCopied: true })
   expect(await redisFromDatabase(connection)).toEqual(before)
@@ -168,7 +179,7 @@ it("builds back what Redis held, for rolling back", async () => {
   expect(record).toEqual({
     ...redis.record,
     // Hacker News usernames are kept lowercased, as the block list reads them.
-    posts: [x, bluesky, { ...hn, author: "alstonite" }, unloaded],
+    posts: [{ ...x, likes: 55 }, bluesky, { ...hn, author: "alstonite" }, unloaded],
     blockedAuthors: ["spammer"],
   })
   expect(pins).toEqual({ video: JSON.stringify(["veo-3-1"]) })

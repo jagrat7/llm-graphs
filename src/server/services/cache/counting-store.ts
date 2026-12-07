@@ -4,6 +4,17 @@ function sizeOf(value: unknown) {
   return value == null ? 0 : JSON.stringify(value).length
 }
 
+/** Upstash parses each field that reads as JSON, so `"9"` comes back as the number 9. */
+function asUpstashAnswers(hash: Record<string, unknown> | null) {
+  if (!hash) return hash
+  return Object.fromEntries(
+    Object.entries(hash).map(([field, value]) => [
+      field,
+      typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value,
+    ]),
+  )
+}
+
 /**
  * A store for tests that counts every command and the bytes each one moves, as Upstash bills
  * them, and can be made unreachable.
@@ -48,7 +59,7 @@ export class CountingStore extends MemoryStore {
 
   override async getHash(key: string) {
     this.command(`read ${key}`)
-    const hash = await super.getHash(key)
+    const hash = asUpstashAnswers(await super.getHash(key))
     this.hashReads.push(key)
     this.bytesRead += sizeOf(hash)
     return hash

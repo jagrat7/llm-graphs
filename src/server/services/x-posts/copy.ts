@@ -133,7 +133,12 @@ export function rowsFromRedis(redis: RedisExamples) {
         category: post.category,
         alt: post.alt,
         pOutput: post.pOutput,
-        score: (hn ? post.points : post.likes) ?? 0,
+        // The page's copy has the counts from its last load; the record, those from discovery.
+        score: content
+          ? content.source === "hn"
+            ? content.points
+            : content.likes
+          : ((hn ? post.points : post.likes) ?? 0),
         postedAt: content?.postedAt ?? null,
         foundAt: post.foundAt,
         content,
@@ -159,8 +164,8 @@ export function rowsFromRedis(redis: RedisExamples) {
 }
 
 /**
- * Copies what Redis held into Neon in one transaction. Rows already there win, so running it again
- * changes nothing. Until the revisions are there, the app treats Neon as not migrated.
+ * Copies what Redis held into Neon in one transaction, once: when Neon already has the copy, it
+ * writes nothing. Until the revisions are there, the app treats Neon as not migrated.
  */
 export async function copyToDatabase(
   connection: Connection,
@@ -182,7 +187,8 @@ export async function copyToDatabase(
     pins: rows.pins.length,
     alreadyCopied: copied.length > 0,
   }
-  if (dryRun) return report
+  // Once copied, Neon is the record: a block removed since must stay removed.
+  if (dryRun || report.alreadyCopied) return report
 
   const inserts = [
     rows.posts.length > 0 ? db.insert(posts).values(rows.posts).onConflictDoNothing() : null,

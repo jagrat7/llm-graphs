@@ -1,6 +1,7 @@
 // Copies the example posts, their content, the block lists, the seen posts, the runs and the graph
-// pins from Redis into Neon, once, at the switch to Neon. It only reads Redis, and rows already in
-// Neon win, so it's safe to run again. Until it runs, the app refuses to change the examples.
+// pins from Redis into Neon, once, at the switch to Neon. It only reads Redis, and once Neon has the
+// copy it writes nothing, so it's safe to run again. Until it runs, the app refuses to change the
+// examples.
 //
 //   bun scripts/redis-to-neon.ts --dry-run   # counts what it would copy
 //   bun scripts/redis-to-neon.ts
@@ -24,5 +25,10 @@ if (record == null)
 
 const report = await XPostsService.copyFromRedis({ record, examples, pins }, { dryRun })
 console.info(JSON.stringify(report, null, 2))
-console.info(dryRun ? "Dry run: nothing was written." : "Copied.")
-if (report.alreadyCopied) console.info("Neon already had a copy; rows already there were kept.")
+console.info(
+  report.alreadyCopied
+    ? "Neon already has the copy, so nothing was written."
+    : dryRun
+      ? "Dry run: nothing was written."
+      : "Copied.",
+)

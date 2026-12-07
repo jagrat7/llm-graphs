@@ -32,8 +32,7 @@ function migratedDatabase() {
 
 /**
  * An empty in-memory Postgres with every migration applied, in place of Neon, and the data copied
- * into it unless `copied` is false. Its queries run one after another rather than as a
- * transaction: PGlite has no batch, and tests don't race.
+ * into it unless `copied` is false.
  */
 export async function useTestDatabase({ copied = true } = {}) {
   const db = await migratedDatabase()
@@ -47,9 +46,17 @@ export async function useTestDatabase({ copied = true } = {}) {
     db,
     async atomic(batch) {
       const results: Array<unknown> = []
-      for (const query of batch) {
-        // A pg query builder is a promise of its result, which `Promise.resolve` takes up.
-        results.push(await Promise.resolve(query))
+      // PGlite is one connection, so the queries between these run as one transaction, as in Neon.
+      await db.execute(sql`begin`)
+      try {
+        for (const query of batch) {
+          // A pg query builder is a promise of its result, which `Promise.resolve` takes up.
+          results.push(await Promise.resolve(query))
+        }
+        await db.execute(sql`commit`)
+      } catch (error) {
+        await db.execute(sql`rollback`)
+        throw error
       }
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- one result per query, in order
       return results as BatchResponse<typeof batch>

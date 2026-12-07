@@ -146,6 +146,12 @@ export class PostGoneError extends Error {
 
 const tombstoneSchema = z.object({ __typename: z.literal("TweetTombstone") })
 
+const isEmptyObject = (value: unknown) =>
+  typeof value === "object" &&
+  value != null &&
+  !Array.isArray(value) &&
+  Object.keys(value).length === 0
+
 export async function loadPost(id: string): Promise<XPost> {
   const response = await fetch(`${EMBED_DATA}?id=${id}&token=${embedToken(id)}&lang=en`, {
     signal: AbortSignal.timeout(10_000),
@@ -153,7 +159,10 @@ export async function loadPost(id: string): Promise<XPost> {
   if (response.status === 404) throw new PostGoneError(`X post ${id}`)
   if (!response.ok) throw new Error(`X returned ${response.status}`)
   const raw: unknown = await response.json()
-  if (tombstoneSchema.safeParse(raw).success) throw new PostGoneError(`X post ${id}`)
+  // X answers a deleted post with a tombstone, or with nothing at all.
+  if (isEmptyObject(raw) || tombstoneSchema.safeParse(raw).success) {
+    throw new PostGoneError(`X post ${id}`)
+  }
   return parseEmbed(raw)
 }
 
