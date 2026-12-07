@@ -20,6 +20,7 @@ const config = defineConfig({
     nitro({
       handlers: [
         { route: "/**", middleware: true, handler: "./src/server/middleware/forwarded-proto.ts" },
+        { route: "/**", middleware: true, handler: "./src/server/middleware/canonical-host.ts" },
       ],
       rollupConfig: { external: [/^@sentry\//] },
       experimental: { tasks: true },
