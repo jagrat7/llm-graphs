@@ -29,6 +29,8 @@ jobs:
         with:
           node-version: 26
       - run: bun install --frozen-lockfile
+      # The route tree is generated and gitignored, and types and lint read it.
+      - run: bun run generate-routes
       # Each check runs even when one before it fails, so a PR sees every problem at once.
       - name: Types
         if: ${{ !cancelled() }}
