@@ -28,7 +28,9 @@ vi.mock("./x-posts", async (original) => ({
       handle: /profile\/([^/]+)/.exec(url)?.[1] ?? "someone",
       avatarUrl: "",
     },
-    text: "",
+    text: url.endsWith("/2059000000000000005")
+      ? "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI"
+      : "",
     postedAt: "2026-11-20T00:00:00.000Z",
     likes: 2,
     media: [
@@ -343,4 +345,13 @@ it("skips a Hacker News story whose site has no preview image, checked or not", 
     },
   )
   expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
+})
+
+it("skips a fetish post, even one an agent checked", async () => {
+  const magi = model("magi-2", "MAGI-2", "2026-11-01", { makes: "video" })
+  const fetish = "https://x.com/i/status/2059000000000000005"
+  const fine = "https://x.com/i/status/2059000000000000006"
+
+  const report = await submit([fetish, fine], magi.id, [magi], { checked: true })
+  expect(report.accepted.map((post) => post.url)).toEqual([fine])
 })

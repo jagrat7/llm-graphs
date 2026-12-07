@@ -16,6 +16,7 @@ import {
   BLOCKED_AUTHOR_PATTERNS,
   BLOCKED_AUTHORS,
   BLOCKED_POSTS,
+  BLOCKED_TEXT,
   type ExampleCategory,
   type ModelExamples,
 } from "./examples"
@@ -369,6 +370,8 @@ type Candidate = {
   /** Whether it shows the output itself: media on X, the linked site's preview image on Hacker News. */
   showsOutput: boolean
   alt: string | null
+  /** Everything it says in words: its text, a quoted post's and its media's alt text. */
+  text: string
   description: string
   covers: Array<{ label: string; load: () => Promise<JevImage | null> }>
 }
@@ -382,6 +385,9 @@ function xCandidate(post: XPost): Candidate {
     standing: { likes: post.likes },
     showsOutput: leadMedia(post).length > 0,
     alt: leadMedia(post)[0]?.alt ?? null,
+    text: [post, ...(quote ? [quote] : [])]
+      .flatMap((body) => [body.text, ...body.media.map((item) => item.alt ?? "")])
+      .join("\n"),
     description: describeX(post),
     covers: [
       { label: "cover image", load: () => loadXImage(post) },
@@ -398,6 +404,7 @@ function hnCandidate(post: HnStory): Candidate {
     standing: { source: "hn", author: post.author, points: post.points },
     showsOutput: post.cover != null,
     alt: post.cover?.alt ?? null,
+    text: [post.title, post.text, post.cover?.alt ?? ""].join("\n"),
     description: [
       "A Show HN post on Hacker News, a candidate for a gallery of real AI model outputs.",
       "Its link goes to the site the poster made or shows; that site is the post's media.",
@@ -738,7 +745,8 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       !post.showsOutput ||
       (!checked && scoreOf(post.standing) < minimum) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
-      post.authors.some(blocked.hasAuthor)
+      post.authors.some(blocked.hasAuthor) ||
+      BLOCKED_TEXT.some((pattern) => pattern.test(post.text))
     ) {
       return
     }
