@@ -195,7 +195,7 @@ function ExamplesPage() {
             <SelectTrigger
               size="xl"
               aria-label="Sort posts"
-              className="text-muted-foreground hover:text-foreground shrink-0 gap-2 px-3 sm:min-w-36"
+              className="text-muted-foreground hover:text-foreground shrink-0 px-3"
             >
               <SelectValue className="text-foreground">
                 {SORT_OPTIONS.filter((option) => option.sort === sort).map(({ label, Icon }) => (
