@@ -293,6 +293,32 @@
   }
 }
 
+/**
+ * Clips a text box and fades its last line out, but only while the text runs past the box:
+ * a scroll timeline goes inactive when there's nothing to scroll, which drops the fade.
+ * Where scroll timelines aren't supported the fade always shows.
+ */
+@utility fade-overflow {
+  overflow: hidden;
+  --fade-overflow: linear-gradient(to bottom, #000 calc(100% - 1lh), transparent);
+
+  @supports (animation-timeline: scroll()) {
+    animation: fade-overflow linear both;
+    animation-timeline: scroll(self);
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    mask-image: var(--fade-overflow);
+  }
+}
+
+@keyframes fade-overflow {
+  from,
+  to {
+    mask-image: var(--fade-overflow);
+  }
+}
+
 html,
 body,
 #app {
