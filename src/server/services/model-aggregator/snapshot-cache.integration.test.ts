@@ -16,14 +16,15 @@ import {
 } from "./fixture-service"
 
 const HOUR = 60 * 60 * 1000
-const SNAPSHOT_KEY = "llm-scores:snapshot:build-1"
+const SHARED_KEY = "llm-scores:snapshot-parts:build-1"
 
-const payloadReads = (store: CountingStore) =>
-  store.valueReads.filter((key) => !key.startsWith("llm-scores:snapshot:")).length
-const snapshotDownloads = (store: CountingStore) =>
-  store.valueReads.filter((key) => key === SNAPSHOT_KEY).length
-const snapshotUploads = (store: CountingStore) =>
-  store.valueWrites.filter((key) => key === SNAPSHOT_KEY).length
+const payloadReads = (store: CountingStore) => store.valueReads.length
+const isPart = (field: string) =>
+  field.startsWith(`${SHARED_KEY} `) && field !== `${SHARED_KEY} index`
+const partDownloads = (store: CountingStore) => store.fieldReads.filter(isPart).length
+const partUploads = (store: CountingStore) => store.fieldWrites.filter(isPart).length
+const indexUploads = (store: CountingStore) =>
+  store.fieldWrites.filter((field) => field === `${SHARED_KEY} index`).length
 
 /** Saves a changed copy of one source, as another instance's refresh does. */
 async function refreshMetr(store: CountingStore, refreshedAt: string) {
@@ -31,6 +32,26 @@ async function refreshMetr(store: CountingStore, refreshedAt: string) {
   await store.setWithHashField(
     cacheKey,
     { ...fixtures.metr, fetchedAt: refreshedAt },
+    SOURCE_STAMPS_KEY,
+    cacheKey,
+    refreshedAt,
+  )
+}
+
+/** The METR payload with its last row gone, a change to that source's rows alone. */
+function shorterMetr(payload: typeof fixtures.metr.payload) {
+  return { rows: payload.rows.slice(0, -1) }
+}
+
+/** Saves a copy of METR whose rows changed, as another instance's refresh does. */
+async function shortenMetr(store: CountingStore, refreshedAt: string) {
+  const { cacheKey } = ProvidersService.metricSources.metr
+  await store.setWithHashField(
+    cacheKey,
+    {
+      payload: { ...fixtures.metr.payload, ...shorterMetr(fixtures.metr.payload) },
+      fetchedAt: refreshedAt,
+    },
     SOURCE_STAMPS_KEY,
     cacheKey,
     refreshedAt,
@@ -88,17 +109,18 @@ describe("snapshot caching", () => {
     expect(store.commands).toBe(0)
   })
 
-  it("lets a cold instance of the same deploy download the built snapshot instead of every source", async () => {
+  it("lets a cold instance of the same deploy download the built snapshot's parts instead of every source", async () => {
     const clock = { now: start }
     const store = await seededStore(clock)
     const built = await service(store, clock).getSnapshot()
     await settle()
+    const shared = (await store.getHashFieldNames(SHARED_KEY)).length
 
     store.reset()
     const cold = await service(store, clock).getSnapshot()
     expect(cold).toEqual(built)
     expect(payloadReads(store)).toBe(0)
-    expect(snapshotDownloads(store)).toBe(1)
+    expect(partDownloads(store)).toBe(shared - 1)
   })
 
   it("never reuses a snapshot another deploy built", async () => {
@@ -112,7 +134,7 @@ describe("snapshot caching", () => {
     expect(payloadReads(store)).toBe(payloads.length)
   })
 
-  it("keeps serving its snapshot once a source's content changes, then rebuilds from that source alone", async () => {
+  it("keeps serving its snapshot once a source's stamp moves, then rebuilds from that source alone", async () => {
     const clock = { now: start }
     const store = await seededStore(clock)
     const aggregator = service(store, clock)
@@ -133,8 +155,39 @@ describe("snapshot caching", () => {
     expect(second).not.toBe(first)
     expect(second.fetchedAt.metr).toBe(refreshedAt)
     expect(payloadReads(store)).toBe(1)
-    expect(snapshotDownloads(store)).toBe(0)
-    expect(snapshotUploads(store)).toBe(1)
+    expect(partDownloads(store)).toBe(0)
+    // Only the age moved, which the index carries: every part is the one already shared.
+    expect(indexUploads(store)).toBe(1)
+    expect(partUploads(store)).toBe(0)
+  })
+
+  it("shares only the parts a change touched, and drops the ones no version names", async () => {
+    const clock = { now: start }
+    const store = await seededStore(clock)
+    const aggregator = service(store, clock)
+    const before = await aggregator.getSnapshotIndex()
+    await settle()
+    const sharedBefore = await store.getHashFieldNames(SHARED_KEY)
+
+    await shortenMetr(store, new Date(start + 1).toISOString())
+    store.reset()
+    clock.now += 10_000
+    await aggregator.getSnapshot()
+    await settle()
+    const after = await aggregator.getSnapshotIndex()
+
+    expect(after.index.variants.metr).not.toBe(before.index.variants.metr)
+    expect(after.index.logos).toBe(before.index.logos)
+    const changed = new Set(
+      [after.index.entries, ...Object.values(after.index.variants)].filter(
+        (hash) => !sharedBefore.includes(hash),
+      ),
+    )
+    expect(partUploads(store)).toBe(changed.size)
+    expect(changed.size).toBeLessThanOrEqual(2)
+    const sharedAfter = await store.getHashFieldNames(SHARED_KEY)
+    expect(sharedAfter).not.toContain(before.index.variants.metr)
+    expect(sharedAfter).toContain(after.index.variants.metr)
   })
 
   it("lets a warm instance take the snapshot another instance built of the same version", async () => {
@@ -159,7 +212,7 @@ describe("snapshot caching", () => {
     await settle()
     expect((await second.getSnapshot()).fetchedAt.metr).toBe(refreshedAt)
     expect(payloadReads(store)).toBe(0)
-    expect(snapshotDownloads(store)).toBe(1)
+    expect(partDownloads(store)).toBeGreaterThan(0)
   })
 
   it("leaves a shared snapshot of another version where it is, and builds", async () => {
@@ -174,7 +227,7 @@ describe("snapshot caching", () => {
     const cold = service(store, clock)
 
     expect((await cold.getSnapshot()).fetchedAt.metr).toBe(refreshedAt)
-    expect(snapshotDownloads(store)).toBe(0)
+    expect(partDownloads(store)).toBe(0)
     expect(payloadReads(store)).toBe(payloads.length)
   })
 
@@ -199,22 +252,22 @@ describe("snapshot caching", () => {
   it("answers without waiting for the built snapshot to be saved", async () => {
     const clock = { now: start }
     const store = await seededStore(clock)
-    const set = store.set.bind(store)
+    const updateHash = store.updateHash.bind(store)
     let saved!: () => void
     const saving = new Promise<void>((resolve) => {
       saved = resolve
     })
-    store.set = async (key: string, value: unknown) => {
-      if (key.startsWith("llm-scores:snapshot:")) await saving
-      return set(key, value)
+    store.updateHash = async (...update) => {
+      await saving
+      return updateHash(...update)
     }
 
     expect((await service(store, clock).getSnapshot()).entries.length).toBeGreaterThan(0)
-    expect(await store.get(SNAPSHOT_KEY)).toBeNull()
+    expect(await store.getHashFieldNames(SHARED_KEY)).toEqual([])
 
     saved()
     await settle()
-    expect(await store.get(SNAPSHOT_KEY)).not.toBeNull()
+    expect(await store.getHashFieldNames(SHARED_KEY)).toContain("index")
   })
 
   it("leaves the diagnostics report to the diagnostics endpoint, which builds it once", async () => {
@@ -285,15 +338,64 @@ describe("snapshot caching", () => {
   })
 })
 
+describe("the snapshot in parts", () => {
+  async function partsOf(aggregator: ReturnType<typeof service>, hashes: ReadonlyArray<string>) {
+    return new Map(
+      await Promise.all(
+        hashes.map(async (hash) => [hash, await aggregator.getSnapshotPart(hash)] as const),
+      ),
+    )
+  }
+
+  it("names parts that put the snapshot back together, under the snapshot's tag", async () => {
+    const clock = { now: start }
+    const aggregator = service(await seededStore(clock), clock)
+    const { tag, index } = await aggregator.getSnapshotIndex()
+    const hashes = [index.entries, index.logos, ...Object.values(index.variants)]
+    const parts = await partsOf(aggregator, hashes)
+    const read = (hash: string): unknown => JSON.parse(parts.get(hash) ?? "null")
+
+    expect(tag).toBe((await aggregator.getTaggedSnapshot()).tag)
+    expect({
+      entries: read(index.entries),
+      logos: read(index.logos),
+      variants: Object.fromEntries(
+        Object.entries(index.variants).map(([source, hash]) => [source, read(hash)]),
+      ),
+      fetchedAt: index.fetchedAt,
+    }).toEqual(await aggregator.getSnapshot())
+  })
+
+  it("keeps serving a replaced version's parts, for a page that read the older index", async () => {
+    const clock = { now: start }
+    const store = await seededStore(clock)
+    const aggregator = service(store, clock)
+    const before = (await aggregator.getSnapshotIndex()).index
+    await settle()
+
+    await shortenMetr(store, new Date(start + 1).toISOString())
+    clock.now += 10_000
+    await aggregator.getSnapshot()
+    await settle()
+
+    expect((await aggregator.getSnapshotIndex()).index.variants.metr).not.toBe(before.variants.metr)
+    expect(await aggregator.getSnapshotPart(before.variants.metr)).not.toBeNull()
+    expect(await aggregator.getSnapshotPart("0".repeat(32))).toBeNull()
+  })
+})
+
 describe("a day of refreshes that find nothing new", () => {
-  /** The store's copy of the snapshot this deploy built, so each run starts cold without a build. */
-  const shared = new Map<string, unknown>()
+  /** The store's copy of the parts this deploy built, so each run starts cold without a build. */
+  let shared: Record<string, string> = {}
   beforeAll(async () => {
     const clock = { now: start }
     const store = await seededStore(clock)
     await service(store, clock).getSnapshot()
     await settle()
-    for (const key of store.valueWrites) shared.set(key, await store.get(key))
+    const fields = (await store.getHash(SHARED_KEY)) ?? {}
+    shared = Object.fromEntries(
+      Object.entries(fields).map(([field, value]) => [field, String(value)]),
+    )
   })
 
   const gapArb = fc.constantFrom(0, 1, 4_999, 5_000, 5_001, 59_999, 60_000, HOUR, HOUR + 1)
@@ -303,7 +405,7 @@ describe("a day of refreshes that find nothing new", () => {
     async (gaps) => {
       const clock = { now: start }
       const store = await seededStore(clock)
-      for (const [key, value] of shared) await store.set(key, value)
+      await store.updateHash(SHARED_KEY, shared, [], 60)
       const upstreams = upstreamsUnchanged({ answerLater: true })
       const aggregator = service(store, clock)
       store.reset()
@@ -333,10 +435,10 @@ describe("a day of refreshes that find nothing new", () => {
       const refreshed = sources
         .filter((_, index) => upstreams[index].mock.calls.length > 0)
         .map((source) => source.cacheKey)
-      const reads = store.valueReads.filter((key) => !key.startsWith("llm-scores:snapshot:"))
+      const reads = store.valueReads
       expect(new Set(reads).size).toBe(reads.length)
       for (const key of reads) expect(refreshed).toContain(key)
-      expect(snapshotDownloads(store)).toBe(1)
+      expect(partDownloads(store)).toBe(Object.keys(shared).length - 1)
       expect(store.valueWrites).toEqual([])
       vi.restoreAllMocks()
     },

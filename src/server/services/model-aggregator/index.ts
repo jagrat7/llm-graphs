@@ -7,13 +7,28 @@ import { ProvidersService } from "../providers"
 import { aggregateModels, type Derivation } from "./derive"
 import { buildDiagnostics, diagnosticsLogLine, type DiagnosticsReport } from "./diagnostics"
 import { catalogInput, inputsVersion, metricSourceInput } from "./inputs"
+import {
+  joinSnapshot,
+  isSnapshotIndex,
+  partHashes,
+  splitSnapshot,
+  type SnapshotIndex,
+  type SnapshotParts,
+} from "./snapshot-parts"
 
 /** How long a checked snapshot is served before the next request checks the sources' stamps. */
 const CHECK_INTERVAL_MS = 5_000
 /** How long a version a rebuild couldn't reach is left alone, so a source that can't be read isn't asked on every check. */
 const UNREACHED_VERSION_RETRY_MS = 60_000
-/** A deploy's built snapshot outlives it briefly; the next deploy builds and stores its own. */
-const BUILT_SNAPSHOT_TTL_SECONDS = 7 * 24 * 60 * 60
+/** A deploy's shared parts outlive it briefly; the next deploy builds and stores its own. */
+const SHARED_PARTS_TTL_SECONDS = 7 * 24 * 60 * 60
+/** The shared hash's field naming the version its parts make up; every other field is a part. */
+const INDEX_FIELD = "index"
+/**
+ * How many versions' parts are still served once newer ones replace them, so a page that read
+ * an older index can still fetch its parts.
+ */
+const SERVED_VERSIONS = 3
 
 /** Listed in metadata order, the catalog last: the order `inputsVersion` joins stamps in. */
 const SOURCES: ReadonlyArray<SourceDefinition<unknown>> = [
@@ -28,6 +43,8 @@ type Aggregation = {
   /** Absent for a snapshot another instance built; diagnostics rebuild it from the payloads. */
   derivation: Derivation | null
   report: DiagnosticsReport | null
+  /** Made on first use: the index and the parts pages fetch, and what instances share. */
+  parts?: Promise<SnapshotParts>
 }
 
 type FullAggregation = Aggregation & { derivation: Derivation }
@@ -36,38 +53,38 @@ function hasDerivation(aggregation: Aggregation): aggregation is FullAggregation
   return aggregation.derivation != null
 }
 
-type BuiltSnapshot = { version: string; snapshot: ModelSnapshot }
+type SharedIndex = { version: string; index: SnapshotIndex }
 
-function isBuiltSnapshot(value: unknown): value is BuiltSnapshot {
+function isSharedIndex(value: unknown): value is SharedIndex {
   return (
     value != null &&
     typeof value === "object" &&
     "version" in value &&
     typeof value.version === "string" &&
-    "snapshot" in value &&
-    value.snapshot != null
+    "index" in value &&
+    isSnapshotIndex(value.index)
   )
 }
 
-async function gzipJson(value: unknown) {
-  const zipped = new Blob([JSON.stringify(value)])
-    .stream()
-    .pipeThrough(new CompressionStream("gzip"))
+async function gzip(text: string) {
+  const zipped = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
   return Buffer.from(await new Response(zipped).arrayBuffer()).toString("base64")
 }
 
-async function gunzipJson(base64: string): Promise<unknown> {
+async function gunzip(base64: string) {
   const unzipped = new Blob([Buffer.from(base64, "base64")])
     .stream()
     .pipeThrough(new DecompressionStream("gzip"))
-  return JSON.parse(await new Response(unzipped).text())
+  return new Response(unzipped).text()
 }
 
 /**
  * Serves the snapshot from memory, checks the sources' stamps at most every few seconds with
  * one small read, and rebuilds only when a stamp moved, which happens only when a source's
  * content changed. An instance whose snapshot is out of date first asks whether another instance
- * of the same deploy already built that version, and downloads it only then. Once a stamp moves,
+ * of the same deploy already built that version, and downloads its parts only then. Instances
+ * share the snapshot as parts named by their content, so a new version uploads only the parts
+ * that changed. Once a stamp moves,
  * the snapshot on hand keeps being served while the rebuild runs after the response; only an
  * instance with nothing to serve builds on the request. With the store unreachable it keeps
  * serving what it has.
@@ -87,7 +104,10 @@ export class ModelAggregatorService {
   private building: Promise<FullAggregation> | undefined
   /** One catch-up at a time; a failure keeps the snapshot on hand, and the next check retries. */
   private catchingUp: Promise<void> | undefined
-  private sharedTag: string | undefined
+  /** The version this instance knows the shared parts make up, so it doesn't upload it again. */
+  private sharedVersion: string | undefined
+  /** The latest aggregation first, then the ones it replaced, whose parts are still served. */
+  private served: Array<Aggregation> = []
   private unreached: { version: string | null; retryAt: number } | undefined
 
   constructor(
@@ -109,6 +129,40 @@ export class ModelAggregatorService {
     const { version, snapshot } = await this.current()
 
     return { tag: await this.tagOf(version), snapshot }
+  }
+
+  /** The index of the snapshot `getTaggedSnapshot` answers, under the same tag. */
+  async getSnapshotIndex(): Promise<{ tag: string; index: SnapshotIndex }> {
+    const current = await this.current()
+    const [tag, { index }] = await Promise.all([this.tagOf(current.version), this.partsOf(current)])
+
+    return { tag, index }
+  }
+
+  /** A part's JSON, while it belongs to one of the last few versions; null otherwise. */
+  async getSnapshotPart(hash: string): Promise<string | null> {
+    await this.current()
+    for (const aggregation of this.served) {
+      const body = (await this.partsOf(aggregation)).bodies.get(hash)
+      if (body != null) return body
+    }
+
+    return null
+  }
+
+  private partsOf(aggregation: Aggregation) {
+    aggregation.parts ??= splitSnapshot(aggregation.snapshot)
+    return aggregation.parts
+  }
+
+  private serve<T extends Aggregation>(aggregation: T) {
+    this.latest = aggregation
+    this.served = [
+      aggregation,
+      ...this.served.filter((each) => each.version !== aggregation.version),
+    ].slice(0, SERVED_VERSIONS)
+
+    return aggregation
   }
 
   private async tagOf(version: string) {
@@ -187,9 +241,7 @@ export class ModelAggregatorService {
 
     if (!this.latest) {
       const built = await this.readBuilt(version)
-      if (!built) return this.rebuild()
-      this.latest = { ...built, derivation: null, report: null }
-      return this.latest
+      return built ? this.serve(built) : this.rebuild()
     }
 
     if (this.unreached?.version === version && this.now() < this.unreached.retryAt) {
@@ -210,7 +262,7 @@ export class ModelAggregatorService {
   private async catchUp(version: string | null) {
     try {
       const built = await this.readBuilt(version)
-      if (built) this.latest = { ...built, derivation: null, report: null }
+      if (built) this.serve(built)
       else await this.rebuild()
     } catch (error) {
       console.error("[aggregator] background update failed:", error)
@@ -249,14 +301,14 @@ export class ModelAggregatorService {
       derivation,
       report: null,
     }
-    this.latest = rebuilt
+    this.serve(rebuilt)
     this.checkedAt = this.now()
 
     // Saved after the response, which needs only the snapshot in memory.
     this.background(
       this.writeBuilt(rebuilt).catch((error: unknown) => {
         if (!(error instanceof StoreUnreachableError)) throw error
-        console.warn("[aggregator] the built snapshot wasn't shared:", error)
+        console.warn("[aggregator] the snapshot's parts weren't shared:", error)
       }),
     )
     // The diagnostics report costs many times the build, so only its endpoint builds it.
@@ -267,28 +319,42 @@ export class ModelAggregatorService {
     return rebuilt
   }
 
-  private builtKey() {
-    return this.shareBuilt ? `llm-scores:snapshot:${this.buildId}` : null
+  /** One hash per deploy: its index field and one field per part, by hash. */
+  private sharedKey() {
+    return this.shareBuilt ? `llm-scores:snapshot-parts:${this.buildId}` : null
   }
 
   /**
-   * The shared snapshot, when it is the build of `version`. Its version is a small key of its
-   * own, so the snapshot is downloaded only when it is the one wanted.
+   * The shared snapshot, when its parts make up `version`. The index is a small field of its
+   * own, so the parts are downloaded only when they are the ones wanted.
    */
-  private async readBuilt(version: string | null): Promise<BuiltSnapshot | null> {
-    const key = this.builtKey()
+  private async readBuilt(version: string | null): Promise<Aggregation | null> {
+    const key = this.sharedKey()
     if (!key || version == null) return null
 
     try {
-      const tag = await this.tagOf(version)
-      if ((await this.cache.readShared(versionKey(key))) !== storedTag(tag)) return null
+      const [stored] = await this.cache.readSharedFields(key, [INDEX_FIELD])
+      const shared: unknown = typeof stored === "string" ? JSON.parse(await gunzip(stored)) : null
+      if (!isSharedIndex(shared) || shared.version !== version) return null
 
-      const stored = await this.cache.readShared(key)
-      const built = typeof stored === "string" ? await gunzipJson(stored) : null
-      if (!isBuiltSnapshot(built) || built.version !== version) return null
+      const hashes = partHashes(shared.index)
+      const values = await this.cache.readSharedFields(key, hashes)
+      const bodies = new Map<string, string>()
+      for (const [position, value] of values.entries()) {
+        if (typeof value !== "string") return null
+        bodies.set(hashes[position], await gunzip(value))
+      }
+      const snapshot = joinSnapshot(shared.index, bodies)
+      if (!snapshot) return null
 
-      this.sharedTag = tag
-      return built
+      this.sharedVersion = version
+      return {
+        version,
+        snapshot,
+        derivation: null,
+        report: null,
+        parts: Promise.resolve({ index: shared.index, bodies }),
+      }
     } catch (error) {
       console.warn("[aggregator] the shared snapshot couldn't be read:", error)
       return null
@@ -296,29 +362,31 @@ export class ModelAggregatorService {
   }
 
   /**
-   * Only a complete build is shared; one missing a source would hide it until the next build.
-   * A version already shared isn't written again.
+   * Uploads the parts the shared hash lacks and the index naming this version, and drops the
+   * parts no longer named, in one step. Only a complete build is shared; one missing a source
+   * would hide it until the next build.
    */
-  private async writeBuilt({ version, snapshot }: Aggregation) {
-    const key = this.builtKey()
-    if (!key || version.split("|").includes("none")) return
+  private async writeBuilt(aggregation: Aggregation) {
+    const key = this.sharedKey()
+    const { version } = aggregation
+    if (!key || version.split("|").includes("none") || this.sharedVersion === version) return
 
-    const tag = await this.tagOf(version)
-    if (this.sharedTag === tag) return
-    if ((await this.cache.readShared(versionKey(key))) === storedTag(tag)) {
-      this.sharedTag = tag
-      return
-    }
-
-    const built: BuiltSnapshot = { version, snapshot }
     const startedAt = performance.now()
-    await this.cache.writeShared(key, await gzipJson(built), BUILT_SNAPSHOT_TTL_SECONDS)
-    await this.cache.writeShared(versionKey(key), storedTag(tag), BUILT_SNAPSHOT_TTL_SECONDS)
-    this.sharedTag = tag
+    const { index, bodies } = await this.partsOf(aggregation)
+    const stored = new Set(await this.cache.sharedFieldNames(key))
+    const upload: Record<string, string> = {
+      [INDEX_FIELD]: await gzip(JSON.stringify({ version, index } satisfies SharedIndex)),
+    }
+    for (const [hash, body] of bodies) {
+      if (!stored.has(hash)) upload[hash] = await gzip(body)
+    }
+    const unnamed = [...stored].filter((field) => field !== INDEX_FIELD && !bodies.has(field))
+    await this.cache.updateSharedHash(key, upload, unnamed, SHARED_PARTS_TTL_SECONDS)
+    this.sharedVersion = version
     // Logged under the request that built it only while the platform keeps the instance alive
     // past the response, so it shows whether the after-response save finishes.
     console.info(
-      `[aggregator] saved the built snapshot in ${Math.round(performance.now() - startedAt)} ms`,
+      `[aggregator] shared ${Object.keys(upload).length - 1} of ${bodies.size} parts in ${Math.round(performance.now() - startedAt)} ms`,
     )
   }
 
@@ -337,14 +405,6 @@ export class ModelAggregatorService {
   }
 }
 
-function versionKey(builtKey: string) {
-  return `${builtKey}:version`
-}
-
-/** Prefixed so the store's client never reads an all-digit tag back as a number. */
-function storedTag(tag: string) {
-  return `sha256:${tag}`
-}
-
 export type { ModelEntry, ModelSnapshot, ModelVariant } from "./model-aggregator.types"
+export type { SnapshotIndex } from "./snapshot-parts"
 export type { MetricKey, ReasoningMode, SourceName } from "../providers"
