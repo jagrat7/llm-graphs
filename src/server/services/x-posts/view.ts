@@ -55,10 +55,9 @@ export function buildPayload(
   return {
     groups: [...groups.values()],
     posts: shown.map((post) => post.content),
-    dropped: unloaded.map(({ url, lastError }) => ({
-      url,
-      reason: lastError ?? "Not loaded yet",
-    })),
+    dropped: unloaded.flatMap(({ url, lastError }) =>
+      lastError == null ? [] : [{ url, reason: lastError }],
+    ),
   }
 }
 

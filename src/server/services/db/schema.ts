@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm"
 import {
   bigint,
+  customType,
   integer,
   jsonb,
   pgTable,
@@ -7,10 +9,23 @@ import {
   real,
   smallint,
   text,
-  timestamp,
 } from "drizzle-orm/pg-core"
 
-const at = (name: string) => timestamp(name, { withTimezone: true, mode: "string" })
+/** Postgres answers `2026-11-30 06:00:00+00`; the app reads and writes ISO strings. */
+function isoTime(value: unknown) {
+  if (value instanceof Date) return value.toISOString()
+  const iso = String(value)
+    .replace(" ", "T")
+    .replace(/([+-]\d\d)$/, "$1:00")
+  return new Date(iso).toISOString()
+}
+
+const timestampIso = customType<{ data: string; driverData: string }>({
+  dataType: () => "timestamp with time zone",
+  fromDriver: isoTime,
+})
+
+const at = (name: string) => timestampIso(name)
 
 /**
  * Every example post kept, shown or not, with the content last loaded from its site. Source and
@@ -54,7 +69,9 @@ export const blocks = pgTable(
   {
     kind: text().notNull(),
     key: text().notNull(),
-    blockedAt: at("blocked_at").notNull().defaultNow(),
+    blockedAt: at("blocked_at")
+      .notNull()
+      .default(sql`now()`),
   },
   (table) => [primaryKey({ columns: [table.kind, table.key] })],
 )
@@ -63,7 +80,9 @@ export const blocks = pgTable(
 export const seenPosts = pgTable("seen_posts", {
   id: text().primaryKey(),
   filters: smallint().notNull(),
-  seenAt: at("seen_at").notNull().defaultNow(),
+  seenAt: at("seen_at")
+    .notNull()
+    .default(sql`now()`),
 })
 
 export const discoveryRuns = pgTable("discovery_runs", {
@@ -100,7 +119,9 @@ export const jobRuns = pgTable(
   {
     job: text().notNull(),
     slot: text().notNull(),
-    startedAt: at("started_at").notNull().defaultNow(),
+    startedAt: at("started_at")
+      .notNull()
+      .default(sql`now()`),
   },
   (table) => [primaryKey({ columns: [table.job, table.slot] })],
 )

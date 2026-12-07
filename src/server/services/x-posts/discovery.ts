@@ -526,7 +526,7 @@ export function idOf(url: string) {
 }
 
 /** The handle or DID in an X or Bluesky post's link. */
-const linkAuthor = (url: string) =>
+export const linkAuthor = (url: string) =>
   /^https:\/\/(?:x\.com|bsky\.app\/profile)\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? ""
 
 const scoreOf = (standing: Standing) => ("source" in standing ? standing.points : standing.likes)
