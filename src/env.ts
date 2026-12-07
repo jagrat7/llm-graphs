@@ -5,6 +5,7 @@ export const env = createEnv({
   server: {
     AA_API_KEY: z.string().min(1).optional(),
     CRON_SECRET: z.string().min(16).optional(),
+    DATABASE_URL: z.string().url().optional(),
     FIRECRAWL_API_KEY: z.string().min(1).optional(),
     MCP_SECRET: z.string().min(16).optional(),
     SERVER_URL: z.string().url().optional(),
