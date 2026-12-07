@@ -21,6 +21,9 @@ import liveCodeBenchFixture from "./fixtures/live-code-bench.json"
 import designArenaFixture from "./fixtures/design-arena.json"
 import designArenaVideoFixture from "./fixtures/design-arena-video.json"
 import designArenaTtsFixture from "./fixtures/design-arena-tts.json"
+import higgsfieldArenaImageFixture from "./fixtures/higgsfield-arena-image.json"
+import higgsfieldArenaVideoFixture from "./fixtures/higgsfield-arena-video.json"
+import higgsfieldArenaTextFixture from "./fixtures/higgsfield-arena-text.json"
 import aaTextToImageFixture from "./fixtures/aa-text-to-image.json"
 import aaTextToVideoFixture from "./fixtures/aa-text-to-video.json"
 import aaTextToSpeechFixture from "./fixtures/aa-text-to-speech.json"
@@ -34,6 +37,9 @@ export const fixtures = {
   designArena: designArenaFixture,
   designArenaVideo: designArenaVideoFixture,
   designArenaTts: designArenaTtsFixture,
+  higgsfieldArenaImage: higgsfieldArenaImageFixture,
+  higgsfieldArenaVideo: higgsfieldArenaVideoFixture,
+  higgsfieldArenaText: higgsfieldArenaTextFixture,
   artificialAnalysisImage: aaTextToImageFixture,
   artificialAnalysisVideo: aaTextToVideoFixture,
   artificialAnalysisTts: aaTextToSpeechFixture,
@@ -77,6 +83,18 @@ export function allFixtureInputs(): AggregatorInputs {
     metricSourceInput(ProvidersService.metricSources.designArena, fixtures.designArena),
     metricSourceInput(ProvidersService.metricSources.designArenaVideo, fixtures.designArenaVideo),
     metricSourceInput(ProvidersService.metricSources.designArenaTts, fixtures.designArenaTts),
+    metricSourceInput(
+      ProvidersService.metricSources.higgsfieldArenaImage,
+      fixtures.higgsfieldArenaImage,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.higgsfieldArenaVideo,
+      fixtures.higgsfieldArenaVideo,
+    ),
+    metricSourceInput(
+      ProvidersService.metricSources.higgsfieldArenaText,
+      fixtures.higgsfieldArenaText,
+    ),
     metricSourceInput(
       ProvidersService.metricSources.artificialAnalysisImage,
       fixtures.artificialAnalysisImage,

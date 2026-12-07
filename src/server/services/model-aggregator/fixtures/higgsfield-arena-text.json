@@ -1,0 +1,106 @@
+{
+  "fetchedAt": "2026-12-06T22:48:14.059Z",
+  "payload": {
+    "rows": [
+      {
+        "id": "6",
+        "name": "GPT-6.2 Astra",
+        "provider": "openai",
+        "rank": 1,
+        "released_on": "2026-11-17",
+        "win_rate": 0.5299,
+        "rating": 1107.6106864161395,
+        "ci_low": 1081.1583081079298,
+        "ci_high": 1140.5853371486585,
+        "votes": 1474,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "1",
+        "name": "Claude Fable 5.2",
+        "provider": "anthropic",
+        "rank": 2,
+        "released_on": "2026-11-09",
+        "win_rate": 0.5419,
+        "rating": 1048.9093934724096,
+        "ci_low": 1021.5269192690071,
+        "ci_high": 1073.537655413447,
+        "votes": 1482,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "7",
+        "name": "GPT-6.2 Sol",
+        "provider": "openai",
+        "rank": 3,
+        "released_on": "2026-11-17",
+        "win_rate": 0.4901,
+        "rating": 1005.7521958396474,
+        "ci_low": 979.6983507404113,
+        "ci_high": 1027.6952625514073,
+        "votes": 1485,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "8",
+        "name": "Opus 5.5",
+        "provider": "anthropic",
+        "rank": 4,
+        "released_on": "2026-09-22",
+        "win_rate": 0.5243,
+        "rating": 958.4580355761817,
+        "ci_low": 922.4410243835968,
+        "ci_high": 989.160531553125,
+        "votes": 1485,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "5",
+        "name": "Gemini 4 Neon",
+        "provider": "google",
+        "rank": 5,
+        "released_on": "2026-11-18",
+        "win_rate": 0.471,
+        "rating": 918.6600448733926,
+        "ci_low": 890.4077145260811,
+        "ci_high": 945.5342746980119,
+        "votes": 1521,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "4",
+        "name": "Gemini 4 Carbon",
+        "provider": "google",
+        "rank": 6,
+        "released_on": "2026-11-10",
+        "win_rate": 0.5011,
+        "rating": 862.7204871974636,
+        "ci_low": 830.6798472586211,
+        "ci_high": 889.1276406420843,
+        "votes": 1450,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      },
+      {
+        "id": "2",
+        "name": "DeepSeek V4.1 Flash",
+        "provider": "deepseek",
+        "rank": 7,
+        "released_on": "2026-09-10",
+        "win_rate": 0.2122,
+        "rating": 693.5001593150499,
+        "ci_low": 652.1324964737722,
+        "ci_high": 726.6698928203214,
+        "votes": 1476,
+        "hidden": false,
+        "updatedAt": "2026-12-06T22:46:34.004799Z"
+      }
+    ],
+    "dropped": []
+  }
+}

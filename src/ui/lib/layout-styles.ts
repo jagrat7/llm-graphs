@@ -17,13 +17,13 @@ export const CHART_TOOLBAR_CLASS = "flex shrink-0 flex-wrap items-center gap-x-2
 export const CHART_TOOLBAR_CONTROLS_CLASS =
   "flex flex-wrap items-center gap-2 max-sm:basis-full max-sm:justify-center"
 export const CHART_TOOLBAR_ACTIONS_CLASS =
-  "ml-auto flex items-center gap-2 max-sm:order-first max-sm:ml-0 max-sm:basis-full max-sm:justify-center"
+  "ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:order-first max-sm:ml-0 max-sm:basis-full max-sm:justify-center"
 /**
  * A toolbar with something between its two groups, such as the 2D chart's view switch, splits
  * into three columns from `sm` up so the middle stays centred whatever the sides hold. On a
  * phone the middle takes its own row, under Import and Share and over the chart's controls.
  */
-export const CHART_TOOLBAR_SPLIT_CLASS = "sm:grid sm:grid-cols-[1fr_auto_1fr]"
+export const CHART_TOOLBAR_SPLIT_CLASS = "sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
 export const CHART_TOOLBAR_MIDDLE_CLASS = "flex justify-center max-sm:order-[-1] max-sm:basis-full"
 /**
  * Grey and bare at rest, as a toolbar toggle is when off; hover and an open menu take the fill
