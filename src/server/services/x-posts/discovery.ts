@@ -894,7 +894,12 @@ export async function submit(
   const filed = model.makes ?? category
   if (checked && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
   const links = posts.map(toPostLink)
-  const valid = [...new Set(links.filter((link): link is string => link != null))]
+  // A Bluesky post linked by handle and by DID is one post, so it's screened and counted once.
+  const valid = [
+    ...new Map(
+      links.filter((link): link is string => link != null).map((link) => [idOf(link), link]),
+    ).values(),
+  ]
 
   const run = await screening("submitted", now, checked && filed ? { category: filed } : undefined)
   run.offer(valid, model, siblings(model, models))
