@@ -13,6 +13,7 @@ import {
 } from "#/ui/components/ui/dialog"
 import {
   CAPTION_CLASS,
+  CaptionText,
   CREDIT_LINK_CLASS,
   PLATE_CLASS,
   PLATE_TRIGGER_CLASS,
@@ -136,9 +137,7 @@ export function HnPostCard({
         </DialogContent>
         <figcaption className={CAPTION_CLASS}>
           <PostModels models={models} className="text-field font-medium" />
-          <p className="text-muted-foreground text-control/relaxed line-clamp-2 wrap-anywhere">
-            {post.title}
-          </p>
+          <CaptionText>{post.title}</CaptionText>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3">
             <a
               href={post.url}
