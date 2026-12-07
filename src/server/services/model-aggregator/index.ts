@@ -10,6 +10,8 @@ import { catalogInput, inputsVersion, metricSourceInput } from "./inputs"
 
 /** How long a checked snapshot is served before the next request checks the sources' stamps. */
 const CHECK_INTERVAL_MS = 5_000
+/** How long a version a rebuild couldn't reach is left alone, so a source that can't be read isn't asked on every check. */
+const UNREACHED_VERSION_RETRY_MS = 60_000
 /** A deploy's built snapshot outlives it briefly; the next deploy builds and stores its own. */
 const BUILT_SNAPSHOT_TTL_SECONDS = 7 * 24 * 60 * 60
 
@@ -86,6 +88,7 @@ export class ModelAggregatorService {
   /** One catch-up at a time; a failure keeps the snapshot on hand, and the next check retries. */
   private catchingUp: Promise<void> | undefined
   private sharedTag: string | undefined
+  private unreached: { version: string | null; retryAt: number } | undefined
 
   constructor(
     private readonly cache = sharedSourceCache(),
@@ -189,6 +192,9 @@ export class ModelAggregatorService {
       return this.latest
     }
 
+    if (this.unreached?.version === version && this.now() < this.unreached.retryAt) {
+      return this.latest
+    }
     this.catchingUp ??= this.catchUp(version).finally(() => {
       this.catchingUp = undefined
     })
@@ -209,6 +215,10 @@ export class ModelAggregatorService {
     } catch (error) {
       console.error("[aggregator] background update failed:", error)
     }
+    this.unreached =
+      this.latest?.version === version
+        ? undefined
+        : { version, retryAt: this.now() + UNREACHED_VERSION_RETRY_MS }
   }
 
   /** Builds the snapshot, joining a build already running. */

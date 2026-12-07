@@ -385,6 +385,32 @@ describe("a day of refreshes that find nothing new", () => {
   })
 })
 
+describe("a source that has no copy and can't be fetched", () => {
+  it("is asked for once a minute, not on every check, while the rest is served from memory", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const clock = { now: start }
+    const store = await seededStore(clock)
+    const { metr } = ProvidersService.metricSources
+    await store.set(metr.cacheKey, null)
+    await store.setHashField(SOURCE_STAMPS_KEY, metr.cacheKey, null)
+    const upstream = vi.spyOn(metr, "fetchPayload").mockRejectedValue(new Error("down"))
+    const aggregator = service(store, clock)
+    await aggregator.getSnapshot()
+    await settle()
+
+    store.reset()
+    upstream.mockClear()
+    for (let check = 0; check < 120; check++) {
+      clock.now += 5_000
+      await aggregator.getSnapshot()
+      await settle()
+    }
+
+    expect(upstream.mock.calls.length).toBeLessThanOrEqual(10)
+    expect(store.valueReads.filter((key) => key !== metr.cacheKey)).toEqual([])
+  })
+})
+
 describe("with the store unreachable", () => {
   it("keeps serving its snapshot, fetches nothing upstream, and asks the store less and less often", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
