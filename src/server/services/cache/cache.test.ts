@@ -204,6 +204,62 @@ describe("SourceCache", () => {
   })
 })
 
+/** Counts payload downloads, apart from stamp reads and locks. */
+class CountingStore extends MemoryStore {
+  payloadReads = 0
+
+  override async get(key: string) {
+    if (!key.endsWith(":lock")) this.payloadReads += 1
+    return super.get(key)
+  }
+}
+
+describe("SourceCache's copy in memory", () => {
+  it("downloads a payload once, then checks only its stamp until a refresh moves it", async () => {
+    const store = new CountingStore()
+    const writer = new SourceCache(store, () => 0)
+    await writer.read(source(async () => "v1"))
+    const reader = new SourceCache(store, () => 0)
+
+    await reader.read(source(async () => "unused"))
+    store.payloadReads = 0
+    await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
+      payload: "v1",
+    })
+    expect(store.payloadReads).toBe(0)
+
+    await new SourceCache(store, () => 1).refreshNow(source(async () => "v2"))
+    await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
+      payload: "v2",
+    })
+    expect(store.payloadReads).toBeGreaterThan(0)
+  })
+
+  it("keeps what it saved without downloading it again", async () => {
+    const store = new CountingStore()
+    const cache = new SourceCache(store, () => 0)
+    await cache.read(source(async () => "v1"))
+
+    store.payloadReads = 0
+    await expect(cache.read(source(async () => "unused"))).resolves.toMatchObject({
+      payload: "v1",
+    })
+    expect(store.payloadReads).toBe(0)
+  })
+
+  it("answers from its copy when the store returns nothing, without fetching again", async () => {
+    const store = new MemoryStore()
+    const cache = new SourceCache(store, () => 0)
+    const fetchPayload = vi.fn(async () => "v1")
+    await cache.read(source(fetchPayload))
+
+    store.get = async () => null
+    store.getHashField = async () => null
+    await expect(cache.read(source(fetchPayload))).resolves.toMatchObject({ payload: "v1" })
+    expect(fetchPayload).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe("semantic source validation", () => {
   it("keeps the last good copy when a successful HTTP refresh contains unusable measurements", async () => {
     const store = new MemoryStore()

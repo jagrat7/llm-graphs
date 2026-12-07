@@ -36,6 +36,8 @@ export interface CacheStore {
   /** With `ttlSeconds`, the value expires on its own. */
   set(key: string, value: unknown, ttlSeconds?: number): Promise<void>
   getHash(key: string): Promise<Record<string, unknown> | null>
+  /** One field of a hash, or null when the hash or the field is missing. */
+  getHashField(key: string, field: string): Promise<string | null>
   /** Saves the value and one hash field in one step: a reader sees both or neither. */
   setWithHashField(
     key: string,
@@ -81,6 +83,15 @@ class RedisStore implements CacheStore {
   async getHash(key: string) {
     try {
       return await this.redis.hgetall<Record<string, unknown>>(key)
+    } catch {
+      return null
+    }
+  }
+
+  async getHashField(key: string, field: string) {
+    try {
+      const value = await this.redis.hget<unknown>(key, field)
+      return typeof value === "string" ? value : null
     } catch {
       return null
     }
@@ -166,6 +177,11 @@ export class MemoryStore implements CacheStore {
     return this.hash(key)
   }
 
+  async getHashField(key: string, field: string) {
+    const value = this.hash(key)?.[field]
+    return typeof value === "string" ? value : null
+  }
+
   private hash(key: string) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the hash methods write hashes
     return (this.values.get(key) as Record<string, unknown> | undefined) ?? null
@@ -229,6 +245,11 @@ function defaultStore(): CacheStore {
  */
 export class SourceCache {
   private resolvedStore: CacheStore | undefined
+  /**
+   * The last copy of each source this instance read or saved. While the source's stamp still
+   * names it, a read checks one small hash field instead of downloading the payload again.
+   */
+  private readonly kept = new Map<string, CachedPayload<unknown>>()
 
   constructor(
     store?: CacheStore,
@@ -308,9 +329,26 @@ export class SourceCache {
     await this.store.set(key, value, ttlSeconds)
   }
 
-  private async stored<T>(source: SourceDefinition<T>) {
+  private async stored<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
+    const kept = this.kept.get(source.cacheKey)
+    if (
+      kept &&
+      (await this.store.getHashField(SOURCE_STAMPS_KEY, source.cacheKey)) === kept.fetchedAt
+    ) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept under this source's key
+      return kept as CachedPayload<T>
+    }
+
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only this source writes its key
-    return (await this.store.get(source.cacheKey)) as CachedPayload<T> | null
+    const cached = (await this.store.get(source.cacheKey)) as CachedPayload<T> | null
+    if (!cached) {
+      // With the store unreachable, the copy on hand is still the last good one.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- kept under this source's key
+      return (kept as CachedPayload<T> | undefined) ?? null
+    }
+
+    this.kept.set(source.cacheKey, cached)
+    return cached
   }
 
   private lockKey<T>(source: SourceDefinition<T>) {
@@ -404,6 +442,7 @@ export class SourceCache {
       source.cacheKey,
       entry.fetchedAt,
     )
+    this.kept.set(source.cacheKey, entry)
 
     return entry
   }

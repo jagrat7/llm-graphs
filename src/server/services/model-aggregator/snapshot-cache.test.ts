@@ -150,7 +150,7 @@ describe("snapshot caching", () => {
     expect(store.payloadReads).toBe(payloads.length)
   })
 
-  it("keeps serving its snapshot once a source's stamp moves, and rebuilds after the response", async () => {
+  it("keeps serving its snapshot once a source's stamp moves, and rebuilds from that source alone after the response", async () => {
     const store = await seededStore()
     const clock = { now: start }
     const aggregator = service(store, clock)
@@ -170,7 +170,7 @@ describe("snapshot caching", () => {
     const second = await aggregator.getSnapshot()
     expect(second).not.toBe(first)
     expect(second.fetchedAt.metr).toBe(refreshedAt)
-    expect(store.payloadReads).toBe(payloads.length)
+    expect(store.payloadReads).toBe(1)
   })
 
   it("lets a warm instance take the snapshot another instance saved instead of rebuilding", async () => {
