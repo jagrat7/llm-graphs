@@ -20,6 +20,7 @@ const ACTIONS_SHOWN = 12
 
 type Fingerprint = { tag?: string; accessible_name?: string; text_content?: string; href?: string }
 type Action =
+  | null
   | string
   | {
       Click?: { fingerprint?: Fingerprint }
@@ -53,6 +54,7 @@ function states(trace: string): State[] {
 }
 
 function describe(action: Action): string {
+  if (action === null) return "Page load"
   if (typeof action === "string") return action
   const { Click, Custom, SetViewport, TypeText } = action
   if (Click) {
