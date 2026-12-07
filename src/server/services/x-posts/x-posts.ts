@@ -1,12 +1,8 @@
 import { z } from "zod"
 
-import type { SourceDefinition } from "../providers"
-
-import { fetchOk } from "../providers/utils"
 import { blueskyPostRef, loadBlueskyPost } from "./bluesky"
-import { discoveredExamples } from "./discovery"
-import type { ExamplePost, ModelExamples } from "./examples"
-import { hnItemId, loadHnPost, type HnPost } from "./hn-posts"
+import type { ModelExamples } from "./examples"
+import type { HnPost } from "./hn-posts"
 
 const EMBED_DATA = "https://cdn.syndication.twimg.com/tweet-result"
 const STATUS_URL = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(\d{5,25})$/
@@ -140,11 +136,25 @@ export function leadMedia(post: XPost) {
   return post.media.length > 0 ? post.media : (post.quote?.media ?? [])
 }
 
+/** The site says the post no longer exists: deleted, withheld, or its account gone. */
+export class PostGoneError extends Error {
+  constructor(url: string) {
+    super(`${url} no longer exists`)
+    this.name = "PostGoneError"
+  }
+}
+
+const tombstoneSchema = z.object({ __typename: z.literal("TweetTombstone") })
+
 export async function loadPost(id: string): Promise<XPost> {
-  const response = await fetchOk("X", `${EMBED_DATA}?id=${id}&token=${embedToken(id)}&lang=en`, {
-    timeoutMs: 10_000,
+  const response = await fetch(`${EMBED_DATA}?id=${id}&token=${embedToken(id)}&lang=en`, {
+    signal: AbortSignal.timeout(10_000),
   })
-  return parseEmbed(await response.json())
+  if (response.status === 404) throw new PostGoneError(`X post ${id}`)
+  if (!response.ok) throw new Error(`X returned ${response.status}`)
+  const raw: unknown = await response.json()
+  if (tombstoneSchema.safeParse(raw).success) throw new PostGoneError(`X post ${id}`)
+  return parseEmbed(raw)
 }
 
 /** Loads a post from its link on X or Bluesky. */
@@ -158,62 +168,8 @@ function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
   return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
 }
 
-async function fetchHnPost(url: string, alt: string): Promise<HnPost> {
-  const { cover, ...story } = await loadHnPost(url)
-  if (!cover) throw new Error(`${story.site} has no preview image`)
-  return { ...story, cover: { ...cover, alt: cover.alt ?? alt } }
-}
-
-async function fetchPost({ url, alt }: ExamplePost): Promise<XPost | HnPost> {
-  if (hnItemId(url)) return fetchHnPost(url, alt)
-  const post = await loadLinkedPost(url)
+/** The post with `alt` describing the media it leads with, when its site gives no description. */
+export function withLeadAlt(post: XPost, alt: string): XPost {
   if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
   return { ...post, quote: withCoverAlt(post.quote, alt) }
-}
-
-export async function fetchExamples(
-  examples: ReadonlyArray<ModelExamples>,
-): Promise<XPostsPayload> {
-  const requested = [
-    ...new Map(
-      examples.flatMap((example) => example.posts).map((post) => [post.url, post]),
-    ).values(),
-  ]
-  const results = await Promise.allSettled(requested.map(fetchPost))
-  const byUrl = new Map<string, XPost | HnPost>()
-  const dropped: XPostsPayload["dropped"] = []
-  results.forEach((result, index) => {
-    const { url } = requested[index]
-    if (result.status === "fulfilled") byUrl.set(url, result.value)
-    else dropped.push({ url, reason: String(result.reason) })
-  })
-  if (requested.length > 0 && byUrl.size === 0) {
-    throw new Error("None of the example posts loaded")
-  }
-
-  return {
-    groups: examples.map((example) => ({
-      ...example,
-      posts: example.posts.flatMap((post) => byUrl.get(post.url)?.id ?? []),
-    })),
-    posts: [...byUrl.values()],
-    dropped,
-  }
-}
-
-export const xPostsSource: SourceDefinition<XPostsPayload> = {
-  name: "xPosts",
-  /**
-   * v4 holds Bluesky posts too, which builds before it would draw with broken images; v5 holds
-   * Hacker News posts, which builds before it can't draw at all.
-   */
-  cacheKey: "llm-scores:x-posts:v5",
-  refreshWindowMs: 6 * 60 * 60 * 1000,
-  fetchPayload: async () => fetchExamples(await discoveredExamples()),
-  validatePayload(payload, previous) {
-    const loaded = payload.posts.length
-    const requested = loaded + payload.dropped.length
-    if (previous && loaded < previous.posts.length && loaded * 2 < requested)
-      throw new Error(`Loaded only ${payload.posts.length} of ${requested} example posts`)
-  },
 }

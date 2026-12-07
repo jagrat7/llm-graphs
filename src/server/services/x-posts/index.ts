@@ -2,8 +2,6 @@ import { readFile } from "node:fs/promises"
 
 import { env } from "#/env"
 
-import { runInBackground } from "../background"
-import { sharedSourceCache } from "../cache/cache"
 import {
   discover,
   discoveryStats,
@@ -15,12 +13,9 @@ import {
   type PostFilter,
   type SubmitOptions,
 } from "./discovery"
-import { xPostsSource, type XPostsPayload } from "./x-posts"
-
-/** Rebuilds the examples so a change to the kept posts shows straight away. */
-async function refresh() {
-  await sharedSourceCache().refreshNow(xPostsSource)
-}
+import { refreshPosts, type RefreshScope } from "./refresh"
+import { examplesView } from "./view"
+import type { XPostsPayload } from "./x-posts"
 
 export const XPostsService = {
   async examples() {
@@ -28,33 +23,24 @@ export const XPostsService = {
       const fixture: XPostsPayload = JSON.parse(await readFile(env.X_POSTS_FIXTURE, "utf8"))
       return fixture
     }
-    return (await sharedSourceCache().read(xPostsSource, runInBackground))?.payload ?? null
+    return examplesView()
   },
 
-  /** Finds new example posts on X, Bluesky and Hacker News, then refreshes the examples so they show. */
-  async discover(models: ReadonlyArray<DiscoveryModel>) {
-    const report = await discover(models)
-    if (report.accepted.length > 0) await refresh()
-    return report
-  },
+  /** Finds new example posts on X, Bluesky and Hacker News; the examples show them straight away. */
+  discover: (models: ReadonlyArray<DiscoveryModel>) => discover(models),
 
   /** Screens posts found elsewhere for one model, keeping the sure outputs. */
-  async submit(
+  submit: (
     posts: ReadonlyArray<string>,
     modelId: string,
     models: ReadonlyArray<DiscoveryModel>,
     options?: SubmitOptions,
-  ) {
-    const report = await submit(posts, modelId, models, options)
-    if (report.accepted.length > 0) await refresh()
-    return report
-  },
+  ) => submit(posts, modelId, models, options),
 
-  async setBlocked(target: BlockTarget, blocked: boolean) {
-    const result = await setBlocked(target, blocked)
-    await refresh()
-    return result
-  },
+  setBlocked: (target: BlockTarget, blocked: boolean) => setBlocked(target, blocked),
+
+  /** Loads the kept posts again from their sites, for new counts and posts that went. */
+  refresh: (scope: RefreshScope) => refreshPosts(scope),
 
   list: (filter: PostFilter) => listPosts(filter),
   stats: () => discoveryStats(),
@@ -62,3 +48,4 @@ export const XPostsService = {
 
 export type { XPost, XPostsPayload } from "./x-posts"
 export type { BlockTarget, DiscoveryModel, DiscoveryReport, PostFilter } from "./discovery"
+export type { RefreshReport, RefreshScope } from "./refresh"

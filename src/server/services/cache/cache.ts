@@ -371,6 +371,16 @@ export class SourceCache {
     return marker
   }
 
+  /**
+   * Saves a shared copy of a record kept elsewhere and its marker in one step, so an instance that
+   * sees the marker finds the copy it names.
+   */
+  async publish(key: string, value: unknown, record: string, marker: string) {
+    const field = CHANGE_MARKER_PREFIX + record
+    await this.store.setWithHashField(key, value, SOURCE_STAMPS_KEY, field, marker)
+    if (this.stamped) this.stamped.fields[field] = marker
+  }
+
   /** A value shared across instances, such as a built snapshot. */
   async readShared(key: string) {
     return this.store.get(key)

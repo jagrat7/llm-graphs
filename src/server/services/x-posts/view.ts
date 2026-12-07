@@ -1,0 +1,208 @@
+import { gunzipSync, gzipSync } from "node:zlib"
+
+import { z } from "zod"
+
+import { runInBackground } from "../background"
+import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
+import { database, type Connection } from "../db/client"
+import { shownPosts, type BlockLists, type KeptPost } from "./shown"
+import {
+  EXAMPLES_RECORD,
+  NotMigratedError,
+  readBlockRows,
+  selectBlocks,
+  selectRevision,
+  selectShowable,
+  selectUnloaded,
+  showable,
+  type PostContent,
+} from "./store"
+import type { XPostsPayload } from "./x-posts"
+
+/** The built examples, shared so a fresh instance needn't wake Neon. Gzipped: it's ~0.5 MB of JSON. */
+const VIEW_KEY = "llm-scores:examples-view:v1"
+const RETRY_MS = 60_000
+
+type View = { revision: number; payload: XPostsPayload }
+
+const copySchema = z.object({ revision: z.number(), gzip: z.string() })
+
+let current: View | undefined
+let loading: Promise<View | null> | undefined
+let catchingUp: Promise<void> | undefined
+let retryAt = 0
+
+/** The page's examples from the kept posts: most liked first, capped, blocked ones left out. */
+export function buildPayload(
+  posts: ReadonlyArray<KeptPost & { content: PostContent }>,
+  blocks: BlockLists,
+  unloaded: ReadonlyArray<{ url: string; lastError: string | null }> = [],
+): XPostsPayload {
+  const shown = shownPosts(posts, blocks)
+  const groups = new Map<string, XPostsPayload["groups"][number] & { posts: Array<string> }>()
+  for (const post of shown) {
+    const key = `${post.category}:${post.model}`
+    const group = groups.get(key) ?? {
+      label: post.modelName,
+      category: post.category,
+      models: [post.model],
+      posts: [],
+    }
+    group.posts.push(post.content.id)
+    groups.set(key, group)
+  }
+
+  return {
+    groups: [...groups.values()],
+    posts: shown.map((post) => post.content),
+    dropped: unloaded.map(({ url, lastError }) => ({
+      url,
+      reason: lastError ?? "Not loaded yet",
+    })),
+  }
+}
+
+/** Reads the view in one transaction, revision first, so its label is never newer than its rows. */
+async function readFromDatabase(connection: Connection): Promise<View> {
+  const { db } = connection
+  const [[found], rows, blockRows, unloaded] = await connection.atomic([
+    selectRevision(db, EXAMPLES_RECORD),
+    selectShowable(db),
+    selectBlocks(db),
+    selectUnloaded(db),
+  ])
+  if (!found) throw new NotMigratedError()
+
+  return {
+    revision: found.revision,
+    payload: buildPayload(showable(rows), readBlockRows(blockRows), unloaded),
+  }
+}
+
+function encode(view: View) {
+  return { revision: view.revision, gzip: gzipSync(JSON.stringify(view.payload)).toString("base64") }
+}
+
+function decode(raw: unknown): View | null {
+  const copy = copySchema.safeParse(raw)
+  if (!copy.success) return null
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `publish` writes the copy
+  const payload = JSON.parse(gunzipSync(Buffer.from(copy.data.gzip, "base64")).toString("utf8")) as XPostsPayload
+  return { revision: copy.data.revision, payload }
+}
+
+/** Keeps `view` unless this process already holds a later revision. */
+function adopt(view: View) {
+  if (!current || view.revision > current.revision) current = view
+  return current
+}
+
+async function publish(view: View) {
+  try {
+    await sharedSourceCache().publish(VIEW_KEY, encode(view), EXAMPLES_RECORD, String(view.revision))
+  } catch (error) {
+    if (!(error instanceof StoreUnreachableError)) throw error
+    console.warn("[examples] the shared copy wasn't saved; other instances catch up later:", error)
+  }
+}
+
+async function readSharedCopy() {
+  try {
+    return decode(await sharedSourceCache().readShared(VIEW_KEY))
+  } catch (error) {
+    if (!(error instanceof StoreUnreachableError)) throw error
+    return null
+  }
+}
+
+/** Reads the view from Neon, keeps it, and shares it. */
+async function reload(connection: Connection) {
+  const view = adopt(await readFromDatabase(connection))
+  await publish(view)
+  return view
+}
+
+/** A fresh process: the shared copy when there is one, else Neon, which only this case waits on. */
+function loadCold(): Promise<View | null> {
+  loading ??= (async () => {
+    const copy = await readSharedCopy()
+    if (copy) return adopt(copy)
+
+    const connection = database()
+    if (!connection || Date.now() < retryAt) return null
+    try {
+      return await reload(connection)
+    } catch (error) {
+      retryAt = Date.now() + RETRY_MS
+      console.warn("[examples] couldn't load the examples:", error)
+      return null
+    }
+  })().finally(() => {
+    loading = undefined
+  })
+
+  return loading
+}
+
+/** Brings this process up to `revision`, from the shared copy when it's that new, else from Neon. */
+function catchUp(revision: number) {
+  catchingUp ??= (async () => {
+    if (Date.now() < retryAt) return
+    const copy = await readSharedCopy()
+    if (copy && copy.revision >= revision) {
+      adopt(copy)
+      return
+    }
+    const connection = database()
+    if (connection) await reload(connection)
+  })()
+    .catch((error: unknown) => {
+      retryAt = Date.now() + RETRY_MS
+      console.warn("[examples] couldn't catch up with another instance's change:", error)
+    })
+    .finally(() => {
+      catchingUp = undefined
+    })
+
+  return catchingUp
+}
+
+/**
+ * The examples the page shows, from memory. The marker in the stamps hash, read every few seconds
+ * anyway, says when another instance changed them; a request never waits on Neon then.
+ */
+export async function examplesView(): Promise<XPostsPayload | null> {
+  if (!current) return (await loadCold())?.payload ?? null
+
+  try {
+    const marker = await sharedSourceCache().changeMarker(EXAMPLES_RECORD)
+    const revision = marker == null ? Number.NaN : Number(marker)
+    if (revision > current.revision) runInBackground(catchUp(revision))
+    // A missing or older marker means a publish failed: this process's copy is the newest.
+    else if (!(revision >= current.revision)) runInBackground(publish(current))
+  } catch (error) {
+    if (!(error instanceof StoreUnreachableError)) throw error
+  }
+
+  return current.payload
+}
+
+/**
+ * After a write: reads the new view from Neon, keeps it and shares it with the other instances.
+ * The write already happened, so a failure here is only logged; the next write shares it.
+ */
+export async function refreshView(connection: Connection) {
+  try {
+    await reload(connection)
+  } catch (error) {
+    console.warn("[examples] saved, but the examples weren't rebuilt:", error)
+  }
+}
+
+/** Forgets the view, for tests. */
+export function forgetView() {
+  current = undefined
+  loading = undefined
+  catchingUp = undefined
+  retryAt = 0
+}

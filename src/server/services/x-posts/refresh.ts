@@ -1,0 +1,380 @@
+import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
+
+import { requireDatabase } from "../db/client"
+import { posts } from "../db/schema"
+import {
+  blueskyPostRef,
+  loadBlueskyPost,
+  loadBlueskyPosts,
+  POSTS_AT_ONCE,
+  withDurations,
+  type BlueskyPostRef,
+} from "./bluesky"
+import { hnItemId, loadHnPost, readHit, searchHn, type HnPost } from "./hn-posts"
+import { blocklist } from "./shown"
+import {
+  bumpRevision,
+  EXAMPLES_RECORD,
+  readBlockRows,
+  selectBlocks,
+  type PostContent,
+} from "./store"
+import { refreshView } from "./view"
+import { loadPost, PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+
+/** Every post, or only those posted in the last week plus any that may be gone. */
+export type RefreshScope = "all" | "recent"
+
+export type RefreshReport = {
+  scope: RefreshScope
+  checked: number
+  updated: number
+  unchanged: number
+  failed: number
+  /** Posts whose site said they're gone this run, not yet enough times to hide them. */
+  goneSignals: number
+  gone: number
+  /** Posts not tried because X started refusing requests. */
+  skipped: number
+  errors: Array<string>
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const RECENT_MS = 7 * DAY_MS
+/** X publishes no limit for its embed data, so a few at a time, stopping at the first refusal. */
+const X_AT_ONCE = 4
+/** Algolia's tag filter grows with each story; this many keeps the query short. */
+const HN_AT_ONCE = 50
+/** A post is hidden only after its site says it's gone in this many runs in a row. */
+const GONE_AFTER = 2
+/** When this share of one site's posts look gone at once, the site is failing, not the posts. */
+const MASS_GONE_SHARE = 0.2
+const MASS_GONE_MIN = 5
+const WRITES_AT_ONCE = 50
+
+type Row = {
+  id: string
+  url: string
+  source: string
+  alt: string
+  content: PostContent | null
+  goneSignals: number
+}
+
+type Outcome =
+  | { kind: "loaded"; content: PostContent }
+  | { kind: "gone"; error: string }
+  | { kind: "failed"; error: string }
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function chunks<T>(items: ReadonlyArray<T>, size: number) {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  )
+}
+
+async function loadXPosts(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcome>) {
+  let refused = false
+  const queue = [...rows]
+  const worker = async () => {
+    for (let row = queue.shift(); row && !refused; row = queue.shift()) {
+      try {
+        outcomes.set(row.id, {
+          kind: "loaded",
+          content: withLeadAlt(await loadPost(row.id), row.alt),
+        })
+      } catch (error) {
+        if (error instanceof PostGoneError) {
+          outcomes.set(row.id, { kind: "gone", error: error.message })
+        } else if (message(error).endsWith(" 429")) {
+          refused = true
+        } else {
+          outcomes.set(row.id, { kind: "failed", error: message(error) })
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: X_AT_ONCE }, worker))
+}
+
+/** Lengths kept from the last copy where the video is the same, measured again otherwise. */
+async function keepDurations(body: XPostBody, stored: XPostBody | null | undefined) {
+  const media = body.media.map((item) => {
+    const known = stored?.media.find(
+      (old) => old.videoUrl === item.videoUrl && old.durationMs != null,
+    )
+    return known ? { ...item, durationMs: known.durationMs } : item
+  })
+  const kept = { ...body, media }
+  return media.some((item) => item.videoUrl && item.durationMs == null)
+    ? withDurations(kept)
+    : kept
+}
+
+async function blueskyContent(post: XPost, row: Row): Promise<PostContent> {
+  const stored = row.content?.source === "bluesky" ? row.content : null
+  const [body, quote] = await Promise.all([
+    keepDurations(post, stored),
+    post.quote ? keepDurations(post.quote, stored?.quote) : null,
+  ])
+  return withLeadAlt({ ...post, ...body, quote }, row.alt)
+}
+
+async function loadBluesky(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcome>) {
+  const byDid: Array<{ row: Row; ref: BlueskyPostRef }> = []
+  const single: Array<Row> = []
+  for (const row of rows) {
+    const ref = blueskyPostRef(row.url)
+    if (ref?.actor.startsWith("did:")) byDid.push({ row, ref })
+    else single.push(row)
+  }
+
+  for (const batch of chunks(byDid, POSTS_AT_ONCE)) {
+    try {
+      const found = await loadBlueskyPosts(batch.map(({ ref }) => ref))
+      for (const { row } of batch) {
+        const post = found.get(row.url)
+        outcomes.set(
+          row.id,
+          post
+            ? { kind: "loaded", content: await blueskyContent(post, row) }
+            : { kind: "gone", error: "Bluesky no longer answers with this post" },
+        )
+      }
+    } catch (error) {
+      for (const { row } of batch) outcomes.set(row.id, { kind: "failed", error: message(error) })
+    }
+  }
+  for (const row of single) {
+    const ref = blueskyPostRef(row.url)
+    try {
+      if (!ref) throw new Error(`Not a Bluesky post link: ${row.url}`)
+      outcomes.set(row.id, {
+        kind: "loaded",
+        content: withLeadAlt(await loadBlueskyPost(ref), row.alt),
+      })
+    } catch (error) {
+      outcomes.set(row.id, { kind: "failed", error: message(error) })
+    }
+  }
+}
+
+/** A story's points and text from Algolia, keeping the cover read from its site when it was found. */
+async function loadHnStories(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcome>) {
+  const known = rows.flatMap((row) =>
+    row.content?.source === "hn" ? [{ row, stored: row.content }] : [],
+  )
+  for (const batch of chunks(known, HN_AT_ONCE)) {
+    try {
+      const ids = batch.map(({ row }) => `story_${hnItemId(row.url)}`)
+      const hits = await searchHn({
+        tags: `story,(${ids.join(",")})`,
+        hitsPerPage: String(batch.length),
+      })
+      const found = new Map(hits.map((hit) => [readHit(hit).url, readHit(hit)]))
+      for (const { row, stored } of batch) {
+        const story = found.get(row.url)
+        outcomes.set(
+          row.id,
+          story
+            ? { kind: "loaded", content: { ...story, cover: stored.cover } satisfies HnPost }
+            : { kind: "gone", error: "Hacker News no longer lists this story" },
+        )
+      }
+    } catch (error) {
+      for (const { row } of batch) outcomes.set(row.id, { kind: "failed", error: message(error) })
+    }
+  }
+
+  for (const row of rows.filter((candidate) => candidate.content?.source !== "hn")) {
+    try {
+      const { cover, ...story } = await loadHnPost(row.url)
+      if (!cover) throw new Error(`${story.site} has no preview image`)
+      outcomes.set(row.id, {
+        kind: "loaded",
+        content: { ...story, cover: { ...cover, alt: cover.alt ?? row.alt } },
+      })
+    } catch (error) {
+      outcomes.set(row.id, { kind: "failed", error: message(error) })
+    }
+  }
+}
+
+/** A site whose posts all look gone at once is failing: those count as failures instead. */
+function distrustMassGone(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcome>) {
+  for (const source of ["x", "bluesky", "hn"]) {
+    const tried = rows.filter((row) => row.source === source && outcomes.has(row.id))
+    const gone = tried.filter((row) => outcomes.get(row.id)?.kind === "gone")
+    if (gone.length >= MASS_GONE_MIN && gone.length > tried.length * MASS_GONE_SHARE) {
+      for (const row of gone) {
+        outcomes.set(row.id, {
+          kind: "failed",
+          error: `${source} answered ${gone.length} of ${tried.length} posts as gone`,
+        })
+      }
+    }
+  }
+}
+
+const scoreOf = (content: PostContent) => (content.source === "hn" ? content.points : content.likes)
+
+/**
+ * Loads the kept posts again from their sites: new like and point counts, media that moved, posts
+ * that went. A failed load keeps the last good copy; only repeated word that a post is gone hides
+ * it. The page's examples are rebuilt once, and only when something it shows changed.
+ */
+export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promise<RefreshReport> {
+  const connection = requireDatabase()
+  const { db } = connection
+  const live = isNull(posts.goneAt)
+  const [found, blockRows] = await Promise.all([
+    db
+      .select({
+        id: posts.id,
+        url: posts.url,
+        source: posts.source,
+        authorKey: posts.authorKey,
+        authorHandle: posts.authorHandle,
+        alt: posts.alt,
+        content: posts.content,
+        goneSignals: posts.goneSignals,
+      })
+      .from(posts)
+      .where(
+        scope === "all"
+          ? live
+          : and(
+              live,
+              or(
+                gt(posts.postedAt, new Date(now - RECENT_MS).toISOString()),
+                gt(posts.goneSignals, 0),
+                isNull(posts.content),
+              ),
+            ),
+      ),
+    selectBlocks(db),
+  ])
+  const blocked = blocklist(readBlockRows(blockRows))
+  const rows: Array<Row> = found
+    .filter((row) => !blocked.hides(row))
+    // Posts not loaded yet go first, so a refresh X cuts short still fills them in.
+    .toSorted((left, right) => Number(left.content != null) - Number(right.content != null))
+    .map(({ authorKey: _key, authorHandle: _handle, content, ...row }) => ({
+      ...row,
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the store writes content
+      content: (content ?? null) as PostContent | null,
+    }))
+
+  const outcomes = new Map<string, Outcome>()
+  await Promise.all([
+    loadXPosts(
+      rows.filter((row) => row.source === "x"),
+      outcomes,
+    ),
+    loadBluesky(
+      rows.filter((row) => row.source === "bluesky"),
+      outcomes,
+    ),
+    loadHnStories(
+      rows.filter((row) => row.source === "hn"),
+      outcomes,
+    ),
+  ])
+  distrustMassGone(rows, outcomes)
+
+  const at = new Date(now).toISOString()
+  const report: RefreshReport = {
+    scope,
+    checked: outcomes.size,
+    updated: 0,
+    unchanged: 0,
+    failed: 0,
+    goneSignals: 0,
+    gone: 0,
+    skipped: rows.length - outcomes.size,
+    errors: [],
+  }
+  const writes = []
+  const unchanged: Array<string> = []
+  for (const row of rows) {
+    const outcome = outcomes.get(row.id)
+    if (!outcome) continue
+    if (outcome.kind === "loaded") {
+      if (JSON.stringify(outcome.content) === JSON.stringify(row.content)) {
+        report.unchanged++
+        unchanged.push(row.id)
+        continue
+      }
+      report.updated++
+      writes.push(
+        db
+          .update(posts)
+          .set({
+            content: outcome.content,
+            score: scoreOf(outcome.content),
+            postedAt: outcome.content.postedAt,
+            loadedAt: at,
+            checkedAt: at,
+            failures: 0,
+            goneSignals: 0,
+            lastError: null,
+          })
+          .where(eq(posts.id, row.id)),
+      )
+    } else if (outcome.kind === "gone" && row.goneSignals + 1 >= GONE_AFTER) {
+      report.gone++
+      writes.push(
+        db
+          .update(posts)
+          .set({
+            content: null,
+            goneAt: at,
+            checkedAt: at,
+            goneSignals: row.goneSignals + 1,
+            lastError: outcome.error,
+          })
+          .where(eq(posts.id, row.id)),
+      )
+    } else {
+      if (outcome.kind === "gone") report.goneSignals++
+      else report.failed++
+      report.errors.push(`${row.url}: ${outcome.error}`)
+      writes.push(
+        db
+          .update(posts)
+          .set({
+            checkedAt: at,
+            lastError: outcome.error,
+            ...(outcome.kind === "gone"
+              ? { goneSignals: row.goneSignals + 1 }
+              : { failures: sql`${posts.failures} + 1`, goneSignals: 0 }),
+          })
+          .where(eq(posts.id, row.id)),
+      )
+    }
+  }
+  if (unchanged.length > 0) {
+    writes.push(
+      db
+        .update(posts)
+        .set({ checkedAt: at, failures: 0, goneSignals: 0, lastError: null })
+        .where(inArray(posts.id, unchanged)),
+    )
+  }
+
+  // Only a new copy or a hidden post changes what the page shows.
+  const changed = report.updated + report.gone > 0
+  const batches = chunks(writes, WRITES_AT_ONCE)
+  for (const [index, [first, ...rest]] of batches.entries()) {
+    if (!first) continue
+    const last = index === batches.length - 1
+    await connection.atomic([
+      first,
+      ...rest,
+      ...(last && changed ? [bumpRevision(db, EXAMPLES_RECORD)] : []),
+    ])
+  }
+  if (changed) await refreshView(connection)
+  return report
+}
