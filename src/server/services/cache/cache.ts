@@ -67,8 +67,9 @@ export interface CacheStore {
     fieldValue: string,
   ): Promise<void>
   /**
-   * Sets `key` and the hash field together, only when `revision` is newer than the number the field
-   * holds. Resolves whether it wrote, so a slower publish never replaces a newer one.
+   * Sets `key` and the hash field together, unless the field holds a newer revision than
+   * `revision`. Resolves whether it wrote, so a slower publish never replaces a newer one, and a
+   * copy rebuilt at the same revision can repair a missing or stale one.
    */
   setIfNewerRevision(
     key: string,
@@ -95,7 +96,7 @@ export interface CacheStore {
 /** Compares and writes in one step on the Redis server, so no other write lands in between. */
 const SET_IF_NEWER = `
 local held = tonumber(redis.call("HGET", KEYS[2], ARGV[2]))
-if held and held >= tonumber(ARGV[3]) then return 0 end
+if held and held > tonumber(ARGV[3]) then return 0 end
 redis.call("SET", KEYS[1], ARGV[1])
 redis.call("HSET", KEYS[2], ARGV[2], ARGV[3])
 return 1
@@ -236,7 +237,7 @@ export class MemoryStore implements CacheStore {
     revision: number,
   ) {
     const held = Number(this.hash(hash)?.[field])
-    if (held >= revision) return false
+    if (held > revision) return false
     this.values.set(key, value)
     this.values.set(hash, { ...this.hash(hash), [field]: String(revision) })
     return true

@@ -80,7 +80,7 @@ The snapshot's version is the sources' stamps joined together, and its ETag is a
 
 Every change to the examples is one Neon transaction that also adds one to the `examples` row of `revisions`. Changes include discovery's new posts, a refresh's new counts, and a block. The server that made the change then reads the view from Neon once, keeps it, and publishes it to Redis with its revision. Every other instance sees the new revision in `changed:examples` at its next 5-second check. It downloads the copy in the background and goes on answering from memory until it has it.
 
-- **Redis takes a copy only with a newer revision** than its marker holds, compared and written in one step. A slow publish never replaces a newer one.
+- **Redis refuses a copy older than its marker**, compared and written in one step. A slow publish never replaces a newer one, and a copy rebuilt at the marker's revision repairs a lost or stale one.
 - **A fresh server** reads the gzipped copy from Redis. Only when Redis has none does it read Neon, the one time a request waits on Neon.
 - **A copy older than the marker** means a publish failed after the write. The instance reads Neon in the background.
 - **A marker older than the instance's revision** means its own publish failed. The instance publishes again.

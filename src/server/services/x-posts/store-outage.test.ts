@@ -149,4 +149,6 @@ it("catches up in the background with a change another instance saved but couldn
   await vi.waitFor(async () => {
     expect(await XPostsService.examples()).toMatchObject({ posts: [] })
   })
+  // The copy it rebuilt is shared too, so a fresh instance starts from it.
+  expect(await store.get("llm-scores:examples-view:v1")).toMatchObject({ revision: 1 })
 })
