@@ -125,15 +125,17 @@ type ComparisonRequest = {
 
 /**
  * The server sends only what the first render draws, so the HTML stays small; the browser
- * fetches the whole snapshot once it has hydrated. A browser navigation waits for that fetch,
- * which by then has usually finished.
+ * fetches the whole snapshot once it has hydrated. A browser navigation starts that fetch but
+ * doesn't wait for it: the page redraws from the new link at once and the chart shows its
+ * skeleton until the snapshot arrives. Waiting would leave the old chart and pickers on screen
+ * under the new link for as long as the download takes.
  */
 const loadComparison = createIsomorphicFn()
   .server(async (_queryClient: QueryClient, { info, search, picks, settings }: ComparisonRequest) =>
     comparisonSlice(await api.models.snapshot(), info, search, picks, settings),
   )
   .client(async (queryClient: QueryClient) => {
-    await queryClient.query(snapshotQuery)
+    void queryClient.prefetchQuery(snapshotQuery)
     return null
   })
 
