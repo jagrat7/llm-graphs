@@ -6,6 +6,7 @@ import { fetchOk } from "../providers/utils"
 import { blueskyPostRef, loadBlueskyPost } from "./bluesky"
 import { discoveredExamples } from "./discovery"
 import type { ExamplePost, ModelExamples } from "./examples"
+import { hnItemId, loadHnPost, type HnPost } from "./hn-posts"
 
 const EMBED_DATA = "https://cdn.syndication.twimg.com/tweet-result"
 const STATUS_URL = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(\d{5,25})$/
@@ -75,13 +76,15 @@ export type XPostBody = {
 }
 
 export type XPost = XPostBody & {
+  /** The site it's on; both share this shape. */
+  source: "x" | "bluesky"
   /** Absent from posts stored before quotes were read, until the next refresh. */
   quote?: XPostBody | null
 }
 
 export type XPostsPayload = {
   groups: Array<Omit<ModelExamples, "posts"> & { posts: Array<string> }>
-  posts: Array<XPost>
+  posts: Array<XPost | HnPost>
   dropped: Array<{ url: string; reason: string }>
 }
 
@@ -125,7 +128,11 @@ function readPost(embed: z.infer<typeof postSchema>): XPostBody {
 
 export function parseEmbed(raw: unknown): XPost {
   const embed = embedSchema.parse(raw)
-  return { ...readPost(embed), quote: embed.quoted_tweet ? readPost(embed.quoted_tweet) : null }
+  return {
+    source: "x",
+    ...readPost(embed),
+    quote: embed.quoted_tweet ? readPost(embed.quoted_tweet) : null,
+  }
 }
 
 /** The media a post leads with: its own, or the post it quotes when it has none. */
@@ -151,7 +158,14 @@ function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
   return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
 }
 
-async function fetchPost({ url, alt }: ExamplePost): Promise<XPost> {
+async function fetchHnPost(url: string, alt: string): Promise<HnPost> {
+  const { cover, ...story } = await loadHnPost(url)
+  if (!cover) throw new Error(`${story.site} has no preview image`)
+  return { ...story, cover: { ...cover, alt: cover.alt ?? alt } }
+}
+
+async function fetchPost({ url, alt }: ExamplePost): Promise<XPost | HnPost> {
+  if (hnItemId(url)) return fetchHnPost(url, alt)
   const post = await loadLinkedPost(url)
   if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
   return { ...post, quote: withCoverAlt(post.quote, alt) }
@@ -166,7 +180,7 @@ export async function fetchExamples(
     ).values(),
   ]
   const results = await Promise.allSettled(requested.map(fetchPost))
-  const byUrl = new Map<string, XPost>()
+  const byUrl = new Map<string, XPost | HnPost>()
   const dropped: XPostsPayload["dropped"] = []
   results.forEach((result, index) => {
     const { url } = requested[index]
@@ -189,8 +203,11 @@ export async function fetchExamples(
 
 export const xPostsSource: SourceDefinition<XPostsPayload> = {
   name: "xPosts",
-  /** v4 holds Bluesky posts too, which builds before it would draw with broken images. */
-  cacheKey: "llm-scores:x-posts:v4",
+  /**
+   * v4 holds Bluesky posts too, which builds before it would draw with broken images; v5 holds
+   * Hacker News posts, which builds before it can't draw at all.
+   */
+  cacheKey: "llm-scores:x-posts:v5",
   refreshWindowMs: 6 * 60 * 60 * 1000,
   fetchPayload: async () => fetchExamples(await discoveredExamples()),
   validatePayload(payload, previous) {
