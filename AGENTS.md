@@ -6,6 +6,15 @@
 - Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`)
 - `bun run typecheck` — tsrs, the Rust port of TypeScript that also runs type-aware lint
 
+## Tests
+
+- `bun run test` runs both vitest projects; `bun run test:unit` and `bun run test:integration` run one each. Tests run with blank Upstash and Neon env (`vitest.config.ts`), so they never touch the shared Redis or Neon.
+- A test stays only if it is one of these:
+  - **A property**, written with `@fast-check/vitest` (`it.prop`): invariants, round trips, idempotence, ordering, caps and bounds over generated inputs. Prefer a property to hand-picked examples.
+  - **An integration test**, in `<module>.integration.test.ts(x)`: it goes in through a public entry point (a service, route, MCP tool or a component with its real children) and real code runs past at least one boundary, such as PGlite through `useTestDatabase()`, the in-memory cache store, a real stream or a render. Fake only the process's edge (network, clock, missing browser APIs); never `vi.mock` the repo's own modules.
+  - **A regression for a real bug**, with the commit or issue it pins cited in a comment above it.
+- Don't add tests that check a fixture holds its own values, check constants, or mostly check their own mocks. Loop over a table inside one test instead of `it.each`.
+
 ## Worktrees
 
 - `scripts/setup-worktree.sh` runs on worktree creation (via `t3.json`): it symlinks the main checkout's `.env` into the worktree and runs `bun install`.

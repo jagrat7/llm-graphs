@@ -292,6 +292,11 @@ export function sharedSourceCache() {
   return processCache
 }
 
+/** Swaps the shared cache for tests; undefined forgets the swap. */
+export function useSourceCache(swapped: SourceCache | undefined) {
+  processCache = swapped
+}
+
 function later(time: string, other: string | undefined) {
   return other != null && Date.parse(other) > Date.parse(time) ? other : time
 }
