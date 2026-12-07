@@ -379,3 +379,17 @@ describe("semantic source validation", () => {
     warn.mockRestore()
   })
 })
+
+describe("SourceCache.publish", () => {
+  it("keeps the newer of two publishes that land out of order, and its marker", async () => {
+    const store = new CountingStore()
+    const cache = new SourceCache(store)
+
+    expect(await cache.publish("view", { revision: 13 }, "examples", 13)).toBe(true)
+    expect(await cache.publish("view", { revision: 12 }, "examples", 12)).toBe(false)
+
+    expect(await cache.readShared("view")).toEqual({ revision: 13 })
+    expect(await cache.changeMarker("examples")).toBe("13")
+    expect(await cache.publish("view", { revision: 14 }, "examples", 14)).toBe(true)
+  })
+})

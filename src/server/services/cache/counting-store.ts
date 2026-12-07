@@ -78,6 +78,19 @@ export class CountingStore extends MemoryStore {
     await super.setWithHashField(key, value, hash, field, fieldValue)
   }
 
+  override async setIfNewerRevision(
+    key: string,
+    value: unknown,
+    hash: string,
+    field: string,
+    revision: number,
+  ) {
+    this.command(`write ${key}`)
+    this.valueWrites.push(key)
+    this.bytesWritten += sizeOf(value) + field.length + String(revision).length
+    return super.setIfNewerRevision(key, value, hash, field, revision)
+  }
+
   override async fillHashFields(key: string, fields: Record<string, string>) {
     this.command(`write ${key}`)
     this.bytesWritten += sizeOf(fields)

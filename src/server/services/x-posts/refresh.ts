@@ -13,7 +13,7 @@ import {
   withDurations,
   type BlueskyPostRef,
 } from "./bluesky"
-import { hnItemId, loadHnPost, readHit, searchHn, type HnPost } from "./hn-posts"
+import { hnItemId, loadHnPost, readHit, searchHnAnswers, type HnPost } from "./hn-posts"
 import { blocklist } from "./shown"
 import { EXAMPLES_RECORD, readBlockRows, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
@@ -95,6 +95,24 @@ async function loadXPosts(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcom
   await Promise.all(Array.from({ length: X_AT_ONCE }, worker))
 }
 
+/**
+ * A post a batch answer left out is gone, unless the answer held it in a shape this build can't
+ * read, or held something it couldn't tell apart, which might have been it.
+ */
+function missing(site: string, unreadable: boolean, unidentified: number): Outcome {
+  if (unreadable)
+    return {
+      kind: "failed",
+      error: `${site} answered with this post in a shape this build can't read`,
+    }
+  if (unidentified > 0)
+    return {
+      kind: "failed",
+      error: `${site} answered with ${unidentified} posts this build can't read`,
+    }
+  return { kind: "gone", error: `${site} no longer answers with this post` }
+}
+
 /** Lengths kept from the last copy where the video is the same, measured again otherwise. */
 async function keepDurations(body: XPostBody, stored: XPostBody | null | undefined) {
   const media = body.media.map((item) => {
@@ -127,14 +145,16 @@ async function loadBluesky(rows: ReadonlyArray<Row>, outcomes: Map<string, Outco
 
   for (const batch of chunks(byDid, POSTS_AT_ONCE)) {
     try {
-      const found = await loadBlueskyPosts(batch.map(({ ref }) => ref))
+      const { found, unreadable, unidentified } = await loadBlueskyPosts(
+        batch.map(({ ref }) => ref),
+      )
       for (const { row } of batch) {
         const post = found.get(row.url)
         outcomes.set(
           row.id,
           post
             ? { kind: "loaded", content: await blueskyContent(post, row) }
-            : { kind: "gone", error: "Bluesky no longer answers with this post" },
+            : missing("Bluesky", unreadable.has(row.url), unidentified),
         )
       }
     } catch (error) {
@@ -163,7 +183,7 @@ async function loadHnStories(rows: ReadonlyArray<Row>, outcomes: Map<string, Out
   for (const batch of chunks(known, HN_AT_ONCE)) {
     try {
       const ids = batch.map(({ row }) => `story_${hnItemId(row.url)}`)
-      const hits = await searchHn({
+      const { hits, unreadable, unidentified } = await searchHnAnswers({
         tags: `story,(${ids.join(",")})`,
         hitsPerPage: String(batch.length),
       })
@@ -174,7 +194,7 @@ async function loadHnStories(rows: ReadonlyArray<Row>, outcomes: Map<string, Out
           row.id,
           story
             ? { kind: "loaded", content: { ...story, cover: stored.cover } satisfies HnPost }
-            : { kind: "gone", error: "Hacker News no longer lists this story" },
+            : missing("Hacker News", unreadable.has(hnItemId(row.url) ?? ""), unidentified),
         )
       }
     } catch (error) {

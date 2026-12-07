@@ -66,6 +66,17 @@ export interface CacheStore {
     field: string,
     fieldValue: string,
   ): Promise<void>
+  /**
+   * Sets `key` and the hash field together, only when `revision` is newer than the number the field
+   * holds. Resolves whether it wrote, so a slower publish never replaces a newer one.
+   */
+  setIfNewerRevision(
+    key: string,
+    value: unknown,
+    hash: string,
+    field: string,
+    revision: number,
+  ): Promise<boolean>
   /** Sets only the fields the hash lacks, so it never replaces a value written since. */
   fillHashFields(key: string, fields: Record<string, string>): Promise<void>
   /** Sets or, with null, deletes one field, leaving the hash's other fields as they are. */
@@ -80,6 +91,15 @@ export interface CacheStore {
   /** Pushes the lock's expiry out to `ttlSeconds` from now, only while `token` still holds it. */
   extendLock(key: string, token: string, ttlSeconds: number): Promise<void>
 }
+
+/** Compares and writes in one step on the Redis server, so no other write lands in between. */
+const SET_IF_NEWER = `
+local held = tonumber(redis.call("HGET", KEYS[2], ARGV[2]))
+if held and held >= tonumber(ARGV[3]) then return 0 end
+redis.call("SET", KEYS[1], ARGV[1])
+redis.call("HSET", KEYS[2], ARGV[2], ARGV[3])
+return 1
+`
 
 class RedisStore implements CacheStore {
   constructor(private readonly redis: Redis) {}
@@ -120,6 +140,23 @@ class RedisStore implements CacheStore {
         .hset(hash, { [field]: fieldValue })
         .exec(),
     )
+  }
+
+  async setIfNewerRevision(
+    key: string,
+    value: unknown,
+    hash: string,
+    field: string,
+    revision: number,
+  ) {
+    const wrote = await this.command(`write ${key}`, () =>
+      this.redis.eval<Array<string>, number>(
+        SET_IF_NEWER,
+        [key, hash],
+        [JSON.stringify(value), field, String(revision)],
+      ),
+    )
+    return wrote === 1
   }
 
   async fillHashFields(key: string, fields: Record<string, string>) {
@@ -189,6 +226,20 @@ export class MemoryStore implements CacheStore {
   ) {
     this.values.set(key, value)
     this.values.set(hash, { ...this.hash(hash), [field]: fieldValue })
+  }
+
+  async setIfNewerRevision(
+    key: string,
+    value: unknown,
+    hash: string,
+    field: string,
+    revision: number,
+  ) {
+    const held = Number(this.hash(hash)?.[field])
+    if (held >= revision) return false
+    this.values.set(key, value)
+    this.values.set(hash, { ...this.hash(hash), [field]: String(revision) })
+    return true
   }
 
   async fillHashFields(key: string, fields: Record<string, string>) {
@@ -375,10 +426,17 @@ export class SourceCache {
    * Saves a shared copy of a record kept elsewhere and its marker in one step, so an instance that
    * sees the marker finds the copy it names.
    */
-  async publish(key: string, value: unknown, record: string, marker: string) {
+  async publish(key: string, value: unknown, record: string, revision: number) {
     const field = CHANGE_MARKER_PREFIX + record
-    await this.store.setWithHashField(key, value, SOURCE_STAMPS_KEY, field, marker)
-    if (this.stamped) this.stamped.fields[field] = marker
+    const wrote = await this.store.setIfNewerRevision(
+      key,
+      value,
+      SOURCE_STAMPS_KEY,
+      field,
+      revision,
+    )
+    if (wrote && this.stamped) this.stamped.fields[field] = String(revision)
+    return wrote
   }
 
   /** A value shared across instances, such as a built snapshot. */
@@ -388,6 +446,11 @@ export class SourceCache {
 
   async readSharedHash(key: string) {
     return this.store.getHash(key)
+  }
+
+  /** Sets only the fields a shared hash lacks, so it never replaces a value written since. */
+  async fillSharedHash(key: string, fields: Record<string, string>) {
+    await this.store.fillHashFields(key, fields)
   }
 
   /** Sets or, with null, deletes one field of a shared hash. */

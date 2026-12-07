@@ -234,10 +234,14 @@ export async function loadBlueskyPost({ actor, rkey }: BlueskyPostRef): Promise<
 }
 
 const postsSchema = z.object({ posts: z.array(z.unknown()) })
+const postUriSchema = z.object({ uri: z.string() })
+const POST_URI = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
 
 /**
  * The posts at these refs, which must name their authors by DID, read in one request without
- * video lengths. A post Bluesky leaves out of the answer no longer exists or can't be seen.
+ * video lengths. A post Bluesky leaves out of the answer no longer exists or can't be seen. A post
+ * in the answer this build can't read is in `unreadable`; `unidentified` counts those it couldn't
+ * even tell apart, which leaves every post missing from the answer in doubt.
  */
 export async function loadBlueskyPosts(refs: ReadonlyArray<BlueskyPostRef>) {
   if (refs.length > POSTS_AT_ONCE) throw new Error(`getPosts takes at most ${POSTS_AT_ONCE} posts`)
@@ -246,15 +250,19 @@ export async function loadBlueskyPosts(refs: ReadonlyArray<BlueskyPostRef>) {
   )
   const response = await fetchOk("Bluesky", `${POSTS_URL}?${params}`, { timeoutMs: 15_000 })
   const found = new Map<string, XPost>()
+  const unreadable = new Set<string>()
+  let unidentified = 0
   for (const raw of postsSchema.parse(await response.json()).posts) {
     try {
       const post = readBlueskyPost(raw)
       found.set(post.url, post)
     } catch {
-      // A post this build can't read counts as missing, and the refresh keeps its last copy.
+      const [, actor, rkey] = POST_URI.exec(postUriSchema.safeParse(raw).data?.uri ?? "") ?? []
+      if (actor && rkey) unreadable.add(blueskyLink({ actor, rkey }))
+      else unidentified++
     }
   }
-  return found
+  return { found, unreadable, unidentified }
 }
 
 const resolvedSchema = z.object({ did: z.string() })

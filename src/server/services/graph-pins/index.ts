@@ -18,6 +18,8 @@ const tabPinsSchema = z.array(z.string())
 /** Each graph tab's pinned model ids, for the tabs whose pins were set here rather than in code. */
 export type GraphPins = Record<string, ReadonlyArray<string>>
 
+const RESTORE_RETRY_MS = 60_000
+let restoreRetryAt = 0
 let latest: { marker: string | null; pins: GraphPins } | undefined
 
 /** A tab whose pins this build can't read keeps the pins in code; the other tabs are unaffected. */
@@ -62,6 +64,32 @@ async function saveToDatabase(tab: string, models: ReadonlyArray<string> | null)
   ])
 }
 
+/**
+ * Redis without a pins marker lost them, or never had them: puts back the tabs Neon has and Redis
+ * lacks, and marks the pins changed, so this happens once. Answers the marker, or null without
+ * a database.
+ */
+async function restoreFromDatabase() {
+  const connection = database()
+  if (!connection || Date.now() < restoreRetryAt) return null
+  try {
+    const rows = await connection.db.select().from(graphPins)
+    const cache = sharedSourceCache()
+    if (rows.length > 0) {
+      await cache.fillSharedHash(
+        PINS_KEY,
+        Object.fromEntries(rows.map((row) => [row.tab, JSON.stringify(row.models)])),
+      )
+    }
+    return await cache.markChanged(CHANGE_RECORD)
+  } catch (error) {
+    if (error instanceof StoreUnreachableError) throw error
+    restoreRetryAt = Date.now() + RESTORE_RETRY_MS
+    console.warn("[graph-pins] couldn't read the pins from Neon:", error)
+    return null
+  }
+}
+
 export const GraphPinsService = {
   /**
    * The pins from memory, read again only once a change is marked. With the store unreachable
@@ -69,7 +97,8 @@ export const GraphPinsService = {
    */
   async read(): Promise<GraphPins> {
     try {
-      const marker = await sharedSourceCache().changeMarker(CHANGE_RECORD)
+      let marker: string | null = await sharedSourceCache().changeMarker(CHANGE_RECORD)
+      if (marker == null) marker = await restoreFromDatabase()
       if (latest?.marker !== marker) latest = { marker, pins: await readStored() }
       return latest.pins
     } catch (error) {

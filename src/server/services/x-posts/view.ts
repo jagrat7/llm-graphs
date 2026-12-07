@@ -103,12 +103,7 @@ function adopt(view: View) {
 
 async function publish(view: View) {
   try {
-    await sharedSourceCache().publish(
-      VIEW_KEY,
-      encode(view),
-      EXAMPLES_RECORD,
-      String(view.revision),
-    )
+    await sharedSourceCache().publish(VIEW_KEY, encode(view), EXAMPLES_RECORD, view.revision)
   } catch (error) {
     if (!(error instanceof StoreUnreachableError)) throw error
     console.warn("[examples] the shared copy wasn't saved; other instances catch up later:", error)

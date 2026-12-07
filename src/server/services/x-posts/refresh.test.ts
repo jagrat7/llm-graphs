@@ -190,3 +190,45 @@ it("saves every change and the revision in one transaction, so a failure saves n
   expect(await revision()).toBe(0)
   expect(await db.select({ score: posts.score }).from(posts).where(eq(posts.score, 99))).toEqual([])
 })
+
+it("keeps a Bluesky post and a Hacker News story their sites answer with in a shape it can't read", async () => {
+  const blueskyUrl = "https://bsky.app/profile/did:plc:artist/post/3n3kgrlewxc2a"
+  const hnUrl = "https://news.ycombinator.com/item?id=49928566"
+  await db.insert(posts).values([
+    row("3n3kgrlewxc2a", {
+      source: "bluesky",
+      url: blueskyUrl,
+      content: { ...xPost("3n3kgrlewxc2a", 10), source: "bluesky", url: blueskyUrl },
+    }),
+    row("hn:49928566", {
+      source: "hn",
+      url: hnUrl,
+      content: { source: "hn", id: "hn:49928566", url: hnUrl, points: 10 },
+    }),
+  ])
+  vi.stubGlobal("fetch", async (url: string) =>
+    url.includes("getPosts")
+      ? Response.json({ posts: [{ uri: "at://did:plc:artist/app.bsky.feed.post/3n3kgrlewxc2a" }] })
+      : Response.json({ hits: [{ objectID: "49928566" }] }),
+  )
+  try {
+    for (let run = 0; run < 3; run++) {
+      expect(await XPostsService.refresh("all")).toMatchObject({
+        failed: 2,
+        goneSignals: 0,
+        gone: 0,
+      })
+    }
+    expect(await db.select({ goneSignals: posts.goneSignals }).from(posts)).toEqual([
+      { goneSignals: 0 },
+      { goneSignals: 0 },
+    ])
+
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.includes("getPosts") ? Response.json({ posts: [] }) : Response.json({ hits: [] }),
+    )
+    expect(await XPostsService.refresh("all")).toMatchObject({ goneSignals: 2 })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
