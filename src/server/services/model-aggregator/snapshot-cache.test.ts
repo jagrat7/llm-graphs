@@ -150,7 +150,7 @@ describe("snapshot caching", () => {
     expect(store.payloadReads).toBe(payloads.length)
   })
 
-  it("keeps serving its snapshot once a source's stamp moves, and rebuilds after the response", async () => {
+  it("keeps serving its snapshot once a source's stamp moves, and rebuilds from that source alone after the response", async () => {
     const store = await seededStore()
     const clock = { now: start }
     const aggregator = service(store, clock)
@@ -170,10 +170,11 @@ describe("snapshot caching", () => {
     const second = await aggregator.getSnapshot()
     expect(second).not.toBe(first)
     expect(second.fetchedAt.metr).toBe(refreshedAt)
-    expect(store.payloadReads).toBe(payloads.length)
+    expect(store.payloadReads).toBe(1)
+    expect(store.sharedReads).toBe(0)
   })
 
-  it("lets a warm instance take the snapshot another instance saved instead of rebuilding", async () => {
+  it("lets a warm instance rebuild instead of downloading the snapshot another instance saved", async () => {
     const store = await seededStore()
     const clock = { now: start }
     const first = service(store, clock)
@@ -194,8 +195,40 @@ describe("snapshot caching", () => {
     expect(await second.getSnapshot()).toBe(before)
     await settle()
     expect((await second.getSnapshot()).fetchedAt.metr).toBe(refreshedAt)
-    expect(store.payloadReads).toBe(0)
-    expect(store.sharedReads).toBe(1)
+    expect(store.sharedReads).toBe(0)
+  })
+
+  it("shares a rebuilt snapshot at most every few hours", async () => {
+    const store = await seededStore()
+    const clock = { now: start }
+    const set = store.set.bind(store)
+    let shared = 0
+    store.set = async (key: string, value: unknown) => {
+      if (key.startsWith("llm-scores:snapshot:")) shared += 1
+      return set(key, value)
+    }
+    const aggregator = service(store, clock)
+    await aggregator.getSnapshot()
+    await settle()
+    expect(shared).toBe(1)
+
+    await refreshMetr(store, new Date(start + 1).toISOString())
+    clock.now += 10_000
+    await aggregator.getSnapshot()
+    await settle()
+    expect((await aggregator.getSnapshot()).fetchedAt.metr).toBe(new Date(start + 1).toISOString())
+    expect(shared).toBe(1)
+
+    // Hours later every source is stale, so their refreshes must fail here, not reach the network.
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"))
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    await refreshMetr(store, new Date(start + 2).toISOString())
+    clock.now += 7 * 60 * 60 * 1000
+    await aggregator.getSnapshot()
+    await settle()
+    expect(shared).toBe(2)
+    fetch.mockRestore()
+    warn.mockRestore()
   })
 
   it("lets a cold instance serve its deploy's older snapshot while it rebuilds", async () => {
