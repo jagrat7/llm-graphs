@@ -32,7 +32,7 @@ type Action =
 type State = {
   index: number
   metadata: {
-    action: Action
+    action: Action | null
     state: { url: string }
     violations?: { name: string; violation: unknown }[]
   }
@@ -65,6 +65,11 @@ function describe(action: Action): string {
   if (TypeText) return `Type ${JSON.stringify(TypeText.text)}`
   const [kind, detail] = Object.entries(action)[0] ?? ["Unknown", null]
   return `${kind}${detail ? ` ${JSON.stringify(detail).slice(0, 80)}` : ""}`
+}
+
+function step({ index, metadata: { action, state } }: State): string {
+  if (action !== null) return describe(action)
+  return index === 0 ? `Open ${state.url}` : "No action recorded"
 }
 
 /** The condition text of the part of the formula that failed. */
@@ -104,9 +109,9 @@ for (const file of traces) {
         return failed ? [`- \`${v.name}\` failed: \`${failed}\``] : []
       }),
       "",
-      `The last ${leadUp.length} actions:`,
+      `The last ${leadUp.length} steps:`,
       "",
-      ...leadUp.map((state) => `${state.index}. ${describe(state.metadata.action)}`),
+      ...leadUp.map((state) => `${state.index}. ${step(state)}`),
       "",
     ].join("\n"),
   )
