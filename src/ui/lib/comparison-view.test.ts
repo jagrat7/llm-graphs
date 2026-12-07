@@ -4,7 +4,7 @@ import { aggregateModels } from "#/server/services/model-aggregator/derive"
 import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
 
-import { activeCategoryGraph, CATEGORY_GRAPHS } from "./category-graphs"
+import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "./category-graphs"
 import { comparisonModels, comparisonSlice } from "./comparison-view"
 import { axisSettings } from "./graph-state"
 import { METRICS, metricProviders } from "./metrics"
@@ -110,5 +110,29 @@ describe("on a graph tab", () => {
         JSON.stringify(chart),
       ).toEqual([])
     }
+  })
+})
+
+describe("the Video tab", () => {
+  const video = CATEGORY_GRAPHS.find((graph) => graph.key === "video")!
+  const search = categoryGraphSearch(video, info)!
+
+  it.each([
+    ["a desktop", settings],
+    ["a phone", { ...settings, phone: true }],
+  ])("opens on Seedance on %s", (_, device) => {
+    const { defaultModels } = comparisonModels(snapshot, info, search, device)
+
+    expect(defaultModels).toContain("seedance-2-5")
+    expect(comparisonSlice(snapshot, info, search, null, device).defaultModels).toEqual(
+      defaultModels,
+    )
+  })
+
+  it("leaves a reader's own picks alone", () => {
+    const picks = ["veo-3-1"]
+    const slice = comparisonSlice(snapshot, info, search, picks, settings)
+
+    expect(slice.snapshot.entries.map((entry) => entry.id)).toEqual(picks)
   })
 })

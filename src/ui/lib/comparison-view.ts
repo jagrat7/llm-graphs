@@ -3,6 +3,7 @@ import type { GraphSearch } from "#/ui/lib/graph-state"
 import type { PickedModels } from "#/ui/lib/picked-models"
 import type { Settings } from "#/ui/lib/settings"
 
+import { pinnedModels } from "#/ui/lib/category-graphs"
 import { axisBindings, axisSettings, scoreSourceOf } from "#/ui/lib/graph-state"
 import {
   DEFAULT_PICK_LIMITS,
@@ -42,6 +43,7 @@ export function comparisonModels(
       info,
       bindings.map((binding) => binding.metric),
       settings.phone ? PHONE_PICK_LIMITS : DEFAULT_PICK_LIMITS,
+      pinnedModels(axes, info),
     ),
   }
 }

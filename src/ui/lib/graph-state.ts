@@ -1,7 +1,8 @@
 import type { AxisState } from "#/ui/components/axis-controls"
 import type { ProvidersInfo, ProviderName, ModelSnapshot } from "#/server/api"
 import type { MetricBinding } from "./model-view"
-import { defaultPicks, offeredVariants } from "./model-view"
+import { pinnedModels } from "./category-graphs"
+import { DEFAULT_PICK_LIMITS, defaultPicks, offeredVariants } from "./model-view"
 import { buildPlotData, plotQuality } from "./comparison-plot-data"
 import { METRICS, METRIC_CONFIG, resolveSource, metricProviders, type Metric } from "./metrics"
 
@@ -104,6 +105,8 @@ export function hasMeaningfulComparison(
       scoreSourceOf(axes),
       info,
       bindings.map((b) => b.metric),
+      DEFAULT_PICK_LIMITS,
+      pinnedModels(axes, info),
     ),
   )
   return plotQuality(

@@ -13,13 +13,25 @@ export type CategoryGraph = {
   category: SourceCategory
   y: Metric
   x: Metric
+  /**
+   * Model ids the graph always opens on, ahead of the strongest models, when its axes offer them.
+   * They only change the opening selection, never a reader's own or linked picks.
+   */
+  pinned?: ReadonlyArray<string>
 }
 
 /** One graph per subject a reader asks "which model is best at…" about, in tab order. */
 export const CATEGORY_GRAPHS = [
   { key: "coding", label: "Coding", category: "coding", y: "score", x: "cost" },
   { key: "image", label: "Image", category: "image", y: "score", x: "cost" },
-  { key: "video", label: "Video", category: "video", y: "score", x: "cost" },
+  {
+    key: "video",
+    label: "Video",
+    category: "video",
+    y: "score",
+    x: "cost",
+    pinned: ["seedance-2-5"],
+  },
   {
     key: "text-to-speech",
     label: "Text to speech",
@@ -121,4 +133,12 @@ export function tabSources(
   if (category == null) return [...sources]
 
   return sources.filter((source) => info.sources[source].category === category)
+}
+
+/** The models the chart on screen always opens on: its category's pinned models, if any. */
+export function pinnedModels(axes: AxisState, info: ProvidersInfo): ReadonlyArray<string> {
+  const key = activeCategoryGraph(axes, info)
+  const graph: CategoryGraph | undefined = CATEGORY_GRAPHS.find((each) => each.key === key)
+
+  return graph?.pinned ?? []
 }
