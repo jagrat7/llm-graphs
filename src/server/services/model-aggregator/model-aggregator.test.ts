@@ -432,6 +432,18 @@ describe("models.dev listing", () => {
     const entryIds = all.snapshot.entries.map((modelEntry) => modelEntry.id)
     expect(new Set(entryIds).size).toBe(entryIds.length)
   })
+  it("keeps a model's id when the same source later lists two clashing spellings of another", () => {
+    const entryFor = (ids: Array<string>, sourceModelId: string) =>
+      aggregateModels({
+        metricSources: [namedSource("deepswe", ids)],
+        catalog: { fetchedAt: null, version: null, payload: null },
+      }).provenance.find((from) => from.members.some((member) => member.id === sourceModelId))?.id
+
+    expect(entryFor(["llama-3.2", "llama-3.2-instruct"], "llama-3.2")).toBe("llama-3-2")
+    expect(entryFor(["llama-3.2", "llama-3.2-instruct", "Llama 3", "llama-3"], "llama-3.2")).toBe(
+      "llama-3-2",
+    )
+  })
 })
 
 describe("media arenas join their cost boards' models", () => {

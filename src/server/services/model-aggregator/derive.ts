@@ -463,24 +463,35 @@ export function aggregateModels(inputs: AggregatorInputs): Derivation {
     .filter((cluster) => cluster.members.some((member) => isMetricSource(member.source)))
     .map((cluster) => ({ id: entryId(cluster), cluster }))
   const taken = new Set(joined.map(({ id }) => id))
+  const alone = isolated
+    .filter((model) => isMetricSource(model.source))
+    .toSorted(
+      (left, right) => left.source.localeCompare(right.source) || left.id.localeCompare(right.id),
+    )
+    .map((model) => {
+      const cluster: Cluster = { members: [model], joinedBy: "key" }
+      return { own: entryId(cluster), cluster }
+    })
+  // Every model whose own id is free keeps it before any clash is settled, so a numbered id
+  // never takes an id a reader may have saved for another model.
+  const owned = new Set<(typeof alone)[number]>()
+  for (const model of alone) {
+    if (taken.has(model.own)) continue
+    taken.add(model.own)
+    owned.add(model)
+  }
   const clusters = [
     ...joined,
-    ...isolated
-      .filter((model) => isMetricSource(model.source))
-      .toSorted(
-        (left, right) => left.source.localeCompare(right.source) || left.id.localeCompare(right.id),
-      )
-      .map((model) => {
-        const cluster: Cluster = { members: [model], joinedBy: "key" }
-        const own = entryId(cluster)
-        // Without its vendor prefix, a clashing id can land on a joined entry's id, and two
-        // spellings that clash (`GPT 5`, `gpt-5`) normalize to one id.
-        const base = taken.has(own) ? normalizeId(model.id.replaceAll("/", "-")) : own
-        let id = base
-        for (let copy = 2; taken.has(id); copy += 1) id = `${base}-${copy}`
-        taken.add(id)
-        return { id, cluster }
-      }),
+    ...alone.map((model) => {
+      if (owned.has(model)) return { id: model.own, cluster: model.cluster }
+      // Without its vendor prefix, a clashing id can land on a joined entry's id, and two
+      // spellings that clash (`GPT 5`, `gpt-5`) normalize to one id.
+      const base = normalizeId(model.cluster.members[0].id.replaceAll("/", "-"))
+      let id = base
+      for (let copy = 2; taken.has(id); copy += 1) id = `${base}-${copy}`
+      taken.add(id)
+      return { id, cluster: model.cluster }
+    }),
   ].toSorted((left, right) => left.id.localeCompare(right.id))
   const { vendorByCreator, splitCreators } = resolveCreators(clusters, catalog)
   const entries: Array<ModelEntry> = []
