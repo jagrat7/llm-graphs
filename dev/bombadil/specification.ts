@@ -100,6 +100,9 @@ const page = extract((state) => {
   const frame = document.querySelector('[data-chart-frame="loaded"]')
   const viewSwitch = document.querySelector('[role="group"][aria-label="Chart view"]')
   const toolbar = viewSwitch?.parentElement?.parentElement ?? null
+  const category = url.searchParams.get("category")
+  const section = category == null ? null : document.getElementById(category)
+  const examplesSection = section?.tagName === "SECTION" ? section : null
   const plotText = Array.from(
     document.querySelectorAll("svg.ts-chart text"),
     (text) => text.textContent ?? "",
@@ -185,6 +188,20 @@ const page = extract((state) => {
           ?.getAttribute("aria-label") ?? null,
       clear: document.querySelector('[aria-label="Clear filter"]') != null,
       tabs: box(document.querySelector('nav[aria-label="Examples by category"]')),
+      category,
+      // The tab's own models, as its section lists them; null while the section isn't shown.
+      categoryModels: examplesSection
+        ? Array.from(examplesSection.querySelectorAll("a[data-model]"), (link) =>
+            link.getAttribute("data-model"),
+          )
+        : null,
+      offered: Array.from(
+        document.querySelectorAll('[data-slot="combobox-item"][data-model]'),
+        (option) => ({
+          model: option.getAttribute("data-model"),
+          picked: option.getAttribute("aria-selected") === "true",
+        }),
+      ),
       filter: box(document.querySelector('[data-slot="input-group"]')),
     },
     text: `${document.body.innerText} ${plotText}`,
@@ -344,6 +361,26 @@ export const yBenchmarksStayOnTheTab = always(
   now(() => !ySourcesStayOnTheTab()).implies(eventually(ySourcesStayOnTheTab).within(1, "seconds")),
 )
 
+const examplesFilterMatchesTab = () => {
+  const { path, examples } = page.current
+  if (path !== "/examples" || examples.category == null || examples.categoryModels == null) {
+    return true
+  }
+  const inTab = new Set(examples.categoryModels)
+
+  return examples.offered.every((option) => option.picked || inTab.has(option.model))
+}
+
+/**
+ * On a category tab, the examples filter offers only that tab's models, and the ones already
+ * picked so they can be removed. The page redraws a moment after the link changes.
+ */
+export const examplesFilterOffersTheTabsModels = always(
+  now(() => !examplesFilterMatchesTab()).implies(
+    eventually(examplesFilterMatchesTab).within(1, "seconds"),
+  ),
+)
+
 /** The examples page's category tabs span exactly the model filter under them. */
 export const examplesTabsSpanTheFilter = always(() => {
   const { path, examples } = page.current
@@ -399,6 +436,8 @@ const LINKS = PAIRS.flatMap(([x, y], index) => {
   .concat([
     "/examples",
     "/examples?category=coding",
+    "/examples?category=video",
+    `/examples?category=image&models=${encodeURIComponent(JSON.stringify(["claude-opus-5-5"]))}`,
     `/examples?models=${encodeURIComponent(JSON.stringify(["claude-fable-5-2", "gpt-6-2-sol"]))}`,
     `/examples?models=${encodeURIComponent(JSON.stringify(["no-such-model"]))}`,
   ])

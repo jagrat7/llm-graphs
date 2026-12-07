@@ -271,6 +271,7 @@ function CategoryExamples({
                   }}
                   replace
                   resetScroll={false}
+                  data-model={model.model}
                   aria-current={picked.includes(model.model) ? "page" : undefined}
                   className={cn(
                     CHECK_ROW_CLASS,
