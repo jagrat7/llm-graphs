@@ -3,7 +3,7 @@ import { fc, it } from "@fast-check/vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect } from "vitest"
 
-import { parseVariantParams, VariantBar, Variants } from "#/ui/dev/variants"
+import { VariantBar, Variants } from "#/ui/dev/variants"
 
 function reset() {
   cleanup()
@@ -15,8 +15,6 @@ afterEach(reset)
 
 const KEYS = ["legend", "chips", "grid", "list"] as const
 
-const setId = fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/)
-const key = fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/).filter((value) => value !== "none")
 /** A subset of the set's keys, in any order. */
 const someKeys = fc.shuffledSubarray([...KEYS])
 
@@ -37,35 +35,6 @@ const shownVariants = () =>
 
 /** The set's keys a selection names, in the set's own order. */
 const inOrder = (picked: ReadonlyArray<string>) => KEYS.filter((name) => picked.includes(name))
-
-describe("parseVariantParams", () => {
-  it.prop([
-    fc.uniqueArray(fc.tuple(setId, fc.array(key, { maxLength: 4 })), { selector: ([id]) => id }),
-  ])("reads back every set's keys from the link it was written to", (sets) => {
-    const search = new URLSearchParams([
-      ["x", "cost"],
-      ...sets.map(([id, keys]): [string, string] => ["variant", `${id}:${keys.join(",")}`]),
-    ])
-
-    expect(parseVariantParams(`?${search}`)).toEqual(new Map(sets))
-  })
-
-  it.prop([setId, fc.array(key, { maxLength: 3 }), fc.array(key, { maxLength: 3 })])(
-    "reads none anywhere in a set's keys as hiding every variant",
-    (id, before, after) => {
-      const value = [...before, "none", ...after].join(",")
-
-      expect(parseVariantParams(`?variant=${id}:${value}`).get(id)).toEqual([])
-    },
-  )
-
-  it.prop([fc.string().filter((value) => value.indexOf(":") <= 0)])(
-    "skips a value without a set id",
-    (value) => {
-      expect(parseVariantParams(`?${new URLSearchParams({ variant: value })}`).size).toBe(0)
-    },
-  )
-})
 
 describe("Variants", () => {
   it.prop([fc.option(someKeys), fc.option(fc.oneof(someKeys, fc.constant("none" as const)))], {

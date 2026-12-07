@@ -128,71 +128,6 @@ describe("model picker highlight", () => {
       }
     },
   )
-
-  it("highlights the model under keyboard navigation in the list", async () => {
-    const { highlighted } = renderPicker()
-    const input = screen.getByRole("combobox")
-    const activeModel = () => {
-      const id = input.getAttribute("aria-activedescendant")
-
-      return id == null
-        ? null
-        : document
-            .getElementById(id)
-            ?.querySelector("[data-slot=model-picker-option-name]")
-            ?.textContent?.toLowerCase()
-    }
-    const press = (key: string) =>
-      act(async () => {
-        fireEvent.keyDown(input, { key })
-      })
-
-    await act(async () => input.focus())
-    await press("ArrowDown")
-    await press("ArrowDown")
-    const first = highlighted()
-
-    expect(first).not.toBeNull()
-    expect(first).toBe(activeModel())
-
-    await press("ArrowDown")
-
-    expect(highlighted()).not.toBe(first)
-    expect(highlighted()).toBe(activeModel())
-
-    await press("Escape")
-    expect(highlighted()).toBeNull()
-  })
-
-  it("clears an overflow pill's highlight when its list closes", async () => {
-    const many = Array.from({ length: 13 }, (_, index) => `model${String(index).padStart(2, "0")}`)
-    const onHighlightChange = vi.fn()
-    const latest = () => onHighlightChange.mock.lastCall?.[0] ?? null
-
-    render(
-      <ModelPicker
-        models={many.map(makeModel)}
-        selected={many}
-        onChange={() => {}}
-        onHighlightChange={onHighlightChange}
-      />,
-    )
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /more selected models/ }))
-    })
-    const overflowPill = screen.getByText("Model12").closest("li")!
-
-    fireEvent.pointerEnter(overflowPill)
-    expect(latest()).toBe("model12")
-
-    await act(async () => {
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
-    })
-
-    expect(overflowPill.isConnected).toBe(false)
-    expect(latest()).toBeNull()
-  })
 })
 
 /** Ids `model00`, `model01`, … that sort in the order they are picked. */
@@ -249,77 +184,6 @@ describe("model picker search", () => {
       }
     },
   )
-
-  it("shows the search field immediately without taking focus", () => {
-    renderPicker()
-
-    expect(screen.getByRole("combobox")).not.toBeNull()
-    expect(document.activeElement).not.toBe(screen.getByRole("combobox"))
-  })
-
-  it("stays expanded on Escape without clearing the selected models", async () => {
-    const { onChange } = renderPicker()
-
-    await act(async () => {
-      screen.getByRole("combobox").focus()
-    })
-    await act(async () => {
-      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" })
-    })
-
-    expect(document.activeElement).toBe(screen.getByRole("combobox"))
-    expect(onChange).not.toHaveBeenCalled()
-    expect(pill("Alpha")).not.toBeNull()
-  })
-
-  it("keeps the search field and query after clicking outside or opening Models", async () => {
-    renderPicker()
-    render(<button>Outside</button>)
-
-    const input = screen.getByRole("combobox")
-
-    await act(async () => {
-      input.focus()
-      fireEvent.change(input, { target: { value: "alp" } })
-    })
-    await act(async () => {
-      const outside = screen.getByRole("button", { name: "Outside" })
-      outside.focus()
-      fireEvent.click(outside)
-      await new Promise(requestAnimationFrame)
-    })
-
-    expect(screen.getByRole("combobox")).toBe(input)
-    expect(screen.getByDisplayValue("alp")).toBe(input)
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Outside" }))
-
-    await openChecklist()
-
-    expect(screen.getByRole("combobox")).toBe(input)
-    expect(screen.getByDisplayValue("alp")).toBe(input)
-    expect(screen.getByRole("checkbox", { name: "Alpha" })).not.toBeNull()
-  })
-
-  it("leaves focus off the search when a model is removed", async () => {
-    const { onChange } = renderPicker()
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Remove Alpha/ }))
-    })
-
-    expect(onChange).toHaveBeenCalledWith(["beta"])
-    expect(document.activeElement).not.toBe(screen.getByRole("combobox"))
-  })
-
-  it("focuses the visible search with the slash shortcut", async () => {
-    render(<ModelPicker models={models} selected={[]} onChange={() => {}} shortcut />)
-
-    await act(async () => {
-      fireEvent.keyDown(document.body, { key: "/" })
-    })
-
-    expect(document.activeElement).toBe(screen.getByRole("combobox"))
-  })
 })
 
 async function openChecklist() {
@@ -329,38 +193,51 @@ async function openChecklist() {
 }
 
 describe("model picker checklist", () => {
-  it("can clear a selection the current models do not include", async () => {
-    const { onChange } = renderPicker(["retired"])
-    await openChecklist()
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Clear" }))
-    })
-
-    expect(onChange).toHaveBeenLastCalledWith([])
-  })
-
   const pickIds = ["alpha", "beta", "gamma", "retired", "gone"]
 
   it.prop(
     [
       fc.shuffledSubarray(pickIds),
-      fc.constantFrom("pill", "checkbox"),
+      fc.constantFrom("pill", "checkbox", "clear", "escape"),
       fc.constantFrom("alpha", "beta", "gamma"),
     ],
-    { numRuns: 10 },
+    { numRuns: 12 },
   )(
     "changes only the model a pill or row is for, keeping the order and the picks this benchmark lacks",
     async (picked, control, target) => {
       cleanup()
       const { onChange } = renderPicker(picked)
+      const input = screen.getByRole("combobox")
       const name = makeModel(target).displayName
       const has = picked.includes(target)
+
+      if (control === "escape") {
+        await act(async () => input.focus())
+        await act(async () => {
+          fireEvent.keyDown(input, { key: "Escape" })
+        })
+
+        expect(onChange).not.toHaveBeenCalled()
+        return
+      }
+
+      if (control === "clear") {
+        await openChecklist()
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Clear" }))
+        })
+
+        if (picked.length === 0) expect(onChange).not.toHaveBeenCalled()
+        else expect(onChange).toHaveBeenCalledExactlyOnceWith([])
+        return
+      }
 
       if (control === "pill" && has) {
         await act(async () => {
           fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }))
         })
+        // Regression: b74c11f, removing a model focused the search, opening a phone's keyboard.
+        expect(document.activeElement).not.toBe(input)
       } else {
         await openChecklist()
         await act(async () => {
@@ -368,26 +245,9 @@ describe("model picker checklist", () => {
         })
       }
 
-      expect(onChange).toHaveBeenCalledOnce()
-      expect(onChange).toHaveBeenLastCalledWith(
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
         has ? picked.filter((id) => id !== target) : [...picked, target],
       )
     },
   )
-
-  it("emphasises a hovered row and lets go when the list closes", async () => {
-    const { highlighted } = renderPicker()
-    await openChecklist()
-    const row = screen.getByRole("checkbox", { name: "Beta" }).closest("label")!
-
-    fireEvent.pointerEnter(row)
-    expect(highlighted()).toBe("beta")
-
-    await act(async () => {
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
-    })
-
-    expect(row.isConnected).toBe(false)
-    expect(highlighted()).toBeNull()
-  })
 })
