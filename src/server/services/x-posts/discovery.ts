@@ -119,6 +119,11 @@ const MIN_P_SUITABLE = 0.5
 const SWITCH_MARGIN = 0.1
 const KEEP_PER_MODEL = 24
 const KEEP_PER_AUTHOR = 4
+/**
+ * Of each model and category's posts, how many go to the best Bluesky and Hacker News posts
+ * first. Their likes and points run far below X likes, so by count alone they'd never make it.
+ */
+const KEEP_OFF_X = 3
 const SCREENS_AT_ONCE = 6
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
@@ -620,24 +625,34 @@ function blocklist(state: DiscoveryState) {
   }
 }
 
-/** The posts the page shows: most liked first, capped per model and per author, blocked ones left out. */
+const postedOnX = (post: DiscoveredPost) => post.url.startsWith("https://x.com/")
+
+/**
+ * The posts the page shows: most liked first, capped per model and per author, blocked ones left
+ * out. A few of each model and category's places go to the best posts off X first.
+ */
 function shownPosts(state: DiscoveryState) {
   const blocked = blocklist(state)
+  const ranked = state.posts
+    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
+    .filter((post) => !blocked.posts.has(idOf(post.url)) && !blocked.hasAuthor(authorOf(post)))
+  const kept = new Set<DiscoveredPost>()
   const perGroup = new Map<string, number>()
   const perAuthor = new Map<string, number>()
-  return state.posts
-    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
-    .filter((post) => {
-      if (blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post))) return false
-      const group = `${post.category}:${post.model}`
-      const author = `${group}:${authorOf(post)}`
-      const fromGroup = perGroup.get(group) ?? 0
-      const fromAuthor = perAuthor.get(author) ?? 0
-      if (fromGroup >= KEEP_PER_MODEL || fromAuthor >= KEEP_PER_AUTHOR) return false
-      perGroup.set(group, fromGroup + 1)
-      perAuthor.set(author, fromAuthor + 1)
-      return true
-    })
+  const keep = (limit: number) => (post: DiscoveredPost) => {
+    if (kept.has(post)) return
+    const group = `${post.category}:${post.model}`
+    const author = `${group}:${authorOf(post)}`
+    const fromGroup = perGroup.get(group) ?? 0
+    const fromAuthor = perAuthor.get(author) ?? 0
+    if (fromGroup >= limit || fromAuthor >= KEEP_PER_AUTHOR) return
+    kept.add(post)
+    perGroup.set(group, fromGroup + 1)
+    perAuthor.set(author, fromAuthor + 1)
+  }
+  ranked.filter((post) => !postedOnX(post)).forEach(keep(KEEP_OFF_X))
+  ranked.forEach(keep(KEEP_PER_MODEL))
+  return ranked.filter((post) => kept.has(post))
 }
 
 /** The discovered posts as example groups, one per model and category. */
