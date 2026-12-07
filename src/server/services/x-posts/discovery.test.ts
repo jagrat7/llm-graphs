@@ -278,7 +278,7 @@ it("keeps a post an agent checked without Jev or the like minimum, even one Jev 
   const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
   await new SourceCache().writeShared(
     "llm-scores:x-posts:discovered:v1",
-    { posts: [], seen: [id], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    { posts: [], seen: [id], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
     60,
   )
 
@@ -306,7 +306,7 @@ it("keeps a checked Hacker News story by its points, where a build without Hacke
   const cache = new SourceCache()
   await cache.writeShared(
     key,
-    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    { posts: [], seen: [], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
     60,
   )
   const link = "https://news.ycombinator.com/item?id=49928566"
@@ -332,7 +332,7 @@ it("keeps a checked Hacker News story by its points, where a build without Hacke
 it("skips a Hacker News story whose site has no preview image, checked or not", async () => {
   await new SourceCache().writeShared(
     "llm-scores:x-posts:discovered:v1",
-    { posts: [], seen: [], filters: 4, blockedPosts: [], blockedAuthors: [], runs: [] },
+    { posts: [], seen: [], filters: 5, blockedPosts: [], blockedAuthors: [], runs: [] },
     60,
   )
   const report = await submit(

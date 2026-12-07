@@ -113,7 +113,7 @@ const BLUESKY_SEARCHES = 20
 const BLUESKY_GAP_MS = 3_000
 
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 4
+const FILTERS_VERSION = 5
 const MIN_LIKES = 5
 const MIN_POINTS = 10
 const MIN_P_OUTPUT = 0.7
