@@ -1,16 +1,16 @@
 import { cn } from "#/ui/lib/utils"
 
 /**
- * The name the way a tokenizer would split it: "LL", "M", " Graph", "s", each span
+ * The name the way a tokenizer would split it: "AI", " Emp", "ir", "ically", each span
  * underlined, as a tokenizer debug view marks them. The rules are drawn from the
  * theme's own inks, stepping from the primary down to a hairline, so the mark
  * follows whichever palette is on and adds no colour of its own.
  */
 const TOKENS = [
-  { text: "LL", className: "border-primary/70" },
-  { text: "M", className: "border-accent-foreground/60" },
-  { text: " Graph", className: "border-muted-foreground/50" },
-  { text: "s", className: "border-border" },
+  { text: "AI", className: "border-primary/70" },
+  { text: " Emp", className: "border-accent-foreground/60" },
+  { text: "ir", className: "border-muted-foreground/50" },
+  { text: "ically", className: "border-border" },
 ] as const
 
 export function TokenWordmark({ className }: { className?: string }) {

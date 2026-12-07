@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="../public/logo192.png" alt="LLM Graphs seal: a TRUST ME BRO stamp" width="120" />
+<img src="../public/logo192.png" alt="AI Empirically seal: a TRUST ME BRO stamp" width="120" />
 
-# LLM Graphs
+# AI Empirically
 
-**Every LLM leaderboard, plotted on one chart.**
+**Every AI leaderboard, plotted on one chart.**
 
-[**Open LLM Graphs →**](https://aiempirically.fyi)
+[**Open AI Empirically →**](https://aiempirically.fyi)
 
 </div>
 
@@ -25,7 +25,7 @@ I just want a calm way to find out which model is good at what, without digging 
 
 Every leaderboard publishes its own slice of the picture. One has coding scores, another task cost, another speed or human preference. Answering _"which model gives me the best coding score per dollar?"_ shouldn't mean opening all of them and doing the math yourself.
 
-So LLM Graphs pulls those sources into one place and plots them against each other, for just the models you care about.
+So AI Empirically pulls those sources into one place and plots them against each other, for just the models you care about.
 
 ## What you can do
 

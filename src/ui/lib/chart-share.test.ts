@@ -65,8 +65,8 @@ describe("chart share text", () => {
       { x: "outputPrice", y: "score" },
     )
 
-    expect(shareFilename(data, "png")).toBe("llm-graphs-score-vs-output-price.png")
-    expect(shareFilename(data, "csv")).toBe("llm-graphs-score-vs-output-price.csv")
+    expect(shareFilename(data, "png")).toBe("ai-empirically-score-vs-output-price.png")
+    expect(shareFilename(data, "csv")).toBe("ai-empirically-score-vs-output-price.csv")
   })
 })
 
