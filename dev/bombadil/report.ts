@@ -20,7 +20,6 @@ const ACTIONS_SHOWN = 12
 
 type Fingerprint = { tag?: string; accessible_name?: string; text_content?: string; href?: string }
 type Action =
-  | null
   | string
   | {
       Click?: { fingerprint?: Fingerprint }
@@ -33,7 +32,8 @@ type Action =
 type State = {
   index: number
   metadata: {
-    action: Action
+    /** `null` on the first state, which no action led to: the page Bombadil opened. */
+    action: Action | null
     state: { url: string }
     violations?: { name: string; violation: unknown }[]
   }
@@ -54,7 +54,6 @@ function states(trace: string): State[] {
 }
 
 function describe(action: Action): string {
-  if (action === null) return "Page load"
   if (typeof action === "string") return action
   const { Click, Custom, SetViewport, TypeText } = action
   if (Click) {
@@ -67,6 +66,10 @@ function describe(action: Action): string {
   if (TypeText) return `Type ${JSON.stringify(TypeText.text)}`
   const [kind, detail] = Object.entries(action)[0] ?? ["Unknown", null]
   return `${kind}${detail ? ` ${JSON.stringify(detail).slice(0, 80)}` : ""}`
+}
+
+function step({ metadata: { action, state } }: State): string {
+  return action == null ? `Open ${state.url}` : describe(action)
 }
 
 /** The condition text of the part of the formula that failed. */
@@ -106,9 +109,9 @@ for (const file of traces) {
         return failed ? [`- \`${v.name}\` failed: \`${failed}\``] : []
       }),
       "",
-      `The last ${leadUp.length} actions:`,
+      `The last ${leadUp.length} steps:`,
       "",
-      ...leadUp.map((state) => `${state.index}. ${describe(state.metadata.action)}`),
+      ...leadUp.map((state) => `${state.index}. ${step(state)}`),
       "",
     ].join("\n"),
   )
