@@ -49,6 +49,7 @@ import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "#/ui/
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { chartMarkdown, prefersMarkdown } from "#/ui/lib/chart-markdown"
 import { chartExamples, examplesQuery, postsByModel } from "#/ui/lib/examples"
+import { graphPinsQuery } from "#/ui/lib/graph-pins"
 import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
 import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
@@ -192,10 +193,15 @@ export const Route = createFileRoute("/")({
       GET: async ({ request, next }) => {
         if (!prefersMarkdown(request.headers.get("Accept"))) return next()
         const url = new URL(request.url)
-        const [info, snapshot] = await Promise.all([api.providers.info(), api.models.snapshot()])
+        const [info, snapshot, pins] = await Promise.all([
+          api.providers.info(),
+          api.models.snapshot(),
+          api.graphs.pins(),
+        ])
         const search = parseCompareSearch(defaultParseSearch(url.search))
+        const markdown = chartMarkdown(info, snapshot, search, url.searchParams, url.origin, pins)
 
-        return new Response(chartMarkdown(info, snapshot, search, url.searchParams, url.origin), {
+        return new Response(markdown, {
           headers: { "Content-Type": "text/markdown; charset=utf-8", Vary: "Accept" },
         })
       },
@@ -205,15 +211,16 @@ export const Route = createFileRoute("/")({
   // The picks, settings and views come from the request's cookies, so the first HTML already
   // shows this reader's own comparison. A failure is left to the page's own error state.
   loader: async ({ context, deps: { search } }) => {
-    const [savedPicks, savedChoices] = await Promise.all([
+    const [savedPicks, savedChoices, pins] = await Promise.all([
       readPickedModels(),
       readSavedGraphChoices(),
+      context.queryClient.ensureQueryData(graphPinsQuery).catch(() => ({})),
     ])
     const slice = await loadComparison(context.queryClient, {
       info: await context.queryClient.ensureQueryData(providersInfoQueryOptions),
       search,
       picks: search.models ?? savedPicks,
-      settings: { ...context.savedSettings, phone: context.phone },
+      settings: { ...context.savedSettings, phone: context.phone, pins },
     }).catch(() => null)
 
     return { savedPicks, savedChoices, slice }
@@ -240,6 +247,7 @@ function ComparePage() {
   const snapshot = hydrated ? snapshotQueryResult.data : undefined
   const isError = hydrated && snapshotQueryResult.isError
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
+  const { data: pins } = useQuery(graphPinsQuery)
   const [settings, setSettings] = useSettings()
   const { hiddenProviders, vendorLogos, paretoFrontier } = settings
   const phone = usePhone()
@@ -247,7 +255,7 @@ function ComparePage() {
   // Changing an axis source re-filters the whole snapshot; nothing is refetched. Until it
   // arrives, the server's slice draws the opening chart with the picks it worked out.
   const data = useMemo(() => {
-    const comparisonSettings = { hiddenProviders, phone }
+    const comparisonSettings = { hiddenProviders, phone, pins }
 
     if (snapshot) return comparisonModels(snapshot, info, search, comparisonSettings)
     if (!slice) return undefined
@@ -256,7 +264,7 @@ function ComparePage() {
       models: comparisonModels(slice.snapshot, info, search, comparisonSettings).models,
       defaultModels: slice.defaultModels,
     }
-  }, [snapshot, slice, info, search, hiddenProviders, phone])
+  }, [snapshot, slice, info, search, hiddenProviders, phone, pins])
   const isPending = !data && !isError
   // Distinguishes "user just added Z" (animate the cube open) from a deep link (start solved).
   const [morphPhase, setMorphPhase] = useState<MorphPhase>("instant")
@@ -279,7 +287,7 @@ function ComparePage() {
 
   function handleSourceChange(axis: AxisKey, source: ProviderName) {
     const next = { ...search, [AXIS_SOURCE_KEY[axis]]: source }
-    const compatible = snapshot ? compatibleComparison(next, info, snapshot) : next
+    const compatible = snapshot ? compatibleComparison(next, info, snapshot, pins) : next
     setMorphPhase("instant")
     updateSearch({
       ...compatible,
@@ -296,11 +304,11 @@ function ComparePage() {
         ? METRICS.filter((metric) => {
             if (search[axis] === metric) return false
             const candidate = { ...search, [axis]: metric, [AXIS_SOURCE_KEY[axis]]: undefined }
-            return !hasMeaningfulComparison(candidate, info, snapshot)
+            return !hasMeaningfulComparison(candidate, info, snapshot, pins)
           })
         : []
     return { x: choices("x"), y: choices("y"), z: choices("z") }
-  }, [search, info, snapshot])
+  }, [search, info, snapshot, pins])
 
   // A chip whose benchmark sent nothing this time is switched off rather than opening an empty chart.
   const unavailableCategories = useMemo(
@@ -309,10 +317,10 @@ function ComparePage() {
         ? CATEGORY_GRAPHS.filter((graph) => {
             const candidate = categoryGraphSearch(graph, info)
 
-            return candidate != null && !hasMeaningfulComparison(candidate, info, snapshot)
+            return candidate != null && !hasMeaningfulComparison(candidate, info, snapshot, pins)
           }).map((graph) => graph.key)
         : [],
-    [info, snapshot],
+    [info, snapshot, pins],
   )
 
   /** Changing a metric drops its source override so the new metric starts on its own default. */

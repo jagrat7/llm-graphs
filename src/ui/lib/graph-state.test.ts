@@ -8,11 +8,13 @@ import { ProvidersService } from "#/server/services/providers"
 import {
   axisBindings,
   axisSettings,
+  categoryGraphModels,
   compatibleComparison,
   hasMeaningfulComparison,
   shareSources,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
+import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
@@ -96,4 +98,19 @@ describe("ratings-only arenas", () => {
       }
     },
   )
+})
+
+describe("the models a graph tab draws", () => {
+  const { snapshot } = aggregateModels(allFixtureInputs())
+  const [coding, video] = (["coding", "video"] as const).map((key) =>
+    CATEGORY_GRAPHS.find((graph) => graph.key === key)!,
+  )
+
+  it("are the ones its opening chart offers, so a pin can be checked against them", () => {
+    const drawn = categoryGraphModels(video, info, snapshot)
+
+    expect(drawn.has("seedance-2-5")).toBe(true)
+    expect(drawn.has("claude-opus-5-5")).toBe(false)
+    expect(categoryGraphModels(coding, info, snapshot).has("claude-opus-5-5")).toBe(true)
+  })
 })

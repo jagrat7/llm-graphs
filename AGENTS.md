@@ -23,6 +23,10 @@
 - Search X at a random human pace, a few searches at a time. X suspends accounts that look automated.
 - Add posts with the `llm-graphs-examples` MCP: `list_models` for the model id, then `submit_posts`, which takes up to 100 X or Bluesky links per call for one model. Send calls one at a time, because each call rewrites the same Redis key.
 
+## Pinned models
+
+- A graph tab can always open on certain models: `pinned` in `CATEGORY_GRAPHS` (`src/ui/lib/category-graphs.ts`) is the default, and the MCP's `pin_models` overrides a tab's pins in Redis without a deploy. `list_pins` shows each tab's pins and where they come from.
+
 ## Bombadil
 
 - `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 3 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
