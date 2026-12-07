@@ -14,15 +14,28 @@ it("replaces one tab's pins and keeps the others", async () => {
   })
 })
 
-it("hands a tab back to the code's pins on null", async () => {
-  await GraphPinsService.set("video", [])
-  await GraphPinsService.set("image", ["seedream-5-0"])
+it("keeps both of two tabs pinned at the same time", async () => {
+  await Promise.all([
+    GraphPinsService.set("video", ["seedance-2-5"]),
+    GraphPinsService.set("image", ["seedream-5-0"]),
+  ])
 
-  expect(await GraphPinsService.set("video", null)).toEqual({ image: ["seedream-5-0"] })
+  expect(await GraphPinsService.read()).toMatchObject({
+    video: ["seedance-2-5"],
+    image: ["seedream-5-0"],
+  })
 })
 
-it("reads pins it can't parse as none", async () => {
-  await new SourceCache().writeShared("llm-scores:graph-pins:v1", { video: "seedance-2-5" })
+it("hands a tab back to the code's pins on null, and keeps an empty list as no pins", async () => {
+  await GraphPinsService.set("video", ["seedance-2-5"])
+  await GraphPinsService.set("image", [])
 
-  expect(await GraphPinsService.read()).toEqual({})
+  expect(await GraphPinsService.set("video", null)).toEqual({ image: [] })
+})
+
+it("leaves a tab whose pins it can't read to the code, and reads the rest", async () => {
+  await GraphPinsService.set("image", ["seedream-5-0"])
+  await new SourceCache().writeSharedHashField("llm-scores:graph-pins:v1", "video", "seedance")
+
+  expect(await GraphPinsService.read()).toEqual({ image: ["seedream-5-0"] })
 })

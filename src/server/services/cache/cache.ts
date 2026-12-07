@@ -46,6 +46,8 @@ export interface CacheStore {
   ): Promise<void>
   /** Sets only the fields the hash lacks, so it never replaces a value written since. */
   fillHashFields(key: string, fields: Record<string, string>): Promise<void>
+  /** Sets or, with null, deletes one field, leaving the hash's other fields as they are. */
+  setHashField(key: string, field: string, value: string | null): Promise<void>
   /** Resolves a token for exactly one caller until the lock expires or is released; else null. */
   acquireLock(key: string, ttlSeconds: number): Promise<string | null>
   /**
@@ -112,6 +114,11 @@ class RedisStore implements CacheStore {
     }
   }
 
+  async setHashField(key: string, field: string, value: string | null) {
+    if (value == null) await this.redis.hdel(key, field)
+    else await this.redis.hset(key, { [field]: value })
+  }
+
   async acquireLock(key: string, ttlSeconds: number) {
     const token = crypto.randomUUID()
 
@@ -156,6 +163,10 @@ export class MemoryStore implements CacheStore {
   }
 
   async getHash(key: string) {
+    return this.hash(key)
+  }
+
+  private hash(key: string) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the hash methods write hashes
     return (this.values.get(key) as Record<string, unknown> | undefined) ?? null
   }
@@ -173,6 +184,11 @@ export class MemoryStore implements CacheStore {
 
   async fillHashFields(key: string, fields: Record<string, string>) {
     this.values.set(key, { ...fields, ...(await this.getHash(key)) })
+  }
+
+  async setHashField(key: string, field: string, value: string | null) {
+    const { [field]: _replaced, ...rest } = this.hash(key) ?? {}
+    this.values.set(key, value == null ? rest : { ...rest, [field]: value })
   }
 
   async acquireLock(key: string, ttlSeconds: number) {
@@ -279,7 +295,16 @@ export class SourceCache {
     return this.store.get(key)
   }
 
-  async writeShared(key: string, value: unknown, ttlSeconds?: number) {
+  async readSharedHash(key: string) {
+    return this.store.getHash(key)
+  }
+
+  /** Sets or, with null, deletes one field of a shared hash; a failed write throws. */
+  async writeSharedHashField(key: string, field: string, value: string | null) {
+    await this.store.setHashField(key, field, value)
+  }
+
+  async writeShared(key: string, value: unknown, ttlSeconds: number) {
     await this.store.set(key, value, ttlSeconds)
   }
 
