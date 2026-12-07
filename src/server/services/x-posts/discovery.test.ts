@@ -186,6 +186,13 @@ it("blocks a Bluesky handle's DID with it, since kept Bluesky posts link by DID"
     )
     await setBlocked({ author: "artist.bsky.social" }, false)
     expect((await discoveryStats()).blockedAuthors).not.toContain("did:plc:artist")
+
+    await setBlocked({ author: "@Artist.bsky.social" }, true)
+    vi.stubGlobal("fetch", async () => new Response("", { status: 400 }))
+    await setBlocked({ author: "artist.bsky.social" }, false)
+    expect((await discoveryStats()).blockedAuthors).toEqual(["did:plc:artist"])
+    await setBlocked({ author: "did:plc:artist" }, false)
+    expect((await discoveryStats()).blockedAuthors).toEqual([])
   } finally {
     vi.unstubAllGlobals()
   }

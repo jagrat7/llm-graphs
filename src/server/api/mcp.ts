@@ -124,7 +124,12 @@ function examplesServer() {
 
   const blockTarget = {
     post: z.string().optional().describe("X post id, x.com status link or bsky.app post link"),
-    author: z.string().optional().describe("X or Bluesky handle, with or without @"),
+    author: z
+      .string()
+      .optional()
+      .describe(
+        "X or Bluesky handle, with or without @, or a Bluesky DID. Blocking a Bluesky handle also blocks its DID; unblock the DID shown in the block list if the handle has moved on.",
+      ),
   }
   server.registerTool(
     "block",
