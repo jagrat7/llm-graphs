@@ -31,6 +31,8 @@ export default async function examplesSort({ page, step, check }) {
         { timeout: 3000 },
       )
       .catch(() => null)
+  // A control clicked before the page hydrates has no handler yet, so the click is lost.
+  const hydrated = () => page.waitForLoadState("networkidle")
   // Each category's posts in page order, found by the link to the post the card holds.
   const sections = () =>
     page.locator("section[id]").evaluateAll((all, urls) =>
@@ -56,6 +58,7 @@ export default async function examplesSort({ page, step, check }) {
 
   await step("newest by default", async () => {
     await page.goto("/examples")
+    await hydrated()
     await sortMenu.waitFor()
     await page.waitForTimeout(1000)
     check((await shown()) === "Newest", "Newest is shown")
@@ -78,6 +81,7 @@ export default async function examplesSort({ page, step, check }) {
 
   await step("reload keeps it", async () => {
     await page.reload()
+    await hydrated()
     await sortMenu.waitFor()
     check((await shown()) === "Most liked", "Most liked after reload")
   })
@@ -85,6 +89,7 @@ export default async function examplesSort({ page, step, check }) {
   await step("tab and clear keep it", async () => {
     await page.getByRole("navigation", { name: "Examples by category" }).getByRole("link", { name: "Image" }).click()
     await page.waitForURL(/category=image/)
+    await hydrated()
     check(/sort=liked/.test(page.url()), `tab keeps the sort: ${page.url()}`)
     await page.getByRole("button", { name: "Clear filter" }).click()
     await page.waitForURL((url) => !url.searchParams.has("category"))
@@ -129,6 +134,7 @@ export default async function examplesSort({ page, step, check }) {
     await page.keyboard.press("Escape")
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto("/examples?sort=liked")
+    await hydrated()
     await sortMenu.waitFor()
     await page.waitForTimeout(800)
     const layout = await fits()
