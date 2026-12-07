@@ -10,13 +10,14 @@ Set in the Railway dashboard. The `llm-graphs` service, under Settings:
 
 - **Source:** `jagrat7/llm-graphs`, branch `main`. Watch paths `src/**`, `public/**`, `package.json`, `bun.lock`, `vite.config.ts`, `tsconfig.json`, `tsr.config.json`, `.dockerignore`.
 - **Deploy:** healthcheck `/api/health`, timeout 60 s. Region Virginia. Restart on failure, 10 retries. Limits 1 vCPU, 1 GB.
-- **Networking:** `llm-graphs.jr7.dev` and a generated `*.up.railway.app` domain, both on port 8080.
+- **Networking:** `aiempirically.fyi`, `www.aiempirically.fyi`, `llm-graphs.jr7.dev` and a generated `*.up.railway.app` domain, all on port 8080. `llm-graphs.jr7.dev` and `www.aiempirically.fyi` stay attached so Railway terminates TLS for them, and [`canonical-host.ts`](../src/server/middleware/canonical-host.ts) permanently redirects (308) them to `CANONICAL_HOST`.
 
 Variables, on the service. Railway passes them to the build too, which is where `VITE_` ones are read:
 
 | Name                                                 | Staging                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------------- |
 | `PORT=8080`                                          | Same                                                          |
+| `CANONICAL_HOST=aiempirically.fyi`                   | Not set, so staging doesn't redirect                          |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The dev database, the one in the local `.env`                 |
 | `AA_API_KEY`                                         | Same, or the Artificial Analysis source is missing            |
 | `CRON_SECRET`                                        | Same, and unused: discovery runs only in production           |
