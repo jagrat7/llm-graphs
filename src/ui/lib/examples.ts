@@ -56,3 +56,21 @@ export function chartExamples(
     },
   }
 }
+
+/**
+ * The models the examples filter offers. On a category tab that is the models with posts there,
+ * plus any already picked, so a pick from another tab can still be seen and removed. With no tab
+ * it is every model.
+ */
+export function filterOptions<Option extends { model: string }>(
+  options: ReadonlyArray<Option>,
+  posts: ReadonlyMap<string, ModelPosts>,
+  category: CategoryKey | undefined,
+  picked: ReadonlyArray<string>,
+): Array<Option> {
+  if (category == null) return [...options]
+
+  return options.filter(
+    ({ model }) => posts.get(model)?.categories.has(category) === true || picked.includes(model),
+  )
+}

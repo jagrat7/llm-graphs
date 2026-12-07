@@ -18,7 +18,7 @@ import { buttonVariants } from "#/ui/components/ui/button"
 import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
 import { APP_NAME } from "#/ui/lib/app-meta"
 import { CATEGORY_GRAPHS, categoryGraphSearch, type CategoryKey } from "#/ui/lib/category-graphs"
-import { examplesQuery } from "#/ui/lib/examples"
+import { examplesQuery, filterOptions, postsByModel } from "#/ui/lib/examples"
 import { axisSettings } from "#/ui/lib/graph-state"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
 import { formatMetric, METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
@@ -104,6 +104,8 @@ function ExamplesPage() {
   const posts = new Map((examples?.posts ?? []).map((post) => [post.id, post]))
   const picked = (search.models ?? []).filter((id) => models.has(id))
   const withPosts = (examples?.groups ?? []).filter((group) => group.posts.length > 0)
+  // A tab's filter lists only its own models; every tab together would be too many to scan.
+  const offered = filterOptions(options, postsByModel(examples), search.category, picked)
 
   const groups = withPosts.filter(
     (group) => picked.length === 0 || group.models.some((model) => picked.includes(model)),
@@ -129,7 +131,7 @@ function ExamplesPage() {
           )}
         />
         <ModelPicker
-          models={options}
+          models={offered}
           selected={picked}
           onChange={(next) =>
             void navigate({
