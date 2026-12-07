@@ -56,6 +56,7 @@ it("reads a video post into a card's post, linking to it on bsky.app by DID", ()
   )
 
   expect(post).toEqual({
+    source: "bluesky",
     id: "3n3kgrlewxc2a",
     url: `https://bsky.app/profile/${DID}/post/3n3kgrlewxc2a`,
     author: {

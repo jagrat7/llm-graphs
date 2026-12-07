@@ -44,6 +44,7 @@ const author = {
 
 function post(id: string, text: string, media: XPost["media"], quote: XPost | null = null): XPost {
   return {
+    source: "x",
     id,
     url: `https://x.com/${author.handle}/status/${id}`,
     author,
@@ -73,6 +74,7 @@ const blueskyVideo = `https://video.bsky.app/watch/${encodeURIComponent(BLUESKY_
 function blueskyPost(id: string, text: string, media: XPost["media"]): XPost {
   return {
     ...post(id, text, media),
+    source: "bluesky",
     url: `https://bsky.app/profile/theo.io/post/${id}`,
     author: {
       name: "Theo Sanderson",

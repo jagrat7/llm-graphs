@@ -174,6 +174,7 @@ export function readBlueskyPost(raw: unknown): XPost {
   const { media, quoted } = readEmbed(view.embed)
   const quote = quotedSchema.safeParse(quoted)
   return {
+    source: "bluesky",
     ...readBody(view, media),
     quote: quote.success
       ? readBody({ ...quote.data, record: quote.data.value }, readEmbed(quote.data.embeds[0]).media)
@@ -226,7 +227,7 @@ export async function loadBlueskyPost({ actor, rkey }: BlueskyPostRef): Promise<
     withDurations(post),
     quote ? withDurations(quote) : null,
   ])
-  return { ...body, quote: quoted }
+  return { source: "bluesky", ...body, quote: quoted }
 }
 
 const resolvedSchema = z.object({ did: z.string() })
