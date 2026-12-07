@@ -5,9 +5,10 @@ import { z } from "zod"
 
 import type { PickableModel } from "#/ui/lib/model-view"
 
-import type { ModelExamples, XPost } from "#/server/api"
+import type { ExamplePost, ModelExamples } from "#/server/api"
 import { CategoryIcon, CategoryTabs } from "#/ui/components/category-tabs"
 import { DataState } from "#/ui/components/data-state"
+import { HnPostCard } from "#/ui/components/hn-post-card"
 import { ModelLogo } from "#/ui/components/model-logo"
 import { ModelPicker } from "#/ui/components/model-picker"
 import { PageShell } from "#/ui/components/page-shell"
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/examples")({
   },
   head: () => ({
     meta: [
-      { title: `Examples on X and Bluesky — ${APP_NAME}` },
+      { title: `Examples — ${APP_NAME}` },
       // X refuses a video request that names another site as its referrer.
       { name: "referrer", content: "same-origin" },
     ],
@@ -114,7 +115,7 @@ function ExamplesPage() {
   )
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
-      <h1 className="sr-only">Examples on X and Bluesky</h1>
+      <h1 className="sr-only">Examples</h1>
       <div className="mx-auto mb-4 w-fit max-w-full">
         <CategoryTabs
           target="examples"
@@ -149,7 +150,7 @@ function ExamplesPage() {
         />
       </div>
       {examples == null ? (
-        <DataState className="min-h-80" title="The example posts aren't loading right now." />
+        <DataState className="min-h-80" title="The examples aren't loading right now." />
       ) : shown.length === 0 ? (
         <DataState className="min-h-80" title="No examples for these models yet.">
           <Link to="/examples" className={cn(buttonVariants({ variant: "outline", size: "xl" }))}>
@@ -190,7 +191,7 @@ function CategoryExamples({
   ranked: ReadonlyArray<ExampleModel>
   picked: ReadonlyArray<string>
   models: ReadonlyMap<string, ExampleModel>
-  posts: ReadonlyMap<string, XPost>
+  posts: ReadonlyMap<string, ExamplePost>
 }) {
   const info = useProvidersInfo()
   const search = categoryGraphSearch(graph, info)
@@ -202,7 +203,15 @@ function CategoryExamples({
     group.posts.flatMap((id) => {
       const post = posts.get(id)
 
-      return post ? [<XPostCard key={id} post={post} models={shownModels(group, models)} />] : []
+      if (!post) return []
+      const shown = shownModels(group, models)
+      return [
+        post.source === "hn" ? (
+          <HnPostCard key={id} post={post} models={shown} />
+        ) : (
+          <XPostCard key={id} post={post} models={shown} />
+        ),
+      ]
     }),
   )
 
