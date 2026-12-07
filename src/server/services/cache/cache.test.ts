@@ -271,6 +271,42 @@ describe("SourceCache's copy in memory", () => {
     await flush()
     expect(fetchPayload).toHaveBeenCalledTimes(3)
   })
+
+  it("downloads a copy saved after its stamps were read only once", async () => {
+    const clock = { now: 0 }
+    const store = new CountingStore()
+    await new SourceCache(store, () => 0).read(source(async () => "v1"))
+    const reader = new SourceCache(store, () => clock.now)
+    await reader.stamps([source(async () => "unused")])
+
+    clock.now = 1_000
+    await new SourceCache(store, () => clock.now).refreshNow(source(async () => "v2"))
+    store.reset()
+    for (let request = 0; request < 3; request++) {
+      await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
+        payload: "v2",
+      })
+    }
+
+    expect(store.valueReads).toEqual(["test:source"])
+  })
+})
+
+describe("SourceCache.refreshNow", () => {
+  it("fetches again after a refresh that started before the caller's change", async () => {
+    const cache = new SourceCache(new MemoryStore())
+    const before = pendingFetch()
+    const running = cache.refreshNow(source(before.fetch))
+    await flush()
+    const after = vi.fn(async () => "after the change")
+    const refreshed = cache.refreshNow(source(after))
+
+    before.finish("before the change")
+    await running
+
+    await expect(refreshed).resolves.toMatchObject({ payload: "after the change" })
+    expect(after).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe("SourceCache with the store unreachable", () => {

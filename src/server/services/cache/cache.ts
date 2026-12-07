@@ -306,8 +306,7 @@ export class SourceCache {
   private async fetchForThisProcess<T>(source: SourceDefinition<T>) {
     if (this.now() < (this.coldRetryAt.get(source.cacheKey) ?? 0)) return null
 
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keyed by this source
-    const fetched = (await this.refreshNow(source)) as CachedPayload<T> | null
+    const fetched = await this.refreshNow(source)
     if (!fetched) {
       this.coldRetryAt.set(
         source.cacheKey,
@@ -323,7 +322,7 @@ export class SourceCache {
    * only when the content changes, and a source never stored has none.
    */
   async stamps(sources: ReadonlyArray<SourceDefinition<unknown>>) {
-    const fields = await this.readStamps()
+    const fields = await this.recentStamps()
 
     return Object.fromEntries(
       sources.map((source) => [source.cacheKey, fields[source.cacheKey] ?? null]),
@@ -340,11 +339,19 @@ export class SourceCache {
     if (this.isStale(source, { fetchedAt, checkedAt })) void this.refreshInBackground(source)
   }
 
-  /** Fetches and stores a new copy now, for a caller that knows the source changed. */
+  /**
+   * Fetches and stores a new copy now, for a caller that knows the source changed. A refresh
+   * already running may have started before the change, so it waits for that one and joins only
+   * a refresh that started after it.
+   */
   async refreshNow<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
+    const running = inFlight.get(source.cacheKey)
+    if (running) await running.catch(() => null)
+
+    const next = inFlight.get(source.cacheKey)
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keyed by this source
-    const running = (await inFlight.get(source.cacheKey)) as CachedPayload<T> | null | undefined
-    return running ?? this.refresh(source)
+    if (next && next !== running) return (await next) as CachedPayload<T> | null
+    return this.refresh(source)
   }
 
   /**
@@ -456,6 +463,10 @@ export class SourceCache {
     const cached = (await this.store.get(source.cacheKey)) as StoredPayload<T> | null
     if (!cached) return null
     if (stamp == null) this.stampUnstamped(source, cached.fetchedAt)
+    else if (this.stamped && Date.parse(cached.fetchedAt) > Date.parse(stamp)) {
+      // A copy saved since the stamps were read; without this the next reads download it again.
+      this.stamped.fields[source.cacheKey] = cached.fetchedAt
+    }
 
     return this.keep(source, {
       payload: cached.payload,
