@@ -1,5 +1,5 @@
 import { fc, it } from "@fast-check/vitest"
-import { describe, expect, vi, afterEach } from "vitest"
+import { describe, expect } from "vitest"
 import { ArenaProvider, parseArenaRecords } from "./arena"
 
 function record(overrides: Record<string, unknown> = {}) {
@@ -16,8 +16,6 @@ function record(overrides: Record<string, unknown> = {}) {
     ...overrides,
   }
 }
-
-afterEach(() => vi.unstubAllGlobals())
 
 const ratingTriple = fc.tuple(
   fc.double({ min: 800, max: 1_800, noNaN: true }),
@@ -116,27 +114,5 @@ describe("Arena official dataset", () => {
     )
 
     expect(() => parseArenaRecords(records)).toThrow("Arena latest split mixes publish dates")
-  })
-
-  it.prop(
-    [
-      fc.oneof(
-        fc.string(),
-        fc.uint8Array({ maxLength: 512 }),
-        fc
-          .uint8Array({ maxLength: 512 })
-          .map((bytes) => new Uint8Array([...bytes, 80, 65, 82, 49])),
-        fc.string().map((text) => `PAR1${text}PAR1`),
-      ),
-    ],
-    { numRuns: 50 },
-  )("reports any response that isn't a readable parquet file", async (body) => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(body)),
-    )
-    await expect(new ArenaProvider().fetchPayload()).rejects.toThrow(
-      "Arena Text returned an unreadable parquet file",
-    )
   })
 })

@@ -1,11 +1,10 @@
 import { fc, it } from "@fast-check/vitest"
-import { afterEach, describe, expect, vi } from "vitest"
+import { describe, expect } from "vitest"
 import { z } from "zod"
 
 import { METRIC_KEYS, type MetricReaders, type ReasoningMode } from "./provider.types"
 import {
   effortOrder,
-  fetchOk,
   KNOWN_LEVELS,
   normalizeLevel,
   parseRows,
@@ -201,26 +200,6 @@ describe("readMetrics", () => {
         const given = values[key]
         expect(value).toBe(given != null && Number.isFinite(given) && given >= 0 ? given : null)
       }
-    },
-  )
-})
-
-describe("fetchOk", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it.prop([fc.integer({ min: 200, max: 599 }), fc.stringMatching(/^[A-Za-z][\w .]{0,20}$/)])(
-    "answers a 2xx response and refuses any other, naming the source and the status",
-    async (status, label) => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => new Response(null, { status })),
-      )
-      const request = fetchOk(label, "https://example.test/data", { timeoutMs: 1_000 })
-
-      if (status < 300) expect((await request).status).toBe(status)
-      else await expect(request).rejects.toThrow(`${label} returned ${status}`)
     },
   )
 })

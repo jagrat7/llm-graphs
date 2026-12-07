@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, describe, expect, vi } from "vitest"
 
 import { MemoryStore, SOURCE_STAMPS_KEY, SourceCache } from "../../cache/cache"
 import arenaFixture from "../../model-aggregator/fixtures/arena.json"
 import { ProvidersService } from ".."
+import { ArenaProvider } from "./arena"
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -28,6 +30,30 @@ describe("refreshing Arena from its official dataset", () => {
     expect(upstream).toHaveBeenCalledWith(
       "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/resolve/main/text_style_control/latest-00000-of-00001.parquet",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+  })
+})
+
+describe("Arena official dataset", () => {
+  it.prop(
+    [
+      fc.oneof(
+        fc.string(),
+        fc.uint8Array({ maxLength: 512 }),
+        fc
+          .uint8Array({ maxLength: 512 })
+          .map((bytes) => new Uint8Array([...bytes, 80, 65, 82, 49])),
+        fc.string().map((text) => `PAR1${text}PAR1`),
+      ),
+    ],
+    { numRuns: 50 },
+  )("reports any response that isn't a readable parquet file", async (body) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body)),
+    )
+    await expect(new ArenaProvider().fetchPayload()).rejects.toThrow(
+      "Arena Text returned an unreadable parquet file",
     )
   })
 })
