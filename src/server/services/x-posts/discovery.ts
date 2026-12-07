@@ -116,6 +116,7 @@ const MIN_LIKES = 5
 const MIN_POINTS = 10
 const MIN_P_OUTPUT = 0.7
 const MIN_P_SUITABLE = 0.5
+const MIN_P_CREDITED = 0.1
 const SWITCH_MARGIN = 0.1
 const KEEP_PER_MODEL = 24
 const KEEP_PER_AUTHOR = 4
@@ -237,7 +238,7 @@ type Screen = {
   pSuitable: number
   verdict: string
   categories: Record<string, number>
-  models: Record<string, number>
+  credited: Record<string, number>
 }
 
 /** The model shown, the category it belongs in, or null when the post isn't a sure output. */
@@ -254,13 +255,13 @@ export function judge(
     return null
   }
 
-  // Another version takes the post only when Jev clearly prefers it: its scores run low and close.
-  const score = (model: DiscoveryModel) => screen.models[model.id] ?? 0
+  const credit = (model: DiscoveryModel) => screen.credited[model.id] ?? 0
   const rival = family.reduce<DiscoveryModel | null>(
-    (best, candidate) => (best == null || score(candidate) > score(best) ? candidate : best),
+    (best, candidate) => (best == null || credit(candidate) > credit(best) ? candidate : best),
     null,
   )
-  const model = rival && score(rival) >= score(searched) + SWITCH_MARGIN ? rival : searched
+  const model = rival && credit(rival) >= credit(searched) + SWITCH_MARGIN ? rival : searched
+  if (credit(model) < MIN_P_CREDITED) return null
   if (model.makes) return { model, category: model.makes }
 
   const [category] = Object.entries(screen.categories)
@@ -440,9 +441,9 @@ async function screenPost(
     },
   }
   for (const model of [searched, ...family]) {
-    questions[`m:${model.id}`] = {
+    questions[`credited:${model.id}`] = {
       type: "noul",
-      instructions: `The output shown in this post was made by exactly ${model.name} (that exact version, not a similarly named one). A model that is only mentioned does not count.`,
+      instructions: `The post itself (its text, a post it quotes, or text in its media) credits ${model.name} as the AI model that made what it shows. A shortened or informal form of the name counts, such as one without the lab's name, a codename or a suffix like Preview. A post that never names this model does not count.`,
     }
   }
 
@@ -474,10 +475,12 @@ async function screenPost(
     body: JSON.stringify(request),
   })
   const { answers } = jevSchema.parse(await response.json())
-  const models: Record<string, number> = {}
+  const credited: Record<string, number> = {}
   for (const [key, value] of Object.entries(answers)) {
     const noul = noulSchema.safeParse(value)
-    if (key.startsWith("m:") && noul.success) models[key.slice(2)] = noul.data.noul
+    if (key.startsWith("credited:") && noul.success) {
+      credited[key.slice("credited:".length)] = noul.data.noul
+    }
   }
 
   return {
@@ -485,7 +488,7 @@ async function screenPost(
     pOutput: answers.verdict.probabilities.output ?? 0,
     pSuitable: answers.suitable.noul,
     categories: answers.category.probabilities,
-    models,
+    credited,
   }
 }
 

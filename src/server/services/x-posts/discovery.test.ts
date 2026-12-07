@@ -117,26 +117,28 @@ const sure = {
   pOutput: 0.97,
   pSuitable: 0.9,
   categories: { image: 0.6, coding: 0.3, agents: 0.1 },
-  models: { "gpt-6-2-astra": 0.4, "gpt-6-astra": 0.1 },
+  credited: { "gpt-6-2-astra": 0.4, "gpt-6-astra": 0.1 },
 }
+
+const creditedTo = (credited: DiscoveryModel) => ({ ...sure, credited: { [credited.id]: 0.9 } })
 
 it("keeps a sure output under the searched model, never filing a text model as image", () => {
   expect(judge(sure, astra, [oldAstra])).toEqual({ model: astra, category: "coding" })
 })
 
 it("moves a post to the version it really shows", () => {
-  const older = { ...sure, models: { "gpt-6-2-astra": 0.14, "gpt-6-astra": 0.32 } }
+  const older = { ...sure, credited: { "gpt-6-2-astra": 0.14, "gpt-6-astra": 0.32 } }
   expect(judge(older, astra, [oldAstra])?.model.id).toBe("gpt-6-astra")
 })
 
 it("files an image model's output as image", () => {
   const banana = model("nano-banana-2-1", "Nano Banana 2.1", "2026-10-01", { makes: "image" })
-  expect(judge(sure, banana, [])?.category).toBe("image")
+  expect(judge(creditedTo(banana), banana, [])?.category).toBe("image")
 })
 
 it("files a video model's output as video", () => {
   const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
-  expect(judge(sure, veo, [])?.category).toBe("video")
+  expect(judge(creditedTo(veo), veo, [])?.category).toBe("video")
 })
 
 it("never files a text model's output as video", () => {
@@ -146,24 +148,36 @@ it("never files a text model's output as video", () => {
 
 it("files a text-to-speech model's output as text to speech", () => {
   const octave = model("hume-octave-2", "Hume Octave 2", "2026-10-01", { makes: "text-to-speech" })
-  expect(judge(sure, octave, [])?.category).toBe("text-to-speech")
+  expect(judge(creditedTo(octave), octave, [])?.category).toBe("text-to-speech")
 })
 
 it("files a voice model's output as speech to speech", () => {
   const voice = model("gpt-realtime-2-1", "GPT-Realtime-2.1", "2026-10-01", {
     makes: "speech-to-speech",
   })
-  expect(judge(sure, voice, [])?.category).toBe("speech-to-speech")
+  expect(judge(creditedTo(voice), voice, [])?.category).toBe("speech-to-speech")
 })
 
 it("files a transcription model's output as speech to text", () => {
   const scribe = model("scribe-v3", "Scribe v3", "2026-11-10", { makes: "speech-to-text" })
-  expect(judge(sure, scribe, [])?.category).toBe("speech-to-text")
+  expect(judge(creditedTo(scribe), scribe, [])?.category).toBe("speech-to-text")
 })
 
 it("keeps the searched model when another version only edges it", () => {
-  const close = { ...sure, models: { "gpt-6-2-astra": 0.2, "gpt-6-astra": 0.25 } }
+  const close = { ...sure, credited: { "gpt-6-2-astra": 0.2, "gpt-6-astra": 0.25 } }
   expect(judge(close, astra, [oldAstra])?.model.id).toBe("gpt-6-2-astra")
+})
+
+it("drops a post that doesn't credit the model it was found for", () => {
+  const magi = model("magi-2", "MAGI-2", "2026-11-28", { makes: "video" })
+  const filmClip = { ...sure, pOutput: 0.78, credited: { "magi-2": 0.02 } }
+  expect(judge(filmClip, magi, [])).toBeNull()
+})
+
+it("drops a post that credits neither the model nor its versions", () => {
+  expect(
+    judge({ ...sure, credited: { "gpt-6-2-astra": 0.05, "gpt-6-astra": 0.08 } }, astra, [oldAstra]),
+  ).toBeNull()
 })
 
 it("drops anything it isn't sure of", () => {
