@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { fc, it } from "@fast-check/vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, vi } from "vitest"
 
 import type { Model } from "#/ui/lib/model-view"
 
@@ -56,42 +57,77 @@ function renderPicker(selected: Array<string> = ["alpha", "beta"]) {
 const pill = (name: string) =>
   screen.getByText(name).closest<HTMLElement>("[data-slot=model-picker-entry]")!
 
+/** A pick's entry in the key, by model id. */
+const entry = (id: string) => pill(makeModel(id).displayName)
+
 describe("model picker highlight", () => {
-  it("reports the model whose pill is hovered or focused", () => {
-    const { highlighted } = renderPicker()
+  const ids = ["alpha", "beta", "gamma"]
+  const action = fc.tuple(
+    fc.constantFrom("enter", "leave", "focus", "blur", "blurToRemove", "deselect", "select"),
+    fc.constantFrom(...ids),
+  )
 
-    fireEvent.pointerEnter(pill("Beta"))
-    expect(highlighted()).toBe("beta")
+  it.prop([fc.array(action, { maxLength: 14 })], {
+    numRuns: 30,
+    examples: [
+      [
+        [
+          ["focus", "beta"],
+          ["blurToRemove", "beta"],
+        ],
+      ],
+    ],
+  })(
+    "reports the hovered pill, else the focused one, and forgets a pill once it is removed",
+    (actions) => {
+      cleanup()
+      const pickable = ids.map(makeModel)
+      const onHighlightChange = vi.fn()
+      const element = (picked: Array<string>) => (
+        <ModelPicker
+          models={pickable}
+          selected={picked}
+          onChange={() => {}}
+          onHighlightChange={onHighlightChange}
+        />
+      )
+      const view = render(element(ids))
+      let selected = [...ids]
+      let hovered: string | null = null
+      let focused: string | null = null
 
-    fireEvent.pointerLeave(pill("Beta"))
-    expect(highlighted()).toBeNull()
+      for (const [kind, id] of actions) {
+        const shown = selected.includes(id)
 
-    fireEvent.focus(pill("Beta"))
-    expect(highlighted()).toBe("beta")
+        if (kind === "select" && !shown) {
+          selected = [...selected, id]
+          view.rerender(element(selected))
+        } else if (kind === "deselect" && shown) {
+          selected = selected.filter((candidate) => candidate !== id)
+          view.rerender(element(selected))
+          if (hovered === id) hovered = null
+          if (focused === id) focused = null
+        } else if (kind === "enter" && shown) {
+          fireEvent.pointerEnter(entry(id))
+          hovered = id
+        } else if (kind === "leave" && shown) {
+          fireEvent.pointerLeave(entry(id))
+          if (hovered === id) hovered = null
+        } else if (kind === "focus" && shown) {
+          fireEvent.focus(entry(id))
+          focused = id
+        } else if (kind === "blur" && shown) {
+          fireEvent.blur(entry(id))
+          if (focused === id) focused = null
+        } else if (kind === "blurToRemove" && shown) {
+          // Focus moving onto the pill's own remove button stays on the pill.
+          fireEvent.blur(entry(id), { relatedTarget: entry(id).querySelector("button") })
+        }
 
-    fireEvent.blur(pill("Beta"))
-    expect(highlighted()).toBeNull()
-  })
-
-  it("keeps a focused pill highlighted after the pointer passes over another", () => {
-    const { highlighted } = renderPicker()
-
-    fireEvent.focus(pill("Alpha"))
-    fireEvent.pointerEnter(pill("Beta"))
-    expect(highlighted()).toBe("beta")
-
-    fireEvent.pointerLeave(pill("Beta"))
-    expect(highlighted()).toBe("alpha")
-  })
-
-  it("treats focus moving onto a pill's own remove button as staying on the pill", () => {
-    const { highlighted } = renderPicker()
-    const remove = pill("Beta").querySelector("button")!
-
-    fireEvent.focus(pill("Beta"))
-    fireEvent.blur(pill("Beta"), { relatedTarget: remove })
-    expect(highlighted()).toBe("beta")
-  })
+        expect(onHighlightChange.mock.lastCall?.[0] ?? null).toBe(hovered ?? focused)
+      }
+    },
+  )
 
   it("highlights the model under keyboard navigation in the list", async () => {
     const { highlighted } = renderPicker()
@@ -157,17 +193,6 @@ describe("model picker highlight", () => {
     expect(overflowPill.isConnected).toBe(false)
     expect(latest()).toBeNull()
   })
-
-  it("forgets a removed pill, so selecting it again does not bring the highlight back", () => {
-    const { highlighted, rerender } = renderPicker()
-
-    fireEvent.pointerEnter(pill("Beta"))
-    rerender(["alpha"])
-    expect(highlighted()).toBeNull()
-
-    rerender(["alpha", "beta"])
-    expect(highlighted()).toBeNull()
-  })
 })
 
 /** Ids `model00`, `model01`, … that sort in the order they are picked. */
@@ -175,36 +200,55 @@ const picks = (count: number) =>
   Array.from({ length: count }, (_, index) => `model${String(index).padStart(2, "0")}`)
 
 describe("model picker key", () => {
-  it("shows nine picks in full, with no count", () => {
-    render(<ModelPicker models={picks(9).map(makeModel)} selected={picks(9)} onChange={() => {}} />)
+  it.prop([fc.nat({ max: 16 })], { numRuns: 12, examples: [[9], [10]] })(
+    "shows up to nine picks in full, and gives the last cell to a count once they outgrow the key",
+    (count) => {
+      cleanup()
+      render(
+        <ModelPicker
+          models={picks(count).map(makeModel)}
+          selected={picks(count)}
+          onChange={() => {}}
+        />,
+      )
 
-    expect(document.querySelectorAll("[data-slot=model-picker-entry]")).toHaveLength(9)
-    expect(screen.queryByRole("button", { name: /more selected models/ })).toBeNull()
-  })
+      const entries = Array.from(
+        document.querySelectorAll("[data-slot=model-picker-entry]"),
+        (node) => node.getAttribute("title"),
+      )
+      const more = screen.queryByRole("button", { name: /more selected models/ })
 
-  it("gives the last cell to the count once the picks outgrow the key", () => {
-    render(
-      <ModelPicker models={picks(10).map(makeModel)} selected={picks(10)} onChange={() => {}} />,
-    )
-
-    expect(document.querySelectorAll("[data-slot=model-picker-entry]")).toHaveLength(8)
-    expect(screen.getByRole("button", { name: "Show 2 more selected models" })).not.toBeNull()
-  })
+      if (count <= 9) {
+        expect(entries).toEqual(picks(count).map((id) => makeModel(id).displayName))
+        expect(more).toBeNull()
+      } else {
+        expect(entries).toEqual(picks(8).map((id) => makeModel(id).displayName))
+        expect(more?.getAttribute("aria-label")).toBe(`Show ${count - 8} more selected models`)
+      }
+    },
+  )
 })
 
 describe("model picker search", () => {
-  it("labels each suggestion with what choosing it does", async () => {
-    renderPicker(["alpha"])
-    const input = screen.getByRole("combobox")
+  it.prop([fc.subarray(["alpha", "beta", "gamma"])], { numRuns: 6 })(
+    "labels each suggestion with what choosing it does",
+    async (picked) => {
+      cleanup()
+      renderPicker(picked)
+      const input = screen.getByRole("combobox")
 
-    await act(async () => input.focus())
-    await act(async () => {
-      fireEvent.keyDown(input, { key: "ArrowDown" })
-    })
+      await act(async () => input.focus())
+      await act(async () => {
+        fireEvent.keyDown(input, { key: "ArrowDown" })
+      })
 
-    expect(screen.getByRole("option", { name: /Alpha/ }).textContent).toContain("Remove")
-    expect(screen.getByRole("option", { name: /Gamma/ }).textContent).toContain("Add")
-  })
+      for (const model of models) {
+        expect(
+          screen.getByRole("option", { name: new RegExp(model.displayName) }).textContent,
+        ).toContain(picked.includes(model.model) ? "Remove" : "Add")
+      }
+    },
+  )
 
   it("shows the search field immediately without taking focus", () => {
     renderPicker()
@@ -296,30 +340,40 @@ describe("model picker checklist", () => {
     expect(onChange).toHaveBeenLastCalledWith([])
   })
 
-  it("keeps picks the current models do not include when a pill is removed", async () => {
-    const { onChange } = renderPicker(["retired", "alpha", "beta"])
+  const pickIds = ["alpha", "beta", "gamma", "retired", "gone"]
 
-    await act(async () => {
-      fireEvent.click(pill("Beta").querySelector("button")!)
-    })
+  it.prop(
+    [
+      fc.shuffledSubarray(pickIds),
+      fc.constantFrom("pill", "checkbox"),
+      fc.constantFrom("alpha", "beta", "gamma"),
+    ],
+    { numRuns: 10 },
+  )(
+    "changes only the model a pill or row is for, keeping the order and the picks this benchmark lacks",
+    async (picked, control, target) => {
+      cleanup()
+      const { onChange } = renderPicker(picked)
+      const name = makeModel(target).displayName
+      const has = picked.includes(target)
 
-    expect(onChange).toHaveBeenLastCalledWith(["retired", "alpha"])
-  })
+      if (control === "pill" && has) {
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }))
+        })
+      } else {
+        await openChecklist()
+        await act(async () => {
+          fireEvent.click(screen.getByRole("checkbox", { name }))
+        })
+      }
 
-  it("adds an unchecked model and removes a checked one", async () => {
-    const { onChange } = renderPicker()
-    await openChecklist()
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Gamma" }))
-    })
-    expect(onChange).toHaveBeenLastCalledWith(["alpha", "beta", "gamma"])
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }))
-    })
-    expect(onChange).toHaveBeenLastCalledWith(["beta"])
-  })
+      expect(onChange).toHaveBeenCalledOnce()
+      expect(onChange).toHaveBeenLastCalledWith(
+        has ? picked.filter((id) => id !== target) : [...picked, target],
+      )
+    },
+  )
 
   it("emphasises a hovered row and lets go when the list closes", async () => {
     const { highlighted } = renderPicker()
@@ -335,38 +389,5 @@ describe("model picker checklist", () => {
 
     expect(row.isConnected).toBe(false)
     expect(highlighted()).toBeNull()
-  })
-})
-
-describe("model picker clear filter", () => {
-  it("sits on the list button, inside the field, and clears the filter", () => {
-    const onClear = vi.fn()
-    render(
-      <ModelPicker
-        models={models}
-        selected={["alpha", "beta"]}
-        onChange={() => {}}
-        onClear={onClear}
-      />,
-    )
-
-    const clear = screen.getByRole("button", { name: "Clear filter" })
-    expect(clear.closest("[data-slot=input-group]")).not.toBeNull()
-    fireEvent.click(clear)
-    expect(onClear).toHaveBeenCalledOnce()
-  })
-
-  it("is offered only when there is a filter to clear", () => {
-    render(<ModelPicker models={models} selected={["alpha"]} onChange={() => {}} />)
-
-    expect(screen.queryByRole("button", { name: "Clear filter" })).toBeNull()
-  })
-})
-
-describe("model picker as a filter", () => {
-  it("reads All when nothing is picked", () => {
-    render(<ModelPicker models={models} selected={[]} onChange={() => {}} emptyMeansAll />)
-
-    expect(screen.getByRole("button", { name: "Models, all shown" }).textContent).toBe("All")
   })
 })

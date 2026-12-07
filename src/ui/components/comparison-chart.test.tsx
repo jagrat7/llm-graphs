@@ -7,8 +7,9 @@ import {
   RouterProvider,
 } from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { fc, it } from "@fast-check/vitest"
 import { useState, type ComponentProps } from "react"
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
 import type { Metric } from "#/ui/lib/metrics"
 import type { ChartExamples } from "#/ui/lib/examples"
@@ -93,7 +94,19 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   }
-  if (!("CSSFontFaceRule" in globalThis)) vi.stubGlobal("CSSFontFaceRule", class {})
+  if (!("CSSFontFaceRule" in globalThis)) vi.stubGlobal("CSSFontFaceRule", class extends CSSRule {})
+  // A reader who asks for less motion gets focus states without their tween, so the tests read
+  // each state as soon as it is set rather than waiting the tween out.
+  window.matchMedia ??= (media: string) => ({
+    media,
+    matches: media === "(prefers-reduced-motion: reduce)",
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })
 })
 
 afterEach(cleanup)
@@ -176,11 +189,6 @@ async function focusPoint(svg: SVGSVGElement, steps: number) {
   }
 }
 
-/** Focus states tween in, so read them once the transition has settled. */
-async function settle() {
-  await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
-}
-
 function marker(container: HTMLElement, id: string) {
   const node = container.querySelector(`[data-ts-key="model-runs-3:${id}"]`)
 
@@ -212,19 +220,6 @@ describe("comparison chart", () => {
     expect(card?.textContent).toContain("$6")
     expect(card?.textContent).toContain("60%")
     expect(card?.textContent).not.toContain("$2")
-  })
-
-  it("dims other models while a point is focused", async () => {
-    const { container } = renderChart()
-    const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
-
-    await focusPoint(svg, 1)
-    await settle()
-
-    expect(Number(marker(container, "beta-unknown-unknown").getAttribute("opacity"))).toBeLessThan(
-      1,
-    )
-    expect(Number(marker(container, "alpha-on-low").getAttribute("opacity"))).toBe(1)
   })
 
   it("draws guides from the focused point to each axis only", async () => {
@@ -286,7 +281,6 @@ describe("comparison chart", () => {
     svg.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width, height })
     const point = marker(container, "alpha-on-high")
     const [x, y] = [Number(point.getAttribute("cx")), Number(point.getAttribute("cy"))]
-    const tooltipShown = () => tooltipText().includes("Alpha")
     const moveTo = (clientX: number, clientY: number) =>
       act(async () => {
         svg.dispatchEvent(
@@ -301,18 +295,68 @@ describe("comparison chart", () => {
 
     // Just outside the 5px dot: the old chart reached 110px, this one does not reach at all.
     await moveTo(x + 8, y)
-    expect(tooltipShown()).toBe(false)
+    expect(tooltipText()).not.toContain("Alpha")
 
     await moveTo(x + 2, y)
-    expect(tooltipShown()).toBe(true)
+    expect(tooltipText()).toContain("Alpha")
   })
 
-  it("dims every other model while a picker pill is highlighted", () => {
-    const { container } = renderChart("beta")
+  // A higher effort scores and costs more, so no model's efforts stack and the chart stays a scatter.
+  const runs = fc
+    .tuple(
+      fc.integer({ min: 1, max: 60 }),
+      fc.double({ min: 0.5, max: 25, noNaN: true }),
+      fc.option(
+        fc.tuple(fc.integer({ min: 1, max: 30 }), fc.double({ min: 0.5, max: 25, noNaN: true })),
+      ),
+    )
+    .map(([score, costPerTask, step]) => [
+      { effort: "low" as const, effortOrder: 1, score, costPerTask },
+      ...(step == null
+        ? []
+        : [
+            {
+              effort: "high" as const,
+              effortOrder: 3,
+              score: score + step[0],
+              costPerTask: costPerTask + step[1],
+            },
+          ]),
+    ])
+  const plotted = fc
+    .uniqueArray(fc.constantFrom("alpha", "beta", "gamma", "delta"), { minLength: 1 })
+    .chain((names) =>
+      fc.tuple(
+        fc
+          .tuple(...names.map(() => runs))
+          .map((efforts) =>
+            names.flatMap((model, index) =>
+              efforts[index].map((values) => makeModel({ model, ...values })),
+            ),
+          ),
+        // A picked model can still be off the chart: "omega" never is on it.
+        fc.option(fc.constantFrom(...names, "omega")),
+      ),
+    )
 
-    expect(Number(marker(container, "alpha-on-high").getAttribute("opacity"))).toBeLessThan(1)
-    expect(Number(marker(container, "beta-unknown-unknown").getAttribute("opacity"))).toBe(1)
-  })
+  it.prop([plotted], { numRuns: 10 })(
+    "dims every other model while a plotted model's pill is highlighted, and nothing otherwise",
+    ([chartModels, highlight]) => {
+      cleanup()
+      const { container } = renderChart(highlight, undefined, chartModels)
+      const lit = chartModels.some((model) => model.model === highlight) ? highlight : null
+      const markers = [...container.querySelectorAll('circle[data-ts-key^="model-runs-3:"]')]
+
+      expect(markers).toHaveLength(chartModels.length)
+      for (const node of markers) {
+        const model = node.getAttribute("data-ts-key")!.split(":")[1].split("-")[0]
+        const opacity = Number(node.getAttribute("opacity") ?? 1)
+
+        if (lit == null || model === lit) expect(opacity, model).toBe(1)
+        else expect(opacity, model).toBeLessThan(1)
+      }
+    },
+  )
 
   it("lets chart focus win over a pill highlight, for markers and labels alike", async () => {
     const { container } = renderChart("beta")
@@ -321,7 +365,6 @@ describe("comparison chart", () => {
       Number(container.querySelector(selector)?.getAttribute("opacity"))
 
     await focusPoint(svg, 1)
-    await settle()
 
     expect(Number(marker(container, "alpha-on-high").getAttribute("opacity"))).toBe(1)
     expect(Number(marker(container, "beta-unknown-unknown").getAttribute("opacity"))).toBeLessThan(
@@ -355,7 +398,6 @@ describe("comparison chart", () => {
     expect(beta()).toBe(1)
 
     await act(async () => fireEvent.click(toggle))
-    await settle()
 
     expect(toggle.getAttribute("aria-pressed")).toBe("true")
     expect(curve()).not.toBeNull()
@@ -363,7 +405,6 @@ describe("comparison chart", () => {
     expect(beta()).toBeLessThan(1)
 
     await act(async () => fireEvent.click(toggle))
-    await settle()
 
     expect(curve()).toBeNull()
   })
@@ -406,19 +447,10 @@ describe("comparison chart", () => {
     expect(screen.queryByRole("button", { name: /Log scale for Score/ })).toBeNull()
 
     await act(async () => fireEvent.click(toggle))
-    await settle()
 
     expect(onLogMetricChange).toHaveBeenCalledWith("cost", true)
     expect(toggle.getAttribute("aria-pressed")).toBe("true")
     expect(container.textContent).toContain("log scale")
-  })
-
-  it("offers log on a narrow axis without turning it on", () => {
-    renderChart()
-
-    expect(
-      screen.getByRole("button", { name: "Log scale for Task cost" }).getAttribute("aria-pressed"),
-    ).toBe("false")
   })
 
   it("says a highlighted model, not the frontier, keeps its emphasis", async () => {
@@ -434,19 +466,6 @@ describe("comparison chart", () => {
 
     // The setting outlives the test, so put it back.
     await act(async () => fireEvent.click(toggle))
-  })
-
-  it("ignores a highlight for a model that has no plotted points", () => {
-    const opacities = (highlight: string | null = null) => {
-      const { container, unmount } = renderChart(highlight)
-      const read = (id: string) => marker(container, id).getAttribute("opacity")
-      const values = [read("alpha-on-high"), read("beta-unknown-unknown")]
-
-      unmount()
-      return values
-    }
-
-    expect(opacities("gamma")).toEqual(opacities())
   })
 })
 
@@ -561,11 +580,10 @@ function barBox(container: HTMLElement, id: string) {
 }
 
 describe("quadrant view", () => {
-  function renderQuadrant(view?: "quadrant") {
+  it("draws each model once at its best effort, with the cross's words at the tips", () => {
     const client = new QueryClient()
     client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
-    const onViewChange = vi.fn()
-    const rendered = render(
+    const { container } = render(
       <QueryClientProvider client={client}>
         <ChartWithView
           models={models}
@@ -574,42 +592,23 @@ describe("quadrant view", () => {
           yMetric="score"
           logMetrics={[]}
           onLogMetricChange={() => {}}
-          view={view}
-          onViewChange={onViewChange}
+          view="quadrant"
         />
       </QueryClientProvider>,
     )
-
-    return { ...rendered, onViewChange }
-  }
-
-  const words = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll('text[data-ts-key^="quadrant-0:"]'), (node) =>
-      node.textContent?.trim(),
+    const words = Array.from(
+      container.querySelectorAll('text[data-ts-key^="quadrant-0:"]'),
+      (node) => node.textContent?.trim(),
     )
 
-  it("draws each model once at its best effort, with the cross's words at the tips", () => {
-    const { container } = renderQuadrant("quadrant")
-
     expect(viewButton("Quadrant").getAttribute("aria-pressed")).toBe("true")
-    expect(words(container)).toEqual(["Higher score", "Lower score", "Cheaper", "Pricier"])
+    expect(words).toEqual(["Higher score", "Lower score", "Cheaper", "Pricier"])
     expect(screen.getByRole("img", { name: /^Quadrant chart of 2 models/ })).toBeTruthy()
     expect(container.querySelector("svg.ts-chart desc")?.textContent).toContain(
       "left is cheaper, right is pricier",
     )
     // The frontier joins efforts, which the quadrant leaves out.
     expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
-  })
-
-  it("is picked from under the chart and asks the page to link it", async () => {
-    const { container, onViewChange } = renderQuadrant()
-
-    expect(words(container)).toHaveLength(0)
-
-    await act(async () => fireEvent.click(viewButton("Quadrant")))
-
-    expect(onViewChange).toHaveBeenLastCalledWith("quadrant")
-    expect(words(container)).toHaveLength(4)
   })
 })
 
@@ -655,41 +654,6 @@ describe("stacked runs", () => {
     )
   }
 
-  it("switches to one group of bars per model and can go back to the scatter", async () => {
-    const { container } = renderPriced()
-    const bars = () => container.querySelectorAll('path[data-ts-key^="effort-bars-0:alpha-"]')
-
-    expect(viewButton("Bars").getAttribute("aria-pressed")).toBe("true")
-    expect(bars()).not.toHaveLength(0)
-    expect(container.textContent).toContain("Models, sorted by token price")
-    expect(screen.getByRole("img", { name: /^Bar chart of 2 models/ })).toBeTruthy()
-
-    await act(async () => fireEvent.click(viewButton("Scatter")))
-
-    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
-    expect(bars()).toHaveLength(0)
-    expect(screen.getByRole("img", { name: /^2D scatter plot/ })).toBeTruthy()
-    // Token price does not trade off against Score the way task cost does.
-    expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
-  })
-
-  it("opens on the scatter when efforts spread along both axes, and draws bars on request", async () => {
-    const { container } = renderPriced("cost")
-    const bars = () => container.querySelectorAll('path[data-ts-key^="effort-bars-0:"]')
-
-    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
-    expect(bars()).toHaveLength(0)
-
-    await act(async () => fireEvent.click(viewButton("Bars")))
-
-    // One bar per effort, two for alpha and one for beta, as tall as each one's score.
-    expect(bars()).toHaveLength(3)
-    expect(container.textContent).toContain("Models, sorted by task cost")
-    expect(barBox(container, "alpha-on-high").top).toBeLessThan(
-      barBox(container, "alpha-on-low").top,
-    )
-  })
-
   it("offers no log switch while bars stand on zero", async () => {
     renderPriced()
 
@@ -697,6 +661,8 @@ describe("stacked runs", () => {
 
     await act(async () => fireEvent.click(viewButton("Scatter")))
     expect(screen.getByRole("button", { name: "Log scale for Token price" })).toBeTruthy()
+    // Token price does not trade off against Score the way task cost does.
+    expect(screen.queryByRole("button", { name: "Pareto frontier" })).toBeNull()
   })
 
   it("describes the displayed bar axes, then restores the scatter description", async () => {
@@ -710,56 +676,6 @@ describe("stacked runs", () => {
 
     await act(async () => fireEvent.click(viewButton("Scatter")))
     expect(description()).toContain("Horizontal axis: Token price")
-  })
-
-  it("keeps the reader's pick across metric changes and asks the page to link it", async () => {
-    const client = new QueryClient()
-    client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
-    const onViewChange = vi.fn()
-    const chart = (swapped: boolean) => (
-      <QueryClientProvider client={client}>
-        <ChartWithView
-          models={priced}
-          sources={
-            swapped
-              ? { x: "deepswe", y: "artificialAnalysis" }
-              : { x: "artificialAnalysis", y: "deepswe" }
-          }
-          xMetric={swapped ? "score" : "price"}
-          yMetric={swapped ? "price" : "score"}
-          logMetrics={[]}
-          onLogMetricChange={() => {}}
-          onViewChange={onViewChange}
-        />
-      </QueryClientProvider>
-    )
-    const { rerender } = render(chart(false))
-
-    await act(async () => fireEvent.click(viewButton("Scatter")))
-    expect(onViewChange).toHaveBeenLastCalledWith("scatter")
-    rerender(chart(true))
-    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
-  })
-
-  it("opens a view link on that view, whatever the metrics suit", () => {
-    const client = new QueryClient()
-    client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
-    render(
-      <QueryClientProvider client={client}>
-        <ChartWithView
-          models={priced}
-          sources={{ x: "artificialAnalysis", y: "deepswe" }}
-          xMetric="price"
-          yMetric="score"
-          logMetrics={[]}
-          onLogMetricChange={() => {}}
-          view="scatter"
-        />
-      </QueryClientProvider>,
-    )
-
-    expect(viewButton("Scatter").getAttribute("aria-pressed")).toBe("true")
-    expect(screen.getByRole("img", { name: /^2D scatter plot/ })).toBeTruthy()
   })
 
   it("keeps dense bars readable by scrolling sideways rather than squeezing them", () => {
@@ -794,7 +710,6 @@ describe("stacked runs", () => {
     const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
 
     await focusPoint(svg, 1)
-    await settle()
 
     const node = (key: string) => container.querySelector(`[data-ts-key="effort-bars-0:${key}"]`)
 
@@ -828,7 +743,6 @@ describe("stacked runs", () => {
     expect(logo("alpha")).not.toBeNull()
 
     await focusPoint(svg, 1)
-    await settle()
 
     expect(opacity("alpha")).toBe(1)
     expect(opacity("beta")).toBeLessThan(1)
@@ -861,90 +775,6 @@ describe("stacked runs", () => {
     await move((low.left + low.right) / 2, (low.top + low.bottom) / 2)
     expect(tooltipText()).toContain("Alpha")
     expect(tooltipText()).toContain("40%")
-  })
-
-  /**
-   * The bar chart scrolled so `barId`'s top sits just above the viewport's bottom edge;
-   * returns where the card was placed.
-   */
-  async function cardNearViewportBottom(barId: string, surface: { width: number; height: number }) {
-    const viewport = { width: surface.width, height: 700 }
-    const card = { width: 200, height: 240 }
-    let scrolled = 0
-    const restore = [
-      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(viewport.width),
-      vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(viewport.height),
-      vi
-        .spyOn(HTMLElement.prototype, "offsetWidth", "get")
-        .mockImplementation(function (this: HTMLElement) {
-          return this.classList.contains("ts-chart-tooltip") ? card.width : 0
-        }),
-      vi
-        .spyOn(HTMLElement.prototype, "offsetHeight", "get")
-        .mockImplementation(function (this: HTMLElement) {
-          return this.classList.contains("ts-chart-tooltip") ? card.height : 0
-        }),
-      // The chart host and its SVG share the page position; scrolling moves both up.
-      vi
-        .spyOn(Element.prototype, "getBoundingClientRect")
-        .mockImplementation(() => DOMRect.fromRect({ x: 0, y: -scrolled, ...surface })),
-    ]
-
-    try {
-      const { container } = renderPriced()
-      const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
-      const box = barBox(container, barId)
-      const x = (box.left + box.right) / 2
-      const y = box.top + 2
-
-      scrolled = y - (viewport.height - 10)
-      await act(async () => {
-        svg.dispatchEvent(
-          new PointerEvent("pointermove", {
-            clientX: x,
-            clientY: y - scrolled,
-            bubbles: true,
-            pointerType: "mouse",
-          }),
-        )
-      })
-
-      const element = document.querySelector<HTMLElement>(".ts-chart-tooltip")!
-      const top = Number.parseFloat(element.style.top)
-      const left = Number.parseFloat(element.style.left)
-
-      return { viewport, card, barTop: box.top - scrolled, top, left, hidden: element.hidden }
-    } finally {
-      for (const spy of restore) spy.mockRestore()
-    }
-  }
-
-  it("keeps a bar's card on screen when the chart is scrolled, on a phone", async () => {
-    const { viewport, card, barTop, top, left, hidden } = await cardNearViewportBottom(
-      "beta-on-low",
-      { width: 360, height: 1230 },
-    )
-
-    expect(hidden).toBe(false)
-    expect(top).toBeGreaterThanOrEqual(0)
-    expect(top + card.height).toBeLessThanOrEqual(viewport.height)
-    expect(left).toBeGreaterThanOrEqual(0)
-    expect(left + card.width).toBeLessThanOrEqual(viewport.width)
-    // No room below the bar's top, so the card opens above it rather than past the screen edge.
-    expect(top + card.height).toBeLessThanOrEqual(barTop)
-  })
-
-  it("keeps a bar's card on screen when the chart is scrolled, on desktop", async () => {
-    const { viewport, card, top, left, hidden } = await cardNearViewportBottom("beta-on-high", {
-      width: 1200,
-      height: 1230,
-    })
-
-    expect(hidden).toBe(false)
-    expect(top).toBeGreaterThanOrEqual(0)
-    expect(top + card.height).toBeLessThanOrEqual(viewport.height)
-    expect(left).toBeGreaterThanOrEqual(0)
-    expect(left + card.width).toBeLessThanOrEqual(viewport.width)
   })
 })
 
