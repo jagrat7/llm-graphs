@@ -1,4 +1,4 @@
-import { RiCloseLine, RiLineChartLine } from "@remixicon/react"
+import { RiCloseLine, RiHeart3Line, RiLineChartLine, RiTimeLine } from "@remixicon/react"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
@@ -15,10 +15,24 @@ import { PageShell } from "#/ui/components/page-shell"
 import { ShowMore, ShowMoreRest } from "#/ui/components/show-more"
 import { SourceLogo } from "#/ui/components/source-logo"
 import { buttonVariants } from "#/ui/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "#/ui/components/ui/select"
 import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
 import { APP_NAME } from "#/ui/lib/app-meta"
 import { CATEGORY_GRAPHS, categoryGraphSearch, type CategoryKey } from "#/ui/lib/category-graphs"
-import { examplesQuery, filterOptions, postsByModel } from "#/ui/lib/examples"
+import {
+  examplesQuery,
+  filterOptions,
+  isExampleSort,
+  postsByModel,
+  sortPosts,
+  type ExampleSort,
+} from "#/ui/lib/examples"
 import { axisSettings } from "#/ui/lib/graph-state"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
 import { formatMetric, METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
@@ -54,7 +68,13 @@ const examplesSearchSchema = z.object({
     ),
     undefined,
   ),
+  sort: z.catch(z.optional(z.custom<ExampleSort>(isExampleSort)), undefined),
 })
+
+const SORT_OPTIONS = [
+  { sort: "newest", label: "Newest", Icon: RiTimeLine },
+  { sort: "liked", label: "Most liked", Icon: RiHeart3Line },
+] as const
 
 export const Route = createFileRoute("/examples")({
   validateSearch: (search) => examplesSearchSchema.parse(search),
@@ -103,6 +123,7 @@ function ExamplesPage() {
   const models = new Map(options.map((option) => [option.model, option]))
   const posts = new Map((examples?.posts ?? []).map((post) => [post.id, post]))
   const picked = (search.models ?? []).filter((id) => models.has(id))
+  const sort = search.sort ?? "newest"
   const withPosts = (examples?.groups ?? []).filter((group) => group.posts.length > 0)
   // A tab's filter lists only its own models; every tab together would be too many to scan.
   const offered = filterOptions(options, postsByModel(examples), search.category, picked)
@@ -118,7 +139,7 @@ function ExamplesPage() {
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
       <h1 className="sr-only">Examples</h1>
-      <div className="mx-auto mb-4 w-fit max-w-full">
+      <div className="mx-auto mb-4 w-2xl max-w-full">
         <CategoryTabs
           target="examples"
           className="w-0 min-w-full"
@@ -130,26 +151,75 @@ function ExamplesPage() {
             groups.some((group) => group.category === graph.key) ? [] : [graph.key],
           )}
         />
-        <ModelPicker
-          models={offered}
-          selected={picked}
-          onChange={(next) =>
-            void navigate({
-              search: (previous) => ({ ...previous, models: next.length > 0 ? next : undefined }),
-              replace: true,
-              resetScroll: false,
-            })
-          }
-          shortcut
-          emptyMeansAll
-          onClear={
-            search.models != null || search.category != null
-              ? () => void navigate({ search: {}, replace: true, resetScroll: false })
-              : undefined
-          }
-          placeholder="Filter by model"
-          className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] w-md max-w-full"
-        />
+        <div className="flex items-start gap-2">
+          <ModelPicker
+            models={offered}
+            selected={picked}
+            onChange={(next) =>
+              void navigate({
+                search: (previous) => ({ ...previous, models: next.length > 0 ? next : undefined }),
+                replace: true,
+                resetScroll: false,
+              })
+            }
+            shortcut
+            emptyMeansAll
+            onClear={
+              search.models != null || search.category != null
+                ? () =>
+                    void navigate({
+                      search: (previous) => ({ sort: previous.sort }),
+                      replace: true,
+                      resetScroll: false,
+                    })
+                : undefined
+            }
+            placeholder="Filter by model"
+            className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] min-w-0 flex-1"
+          />
+          <Select
+            value={sort}
+            onValueChange={(next) => {
+              if (isExampleSort(next)) {
+                void navigate({
+                  search: (previous) => ({
+                    ...previous,
+                    sort: next === "newest" ? undefined : next,
+                  }),
+                  replace: true,
+                  resetScroll: false,
+                })
+              }
+            }}
+          >
+            <SelectTrigger
+              size="xl"
+              aria-label="Sort posts"
+              className="text-muted-foreground hover:text-foreground shrink-0 gap-2 px-3 sm:min-w-36"
+            >
+              <SelectValue className="text-foreground">
+                {SORT_OPTIONS.filter((option) => option.sort === sort).map(({ label, Icon }) => (
+                  <span key={label} className="flex items-center gap-2">
+                    <Icon aria-hidden="true" className="size-4" />
+                    <span className="max-sm:sr-only">{label}</span>
+                  </span>
+                ))}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent
+              alignItemWithTrigger={false}
+              align="end"
+              className="text-field w-max min-w-(--anchor-width)"
+            >
+              {SORT_OPTIONS.map(({ sort: option, label, Icon }) => (
+                <SelectItem key={option} value={option} className="pr-8">
+                  <Icon aria-hidden="true" className="size-4" />
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       {examples == null ? (
         <DataState className="min-h-80" title="The examples aren't loading right now." />
@@ -173,6 +243,7 @@ function ExamplesPage() {
             picked={picked}
             models={models}
             posts={posts}
+            sort={sort}
           />
         ))
       )}
@@ -187,6 +258,7 @@ function CategoryExamples({
   picked,
   models,
   posts,
+  sort,
 }: {
   graph: (typeof CATEGORY_GRAPHS)[number]
   groups: ReadonlyArray<ExampleGroup>
@@ -194,6 +266,7 @@ function CategoryExamples({
   picked: ReadonlyArray<string>
   models: ReadonlyMap<string, ExampleModel>
   posts: ReadonlyMap<string, ExamplePost>
+  sort: ExampleSort
 }) {
   const info = useProvidersInfo()
   const search = categoryGraphSearch(graph, info)
@@ -201,20 +274,20 @@ function CategoryExamples({
   const reading = (model: ExampleModel) =>
     (source ? model.best[source]?.[METRIC_CONFIG[graph.y].dataKey] : null) ?? null
   const headingId = `examples-${graph.key}`
-  const cards = groups.flatMap((group) =>
+  // Every model's posts together, so a new post never waits below another model's old ones.
+  const entries = groups.flatMap((group) =>
     group.posts.flatMap((id) => {
       const post = posts.get(id)
 
-      if (!post) return []
-      const shown = shownModels(group, models)
-      return [
-        post.source === "hn" ? (
-          <HnPostCard key={id} post={post} models={shown} />
-        ) : (
-          <XPostCard key={id} post={post} models={shown} />
-        ),
-      ]
+      return post ? [{ post, models: shownModels(group, models) }] : []
     }),
+  )
+  const cards = sortPosts(entries, sort).map(({ post, models: shown }) =>
+    post.source === "hn" ? (
+      <HnPostCard key={post.id} post={post} models={shown} />
+    ) : (
+      <XPostCard key={post.id} post={post} models={shown} />
+    ),
   )
 
   return (

@@ -74,3 +74,30 @@ export function filterOptions<Option extends { model: string }>(
     ({ model }) => posts.get(model)?.categories.has(category) === true || picked.includes(model),
   )
 }
+
+export const EXAMPLE_SORTS = ["newest", "liked"] as const
+
+export type ExampleSort = (typeof EXAMPLE_SORTS)[number]
+
+export function isExampleSort(value: unknown): value is ExampleSort {
+  return EXAMPLE_SORTS.some((sort) => sort === value)
+}
+
+type SortablePost = { postedAt: string } & (
+  | { source: "hn"; points: number }
+  | { source: "x" | "bluesky"; likes: number }
+)
+
+const scoreOf = (post: SortablePost) => (post.source === "hn" ? post.points : post.likes)
+
+/** Posts newest first, or most liked first, with Hacker News points counted as likes. */
+export function sortPosts<Entry extends { post: SortablePost }>(
+  entries: ReadonlyArray<Entry>,
+  sort: ExampleSort,
+): Array<Entry> {
+  return entries.toSorted(({ post: left }, { post: right }) =>
+    sort === "liked"
+      ? scoreOf(right) - scoreOf(left)
+      : Date.parse(right.postedAt) - Date.parse(left.postedAt),
+  )
+}
