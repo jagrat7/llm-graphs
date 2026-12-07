@@ -2,6 +2,8 @@
 
 Production is <https://aiempirically.fyi>, served by Railway: one project, `llm-graphs`, in the Virginia region, next to the Upstash Redis database in AWS `us-east-1`.
 
+What the server keeps in memory and in Redis, and what each read and write costs, is in [architecture.md](architecture.md).
+
 A push to `main` that touches a watched path deploys. Railpack runs `bun install --frozen-lockfile` and `bun run build`, which produces a Nitro `node-server` in `.output/`. The container starts `bun run start` on `PORT`, and Railway moves traffic over once `GET /api/health` answers 200. `.dockerignore` keeps the agent folders out of the build: their skill symlinks break Railpack's copy step.
 
 ## Settings
