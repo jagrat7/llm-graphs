@@ -1,10 +1,104 @@
-import { describe, expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect } from "vitest"
 
 import { aggregateModels, type Derivation, withoutUnlabeledRuns } from "./derive"
 import { buildDiagnostics } from "./diagnostics"
 import { type MetricRow, ProvidersService } from "../providers"
 import { allFixtureInputs, fixtureInputs, fixtures } from "./fixture-inputs"
-import type { MetricSourceInput } from "./model-aggregator.types"
+import type { AggregatorInputs, MetricSourceInput } from "./model-aggregator.types"
+
+const WORDS = ["gpt", "claude", "opus", "kimi", "happy", "horse", "instruct", "max"]
+const NUMBERS = ["1", "4", "5", "2025", "06", "16", "20250219", "0324"]
+
+/** Model ids from a small vocabulary, spelled every way sources spell them, so ids collide. */
+const modelIdArb = fc
+  .record({
+    vendor: fc.constantFrom(null, "openai", "anthropic", "moonshotai"),
+    words: fc.array(fc.constantFrom(...WORDS, ...NUMBERS), { minLength: 1, maxLength: 4 }),
+    separator: fc.constantFrom("-", " ", ".", "_"),
+    upper: fc.boolean(),
+  })
+  .map(({ vendor, words, separator, upper }) => {
+    const id = words.join(separator)
+    return `${vendor ? `${vendor}/` : ""}${upper ? id.toUpperCase() : id}`
+  })
+
+const metricRowArb = (sourceModelId: string) =>
+  fc
+    .record({
+      mode: fc.constantFrom("on", "off", "unknown"),
+      level: fc.constantFrom("low", "high", "max", "unknown", "16k"),
+      configuration: fc.constantFrom(undefined, "fallbacks"),
+      creator: fc.constantFrom(null, "OpenAI", "Anthropic", "Kimi"),
+      name: fc.constantFrom(null, "", sourceModelId),
+      conflicted: fc.boolean(),
+      score: fc.double({ min: 0, max: 100, noNaN: true }),
+    })
+    .map(
+      ({ mode, level, configuration, creator, name, conflicted, score }): MetricRow => ({
+        sourceModelId,
+        rawId: sourceModelId,
+        mode,
+        level,
+        ...(configuration ? { configuration } : {}),
+        metrics: { score },
+        metadata: { name, creator, releaseDate: null },
+        effortConflict: conflicted ? "labels disagree" : null,
+      }),
+    )
+
+const metricSourceArb = (name: MetricSourceInput["name"]) =>
+  fc
+    .uniqueArray(modelIdArb, { minLength: 1, maxLength: 5 })
+    .chain((ids) =>
+      fc.tuple(...ids.map((id) => fc.array(metricRowArb(id), { minLength: 1, maxLength: 3 }))),
+    )
+    .map(
+      (rows): MetricSourceInput => ({
+        name,
+        fetchedAt: null,
+        version: null,
+        rows: rows.flat(),
+        dropped: [],
+      }),
+    )
+
+const inputsArb = fc
+  .record({
+    names: fc.uniqueArray(
+      fc.constantFrom<MetricSourceInput["name"]>(
+        "deepswe",
+        "arena",
+        "designArena",
+        "artificialAnalysisImage",
+      ),
+      { minLength: 1, maxLength: 3 },
+    ),
+    catalog: fc.uniqueArray(modelIdArb, { maxLength: 4 }),
+  })
+  .chain(({ names, catalog }) =>
+    fc.tuple(...names.map(metricSourceArb)).map(
+      (metricSources): AggregatorInputs => ({
+        metricSources,
+        catalog: {
+          fetchedAt: null,
+          version: null,
+          payload: {
+            rows: catalog.map((id) => ({
+              id: id.includes("/") ? id : `acme/${id}`,
+              name: id,
+              release_date: null,
+              family: null,
+            })),
+            dropped: [],
+            providers: [],
+            logos: {},
+            genericLogo: "",
+          },
+        },
+      }),
+    ),
+  )
 
 const derivation = aggregateModels(fixtureInputs())
 const { snapshot } = derivation
@@ -159,6 +253,36 @@ describe("model aggregation", () => {
   })
 })
 
+describe("aggregating any sources", () => {
+  it.prop([inputsArb])("breaks no invariant", (inputs) => {
+    const result = aggregateModels(inputs)
+    const ids = result.snapshot.entries.map((modelEntry) => modelEntry.id)
+
+    expect(buildDiagnostics(result).failures).toMatchObject({
+      duplicateEntryIds: [],
+      emptyNames: [],
+      unattachedRows: [],
+    })
+    expect(ids).toEqual(ids.toSorted())
+    expect(result.provenance.map((from) => from.id)).toEqual(ids)
+    for (const source of inputs.metricSources) {
+      const listed = result.snapshot.variants[source.name]
+      for (const variant of listed) expect(ids).toContain(variant.entryId)
+      for (const row of source.rows.filter((candidate) => !unlabeledRun(candidate))) {
+        expect(listed.some((variant) => variant.metrics === row.metrics)).toBe(true)
+      }
+    }
+  })
+
+  it.prop([inputsArb])("names the same entries whichever order the sources arrive in", (inputs) => {
+    const reversed = { ...inputs, metricSources: inputs.metricSources.toReversed() }
+
+    expect(aggregateModels(reversed).snapshot.entries).toEqual(
+      aggregateModels(inputs).snapshot.entries,
+    )
+  })
+})
+
 describe("effort order across sources", () => {
   const all = aggregateModels(allFixtureInputs()).snapshot
 
@@ -219,32 +343,42 @@ describe("effort order across sources", () => {
   })
 })
 
+const runRowArb = fc
+  .record({
+    mode: fc.constantFrom("on", "off", "unknown"),
+    level: fc.constantFrom("low", "max", "16k", "unknown"),
+    harness: fc.constantFrom(undefined, "agent"),
+    configuration: fc.constantFrom(undefined, "fallbacks"),
+    conflicted: fc.boolean(),
+  })
+  .map(
+    ({ mode, level, harness, configuration, conflicted }): MetricRow => ({
+      ...metricRow(mode, level, configuration),
+      ...(harness ? { harness } : {}),
+      effortConflict: conflicted ? "slug says non-reasoning" : null,
+    }),
+  )
+
+const runOf = (row: MetricRow) => `${row.harness ?? ""}/${row.configuration ?? ""}`
+const vouches = (row: MetricRow) => row.level !== "unknown" && row.effortConflict == null
+
 describe("withoutUnlabeledRuns", () => {
-  it("keeps a non-reasoning run beside a reasoning run with no level", () => {
-    expect(
-      shape(withoutUnlabeledRuns([metricRow("off", "unknown"), metricRow("on", "unknown")])),
-    ).toEqual(["off/unknown", "on/unknown"])
-  })
+  it.prop([fc.array(runRowArb, { maxLength: 8 })])(
+    "drops only unlabeled reasoning runs, and only beside a named effort of the same run",
+    (rows) => {
+      const kept = withoutUnlabeledRuns(rows)
+      const vouched = new Set(rows.filter(vouches).map(runOf))
 
-  it("judges each configuration on its own", () => {
-    expect(
-      shape(
-        withoutUnlabeledRuns([
-          metricRow("on", "high", "fallbacks"),
-          metricRow("unknown", "unknown"),
-        ]),
-      ),
-    ).toEqual(["on/high/fallbacks", "unknown/unknown"])
-  })
-
-  it("keeps an unlabeled run when the only named run contradicts itself", () => {
-    const conflicted = { ...metricRow("on", "high"), effortConflict: "slug says non-reasoning" }
-
-    expect(shape(withoutUnlabeledRuns([conflicted, metricRow("unknown", "unknown")]))).toEqual([
-      "on/high",
-      "unknown/unknown",
-    ])
-  })
+      expect(kept).toEqual(rows.filter((row) => kept.includes(row)))
+      for (const row of rows) {
+        if (!unlabeledRun(row) || !vouched.has(runOf(row))) expect(kept).toContain(row)
+      }
+      for (const row of kept) {
+        expect(unlabeledRun(row) && vouched.has(runOf(row)), runOf(row)).toBe(false)
+      }
+      expect(withoutUnlabeledRuns(kept)).toEqual(kept)
+    },
+  )
 })
 
 describe("Arena display names", () => {
@@ -295,7 +429,8 @@ describe("models.dev listing", () => {
       .map((from) => from.id)
 
     expect(ids.toSorted()).toEqual(["kimi-k2-instruct", "moonshotai-kimi-k2"])
-    expect(buildDiagnostics(all).failures.duplicateEntryIds).toEqual([])
+    const entryIds = all.snapshot.entries.map((modelEntry) => modelEntry.id)
+    expect(new Set(entryIds).size).toBe(entryIds.length)
   })
 })
 
@@ -330,22 +465,10 @@ describe("media arenas join their cost boards' models", () => {
   })
 
   it("leaves names spaced differently apart when one source lists two of them", () => {
-    const row = (sourceModelId: string): MetricRow => ({
-      ...metricRow("off", "default"),
-      sourceModelId,
-      rawId: sourceModelId,
-    })
-    const input = (name: MetricSourceInput["name"], ids: Array<string>): MetricSourceInput => ({
-      name,
-      fetchedAt: null,
-      version: null,
-      rows: ids.map(row),
-      dropped: [],
-    })
     const { provenance: apart } = aggregateModels({
       metricSources: [
-        input("designArenaVideo", ["Happy Horse 9", "Happyhorse 9"]),
-        input("artificialAnalysisVideo", ["HappyHorse-9"]),
+        namedSource("designArenaVideo", ["Happy Horse 9", "Happyhorse 9"]),
+        namedSource("artificialAnalysisVideo", ["HappyHorse-9"]),
       ],
       catalog: { fetchedAt: null, version: null, payload: null },
     })
@@ -353,6 +476,14 @@ describe("media arenas join their cost boards' models", () => {
     expect(apart.every((candidate) => candidate.joinedBy !== "spacing")).toBe(true)
   })
 })
+
+function namedSource(name: MetricSourceInput["name"], ids: Array<string>): MetricSourceInput {
+  return { name, fetchedAt: null, version: null, rows: ids.map(namedRow), dropped: [] }
+}
+
+function namedRow(sourceModelId: string): MetricRow {
+  return { ...metricRow("off", "default"), sourceModelId, rawId: sourceModelId }
+}
 
 function metricRow(mode: MetricRow["mode"], level: string, configuration?: string): MetricRow {
   return {
@@ -365,12 +496,6 @@ function metricRow(mode: MetricRow["mode"], level: string, configuration?: strin
     metadata: { name: "m", creator: null, releaseDate: null },
     effortConflict: null,
   }
-}
-
-function shape(rows: Array<MetricRow>) {
-  return rows.map(
-    (kept) => `${kept.mode}/${kept.level}${kept.configuration ? `/${kept.configuration}` : ""}`,
-  )
 }
 
 /** One line per entry, so a rule change diffs as exactly the entries it touched. */
@@ -406,10 +531,16 @@ describe("speech to text joins its models' other sources", () => {
   it('files AA\'s "Gemini 2.5 Lite" transcription under Gemini 2.5 Flash-Lite', () => {
     expect(entryOf("artificialAnalysisSpeechToText", "gemini-2-5-flash-lite")).toBeDefined()
     expect(entryOf("artificialAnalysis", "gemini-2-5-flash-lite")).toBeDefined()
-    expect(all.entries.some((entry) => entry.id === "gemini-2-5-lite")).toBe(false)
+    expect(all.entries.some((candidate) => candidate.id === "gemini-2-5-lite")).toBe(false)
   })
 
   it("files Deepgram's Nova under Deepgram, not Amazon's Nova", () => {
-    expect(all.entries.find((entry) => entry.id === "deepgram-nova-3")?.vendor).toBe("deepgram")
+    expect(all.entries.find((candidate) => candidate.id === "deepgram-nova-3")?.vendor).toBe(
+      "deepgram",
+    )
   })
 })
+
+function unlabeledRun(row: MetricRow) {
+  return row.mode !== "off" && row.level === "unknown"
+}

@@ -1,9 +1,29 @@
-import { describe, expect, it, vi, afterEach } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, describe, expect, vi } from "vitest"
 import { stringify } from "yaml"
 import fixture from "../../model-aggregator/fixtures/metr.json"
 import { METRProvider, metrModelId } from "./metr"
 
 afterEach(() => vi.unstubAllGlobals())
+
+const minutes = fc.double({ min: 0, max: 2_000, noNaN: true })
+const horizon = fc.record({ estimate: minutes, ci_low: minutes, ci_high: minutes })
+
+/** A horizon is shown only under the 16-hour ceiling and inside its own interval. */
+function measuredHours(point: { estimate: number; ci_low: number; ci_high: number } | null) {
+  return point != null &&
+    point.estimate <= 16 * 60 &&
+    point.ci_low <= point.estimate &&
+    point.ci_high >= point.estimate
+    ? point.estimate / 60
+    : null
+}
+
+const idWord = fc.oneof(
+  fc.constantFrom("gpt", "o1", "codex", "max", "preview", "turbo", "4o", "2025", "08"),
+  fc.stringMatching(/^[a-z0-9]{1,6}$/).filter((word) => word !== "claude"),
+)
+
 describe("METR Time Horizon", () => {
   it("uses native hours, preserves uncertainty/scaffolds, and never invents effort or runtime", () => {
     const provider = new METRProvider()
@@ -31,51 +51,74 @@ describe("METR Time Horizon", () => {
       "OpenAI",
     ])
   })
-  it("does not present unreliable extrapolations above 16 hours or invalid bounds as measured capability", () => {
-    const provider = new METRProvider()
-    const row = fixture.payload.rows[0]
-    expect(
-      provider.readMetrics({ ...row, p50: { estimate: 961, ci_low: 950, ci_high: 1200 } }).score,
-    ).toBeNull()
-    expect(
-      provider.readMetrics({ ...row, p50: { estimate: 12, ci_low: 20, ci_high: 25 } }).score,
-    ).toBeNull()
-    expect(
-      provider.readMetrics({ ...row, p80: { estimate: 961, ci_low: 950, ci_high: 1200 } })
-        .horizon80Hours,
-    ).toBeNull()
-    expect(provider.readMetrics({ ...row, p80: null, average_score: null })).toMatchObject({
-      horizon80Hours: null,
-      averageTaskScore: null,
-    })
-  })
-  it("accepts legacy unspecified scaffolds but refuses a different suite", async () => {
-    const result = {
-      benchmark_name: "METR-Horizon-v1.1",
-      results: {
-        gpt_4: {
-          release_date: "2023-03-14",
-          scaffolds: ["modular-public", null],
-          metrics: { p50_horizon_length: { estimate: 12, ci_low: 5, ci_high: 30 } },
-        },
-      },
-    }
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(stringify(result))),
-    )
-    const payload = await new METRProvider().fetchPayload()
-    expect(payload.dropped).toEqual([])
-    expect(payload.rows[0].scaffolds).toContain("unspecified scaffold")
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(stringify({ ...result, benchmark_name: "Other suite" }))),
-    )
-    await expect(new METRProvider().fetchPayload()).rejects.toThrow()
-  })
-  it("normalizes only published harness markers and Claude naming order", () => {
-    expect(metrModelId("claude_4_1_opus_inspect")).toBe("claude-opus-4-1")
-    expect(metrModelId("gpt_5_1_codex_max_inspect")).toBe("gpt-5-1-codex-max")
-    expect(metrModelId("claude_3_5_sonnet_20240620_inspect")).toBe("claude-sonnet-3-5-20240620")
-  })
+
+  it.prop([fc.constantFrom(...fixture.payload.rows), horizon, fc.option(horizon)])(
+    "shows a horizon only below 16 hours and inside its own interval",
+    (row, p50, p80) => {
+      const metrics = new METRProvider().readMetrics({ ...row, p50, p80 })
+
+      expect(metrics.score).toBe(measuredHours(p50))
+      expect(metrics.horizon80Hours).toBe(measuredHours(p80))
+      expect(metrics.averageTaskScore).toBe(
+        row.average_score == null ? null : row.average_score * 100,
+      )
+    },
+  )
+
+  it.prop([
+    fc.array(fc.option(fc.stringMatching(/^[a-z_/]{1,12}$/)), { minLength: 1, maxLength: 4 }),
+    fc.option(fc.string(), { nil: undefined }),
+  ])(
+    "reads unnamed scaffolds as unspecified, and refuses any other suite",
+    async (scaffolds, otherSuite) => {
+      const benchmark = otherSuite ?? "METR-Horizon-v1.1"
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          async () =>
+            new Response(
+              stringify({
+                benchmark_name: benchmark,
+                results: {
+                  gpt_4: {
+                    release_date: "2023-03-14",
+                    scaffolds,
+                    metrics: { p50_horizon_length: { estimate: 12, ci_low: 5, ci_high: 30 } },
+                  },
+                },
+              }),
+            ),
+        ),
+      )
+      const fetching = new METRProvider().fetchPayload()
+
+      if (benchmark !== "METR-Horizon-v1.1") {
+        await expect(fetching).rejects.toThrow()
+        return
+      }
+      const payload = await fetching
+      expect(payload.dropped).toEqual([])
+      expect(payload.rows[0].scaffolds).toEqual(
+        scaffolds.map((scaffold) => scaffold ?? "unspecified scaffold"),
+      )
+    },
+  )
+
+  it.prop([
+    fc.array(idWord, { minLength: 1, maxLength: 5 }),
+    fc.boolean(),
+    fc.option(fc.constantFrom("sonnet", "opus", "haiku")),
+    fc.constantFrom(["3"], ["3", "5"], ["4", "1"]),
+  ])(
+    "drops only the harness marker, puts Claude's family before its version, and is stable",
+    (words, inspected, family, version) => {
+      const parts = family ? ["claude", ...version, family, ...words] : words
+      const id = metrModelId(`${parts.join("_")}${inspected ? "_inspect" : ""}`)
+
+      expect(id).not.toContain("_")
+      expect(metrModelId(id)).toBe(id)
+      if (family) expect(id).toBe(["claude", family, ...version, ...words].join("-"))
+      else if (!/^gpt-4-1106$/.test(parts.join("-"))) expect(id).toBe(parts.join("-"))
+    },
+  )
 })

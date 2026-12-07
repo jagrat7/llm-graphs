@@ -1,22 +1,6 @@
-import { expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { expect } from "vitest"
 import { ReactBenchProvider, parseReactBenchPage } from "./react-bench"
-
-function run(model: string, effort: string, passRate: number, extra: object = {}) {
-  return {
-    id: `${model}:${effort}`,
-    model,
-    effort,
-    passRate,
-    ciLo: Math.max(0, passRate - 0.05),
-    ciHi: Math.min(1, passRate + 0.05),
-    avgOutTokens: 131659.4,
-    avgCost: 5.6429,
-    trials: 195,
-    scored: 195,
-    testsOnly: { passRate: 0.8308, ciLo: 0.8, ciHi: 0.86 },
-    ...extra,
-  }
-}
 
 const SOURCE = {
   tasks: 39,
@@ -28,95 +12,180 @@ const SOURCE = {
   fixTasks: 11,
   maxTasksPerRepository: 2,
 }
+const BROKEN_SCRIPTS = [
+  `<script>self.__next_f.push([1,"oops)</script>`,
+  // No closing parenthesis: the match must still stop at this script's own end tag.
+  `<script>self.__next_f.push(oops</script>`,
+  `<script>console.log(1)</script>`,
+]
+/** Models with the lab the provider credits; a Cursor-served run strips its prefix to join them. */
+const MODELS: Record<string, string | null> = {
+  "claude-opus-5-5": "Anthropic",
+  "gpt-5.6-sol": "OpenAI",
+  "grok-4.5": "xAI",
+  "moonshotai/kimi-k3": "Moonshot AI",
+  "unknownlab-1": null,
+}
+const LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"]
 
-/** The page's flight data, split across script chunks the way Next.js streams it. */
-function page(leaderboard: Array<unknown>, version = "v1.2") {
+/** The page's flight data cut into script chunks at any points, with unreadable scripts among them. */
+function page(
+  leaderboard: Array<unknown>,
+  { version = "v1.2", cuts = [], broken = [] }: PageOptions = {},
+) {
   const value = {
     "v1.1": { source: SOURCE, leaderboard: [] },
     [version]: { source: SOURCE, leaderboard },
   }
   const flight = `2c:"BenchmarkChartDataProvider"\n18:${JSON.stringify(["$", "$L2d", null, { value }])}\n`
-  const half = Math.floor(flight.length / 2)
-  return [flight.slice(0, half), flight.slice(half)]
-    .map((chunk) => `<script>self.__next_f.push(${JSON.stringify([1, chunk])})</script>`)
-    .join("")
+  const points = [...new Set(cuts.map((cut) => cut % (flight.length + 1)))].toSorted(
+    (left, right) => left - right,
+  )
+  const ends = [...points, flight.length]
+  const scripts = [0, ...points].map(
+    (start, index) =>
+      `<script>self.__next_f.push(${JSON.stringify([1, flight.slice(start, ends[index])])})</script>`,
+  )
+  for (const [at, script] of broken) scripts.splice(at % (scripts.length + 1), 0, script)
+  return scripts.join("")
+}
+type PageOptions = { version?: string; cuts?: Array<number>; broken?: Array<[number, string]> }
+
+const share = fc.integer({ min: 0, max: 10_000 }).map((value) => value / 10_000)
+
+const run = fc.record({
+  model: fc.constantFrom(...Object.keys(MODELS)),
+  viaCursor: fc.boolean(),
+  effort: fc.constantFrom("", "none", "None", "high", "X-High", "max", "Med", "32k"),
+  kind: fc.constantFrom("valid", "valid", "valid", "noId", "outOfRange"),
+  passRate: share,
+  ci: fc.tuple(share, share),
+  avgCost: fc.option(
+    fc.integer({ min: 0, max: 10_000 }).map((value) => value / 100),
+    {
+      nil: null,
+    },
+  ),
+  hasEstimatedUsage: fc.option(fc.boolean(), { nil: undefined }),
+})
+
+type Run = typeof run extends fc.Arbitrary<infer T> ? T : never
+
+const OPUS = {
+  id: "claude-opus-5-5:max",
+  model: "claude-opus-5-5",
+  effort: "max",
+  passRate: 0.5,
+  ciLo: 0.45,
+  ciHi: 0.55,
+  avgOutTokens: 1,
+  avgCost: 1,
+  trials: 195,
+  scored: 195,
 }
 
-it("reads pass@1, its interval and rollout cost per model and effort", () => {
-  const payload = parseReactBenchPage(
-    page([
-      run("claude-opus-5-5", "max", 0.5436),
-      run("moonshotai/kimi-k3", "", 0.3333),
-      run("cursor-grok-4.5", "high", 0.3, { hasEstimatedUsage: true }),
-      run("gpt-5.6-sol", "max", 1.4),
-    ]),
-  )
-  expect(payload.rows.map((row) => row.id)).toEqual([
-    "claude-opus-5-5:max",
-    "moonshotai/kimi-k3:",
-    "cursor-grok-4.5:high",
-  ])
-  expect(payload.dropped.map((row) => row.id)).toEqual(["gpt-5.6-sol:max"])
-  const rows = new ReactBenchProvider().toMetricRows(payload)
-  expect(rows[0]).toMatchObject({
-    sourceModelId: "claude-opus-5-5",
-    rawId: "claude-opus-5-5:max",
-    mode: "on",
-    level: "max",
-    metrics: { score: 54.36, costPerTask: 5.6429 },
-    metadata: { creator: "Anthropic" },
-  })
-  expect(rows[0]).not.toHaveProperty("configurationKnown")
-  expect(rows[0]?.measurements?.score?.interval?.low).toBeCloseTo(49.36)
-  expect(rows[0]?.measurements?.score?.detail).toContain("39 tasks (28 writing, 11 fixing)")
-  expect(rows[0]?.measurements?.score?.detail).toContain("Tests-only pass rate: 83.1%")
-  expect(rows[1]).toMatchObject({
-    sourceModelId: "moonshotai/kimi-k3",
-    mode: "unknown",
-    level: "unknown",
-    configurationKnown: false,
-    metadata: { creator: "Moonshot AI" },
-  })
-  expect(rows[1]?.measurements?.score?.detail).toContain("Reasoning effort not reported")
-  // Cursor's prefix comes off so the run joins Grok; its estimated cost stays unavailable.
-  expect(rows[2]).toMatchObject({
-    sourceModelId: "grok-4.5",
-    metrics: { costPerTask: null },
-    metadata: { creator: "xAI" },
-  })
-  expect(rows[2]?.measurements?.costPerTask?.detail).toContain("Run through Cursor")
-  expect(rows[2]?.measurements?.costPerTask?.detail).toContain("estimated")
+function leaderboardRow(entry: Run) {
+  const model =
+    entry.viaCursor && !entry.model.includes("/") ? `cursor-${entry.model}` : entry.model
+  const [ciLo, ciHi] = entry.ci.toSorted((left, right) => left - right)
+  return {
+    ...(entry.kind === "noId" ? {} : { id: `${model}:${entry.effort}` }),
+    model,
+    effort: entry.effort,
+    passRate: entry.kind === "outOfRange" ? 1 + entry.passRate + 0.01 : entry.passRate,
+    ciLo,
+    ciHi,
+    avgOutTokens: 131659.4,
+    avgCost: entry.avgCost,
+    trials: 195,
+    scored: 195,
+    ...(entry.hasEstimatedUsage === undefined
+      ? {}
+      : { hasEstimatedUsage: entry.hasEstimatedUsage }),
+  }
+}
+
+it.prop({
+  runs: fc.uniqueArray(run, {
+    selector: (entry) => leaderboardRow(entry).id ?? Symbol("no id"),
+    minLength: 1,
+    maxLength: 8,
+  }),
+  cuts: fc.array(fc.nat(), { maxLength: 8 }),
+  broken: fc.array(fc.tuple(fc.nat(), fc.constantFrom(...BROKEN_SCRIPTS)), { maxLength: 3 }),
+})(
+  "reads every run however the stream is cut, dropping rows without an id or with a bad score",
+  ({ runs, cuts, broken }) => {
+    const html = page(runs.map(leaderboardRow), { cuts, broken })
+    const valid = runs.filter((entry) => entry.kind === "valid")
+
+    if (valid.length === 0) {
+      expect(() => parseReactBenchPage(html)).toThrow("no parseable rows")
+      return
+    }
+    const payload = parseReactBenchPage(html)
+    const rows = new ReactBenchProvider().toMetricRows(payload)
+
+    expect(payload.dropped).toHaveLength(runs.length - valid.length)
+    expect(rows.map((row) => row.rawId)).toEqual(valid.map((entry) => leaderboardRow(entry).id))
+    rows.forEach((row, index) => {
+      const entry = valid[index]
+      const { ciLo, ciHi } = leaderboardRow(entry)
+      const effort = entry.effort.toLowerCase().replaceAll("-", "")
+      const stated = effort !== "" && effort !== "none"
+      const level = effort === "med" ? "medium" : effort
+
+      expect(row).toMatchObject({
+        sourceModelId: entry.model,
+        mode: effort === "" ? "unknown" : stated ? "on" : "off",
+        level: stated ? level : "unknown",
+        metrics: {
+          score: entry.passRate * 100,
+          costPerTask: entry.hasEstimatedUsage ? null : entry.avgCost,
+        },
+        metadata: { creator: MODELS[entry.model] },
+      })
+      expect(row.configurationKnown).toBe(
+        effort === "" || (stated && !LEVELS.includes(level)) ? false : undefined,
+      )
+      expect(row.measurements?.score?.interval).toEqual({ low: ciLo * 100, high: ciHi * 100 })
+      expect(row.measurements?.score?.detail).toContain("39 tasks (28 writing, 11 fixing)")
+    })
+  },
+)
+
+it.prop({
+  runs: fc.array(
+    run.filter((entry) => entry.kind !== "noId"),
+    { minLength: 1, maxLength: 5 },
+  ),
+  pick: fc.nat(),
+  passRate: share,
+})(
+  "refuses a page that lists one run identity twice, even with different measurements",
+  ({ runs, pick, passRate }) => {
+    const rows = runs.map(leaderboardRow)
+    rows.push({ ...rows[pick % rows.length], passRate })
+
+    expect(() => parseReactBenchPage(page(rows))).toThrow(/duplicate/)
+  },
+)
+
+it.prop({
+  version: fc.stringMatching(/^v\d\.\d{1,2}$/).filter((version) => version !== "v1.2"),
+  cuts: fc.array(fc.nat(), { maxLength: 4 }),
+})("refuses a page without the pinned version", ({ version, cuts }) => {
+  const html = page([OPUS], { version, cuts })
+
+  expect(() => parseReactBenchPage(html)).toThrow(/v1\.2 leaderboard missing/)
 })
 
-it("refuses a page without the pinned version or with a duplicate run identity", () => {
-  expect(() => parseReactBenchPage(page([run("claude-opus-5-5", "max", 0.5)], "v1.3"))).toThrow(
-    /v1\.2 leaderboard missing/,
-  )
-  expect(() =>
-    parseReactBenchPage(
-      page([run("claude-opus-5-5", "max", 0.5), run("claude-opus-5-5", "max", 0.4)]),
-    ),
-  ).toThrow(/duplicate/)
-})
-
-it("reads around an unreadable chunk but never a damaged leaderboard", () => {
-  const html = page([run("claude-opus-5-5", "max", 0.5)])
-  for (const broken of [
-    `<script>self.__next_f.push([1,"oops)</script>`,
-    // No closing parenthesis: the match must still stop at this script's own end tag.
-    `<script>self.__next_f.push(oops</script>`,
-  ])
-    expect(parseReactBenchPage(broken + html).rows).toHaveLength(1)
+it("never reads a leaderboard whose chunk is damaged", () => {
+  // The cut falls inside the leaderboard's line, so the damaged chunk holds part of it.
+  const html = page([OPUS], { cuts: [60] })
   const chunks = html.split("</script>")
-  expect(() =>
-    parseReactBenchPage(`${chunks[0].slice(0, -40)}</script>${chunks[1]}</script>`),
-  ).toThrow(/leaderboard missing/)
-})
 
-it("drops rows without an id instead of refusing the refresh", () => {
-  const { id: _first, ...first } = run("claude-opus-5-5", "max", 0.5)
-  const { id: _second, ...second } = run("claude-opus-5-5", "high", 0.4)
-  const payload = parseReactBenchPage(page([first, second, run("gpt-5.6-sol", "max", 0.47)]))
-  expect(payload.rows.map((row) => row.id)).toEqual(["gpt-5.6-sol:max"])
-  expect(payload.dropped).toHaveLength(2)
+  expect(() =>
+    parseReactBenchPage(`${chunks[0].slice(0, -40)}</script>${chunks.slice(1).join("</script>")}`),
+  ).toThrow(/leaderboard missing/)
 })

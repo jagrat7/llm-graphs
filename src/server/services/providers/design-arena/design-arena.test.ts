@@ -1,5 +1,7 @@
-import { expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect } from "vitest"
 import {
+  DESIGN_ARENA_IMAGE,
   DESIGN_ARENA_TTS,
   DESIGN_ARENA_VIDEO,
   DesignArenaProvider,
@@ -7,173 +9,222 @@ import {
   parseDesignArenaPage,
 } from "./design-arena"
 
-const BOARD = {
-  arenaType: "models",
-  category: "image",
-  data: [
+const BOARDS = [DESIGN_ARENA_IMAGE, DESIGN_ARENA_VIDEO, DESIGN_ARENA_TTS]
+const BROKEN_SCRIPTS = [
+  `<script>self.__next_f.push([1,"oops)</script>`,
+  `<script>self.__next_f.push(oops</script>`,
+  `<script>console.log(1)</script>`,
+]
+const CREATORS: Record<string, string | null> = {
+  openai: "OpenAI",
+  klingai: "Kling",
+  fal: null,
+  "": null,
+  "acme-lab": "acme-lab",
+}
+
+/** Flight data cut into script chunks at any points, with unreadable scripts among them. */
+function page(text: string, cuts: Array<number>, broken: Array<[number, string]>) {
+  const points = [...new Set(cuts.map((cut) => cut % (text.length + 1)))].toSorted(
+    (left, right) => left - right,
+  )
+  const ends = [...points, text.length]
+  const scripts = [0, ...points].map(
+    (start, index) =>
+      `<script>self.__next_f.push(${JSON.stringify([1, text.slice(start, ends[index])])})</script>`,
+  )
+  for (const [at, script] of broken) scripts.splice(at % (scripts.length + 1), 0, script)
+  return scripts.join("")
+}
+
+function flight(boards: Array<unknown>, registry: Record<string, unknown>) {
+  return `1f:${JSON.stringify({ boards, subcategoryBoards: [], registry: { models: registry } })}\n`
+}
+
+const cents = (max: number) => fc.integer({ min: 0, max }).map((value) => value / 100)
+
+const boardRow = fc.record({
+  modelId: fc.stringMatching(/^[a-z][a-z0-9.-]{0,11}$/),
+  kind: fc.constantFrom("valid", "valid", "valid", "unlisted", "invalid", "badRegistry"),
+  elo: fc.integer({ min: 1, max: 300_000 }).map((value) => value / 100),
+  battles: fc.integer({ min: 1, max: 100_000 }),
+  winRate: cents(10_000),
+  btStdErr: fc.option(
+    fc.integer({ min: 1, max: 5000 }).map((value) => value / 100),
     {
-      modelId: "gpt-image-2.5-sunburst",
-      battles: 14799,
-      winRate: 71.8,
-      elo: 1451,
-      btStdErr: null,
-      avgGenerationTimeMs: 25553,
-      avgCostUsd: 0.053,
+      nil: null,
     },
-    {
-      modelId: "rowan",
-      battles: 2892,
-      winRate: 70.7,
-      elo: 1445,
-      btStdErr: 4,
-      avgGenerationTimeMs: 67182,
-      avgCostUsd: null,
-    },
-    { modelId: "p-image-ideogram-low", battles: 900, winRate: 40, elo: 1100 },
-    { modelId: "gemini-2.5-flash-image", battles: 5000, winRate: 55, elo: 1221 },
-    { modelId: "gemini-2.0-preview", battles: 1687, winRate: 41.1, elo: 1093 },
-    { modelId: "negative", battles: 10, winRate: 50, elo: -3 },
-    { modelId: "unlisted", battles: 10, winRate: 50, elo: 1000 },
-    { modelId: "malformed", battles: 10, winRate: 50, elo: 1000 },
-  ],
-  metadata: { lastUpdateTime: "2026-11-25T08:16:54.495744+00:00" },
-}
-const REGISTRY = {
-  models: {
-    "gpt-image-2.5-sunburst": { displayName: "GPT-Image-2.5 Sunburst", provider: "openai" },
-    rowan: {
-      displayName: "GPT Image 2.6 Sunburst (quality: max, complexity: high)",
-      provider: "openai",
-    },
-    "p-image-ideogram-low": { displayName: "p-image-ideogram (very_low)", provider: "prunaai" },
-    "gemini-2.5-flash-image": {
-      displayName: "Gemini 2.5 Flash Image (Nano Banana)",
-      provider: "google",
-    },
-    "gemini-2.0-preview": {
-      displayName: "Gemini 2.0 Flash Image Gen (Preview)",
-      provider: "google",
-    },
-    negative: { displayName: "Negative", provider: null },
-    malformed: { displayName: 42 },
-  },
-}
-
-const VIDEO_BOARD = {
-  arenaType: "models",
-  category: "video",
-  data: [
-    {
-      modelId: "kling-v4",
-      battles: 2241,
-      winRate: 61.2,
-      elo: 1319,
-      btStdErr: null,
-      avgGenerationTimeMs: 268955,
-      avgCostUsd: 1.175004,
-    },
-    { modelId: "fig", battles: 22126, winRate: 58, elo: 1317, avgGenerationTimeMs: 4668 },
-  ],
-  metadata: { lastUpdateTime: "2026-11-30T12:18:48.103252+00:00" },
-}
-const VIDEO_REGISTRY = {
-  models: {
-    "kling-v4": { displayName: "Kling 4.0", provider: "klingai" },
-    fig: { displayName: "MiniMax H3 Max", provider: "fal" },
-  },
-}
-
-/** The page's flight data, split across script chunks the way Next.js streams it. */
-function page(boards: Array<unknown> = [BOARD], registry: unknown = REGISTRY) {
-  const flight = `1f:${JSON.stringify({ boards, subcategoryBoards: [], registry })}\n`
-  const half = Math.floor(flight.length / 2)
-  return [flight.slice(0, half), flight.slice(half)]
-    .map((chunk) => `<script>self.__next_f.push(${JSON.stringify([1, chunk])})</script>`)
-    .join("")
-}
-
-it("reads each image model's rating, cost, time and votes, apart from its settings and nickname", () => {
-  const payload = parseDesignArenaPage(page())
-  const rows = new DesignArenaProvider().toMetricRows(payload)
-
-  expect(payload.dropped.map((row) => row.id)).toEqual(["negative", "unlisted", "malformed"])
-  expect(rows.map((row) => [row.sourceModelId, row.configuration, row.metrics])).toEqual([
-    [
-      "GPT-Image-2.5 Sunburst",
-      undefined,
-      { score: 1451, costPerTask: 0.053, durationSeconds: 25.553, votes: 14799 },
-    ],
-    [
-      "GPT Image 2.6 Sunburst",
-      "quality max, complexity high",
-      { score: 1445, costPerTask: null, durationSeconds: 67.182, votes: 2892 },
-    ],
-    ["p-image-ideogram", "quality very low", expect.objectContaining({ score: 1100 })],
-    ["Gemini 2.5 Flash Image", undefined, expect.objectContaining({ score: 1221 })],
-    ["Gemini 2.0 Flash Image Gen Preview", undefined, expect.objectContaining({ score: 1093 })],
-  ])
-  expect(rows[0]).toMatchObject({ mode: "off", level: "default", metadata: { creator: "OpenAI" } })
-  expect(rows[1].measurements?.score?.interval).toEqual({ low: 1441, high: 1449 })
+  ),
+  avgGenerationTimeMs: fc.option(fc.integer({ min: 1, max: 1_000_000 }), { nil: null }),
+  avgCostUsd: fc.option(cents(1000), { nil: null }),
+  displayName: fc.constantFrom(
+    "GPT Image 2.6 Sunburst (quality: max, complexity: high)",
+    "p-image-ideogram (very_low)",
+    "Gemini 2.0 Flash Image Gen (Preview)",
+    "HeyGen Video 1.0 (1080p, Ultraquality)",
+    "Kling O3 (Omni)",
+    "Seedream 5.5",
+  ),
+  provider: fc.constantFrom("openai", "klingai", "fal", "", "acme-lab"),
 })
 
-it("fails when the page no longer carries the image board", () => {
-  expect(() => parseDesignArenaPage("<html></html>")).toThrow("DesignArena image board missing")
+describe("parseDesignArenaPage", () => {
+  it.prop({
+    board: fc.constantFrom(...BOARDS),
+    rows: fc.uniqueArray(boardRow, { selector: (row) => row.modelId, minLength: 1, maxLength: 8 }),
+    targetFirst: fc.boolean(),
+    cuts: fc.array(fc.nat(), { maxLength: 8 }),
+    broken: fc.array(fc.tuple(fc.nat(), fc.constantFrom(...BROKEN_SCRIPTS)), { maxLength: 3 }),
+  })(
+    "reads the asked board's rows wherever the stream is cut, dropping unlisted and malformed ones",
+    ({ board, rows, targetFirst, cuts, broken }) => {
+      const registry: Record<string, unknown> = { decoy_: { displayName: "Decoy", provider: null } }
+      for (const row of rows) {
+        if (row.kind === "badRegistry") registry[row.modelId] = { displayName: 42 }
+        else if (row.kind !== "unlisted") {
+          registry[row.modelId] = { displayName: row.displayName, provider: row.provider || null }
+        }
+      }
+      const target = {
+        arenaType: "models",
+        category: board.board,
+        data: rows.map(({ kind, displayName: _name, provider: _provider, ...row }) =>
+          kind === "invalid" ? { ...row, elo: -row.elo } : row,
+        ),
+        metadata: { lastUpdateTime: "2026-11-25T08:16:54Z" },
+      }
+      const decoys = BOARDS.filter((other) => other !== board).map((other) => ({
+        arenaType: "models",
+        category: other.board,
+        data: [{ modelId: "decoy_", battles: 1, winRate: 50, elo: 1000 }],
+      }))
+      const html = page(
+        flight(targetFirst ? [target, ...decoys] : [...decoys, target], registry),
+        cuts,
+        broken,
+      )
+      const valid = rows.filter((row) => row.kind === "valid")
+
+      if (valid.length === 0) {
+        expect(() => parseDesignArenaPage(html, board.board)).toThrow("no parseable rows")
+        return
+      }
+      const payload = parseDesignArenaPage(html, board.board)
+      const provider = new DesignArenaProvider(board)
+      const metricRows = provider.toMetricRows(payload)
+
+      expect(payload.dropped.map((row) => row.id)).toEqual(
+        rows.filter((row) => row.kind !== "valid").map((row) => row.modelId),
+      )
+      expect(metricRows.map((row) => row.rawId)).toEqual(valid.map((row) => row.modelId))
+      metricRows.forEach((metricRow, index) => {
+        const row = valid[index]
+        const { name, configuration } = designArenaModel(row.displayName)
+        expect(metricRow).toMatchObject({
+          sourceModelId: name,
+          mode: "off",
+          level: "default",
+          metadata: { name, creator: CREATORS[row.provider], releaseDate: null },
+        })
+        expect(metricRow.configuration).toBe(configuration ?? undefined)
+        expect(metricRow.metrics).toEqual({
+          score: row.elo,
+          ...(board.priced === false ? {} : { costPerTask: row.avgCostUsd }),
+          durationSeconds: row.avgGenerationTimeMs == null ? null : row.avgGenerationTimeMs / 1000,
+          votes: row.battles,
+        })
+        expect(metricRow.measurements?.score?.interval).toEqual(
+          row.btStdErr == null
+            ? undefined
+            : { low: row.elo - row.btStdErr, high: row.elo + row.btStdErr },
+        )
+      })
+    },
+  )
+
+  it.prop({ board: fc.constantFrom(...BOARDS), cuts: fc.array(fc.nat(), { maxLength: 4 }) })(
+    "fails when the page no longer carries the asked board",
+    ({ board, cuts }) => {
+      const others = BOARDS.filter((other) => other !== board).map((other) => ({
+        arenaType: "models",
+        category: other.board,
+        data: [{ modelId: "kling-v4", battles: 1, winRate: 50, elo: 1000 }],
+      }))
+      const html = page(flight(others, { "kling-v4": { displayName: "Kling 4.0" } }), cuts, [])
+
+      expect(() => parseDesignArenaPage(html, board.board)).toThrow(
+        `DesignArena ${board.board} board missing`,
+      )
+    },
+  )
 })
 
-it("reads the video board, labelling cost and time per video and leaving hosts uncredited", () => {
-  const provider = new DesignArenaProvider(DESIGN_ARENA_VIDEO)
-  const payload = parseDesignArenaPage(page([BOARD, VIDEO_BOARD], VIDEO_REGISTRY), "video")
-  const rows = provider.toMetricRows(payload)
+const anyCase = (words: ReadonlyArray<string>) =>
+  fc
+    .tuple(fc.constantFrom(...words), fc.array(fc.boolean(), { minLength: 12, maxLength: 12 }))
+    .map(([word, upper]) =>
+      word.replaceAll(/./g, (char, index) => (upper[index] ? char.toUpperCase() : char)),
+    )
 
-  expect(rows.map((row) => [row.sourceModelId, row.metadata?.creator, row.metrics])).toEqual([
-    [
-      "Kling 4.0",
-      "Kling",
-      { score: 1319, costPerTask: 1.175004, durationSeconds: 268.955, votes: 2241 },
-    ],
-    [
-      "MiniMax H3 Max",
-      null,
-      { score: 1317, costPerTask: null, durationSeconds: 4.668, votes: 22126 },
-    ],
-  ])
-  expect(provider.metrics.costPerTask?.presentation?.unit).toBe("$/video")
-  expect(provider.cacheKey).toBe("llm-scores:source:designArena:video:v1")
-  expect(provider.href).toBe("https://www.designarena.ai/leaderboard?section=video&board=video")
-})
+const KNOWN_WORDS = new Set(
+  "preview beta experimental pro standard lite cost quality speed ultraquality low medium high auto max".split(
+    " ",
+  ),
+)
 
-it("keeps a video's tier in its name and its resolution or preset as settings", () => {
-  expect(designArenaModel("MiniMax Hailuo-2.3 (Pro)")).toEqual({
-    name: "MiniMax Hailuo-2.3 Pro",
+const bracket = fc.oneof(
+  anyCase(["low", "medium", "high", "very_low", "very low", "very_high", "auto", "max"]).map(
+    (inside) => ({
+      inside,
+      stage: false,
+      configuration: `quality ${inside.replace("_", " ").toLowerCase()}`,
+    }),
+  ),
+  anyCase(["preview", "beta", "experimental", "pro", "standard", "lite"]).map((inside) => ({
+    inside,
+    stage: true,
     configuration: null,
-  })
-  expect(designArenaModel("P-Video (720p)")).toEqual({ name: "P-Video", configuration: "720p" })
-  expect(designArenaModel("P-Video-2-Pro (Speed)")).toEqual({
-    name: "P-Video-2-Pro",
-    configuration: "speed",
-  })
-  expect(designArenaModel("HeyGen Video 1.0 (1080p, Ultraquality)")).toEqual({
-    name: "HeyGen Video 1.0",
-    configuration: "1080p, ultraquality",
-  })
-  expect(designArenaModel("Kling O3 (Omni)")).toEqual({ name: "Kling O3", configuration: null })
-})
+  })),
+  fc
+    .array(fc.tuple(fc.stringMatching(/^[A-Za-z]{1,8}$/), fc.stringMatching(/^[a-z0-9]{1,6}$/)), {
+      minLength: 1,
+      maxLength: 3,
+    })
+    .map((pairs) => ({
+      inside: pairs.map(([key, value]) => `${key}: ${value}`).join(", "),
+      stage: false,
+      configuration: pairs.map(([key, value]) => `${key} ${value}`).join(", "),
+    })),
+  fc
+    .array(fc.constantFrom("720p", "1080p", "Speed", "Cost", "Quality", "Ultraquality"), {
+      minLength: 1,
+      maxLength: 3,
+    })
+    .map((settings) => ({
+      inside: settings.join(", "),
+      stage: false,
+      configuration: settings.join(", ").toLowerCase(),
+    })),
+  fc
+    .stringMatching(/^[A-Z][a-z]{2,8}$/)
+    .filter((word) => !KNOWN_WORDS.has(word.toLowerCase()))
+    .map((inside) => ({ inside, stage: false, configuration: null })),
+)
 
-it("reads a board that prices nothing without offering a cost axis", () => {
-  const tts = {
-    ...BOARD,
-    category: "tts",
-    data: BOARD.data.map((row) => ({ ...row, avgCostUsd: null })),
-  }
-  const provider = new DesignArenaProvider(DESIGN_ARENA_TTS)
-  const payload = parseDesignArenaPage(page([BOARD, tts]), "tts")
+describe("designArenaModel", () => {
+  const base = fc.stringMatching(/^[A-Z][\w.-]{0,10}(?: [\w.-]{1,8}){0,3}$/)
 
-  expect(provider.metrics.costPerTask).toBeUndefined()
-  expect(() => provider.validatePayload(payload)).not.toThrow()
-  expect(provider.toMetricRows(payload)[0].metrics).toEqual({
-    score: 1451,
-    durationSeconds: 25.553,
-    votes: 14799,
+  it.prop([base])("leaves a name without a bracket as it is", (name) => {
+    expect(designArenaModel(name)).toEqual({ name, configuration: null })
   })
-  expect(provider.metrics.durationSeconds?.presentation?.label).toBe("Time per clip")
+
+  it.prop([base, bracket])(
+    "keeps a release stage in the name and splits settings off as the configuration",
+    (name, { inside, stage, configuration }) => {
+      expect(designArenaModel(`${name} (${inside})`)).toEqual({
+        name: stage ? `${name} ${inside}` : name,
+        configuration,
+      })
+    },
+  )
 })

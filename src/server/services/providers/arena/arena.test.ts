@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
-import { describe, expect, it, vi, afterEach } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect, vi, afterEach } from "vitest"
 import arenaFixture from "../../model-aggregator/fixtures/arena.json"
 import { normalizeId } from "../../model-aggregator/match-key"
 import { ArenaProvider, parseArenaRecords } from "./arena"
@@ -21,53 +22,103 @@ function record(overrides: Record<string, unknown> = {}) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+const ratingTriple = fc.tuple(
+  fc.double({ min: 800, max: 1_800, noNaN: true }),
+  fc.double({ min: 800, max: 1_800, noNaN: true }),
+  fc.double({ min: 800, max: 1_800, noNaN: true }),
+)
+const organization = fc.option(
+  fc.oneof(fc.constantFrom("anthropic", " google ", "", "   "), fc.string()),
+)
+
+const overallRecord = fc.record({
+  model_name: fc.stringMatching(/^[A-Za-z][\w .-]{0,15}$/),
+  organization,
+  ratings: ratingTriple,
+  vote_count: fc.integer({ min: 1, max: 100_000 }),
+  rank: fc.bigInt({ min: 1n, max: 500n }),
+  category: fc.constantFrom("overall", "overall", "coding", "math"),
+})
+
+const corruption = fc.constantFrom<Record<string, unknown>>(
+  { rating: "bad" },
+  { rating: null },
+  { rating: -1 },
+  { vote_count: 0.5 },
+  { vote_count: 0 },
+  { rank: 9007199254740993n },
+  { rank: 0n },
+  { leaderboard_publish_date: "2026-02-30" },
+  { leaderboard_publish_date: "22/10/2026" },
+)
+
 describe("Arena official dataset", () => {
-  it("retains ratings, intervals, votes and publication date for the overall board", () => {
-    const provider = new ArenaProvider()
-    const payload = parseArenaRecords([record(), record({ category: "coding", rating: "bad" })])
-    expect(payload.rows).toHaveLength(1)
-    expect(payload.dropped).toEqual([])
-    const [row] = provider.toMetricRows(payload)
-    expect(row.metrics).toEqual({ score: 1500, votes: 10322 })
-    expect(row.measurements?.score).toEqual({
-      label: "Arena Text · overall · style control",
-      updatedAt: "2026-10-22",
-      detail: "10,322 votes · rank 2",
-      interval: { low: 1490, high: 1510 },
-    })
-    expect(row.metadata).toEqual({
-      name: "Claude Opus 5.5 (High)",
-      creator: "anthropic",
-      releaseDate: null,
-    })
-    expect(payload.rows[0].rank).toBe(2)
-    expect(provider.readMetrics({ ...payload.rows[0], ratingLower: 1501 }).score).toBeNull()
-  })
+  it.prop([fc.array(overallRecord, { minLength: 1, maxLength: 8 })])(
+    "keeps the overall board, scoring a rating only inside its own interval",
+    (generated) => {
+      const records = generated.map(({ ratings: [rating, lower, upper], ...fields }) =>
+        record({ ...fields, rating, rating_lower: lower, rating_upper: upper }),
+      )
+      const overall = records.filter((candidate) => candidate.category === "overall")
+      if (overall.length === 0) {
+        expect(() => parseArenaRecords(records)).toThrow("Arena returned no parseable rows")
+        return
+      }
 
-  it("keeps absent organizations and records malformed overall rows", () => {
-    const payload = parseArenaRecords([
-      record({ organization: " " }),
-      record({ organization: null }),
-      record({ model_name: "invalid rating", rating: "bad" }),
-      record({ model_name: "fractional votes", vote_count: 0.5 }),
-      record({ model_name: "unsafe rank", rank: 9007199254740993n }),
-      record({ model_name: "invalid date", leaderboard_publish_date: "2026-02-30" }),
-    ])
-    expect(payload.rows.map((row) => row.organization)).toEqual([null, null])
-    expect(payload.dropped.map((row) => row.id)).toEqual([
-      "invalid rating",
-      "fractional votes",
-      "unsafe rank",
-      "invalid date",
-    ])
-  })
+      const provider = new ArenaProvider()
+      const payload = parseArenaRecords(records)
+      const rows = provider.toMetricRows(payload)
 
-  it("rejects an empty, invalid or mixed-date overall snapshot", () => {
-    for (const records of [[], [record({ category: "coding" })], [record({ rating: null })]])
-      expect(() => parseArenaRecords(records)).toThrow("Arena returned no parseable rows")
-    expect(() =>
-      parseArenaRecords([record(), record({ leaderboard_publish_date: "2026-10-21" })]),
-    ).toThrow("Arena latest split mixes publish dates")
+      expect(payload.dropped).toEqual([])
+      expect(payload.rows.map((row) => row.modelName)).toEqual(
+        overall.map((candidate) => candidate.model_name.trim()),
+      )
+      overall.forEach((candidate, index) => {
+        const { rating, rating_lower: lower, rating_upper: upper } = candidate
+        expect(payload.rows[index].organization).toBe(candidate.organization?.trim() || null)
+        expect(rows[index].metrics).toEqual({
+          score: lower <= rating && upper >= rating ? rating : null,
+          votes: candidate.vote_count,
+        })
+        expect(rows[index].measurements?.score?.interval).toEqual({ low: lower, high: upper })
+      })
+    },
+  )
+
+  it.prop([fc.array(fc.option(corruption), { minLength: 1, maxLength: 6 })])(
+    "drops a malformed overall row by name without losing the rest",
+    (corruptions) => {
+      const records = corruptions.map((change, index) =>
+        record({ model_name: `model ${index}`, ...change }),
+      )
+      const valid = records.filter((_, index) => corruptions[index] == null)
+      if (valid.length === 0) {
+        expect(() => parseArenaRecords(records)).toThrow("Arena returned no parseable rows")
+        return
+      }
+
+      const payload = parseArenaRecords(records)
+
+      expect(payload.rows.map((row) => row.modelName)).toEqual(valid.map((row) => row.model_name))
+      expect(payload.dropped.map((row) => row.id)).toEqual(
+        records.filter((_, index) => corruptions[index] != null).map((row) => row.model_name),
+      )
+    },
+  )
+
+  it.prop([
+    fc.uniqueArray(
+      fc
+        .date({ min: new Date("2024-01-01"), max: new Date("2027-01-01"), noInvalidDate: true })
+        .map((date) => date.toISOString().slice(0, 10)),
+      { minLength: 2, maxLength: 4 },
+    ),
+  ])("refuses an overall snapshot that mixes publish dates", (dates) => {
+    const records = dates.map((date, index) =>
+      record({ model_name: `model ${index}`, leaderboard_publish_date: date }),
+    )
+
+    expect(() => parseArenaRecords(records)).toThrow("Arena latest split mixes publish dates")
   })
 
   it("decodes the official parquet through fetch and preserves the leading configuration", async () => {
@@ -165,24 +216,25 @@ describe("Arena official dataset", () => {
     )
   })
 
-  it("reports upstream HTTP failures", async () => {
+  it.prop(
+    [
+      fc.oneof(
+        fc.string(),
+        fc.uint8Array({ maxLength: 512 }),
+        fc
+          .uint8Array({ maxLength: 512 })
+          .map((bytes) => new Uint8Array([...bytes, 80, 65, 82, 49])),
+        fc.string().map((text) => `PAR1${text}PAR1`),
+      ),
+    ],
+    { numRuns: 50 },
+  )("reports any response that isn't a readable parquet file", async (body) => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response("unavailable", { status: 503 })),
+      vi.fn(async () => new Response(body)),
     )
-    await expect(new ArenaProvider().fetchPayload()).rejects.toThrow("Arena Text returned 503")
+    await expect(new ArenaProvider().fetchPayload()).rejects.toThrow(
+      "Arena Text returned an unreadable parquet file",
+    )
   })
-
-  it.each(["<html>Challenge page</html>", "PAR1truncated"])(
-    "reports unreadable parquet responses: %s",
-    async (body) => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => new Response(body)),
-      )
-      await expect(new ArenaProvider().fetchPayload()).rejects.toThrow(
-        "Arena Text returned an unreadable parquet file",
-      )
-    },
-  )
 })

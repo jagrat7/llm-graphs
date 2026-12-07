@@ -1,84 +1,174 @@
-import { expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 import { FrontierCodeProvider, parseFrontierCodeFeed } from "./frontier-code"
 
-function run(score: number, cost: number | null = 1.5) {
+/** Names as the feed prints them, the id each joins under, and its lab. */
+const MODELS = [
+  ["Claude Opus 5.5", "claude-opus-5-5", "Anthropic"],
+  ["GPT-6.1 Sol", "gpt-6-1-sol", "OpenAI"],
+  ["SWE-1.7", "swe-1-7", "Cognition"],
+  ["Kimi K3", "kimi-k3", "Moonshot AI"],
+  ["Grok 4.7", "grok-4-7", "xAI"],
+  ["Nimbus 2", "nimbus-2", null],
+] as const
+
+/** Harness ids the feed uses, and the leaderboard's label for each. */
+const HARNESSES = [
+  ["claude-code", "Claude Code"],
+  ["codex", "Codex"],
+  ["devin-cli", "Devin CLI"],
+  ["grok-build", "Grok Build"],
+  ["new-agent", "new-agent"],
+] as const
+
+/** Effort words the feed lists; `na` means it doesn't report one. */
+const EFFORTS = [
+  ["low", "on", "low"],
+  ["high", "on", "high"],
+  ["xhigh", "on", "xhigh"],
+  ["max", "on", "max"],
+  ["none", "off", "unknown"],
+  ["na", "unknown", "unknown"],
+] as const
+
+/** What the feed holds for one model at one effort. */
+const result = fc.oneof(
+  fc.record({
+    kind: fc.constant("measured" as const),
+    score: fc.integer({ min: 0, max: 10_000 }),
+    cost: fc.option(fc.integer({ min: 0, max: 5_000 }), { nil: null }),
+  }),
+  fc.constant({ kind: "missing" as const }),
+  fc.record({
+    kind: fc.constant("out of range" as const),
+    score: fc.double({ min: 1.0001, max: 10, noNaN: true }),
+  }),
+)
+
+const listing = fc.record({
+  model: fc.constantFrom(...MODELS),
+  harness: fc.option(fc.constantFrom(...HARNESSES), { nil: undefined }),
+  efforts: fc.uniqueArray(fc.tuple(fc.constantFrom(...EFFORTS), result), {
+    maxLength: 4,
+    selector: ([effort]) => effort[0],
+  }),
+})
+type Listing = typeof listing extends fc.Arbitrary<infer T> ? T : never
+
+function measurements(score: number, cost: number | null) {
   return {
-    main: {
-      correct: 0.497,
-      new_score: score,
-      tokens: 41233,
-      cost,
-      duration_min: null,
-      tool_calls: null,
-      ote: null,
-      flagged_rate: 0.0152,
-    },
+    correct: 0.497,
+    new_score: score,
+    tokens: 41233,
+    cost,
+    duration_min: null,
+    tool_calls: null,
+    ote: null,
+    flagged_rate: 0.0152,
   }
 }
 
-function feed(models = ["Claude Opus 5.5", "GPT-6.1 Sol", "SWE-1.7", "Kimi K3", "Grok 4.7"]) {
+function feed(listings: Array<Listing>, models = listings.map((entry) => entry.model[0])) {
   return {
     models,
-    harness: { "Claude Opus 5.5": "claude-code", "GPT-6.1 Sol": "codex", "SWE-1.7": "devin-cli" },
-    efforts: {
-      "Claude Opus 5.5": ["high", "max"],
-      "GPT-6.1 Sol": ["xhigh", "max"],
-      "SWE-1.7": ["na"],
-      "Kimi K3": ["high"],
-    },
+    harness: Object.fromEntries(
+      listings.flatMap((entry) => (entry.harness ? [[entry.model[0], entry.harness[0]]] : [])),
+    ),
+    efforts: Object.fromEntries(
+      listings.map((entry) => [entry.model[0], entry.efforts.map(([effort]) => effort[0])]),
+    ),
     subsets: { main: 132 },
-    data: {
-      "Claude Opus 5.5": { high: run(0.3453, 2.423), max: run(0.4545, 12.821) },
-      "GPT-6.1 Sol": { xhigh: run(1.2) },
-      "SWE-1.7": { na: run(0.1615, null) },
-      "Kimi K3": { high: run(0.1774) },
-    },
+    data: Object.fromEntries(
+      listings.map((entry) => [
+        entry.model[0],
+        Object.fromEntries(
+          entry.efforts.flatMap(([effort, published]) =>
+            published.kind === "missing"
+              ? []
+              : [
+                  [
+                    effort[0],
+                    {
+                      main:
+                        published.kind === "measured"
+                          ? measurements(published.score / 10_000, published.cost)
+                          : measurements(published.score, 1),
+                    },
+                  ],
+                ],
+          ),
+        ),
+      ]),
+    ),
   }
 }
 
-it("reads the published score and rollout cost per model, effort and harness", () => {
-  const payload = parseFrontierCodeFeed(feed())
-  // GPT-6.1 Sol xhigh is out of range, its max run is missing, Kimi K3 has no harness and
-  // Grok 4.7 lists no efforts.
-  expect(payload.rows.map((row) => row.id)).toEqual([
-    "Claude Opus 5.5 / high",
-    "Claude Opus 5.5 / max",
-    "SWE-1.7 / na",
-  ])
-  expect(payload.dropped.map((row) => row.id)).toEqual([
-    "GPT-6.1 Sol / xhigh",
-    "GPT-6.1 Sol / max",
-    "Kimi K3 / high",
-    "Grok 4.7",
-  ])
-  const rows = new FrontierCodeProvider().toMetricRows(payload)
-  expect(rows[1]).toMatchObject({
-    sourceModelId: "claude-opus-5-5",
-    rawId: "Claude Opus 5.5 / max",
-    mode: "on",
-    level: "max",
-    configuration: "Claude Code · FrontierCode 2.0",
-    metrics: { score: 45.45, costPerTask: 12.821 },
-    metadata: { name: "Claude Opus 5.5", creator: "Anthropic" },
-  })
-  expect(rows[1]).not.toHaveProperty("configurationKnown")
-  expect(rows[1]?.measurements?.score?.detail).toContain("Pass rate: 49.7%")
-  expect(rows[1]?.measurements?.costPerTask?.detail).toContain("list API prices")
-  expect(rows[2]).toMatchObject({
-    sourceModelId: "swe-1-7",
-    mode: "unknown",
-    level: "unknown",
-    configurationKnown: false,
-    configuration: "Devin CLI · FrontierCode 2.0",
-    metrics: { costPerTask: null },
-    metadata: { creator: "Cognition" },
-  })
-  expect(rows[2]?.measurements?.score?.detail).toContain("Reasoning effort not reported")
+const listings = fc.uniqueArray(listing, {
+  minLength: 1,
+  maxLength: 6,
+  selector: (entry) => entry.model[0],
 })
 
-it("refuses a changed feed shape or duplicate run identity", () => {
-  expect(() => parseFrontierCodeFeed({ ...feed(), subsets: { diamond: 40 } })).toThrow()
-  expect(() => parseFrontierCodeFeed(feed(["Claude Opus 5.5", "Claude Opus 5.5"]))).toThrow(
-    /duplicate/,
+describe("FrontierCode feed", () => {
+  it.prop([listings])(
+    "reads every measured run of a model with a harness, and accounts for every other listing",
+    (published) => {
+      const runs = published.flatMap((entry) =>
+        entry.efforts.map(([effort, measured]) => ({ entry, effort, measured })),
+      )
+      const valid = runs.filter(
+        (run) => run.measured.kind === "measured" && run.entry.harness != null,
+      )
+      const unlisted = published.filter((entry) => entry.efforts.length === 0)
+      if (valid.length === 0) {
+        expect(() => parseFrontierCodeFeed(feed(published))).toThrow(/no parseable rows/)
+        return
+      }
+      const payload = parseFrontierCodeFeed(feed(published))
+
+      expect(payload.dropped.map((row) => row.id)).toEqual([
+        ...runs
+          .filter((run) => !valid.includes(run))
+          .map((run) => `${run.entry.model[0]} / ${run.effort[0]}`),
+        ...unlisted.map((entry) => entry.model[0]),
+      ])
+      const rows = new FrontierCodeProvider().toMetricRows(payload)
+      expect(rows).toHaveLength(valid.length)
+      rows.forEach((row, index) => {
+        const { entry, effort, measured } = valid[index]
+        if (measured.kind !== "measured") throw new Error("unreachable")
+        expect(row).toMatchObject({
+          sourceModelId: entry.model[1],
+          rawId: `${entry.model[0]} / ${effort[0]}`,
+          mode: effort[1],
+          level: effort[2],
+          configuration: `${entry.harness![1]} · FrontierCode 2.0`,
+          metrics: { score: expect.closeTo(measured.score / 100), costPerTask: measured.cost },
+          metadata: { name: entry.model[0], creator: entry.model[2] },
+        })
+        expect(row.configurationKnown).toBe(effort[1] === "unknown" ? false : undefined)
+      })
+    },
+  )
+
+  it.prop([listings, fc.nat()])(
+    "refuses a model with runs listed twice, before reading any measurement",
+    (published, at) => {
+      const withRuns = published.filter((entry) => entry.efforts.length > 0)
+      fc.pre(withRuns.length > 0)
+      const models = published.map((entry) => entry.model[0])
+      const twice = withRuns[at % withRuns.length].model[0]
+
+      expect(() => parseFrontierCodeFeed(feed(published, [...models, twice]))).toThrow(/duplicate/)
+    },
+  )
+
+  it.prop([listings, fc.constantFrom("diamond", "hard", "Main")])(
+    "refuses a feed whose main task set is gone",
+    (published, subset) => {
+      expect(() =>
+        parseFrontierCodeFeed({ ...feed(published), subsets: { [subset]: 40 } }),
+      ).toThrow()
+    },
   )
 })

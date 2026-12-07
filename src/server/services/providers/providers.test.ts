@@ -1,20 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import artificialAnalysisFixture from "../model-aggregator/fixtures/artificial-analysis.json"
 import { allFixtureInputs } from "../model-aggregator/fixture-inputs"
 import { ProvidersService } from "."
 import { METRIC_KEYS } from "./provider.types"
-
-const { artificialAnalysis } = ProvidersService.metricSources
-const aaRow = artificialAnalysisFixture.payload.rows[0]
-
-function aaPrices(input: number | null, output: number | null) {
-  return artificialAnalysis.readMetrics({
-    ...aaRow,
-    price_1m_input_tokens: input,
-    price_1m_output_tokens: output,
-  })
-}
 
 describe("ProvidersService", () => {
   it("offers each metric from the sources that publish it, default first", () => {
@@ -39,37 +27,23 @@ describe("ProvidersService", () => {
     }
   })
 
-  it.each([
-    [1, 5, 2],
-    [0, 12, 3],
-    [4, 0, 3],
-  ])(
-    "shares AA's hosted prices across all three price axes: %s in, %s out",
-    (input, output, blend) => {
-      expect(aaPrices(input, output)).toMatchObject({
-        costPerMTokens: blend,
-        inputPricePerMTokens: input,
-        outputPricePerMTokens: output,
-      })
-    },
-  )
+  it("reads every real payload into rows the aggregator can join", () => {
+    for (const input of allFixtureInputs().metricSources) {
+      const runs = input.rows.map(
+        (row) =>
+          `${row.sourceModelId}|${row.mode}|${row.level}|${row.harness ?? ""}|${row.configuration ?? ""}`,
+      )
 
-  it.each([
-    [0, 0],
-    [null, 5],
-    [1, null],
-    [-1, 5],
-    [1, -5],
-    [Infinity, 5],
-    [1, Infinity],
-    [NaN, 5],
-    [1, NaN],
-  ])("rejects unlisted or invalid AA prices on all three axes: %s in, %s out", (input, output) => {
-    expect(aaPrices(input, output)).toMatchObject({
-      costPerMTokens: null,
-      inputPricePerMTokens: null,
-      outputPricePerMTokens: null,
-    })
+      expect(new Set(runs).size, `${input.name} lists a run twice`).toBe(runs.length)
+      for (const row of input.rows) {
+        expect(row.sourceModelId.trim(), input.name).not.toBe("")
+        expect(["on", "off", "unknown"], input.name).toContain(row.mode)
+        expect(row.level, input.name).toMatch(/^[^A-Z]+$/)
+        for (const value of Object.values(row.metrics)) {
+          expect(value == null || (Number.isFinite(value) && value >= 0), input.name).toBe(true)
+        }
+      }
+    }
   })
 })
 

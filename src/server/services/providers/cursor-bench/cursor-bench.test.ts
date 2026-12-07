@@ -1,66 +1,159 @@
-import { expect, it } from "vitest"
+import { describe, expect } from "vitest"
+import { fc, it } from "@fast-check/vitest"
 import { CursorBenchProvider, parseCursorBenchPage } from "./cursor-bench"
 
-function row(name: string, score: string, cost: string, tokens = "218,363", steps = "185") {
-  return `<tr>${["1", `<span>${name}</span>`, score, cost, tokens, steps].map((value) => `<td>${value}</td>`).join("")}</tr>`
+const HEADERS = ["", "Model", "Score", "Cost / task", "Tokens / task", "Steps / task"]
+
+/** The page's effort spellings, and the level each one means. */
+const EFFORTS = [
+  ["Extra High", "on", "xhigh"],
+  ["Xhigh", "on", "xhigh"],
+  ["Max", "on", "max"],
+  ["High", "on", "high"],
+  ["Medium", "on", "medium"],
+  ["Low", "on", "low"],
+  ["Minimal", "on", "minimal"],
+  ["None", "off", "unknown"],
+] as const
+
+/** Names as the page prints them, the id they join under, and their lab. */
+const MODELS = [
+  ["Opus 5.5", "claude-opus-5-5", "Anthropic"],
+  ["Sonnet 5", "claude-sonnet-5", "Anthropic"],
+  ["Fable 5.1", "claude-fable-5-1", "Anthropic"],
+  ["Haiku 4.5", "claude-haiku-4-5", "Anthropic"],
+  ["GPT-5.6 Sol", "gpt-5-6-sol", "OpenAI"],
+  ["Grok 4.7", "grok-4-7", "xAI"],
+  ["GLM 5.3 Flash", "glm-5-3-flash", "Z.AI"],
+  ["Composer 2.5", "composer-2-5", "Cursor"],
+  ["Kestrel 2", "kestrel-2", null],
+] as const
+
+function row(columns: Array<string>) {
+  return `<tr>${["1", ...columns].map((value) => `<td>${value}</td>`).join("")}</tr>`
 }
 
-it("pins the coding revision, preserves effort/cost pairs and refuses changed table meaning", () => {
-  const headers = ["", "Model", "Score", "Cost / task", "Tokens / task", "Steps / task"]
-    .map((value) => `<th><span>${value}</span></th>`)
-    .join("")
-  const page = (rows: string) =>
-    `<h1>CursorBench 4.0</h1><table><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`
-  const html = page(
-    row("Opus 5.5 Extra High", "56<!-- -->%", "$<!-- -->6.98") +
-      row("Sonnet 5.5 Max", "55.5%", "$9.67") +
-      row("GPT-5.6 Sol None", "0%", "$0") +
-      row("Composer 2.5", "27.7%", "—", "—", "—") +
-      row("Malformed", "101%", "$1"),
+function page(rows: string, { title = "CursorBench 4.0", headers = HEADERS } = {}) {
+  const head = headers.map((value) => `<th><span>${value}</span></th>`).join("")
+  return `<h1>${title}</h1><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`
+}
+
+/** React splits a cell's text with empty comments; the reader must see through them. */
+const split = (text: string, at: number) => `${text.slice(0, at)}<!-- -->${text.slice(at)}`
+
+const run = fc.record({
+  model: fc.constantFrom(...MODELS),
+  effort: fc.option(fc.constantFrom(...EFFORTS), { nil: undefined }),
+  effortCase: fc.constantFrom("as published", "lower"),
+  hundredths: fc.integer({ min: 0, max: 10_000 }),
+  cost: fc.option(fc.integer({ min: 0, max: 5_000 }), { nil: null }),
+  tokens: fc.option(fc.nat(5_000_000), { nil: null }),
+  steps: fc.option(fc.nat(1_000), { nil: null }),
+  splitAt: fc.nat(3),
+})
+type Run = typeof run extends fc.Arbitrary<infer T> ? T : never
+
+function label({ model, effort, effortCase }: Run) {
+  if (!effort) return model[0]
+  return `${model[0]} ${effortCase === "lower" ? effort[0].toLowerCase() : effort[0]}`
+}
+
+function cells(published: Run) {
+  const score = `${published.hundredths / 100}%`
+  return [
+    `<span>${label(published)}</span>`,
+    split(score, published.splitAt),
+    published.cost == null ? "—" : split(`$${published.cost / 100}`, 1),
+    published.tokens == null ? "—" : published.tokens.toLocaleString("en-US"),
+    published.steps == null ? "N/A" : String(published.steps),
+  ]
+}
+
+const runs = fc.uniqueArray(run, { minLength: 1, maxLength: 12, selector: label })
+
+describe("CursorBench page", () => {
+  it.prop([runs, fc.array(fc.nat(), { maxLength: 4 })])(
+    "keeps every run in page order with its own effort, and drops a score out of range",
+    (published, malformedAt) => {
+      const broken = new Set(malformedAt.map((index) => index % published.length))
+      const html = page(
+        published
+          .map((entry, index) => {
+            const columns = cells(entry)
+            if (broken.has(index)) columns[1] = `${100 + entry.hundredths / 100 + 0.01}%`
+            return row(columns)
+          })
+          .join(""),
+      )
+      const kept = published.filter((_, index) => !broken.has(index))
+      if (kept.length === 0) {
+        expect(() => parseCursorBenchPage(html)).toThrow(/no parseable rows/)
+        return
+      }
+      const payload = parseCursorBenchPage(html)
+
+      expect(payload.dropped.map((dropped) => dropped.id)).toEqual(
+        published.filter((_, index) => broken.has(index)).map(label),
+      )
+      expect(payload.rows).toEqual(
+        kept.map((entry) => ({
+          name: label(entry),
+          score: entry.hundredths / 100,
+          cost: entry.cost == null ? null : entry.cost / 100,
+          tokens: entry.tokens,
+          steps: entry.steps,
+        })),
+      )
+
+      const rows = new CursorBenchProvider().toMetricRows(payload)
+      rows.forEach((metricRow, index) => {
+        const { model, effort } = kept[index]
+        expect(metricRow).toMatchObject({
+          sourceModelId: model[1],
+          rawId: label(kept[index]),
+          mode: effort?.[1] ?? "unknown",
+          level: effort?.[2] ?? "unknown",
+          harness: "Cursor agent · CursorBench 4.0",
+          metrics: { score: kept[index].hundredths / 100 },
+          metadata: { creator: model[2] },
+        })
+        // Every run shares the agent: it keeps the run apart from other harnesses but isn't shown.
+        expect(metricRow.configuration).toBeUndefined()
+        expect(metricRow.configurationKnown).toBe(effort ? undefined : false)
+      })
+    },
   )
-  const payload = parseCursorBenchPage(html)
-  expect(payload.rows).toHaveLength(4)
-  expect(payload.dropped).toHaveLength(1)
-  const rows = new CursorBenchProvider().toMetricRows(payload)
-  expect(rows[0]).toMatchObject({
-    sourceModelId: "claude-opus-5-5",
-    mode: "on",
-    level: "xhigh",
-    metrics: { score: 56, costPerTask: 6.98 },
-  })
-  expect(rows[1]).toMatchObject({
-    sourceModelId: "claude-sonnet-5-5",
-    level: "max",
-    metrics: { costPerTask: 9.67 },
-  })
-  // Every run shares the agent: it keeps the run apart from other harnesses but isn't shown.
-  expect(rows[0]).toMatchObject({ harness: "Cursor agent · CursorBench 4.0" })
-  expect(rows[0]?.configuration).toBeUndefined()
-  expect(rows[0]?.measurements?.score?.detail).toContain("Cursor agent · CursorBench 4.0")
-  expect(rows[0]?.measurements?.score?.detail).toContain("output tokens/task: 218,363")
-  expect(rows[0]?.measurements?.costPerTask?.detail).toContain("cache-write")
-  expect(rows[2]).toMatchObject({
-    sourceModelId: "gpt-5-6-sol",
-    mode: "off",
-    level: "unknown",
-    metrics: { score: 0, costPerTask: 0 },
-  })
-  expect(rows[3]).toMatchObject({
-    mode: "unknown",
-    level: "unknown",
-    configurationKnown: false,
-    metrics: { costPerTask: null },
-  })
-  expect(() => parseCursorBenchPage(html.replace("4.0", "3.2"))).toThrow(/version/)
-  expect(() => parseCursorBenchPage(html.replace("Cost / task", "Cost / evaluation"))).toThrow(
-    /columns/,
+
+  it.prop([runs, fc.nat(), fc.boolean()])(
+    "refuses a run listed twice, even when one copy's measurements are malformed",
+    (published, at, malformed) => {
+      const twice = published[at % published.length]
+      const copy = cells(twice)
+      if (malformed) copy[1] = "101%"
+      const html = page([...published.map((entry) => row(cells(entry))), row(copy)].join(""))
+
+      expect(() => parseCursorBenchPage(html)).toThrow(/duplicate/)
+    },
   )
-  expect(() =>
-    parseCursorBenchPage(page(row("Opus 5.5 Max", "57.8%", "$13.43").repeat(2))),
-  ).toThrow(/duplicate/)
-  expect(() =>
-    parseCursorBenchPage(
-      page(row("Opus 5.5 Max", "57.8%", "$13.43") + row("Opus 5.5 Max", "101%", "$13.43")),
-    ),
-  ).toThrow(/duplicate/)
+
+  it.prop([
+    runs,
+    fc.stringMatching(/^CursorBench \d\.\d$/).filter((title) => title !== "CursorBench 4.0"),
+  ])("refuses another revision of the benchmark", (published, title) => {
+    const rows = published.map((entry) => row(cells(entry))).join("")
+
+    expect(() => parseCursorBenchPage(page(rows, { title }))).toThrow(/version/)
+    expect(() => parseCursorBenchPage(`${page(rows)}<h1>${title}</h1>`)).toThrow(/version/)
+  })
+
+  it.prop([runs, fc.nat(HEADERS.length - 1), fc.constantFrom("Cost / evaluation", "Rank", "")])(
+    "refuses a table whose columns changed meaning",
+    (published, at, heading) => {
+      fc.pre(HEADERS[at] !== heading)
+      const headers = HEADERS.map((value, index) => (index === at ? heading : value))
+      const rows = published.map((entry) => row(cells(entry))).join("")
+
+      expect(() => parseCursorBenchPage(page(rows, { headers }))).toThrow(/columns/)
+    },
+  )
 })

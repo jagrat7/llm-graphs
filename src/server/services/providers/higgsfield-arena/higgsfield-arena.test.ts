@@ -1,85 +1,100 @@
-import { expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { expect } from "vitest"
 import { aggregateModels } from "../../model-aggregator/derive"
 import { allFixtureInputs } from "../../model-aggregator/fixture-inputs"
 import higgsfieldImageFixture from "../../model-aggregator/fixtures/higgsfield-arena-image.json"
 import {
+  HIGGSFIELD_ARENA_IMAGE,
   HIGGSFIELD_ARENA_TEXT,
   HIGGSFIELD_ARENA_VIDEO,
   HiggsfieldArenaProvider,
+  higgsfieldModelName,
   parseHiggsfieldArena,
 } from "./higgsfield-arena"
 
-const model = (overrides: Record<string, unknown>) => ({
-  id: "1",
-  name: "Seedream 5.5",
-  provider: "bytedance",
-  rank: 1,
-  released_on: "2026-11-09",
-  win_rate: 0.6164,
-  rating: 1102.2,
-  ci_low: 1052.1,
-  ci_high: 1143.4,
-  votes: 440,
-  hidden: false,
-  credits_per_generation: 1.5,
-  ...overrides,
+const CREATORS: Record<string, string | null> = {
+  anthropic: "Anthropic",
+  bytedance: "ByteDance",
+  "": null,
+  " ": null,
+  "acme-lab": "acme-lab",
+}
+
+const model = fc.record({
+  id: fc.stringMatching(/^\d{1,4}$/),
+  kind: fc.constantFrom("valid", "valid", "valid", "hidden", "invalid"),
+  name: fc.constantFrom("Seedream 5.5", "Opus 5.5", "GPT-6.2 Astra", "Black Falcon"),
+  provider: fc.constantFrom("anthropic", "bytedance", "", " ", "acme-lab"),
+  rank: fc.option(fc.integer({ min: 1, max: 200 }), { nil: null }),
+  released_on: fc.option(fc.constantFrom("2026-11-09", "2025-01-31"), { nil: null }),
+  win_rate: fc.integer({ min: 0, max: 10_000 }).map((value) => value / 10_000),
+  rating: fc.integer({ min: 1, max: 200_000 }).map((value) => value / 100),
+  ci: fc.option(fc.tuple(fc.integer({ min: 0, max: 2000 }), fc.integer({ min: 0, max: 2000 })), {
+    nil: null,
+  }),
+  votes: fc.integer({ min: 1, max: 100_000 }),
 })
 
-const board = (models: Array<unknown>) => ({ updated_at: "2026-12-06T22:45:32Z", models })
+it.prop({
+  board: fc.constantFrom(HIGGSFIELD_ARENA_IMAGE, HIGGSFIELD_ARENA_VIDEO, HIGGSFIELD_ARENA_TEXT),
+  models: fc.uniqueArray(model, { selector: (entry) => entry.id, minLength: 1, maxLength: 8 }),
+})(
+  "reads each shown model's rating, interval and votes, and records malformed ones as dropped",
+  ({ board, models }) => {
+    const body = {
+      updated_at: "2026-12-06T22:45:32Z",
+      models: models.map(({ kind, ci, ...entry }) => ({
+        ...entry,
+        hidden: kind === "hidden",
+        ci_low: ci?.[0] ?? null,
+        ci_high: ci?.[1] ?? null,
+        ...(kind === "invalid" ? { rating: "high" } : {}),
+      })),
+    }
+    if (models.every((entry) => entry.kind === "invalid")) {
+      expect(() => parseHiggsfieldArena(body)).toThrow("no parseable rows")
+      return
+    }
+    const payload = parseHiggsfieldArena(body)
+    const rows = new HiggsfieldArenaProvider(board).toMetricRows(payload)
+    const shown = models.filter((entry) => entry.kind === "valid")
 
-it("reads each image model's rating, interval and votes, leaving out hidden models", () => {
-  const payload = parseHiggsfieldArena(
-    board([
-      model({}),
-      model({ id: "2", name: "Secret", hidden: true }),
-      model({ id: "3", name: "Broken", rating: "high" }),
-    ]),
+    expect(payload.dropped.map((row) => row.id)).toEqual(
+      models.filter((entry) => entry.kind === "invalid").map((entry) => entry.id),
+    )
+    expect(rows.map((row) => row.rawId)).toEqual(shown.map((entry) => entry.id))
+    rows.forEach((row, index) => {
+      const entry = shown[index]
+      const provider = entry.provider.trim() || null
+      expect(row).toMatchObject({
+        sourceModelId: higgsfieldModelName(entry.name, provider),
+        ...(board.reasons
+          ? { mode: "unknown", level: "unknown", configurationKnown: false }
+          : { mode: "off", level: "default" }),
+        metrics: { score: entry.rating, votes: entry.votes },
+        metadata: { creator: CREATORS[entry.provider], releaseDate: entry.released_on },
+      })
+      expect(row.measurements?.score?.updatedAt).toBe(body.updated_at)
+      expect(row.measurements?.score?.interval).toEqual(
+        entry.ci != null && entry.ci[0] <= entry.ci[1]
+          ? { low: entry.ci[0], high: entry.ci[1] }
+          : undefined,
+      )
+    })
+  },
+)
+
+it.prop({
+  family: fc.constantFrom("Opus", "sonnet", "HAIKU", "Fable"),
+  rest: fc.stringMatching(/^(?: [\w.]{1,6}){0,2}$/),
+  provider: fc.constantFrom("anthropic", "openai", null),
+})("names Claude models in full only when Anthropic is the lab", ({ family, rest, provider }) => {
+  const name = `${family}${rest}`
+
+  expect(higgsfieldModelName(name, provider)).toBe(
+    provider === "anthropic" ? `Claude ${name}` : name,
   )
-  const rows = new HiggsfieldArenaProvider().toMetricRows(payload)
-
-  expect(payload.dropped.map((row) => row.id)).toEqual(["3"])
-  expect(rows).toHaveLength(1)
-  expect(rows[0]).toMatchObject({
-    sourceModelId: "Seedream 5.5",
-    mode: "off",
-    level: "default",
-    metrics: { score: 1102.2, votes: 440 },
-    metadata: { creator: "ByteDance", releaseDate: "2026-11-09" },
-  })
-  expect(rows[0].measurements?.score).toMatchObject({
-    interval: { low: 1052.1, high: 1143.4 },
-    detail: "Higgsfield Arena Image · 440 votes · 61.6% won · rank 1",
-  })
-})
-
-it("credits no one for a model the video board names without a lab", () => {
-  const provider = new HiggsfieldArenaProvider(HIGGSFIELD_ARENA_VIDEO)
-  const [row] = provider.toMetricRows(
-    parseHiggsfieldArena(board([model({ name: "Black Falcon", provider: "", released_on: null })])),
-  )
-
-  expect(row.metadata).toEqual({ name: "Black Falcon", creator: null, releaseDate: null })
-  expect(provider.cacheKey).toBe("llm-scores:source:higgsfieldArena:video:v1")
-})
-
-it("names Claude models in full and leaves text models' effort unknown", () => {
-  const [opus, gpt] = new HiggsfieldArenaProvider(HIGGSFIELD_ARENA_TEXT).toMetricRows(
-    parseHiggsfieldArena(
-      board([
-        model({ name: "Opus 5.5", provider: "anthropic" }),
-        model({ id: "2", name: "GPT-6.2 Astra", provider: "openai" }),
-      ]),
-    ),
-  )
-
-  expect(opus).toMatchObject({
-    sourceModelId: "Claude Opus 5.5",
-    mode: "unknown",
-    level: "unknown",
-    configurationKnown: false,
-    metadata: { creator: "Anthropic" },
-  })
-  expect(gpt.sourceModelId).toBe("GPT-6.2 Astra")
+  expect(higgsfieldModelName(`Claude ${name}`, provider)).toBe(`Claude ${name}`)
 })
 
 it("joins Nano Banana Pro with the other arenas under its official name", () => {

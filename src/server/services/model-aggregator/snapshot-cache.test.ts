@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
 import { SOURCE_STAMPS_KEY, SourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
 import { ProvidersService, type SourceDefinition } from "../providers"
+import { aggregateModels } from "./derive"
 import { buildDiagnostics } from "./diagnostics"
 import { fixtures } from "./fixture-inputs"
 import { ModelAggregatorService } from "."
@@ -96,12 +98,16 @@ function holdPayloadReads(store: CountingStore) {
   }
 }
 
-/** Every source answers its fixture again, so a refresh finds nothing new. */
-function upstreamsUnchanged() {
+/**
+ * Every source answers its fixture again, so a refresh finds nothing new. Answering later, as
+ * the network does, keeps a refresh's own store reads out of the request that started it.
+ */
+function upstreamsUnchanged({ answerLater = false } = {}) {
   return sources.map((source) =>
-    vi
-      .spyOn(source, "fetchPayload")
-      .mockImplementation(async () => structuredClone(fixturePayloads.get(source.cacheKey))),
+    vi.spyOn(source, "fetchPayload").mockImplementation(async () => {
+      if (answerLater) await new Promise((resolve) => setTimeout(resolve, 0))
+      return structuredClone(fixturePayloads.get(source.cacheKey))
+    }),
   )
 }
 
@@ -268,8 +274,14 @@ describe("snapshot caching", () => {
     expect(await store.get(SNAPSHOT_KEY)).not.toBeNull()
   })
 
-  it("leaves the diagnostics report to the diagnostics endpoint", async () => {
-    vi.mocked(buildDiagnostics).mockClear()
+  it("leaves the diagnostics report to the diagnostics endpoint, which builds it once", async () => {
+    const report = buildDiagnostics(
+      aggregateModels({
+        metricSources: [],
+        catalog: { fetchedAt: null, version: null, payload: null },
+      }),
+    )
+    vi.mocked(buildDiagnostics).mockClear().mockReturnValueOnce(report)
     const clock = { now: start }
     const aggregator = service(await seededStore(clock), clock)
 
@@ -278,7 +290,8 @@ describe("snapshot caching", () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(buildDiagnostics).not.toHaveBeenCalled()
 
-    await aggregator.getDiagnostics()
+    expect(await aggregator.getDiagnostics()).toBe(report)
+    expect(await aggregator.getDiagnostics()).toBe(report)
     expect(buildDiagnostics).toHaveBeenCalledOnce()
   })
 
@@ -334,6 +347,63 @@ describe("snapshot caching", () => {
 })
 
 describe("a day of refreshes that find nothing new", () => {
+  /** The store's copy of the snapshot this deploy built, so each run starts cold without a build. */
+  const shared = new Map<string, unknown>()
+  beforeAll(async () => {
+    const clock = { now: start }
+    const store = await seededStore(clock)
+    await service(store, clock).getSnapshot()
+    await settle()
+    for (const key of store.valueWrites) shared.set(key, await store.get(key))
+  })
+
+  const gapArb = fc.constantFrom(0, 1, 4_999, 5_000, 5_001, 59_999, 60_000, HOUR, HOUR + 1)
+
+  it.prop([fc.array(gapArb, { minLength: 1, maxLength: 25 })], { numRuns: 20 })(
+    "serves one snapshot at any pace of checks, reading only the stamps, at most every 5 seconds",
+    async (gaps) => {
+      const clock = { now: start }
+      const store = await seededStore(clock)
+      for (const [key, value] of shared) await store.set(key, value)
+      const upstreams = upstreamsUnchanged({ answerLater: true })
+      const aggregator = service(store, clock)
+      store.reset()
+      const first = await aggregator.getSnapshot()
+      await settle()
+      let checkedAt = clock.now
+
+      for (const gap of gaps) {
+        clock.now += gap
+        const before = {
+          commands: store.commands,
+          stamps: store.hashReads.length,
+          values: store.valueReads.length,
+        }
+        expect(await aggregator.getSnapshot()).toBe(first)
+        const fresh = clock.now - checkedAt < 5_000
+
+        // A stale check may also start a source's refresh, whose lock and stamp are its own work.
+        if (fresh) expect(store.commands).toBe(before.commands)
+        expect(store.hashReads.length - before.stamps).toBe(fresh ? 0 : 1)
+        expect(store.valueReads.length).toBe(before.values)
+        if (!fresh) checkedAt = clock.now
+        await settle()
+      }
+      // An instance that downloaded the snapshot holds no payloads, so a refresh compares against
+      // the stored copy once.
+      const refreshed = sources
+        .filter((_, index) => upstreams[index].mock.calls.length > 0)
+        .map((source) => source.cacheKey)
+      const reads = store.valueReads.filter((key) => !key.startsWith("llm-scores:snapshot:"))
+      expect(new Set(reads).size).toBe(reads.length)
+      for (const key of reads) expect(refreshed).toContain(key)
+      expect(snapshotDownloads(store)).toBe(1)
+      expect(store.valueWrites).toEqual([])
+      vi.restoreAllMocks()
+    },
+    30_000,
+  )
+
   it("moves a few kilobytes an hour, not megabytes: no payload, no rebuild, the same tag", async () => {
     const clock = { now: start }
     const store = await seededStore(clock)

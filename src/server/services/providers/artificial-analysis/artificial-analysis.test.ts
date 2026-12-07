@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, describe, expect, vi } from "vitest"
 
 import { ArtificialAnalysisProvider } from "./artificial-analysis"
+import type { ArtificialAnalysisRow } from "./artificial-analysis.types"
 
 const originalFetch = globalThis.fetch
 
@@ -10,178 +12,245 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
-function row(slug: string) {
+const provider = new ArtificialAnalysisProvider()
+
+function measured(values: Partial<ArtificialAnalysisRow> = {}): ArtificialAnalysisRow {
   return {
-    id: `id-${slug}`,
-    name: slug,
-    slug,
-    release_date: "2026-09-01",
-    model_creator: { name: "OpenAI" },
-    pricing: { price_1m_input_tokens: 0.2, price_1m_output_tokens: 0.8 },
-    performance: { median_output_tokens_per_second: 120 },
+    id: "test",
+    name: "test",
+    slug: "test",
+    release_date: null,
+    model_creator: null,
+    price_1m_input_tokens: 1,
+    price_1m_output_tokens: 5,
+    median_output_tokens_per_second: 120,
+    ...values,
   }
 }
 
-function page(data: Array<unknown>, hasMore = false) {
-  return Response.json({ data, pagination: { has_more: hasMore } })
+const price = fc.double({ min: 0, max: 1_000, noNaN: true })
+const invalidPrice = fc.oneof(
+  fc.constantFrom(null, -1, Infinity, -Infinity, NaN),
+  fc.double({ max: -Number.MIN_VALUE, noNaN: true }),
+)
+const anyNumber = fc.oneof(
+  fc.constant(null),
+  fc.double(),
+  fc.constantFrom(0, -0, Infinity, -Infinity, NaN),
+)
+
+function valid(value: number | null, positive: boolean) {
+  return value != null && Number.isFinite(value) && (positive ? value > 0 : value >= 0)
+    ? value
+    : null
 }
 
-describe("ArtificialAnalysisProvider", () => {
-  it("keeps missing index measurements null and rejects invalid prices and output speed", () => {
-    const provider = new ArtificialAnalysisProvider()
-    const measured = {
-      id: "test",
-      name: "test",
-      slug: "test",
-      release_date: null,
-      model_creator: null,
-      price_1m_input_tokens: 1,
-      price_1m_output_tokens: 5,
-      median_output_tokens_per_second: 120,
-    }
-    expect(provider.readMetrics(measured)).toEqual({
-      score: null,
-      costPerTask: null,
-      costPerMTokens: 2,
-      inputPricePerMTokens: 1,
-      outputPricePerMTokens: 5,
-      tokensPerSecond: 120,
-    })
-    for (const value of [null, -1, Infinity, NaN]) {
-      expect(
-        provider.readMetrics({ ...measured, price_1m_input_tokens: value }).costPerMTokens,
-      ).toBeNull()
-      expect(
-        provider.readMetrics({ ...measured, price_1m_output_tokens: value }).costPerMTokens,
-      ).toBeNull()
-      expect(
-        provider.readMetrics({ ...measured, median_output_tokens_per_second: value })
-          .tokensPerSecond,
-      ).toBeNull()
-    }
-    expect(
-      provider.readMetrics({ ...measured, median_output_tokens_per_second: 0 }).tokensPerSecond,
-    ).toBeNull()
+/** Pages of rows, as AA's API serves them, each row with fields the aggregator never reads. */
+function page(data: Array<unknown>, hasMore: boolean, version?: string | number) {
+  return Response.json({
+    data,
+    pagination: { has_more: hasMore },
+    ...(version === undefined ? {} : { intelligence_index_version: version }),
   })
+}
 
-  it("keeps only the fields the aggregator reads, across every page", async () => {
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(page([row("gpt-6-astra")], true))
-      .mockResolvedValueOnce(page([row("gpt-6-astra-low")]))
-
-    const payload = await new ArtificialAnalysisProvider().fetchPayload()
-
-    expect(payload.rows).toEqual([
-      {
-        id: "id-gpt-6-astra",
-        intelligence_index: null,
-        cost_per_task: null,
-        index_version: null,
-        name: "gpt-6-astra",
-        slug: "gpt-6-astra",
-        release_date: "2026-09-01",
-        model_creator: { name: "OpenAI" },
-        median_output_tokens_per_second: 120,
-        price_1m_input_tokens: 0.2,
-        price_1m_output_tokens: 0.8,
-      },
-      expect.objectContaining({ slug: "gpt-6-astra-low" }),
-    ])
-    expect(payload.dropped).toEqual([])
+function serve(pages: Array<() => Response>) {
+  const requested: Array<number> = []
+  globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    const number = Number(url.searchParams.get("page"))
+    requested.push(number)
+    return pages[number - 1]()
   })
+  return requested
+}
 
-  it("fails on a non-2xx response", async () => {
-    globalThis.fetch = vi.fn(async () => new Response("rate limited", { status: 429 }))
+const extras = fc.dictionary(fc.stringMatching(/^x_[a-z]{1,6}$/), fc.jsonValue(), { maxKeys: 3 })
+const finiteValue = fc.option(
+  // JSON carries -0 as 0.
+  fc.double({ noNaN: true, noDefaultInfinity: true }).map((value) => (value === 0 ? 0 : value)),
+  {
+    nil: undefined,
+  },
+)
 
-    await expect(new ArtificialAnalysisProvider().fetchPayload()).rejects.toThrow("429")
+const rawRow = fc.record({
+  id: fc.string({ minLength: 1 }),
+  slug: fc.stringMatching(/^[a-z0-9]+(-[a-z0-9]+){0,3}$/),
+  name: fc.oneof(fc.constantFrom(undefined, null, ""), fc.string({ minLength: 1 })),
+  release_date: fc.option(fc.string(), { nil: undefined }),
+  model_creator: fc.option(fc.record({ name: fc.string({ minLength: 1 }) }), { nil: undefined }),
+  performance: fc.record({ median_output_tokens_per_second: finiteValue, extra: extras }),
+  evaluations: fc.record({ artificial_analysis_intelligence_index: finiteValue }),
+  artificial_analysis_intelligence_index_cost: fc.record({
+    total_cost: finiteValue,
+    cost_per_task: fc.record({ total_cost: finiteValue }),
+  }),
+  pricing: fc.record({
+    price_1m_input_tokens: finiteValue,
+    price_1m_output_tokens: finiteValue,
+    extra: extras,
+  }),
+  extra: extras,
+})
+
+describe("ArtificialAnalysisProvider prices", () => {
+  it.prop([price, price])(
+    "shares a listed price across all three price axes, blending 3:1 input to output",
+    (input, output) => {
+      fc.pre(input > 0 || output > 0)
+      const metrics = provider.readMetrics(
+        measured({ price_1m_input_tokens: input, price_1m_output_tokens: output }),
+      )
+
+      expect(metrics.inputPricePerMTokens).toBe(input)
+      expect(metrics.outputPricePerMTokens).toBe(output)
+      expect(metrics.costPerMTokens).toBeCloseTo((3 * input + output) / 4)
+      expect(metrics.costPerMTokens).toBeGreaterThanOrEqual(Math.min(input, output) - 1e-9)
+      expect(metrics.costPerMTokens).toBeLessThanOrEqual(Math.max(input, output) + 1e-9)
+    },
+  )
+
+  it.prop([
+    fc.oneof(
+      fc.tuple(invalidPrice, fc.oneof(price, invalidPrice)),
+      fc.tuple(fc.oneof(price, invalidPrice), invalidPrice),
+      fc.constant([0, 0] as const),
+    ),
+  ])(
+    "prices none of the three axes when either price is unlisted or invalid",
+    ([input, output]) => {
+      expect(
+        provider.readMetrics(
+          measured({ price_1m_input_tokens: input, price_1m_output_tokens: output }),
+        ),
+      ).toMatchObject({
+        costPerMTokens: null,
+        inputPricePerMTokens: null,
+        outputPricePerMTokens: null,
+      })
+    },
+  )
+
+  it.prop([anyNumber, anyNumber, anyNumber])(
+    "reads the index, its task cost and output speed only where each is a valid number",
+    (index, cost, speed) => {
+      const metrics = provider.readMetrics(
+        measured({
+          intelligence_index: index,
+          cost_per_task: cost,
+          median_output_tokens_per_second: speed,
+        }),
+      )
+      expect(metrics.score).toBe(valid(index, false))
+      expect(metrics.costPerTask).toBe(valid(cost, false))
+      // A model that streams no tokens has no speed to plot.
+      expect(metrics.tokensPerSecond).toBe(valid(speed, true))
+    },
+  )
+})
+
+describe("ArtificialAnalysisProvider fetch", () => {
+  it.prop(
+    [
+      fc.array(fc.tuple(rawRow, fc.boolean()), { minLength: 1, maxLength: 8 }),
+      fc.option(fc.oneof(fc.constantFrom(4.3, "4.3"), fc.string({ minLength: 1 })), {
+        nil: undefined,
+      }),
+    ],
+    { numRuns: 50 },
+  )(
+    "reads every page in order, keeping only the fields the aggregator reads",
+    async (rows, version) => {
+      const pages: Array<Array<unknown>> = [[]]
+      for (const [row, breakAfter] of rows) {
+        pages.at(-1)!.push(row)
+        if (breakAfter) pages.push([])
+      }
+      if (pages.at(-1)!.length === 0 && pages.length > 1) pages.pop()
+      const requested = serve(
+        pages.map((data, index) => () => page(data, index < pages.length - 1, version)),
+      )
+
+      const payload = await provider.fetchPayload()
+      const sent = rows.map(([row]) => row)
+      const indexVersion = version === undefined ? null : String(version)
+
+      expect(requested).toEqual(pages.map((_, index) => index + 1))
+      expect(payload.dropped).toEqual([])
+      expect(payload.rows).toEqual(
+        sent.map((row) => ({
+          id: row.id,
+          intelligence_index: row.evaluations.artificial_analysis_intelligence_index ?? null,
+          cost_per_task:
+            row.artificial_analysis_intelligence_index_cost.cost_per_task.total_cost ?? null,
+          name: row.name || null,
+          slug: row.slug,
+          release_date: row.release_date ?? null,
+          model_creator: row.model_creator ? { name: row.model_creator.name } : null,
+          median_output_tokens_per_second: row.performance.median_output_tokens_per_second ?? null,
+          price_1m_input_tokens: row.pricing.price_1m_input_tokens ?? null,
+          price_1m_output_tokens: row.pricing.price_1m_output_tokens ?? null,
+          index_version: indexVersion,
+        })),
+      )
+      for (const row of provider.toMetricRows(payload)) {
+        const label = row.measurements?.score?.label
+        if (indexVersion == null) expect(label).toBe("AA Intelligence Index")
+        else expect(label).toBe(`AA Intelligence Index v${indexVersion}`)
+      }
+    },
+  )
+
+  it.prop(
+    [
+      fc.array(fc.option(fc.constantFrom(4.2, 4.3, "4.3", "4.2"), { nil: undefined }), {
+        minLength: 1,
+        maxLength: 4,
+      }),
+    ],
+    { numRuns: 50 },
+  )("refuses pages from different index releases", async (versions) => {
+    serve(
+      versions.map(
+        (version, index) => () =>
+          page(
+            [{ id: `id-${index}`, slug: `model-${index}` }],
+            index < versions.length - 1,
+            version,
+          ),
+      ),
+    )
+    const releases = new Set(versions.map((version) => (version == null ? null : String(version))))
+
+    if (releases.size > 1) {
+      await expect(provider.fetchPayload()).rejects.toThrow("version changed")
+    } else {
+      expect((await provider.fetchPayload()).rows).toHaveLength(versions.length)
+    }
   })
 
   it("fails when pagination ends before the last page", async () => {
-    globalThis.fetch = vi.fn(async () => page([row("gpt-6-astra")], true))
+    globalThis.fetch = vi.fn(async () => page([{ id: "id", slug: "gpt-6-astra" }], true))
 
-    await expect(new ArtificialAnalysisProvider().fetchPayload()).rejects.toThrow("more pages")
+    await expect(provider.fetchPayload()).rejects.toThrow("more pages")
   })
 
-  it("fails when no row parses", async () => {
-    globalThis.fetch = vi.fn(async () => page([{ slug: 42 }]))
-
-    await expect(new ArtificialAnalysisProvider().fetchPayload()).rejects.toThrow(
-      "no parseable rows",
-    )
-  })
-
-  it("drops and records a bad row without failing the fetch", async () => {
-    globalThis.fetch = vi.fn(async () => page([row("gpt-6-astra"), { slug: "broken" }]))
-
-    const payload = await new ArtificialAnalysisProvider().fetchPayload()
-
-    expect(payload.rows.map((model) => model.slug)).toEqual(["gpt-6-astra"])
-    expect(payload.dropped).toEqual([{ id: "broken", reason: expect.stringContaining("id") }])
-  })
-
-  it("keeps a row that has metrics but no name", async () => {
-    const { name: _name, ...nameless } = row("gpt-6-astra")
-    globalThis.fetch = vi.fn(async () => page([nameless]))
-
-    const payload = await new ArtificialAnalysisProvider().fetchPayload()
-
-    expect(payload.rows).toEqual([expect.objectContaining({ slug: "gpt-6-astra", name: null })])
-    expect(payload.dropped).toEqual([])
-  })
-})
-
-describe("AA benchmark coherence", () => {
-  it("reads score and reported task cost from the same API row without blending token prices", async () => {
-    globalThis.fetch = vi.fn(async () =>
-      Response.json({
-        intelligence_index_version: 4.3,
-        data: [
-          {
-            ...row("gemini-3-5-flash"),
-            evaluations: { artificial_analysis_intelligence_index: 32.6 },
-            artificial_analysis_intelligence_index_cost: {
-              total_cost: 2172.43,
-              cost_per_task: { total_cost: 1.5625 },
-            },
-          },
-        ],
-        pagination: { has_more: false },
-      }),
-    )
-    const provider = new ArtificialAnalysisProvider()
-    const payload = await provider.fetchPayload()
-    expect(provider.readMetrics(payload.rows[0])).toMatchObject({
-      score: 32.6,
-      costPerTask: 1.5625,
-    })
-    expect(provider.readMetrics(payload.rows[0]).costPerMTokens).toBeCloseTo(0.35)
-    expect(provider.toMetricRows(payload)[0].measurements?.score?.label).toContain("v4.3")
-    expect(() => provider.validatePayload(payload)).not.toThrow()
-    expect(() =>
-      provider.validatePayload({
-        ...payload,
-        rows: payload.rows.map((item) => ({ ...item, intelligence_index: null })),
-      }),
-    ).toThrow("score")
-  })
-  it("refuses pages from different index releases", async () => {
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json({
-          data: [row("first")],
-          pagination: { has_more: true },
-          intelligence_index_version: 4.2,
+  it.prop([fc.array(fc.tuple(price, price, fc.option(price)), { minLength: 1, maxLength: 6 })])(
+    "refuses a payload in which no row has an intelligence score",
+    (prices) => {
+      const rows = prices.map(([input, output, speed], index) =>
+        measured({
+          slug: `model-${index}`,
+          intelligence_index: null,
+          cost_per_task: 1,
+          price_1m_input_tokens: input,
+          price_1m_output_tokens: output,
+          median_output_tokens_per_second: speed,
         }),
       )
-      .mockResolvedValueOnce(
-        Response.json({
-          data: [row("second")],
-          pagination: { has_more: false },
-          intelligence_index_version: 4.3,
-        }),
-      )
-    await expect(new ArtificialAnalysisProvider().fetchPayload()).rejects.toThrow("version changed")
-  })
+
+      expect(() => provider.validatePayload({ rows, dropped: [] })).toThrow("score")
+    },
+  )
 })

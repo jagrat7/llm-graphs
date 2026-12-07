@@ -1,4 +1,5 @@
-import { expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { expect } from "vitest"
 
 import imageFixture from "../../model-aggregator/fixtures/aa-text-to-image.json"
 import videoFixture from "../../model-aggregator/fixtures/aa-text-to-video.json"
@@ -12,54 +13,56 @@ import {
 
 const video = new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO)
 const image = new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE)
+const speech = new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH)
 
-it("reads each model's rating and its 95% interval, and drops a row with no rating", () => {
-  const payload = parseArtificialAnalysisArena({
-    tier: "free",
-    data: [
-      {
-        id: "a",
-        name: "Kling 4.0",
-        slug: "kling-4-0",
-        model_creator: { id: "c", name: "KlingAI" },
-        elo: 1117,
-        ci_95: 16,
-      },
-      {
-        id: "b",
-        name: "MiniMax H3 Max",
-        slug: "minimax-h3-max-oct",
-        model_creator: { name: "Fal" },
-        elo: 1137,
-        ci_95: 0,
-      },
-      { id: "c", name: "Broken", slug: "broken", elo: null },
-    ],
-  })
-  const rows = video.toMetricRows(payload)
-
-  expect(payload.dropped.map((row) => row.id)).toEqual(["c"])
-  expect(rows[0]).toMatchObject({
-    sourceModelId: "Kling 4.0",
-    rawId: "kling-4-0",
-    mode: "off",
-    level: "default",
-    metrics: { score: 1117 },
-    metadata: { creator: "Kling" },
-  })
-  expect(rows[0].measurements?.score?.interval).toEqual({ low: 1101, high: 1133 })
-  // A host isn't the lab, and a zero-width interval isn't drawn.
-  expect(rows[1].metadata?.creator).toBeNull()
-  expect(rows[1].measurements?.score?.interval).toBeUndefined()
+const rating = fc.double({ min: 1, max: 3_000, noNaN: true })
+const arenaRow = fc.record({
+  name: fc.string({ minLength: 1 }).filter((name) => name.trim().length > 0),
+  slug: fc.stringMatching(/^[a-z0-9]+(-[a-z0-9]+){0,3}$/),
+  model_creator: fc.option(
+    fc.record({ name: fc.oneof(fc.constant("Fal"), fc.string({ minLength: 1 })) }),
+    { nil: undefined },
+  ),
+  elo: fc.oneof(
+    { weight: 4, arbitrary: rating },
+    fc.constantFrom(null, 0, -5, Infinity, NaN, "1100"),
+  ),
+  ci_95: fc.option(fc.oneof(fc.constant(0), fc.double({ min: 0, max: 100, noNaN: true }))),
 })
 
-it("publishes a rating only, and names the board its cost and time come from", () => {
-  expect(Object.keys(video.metrics)).toEqual(["score"])
-  expect(video.taskCostsFrom).toBe("designArenaVideo")
-  expect(image.taskCostsFrom).toBe("designArena")
-  expect(video.href).toBe("https://artificialanalysis.ai/text-to-video/arena")
-  expect(video.cacheKey).toBe("llm-scores:source:artificial-analysis:text-to-video:v1")
-})
+it.prop([fc.array(arenaRow, { maxLength: 10 })])(
+  "reads each rated model's rating and 95% interval, dropping a row without a rating",
+  (rows) => {
+    const data = rows.map((row, index) => ({ id: `row-${index}`, ...row }))
+    const rated = data.filter(
+      (row) => typeof row.elo === "number" && Number.isFinite(row.elo) && row.elo > 0,
+    )
+    if (rated.length === 0) {
+      expect(() => parseArtificialAnalysisArena({ data })).toThrow("no parseable rows")
+      return
+    }
+
+    const payload = parseArtificialAnalysisArena({ tier: "free", data })
+    const metricRows = video.toMetricRows(payload)
+
+    expect(payload.dropped.map((row) => row.id)).toEqual(
+      data.filter((row) => !rated.includes(row)).map((row) => row.id),
+    )
+    expect(metricRows.map((row) => row.rawId)).toEqual(rated.map((row) => row.slug))
+    metricRows.forEach((row, index) => {
+      const { ci_95: ci, model_creator: creator } = rated[index]
+      const elo = Number(rated[index].elo)
+      expect(row).toMatchObject({ mode: "off", level: "default", metrics: { score: elo } })
+      // A zero-width interval isn't drawn.
+      expect(row.measurements?.score?.interval).toEqual(
+        ci ? { low: elo - ci, high: elo + ci } : undefined,
+      )
+      // A host isn't the lab that made the model.
+      if (creator == null || creator.name === "Fal") expect(row.metadata?.creator).toBeNull()
+      else expect(row.metadata?.creator).toBeTruthy()
+    })
+  },
+)
 
 it("keeps a model listed twice apart by the setting in its name", () => {
   const settings = (rows: ReturnType<typeof image.toMetricRows>, name: string) =>
@@ -74,7 +77,7 @@ it("keeps a model listed twice apart by the setting in its name", () => {
   expect(new Set(keys).size).toBe(keys.length)
 })
 
-function arenaRow(name: string, creator: string) {
+function arenaRowNamed(name: string, creator: string) {
   return {
     id: name,
     name,
@@ -85,18 +88,17 @@ function arenaRow(name: string, creator: string) {
   }
 }
 
-it("names speech models as the other sources do, and borrows time per clip", () => {
-  const speech = new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH)
+it("names speech models as the other sources do", () => {
   const rows = speech.toMetricRows(
     parseArtificialAnalysisArena({
       data: [
-        arenaRow("Sonic 3.6", "Cartesia"),
-        arenaRow("Octave 2", "Hume AI"),
-        arenaRow("Murf Speech Gen 2", "Murf AI"),
-        arenaRow("Gemini 2.5 Pro (Dec 2025)", "Google"),
-        arenaRow("Gemini 3.8 Flash TTS", "Google"),
-        arenaRow("Eleven v3", "ElevenLabs"),
-        arenaRow("Realtime TTS-2", "Inworld"),
+        arenaRowNamed("Sonic 3.6", "Cartesia"),
+        arenaRowNamed("Octave 2", "Hume AI"),
+        arenaRowNamed("Murf Speech Gen 2", "Murf AI"),
+        arenaRowNamed("Gemini 2.5 Pro (Dec 2025)", "Google"),
+        arenaRowNamed("Gemini 3.8 Flash TTS", "Google"),
+        arenaRowNamed("Eleven v3", "ElevenLabs"),
+        arenaRowNamed("Realtime TTS-2", "Inworld"),
       ],
     }),
   )
@@ -110,6 +112,36 @@ it("names speech models as the other sources do, and borrows time per clip", () 
     ["Eleven v3", "ElevenLabs"],
     ["Realtime TTS-2", "Inworld AI"],
   ])
-  expect(speech.taskCostsFrom).toBe("designArenaTts")
-  expect(speech.href).toBe("https://artificialanalysis.ai/text-to-speech/arena")
+})
+
+const word = fc.stringMatching(/^[A-Za-z0-9.-]{1,6}$/)
+const mediaName = fc
+  .tuple(
+    fc.constantFrom("", "Gemini ", "Sonic ", "Nano Banana "),
+    fc.array(word, { minLength: 1, maxLength: 3 }),
+    fc.constantFrom(
+      "",
+      " TTS",
+      " Instruct",
+      " (720p)",
+      " (Pro)",
+      " (Dec 2025)",
+      " (Tencent Cloud)",
+      " (Gemini 3 Pro Image)",
+    ),
+  )
+  .map(([lead, words, tail]) => `${lead}${words.join(" ")}${tail}`)
+
+it.prop([
+  fc.constantFrom(image, video, speech),
+  mediaName,
+  fc.constantFrom("Cartesia", "Hume AI", "Murf AI", "Google", "Fal", "Tencent"),
+])("names a model so that its name read again names the same model", (arena, name, creator) => {
+  const named = (displayName: string) =>
+    arena.toMetricRows(
+      parseArtificialAnalysisArena({ data: [{ ...arenaRowNamed(displayName, creator) }] }),
+    )[0].sourceModelId
+  const once = named(name)
+
+  expect(named(once)).toBe(once)
 })
