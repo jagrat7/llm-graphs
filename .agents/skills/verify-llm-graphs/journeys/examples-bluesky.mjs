@@ -1,11 +1,13 @@
 // Bluesky posts on the Examples page: each card credits Bluesky and links to the post, a video
 // streams its HLS playlist in the preview, and a photo opens at full size. Needs Bluesky posts on
 // the page: run `up` with X_POSTS_FIXTURE=dev/bombadil/x-posts.json, or submit them to the run's
-// MCP. VIDEO and PHOTOS name a video post's link and a photo post's link.
+// MCP. VIDEO and PHOTOS name a video post's link and a photo post's link. Cards link by the
+// author's DID, so a post is found by its record key, the link's last part.
 
 const videoPost = process.env.VIDEO ?? "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a"
 const photoPost =
   process.env.PHOTOS ?? "https://bsky.app/profile/rosemarie001.bsky.social/post/3n362rp4pbs2x"
+const postLink = (url) => `a[href^="https://bsky.app/profile/"][href$="/post/${url.split("/").at(-1)}"]`
 
 /** Clicks a card's plate until its preview opens, since a click before hydration does nothing. */
 async function openPreview(page, card) {
@@ -22,13 +24,13 @@ export default async function ({ page, step, check }) {
   await page.goto("/examples", { waitUntil: "load", timeout: 90_000 })
   await page.locator("figure").first().waitFor()
   const cardOf = (url) =>
-    page.locator("figure").filter({ has: page.locator(`figcaption a[href="${url}"]`) })
+    page.locator("figure").filter({ has: page.locator(`figcaption ${postLink(url)}`) })
 
   await step("cards", async () => {
     const card = cardOf(videoPost)
     check((await card.count()) === 1, `the page shows ${videoPost}`)
     await card.scrollIntoViewIfNeeded()
-    const credit = card.locator(`figcaption a[href="${videoPost}"]`)
+    const credit = card.locator(`figcaption ${postLink(videoPost)}`)
     const label = await credit.getAttribute("aria-label")
     check(label?.includes("on Bluesky"), `the credit names Bluesky (${label})`)
     const plate = card.locator("img").first()
@@ -67,7 +69,8 @@ export default async function ({ page, step, check }) {
     }))
     check(state.videoWidth > 0, "the video decodes frames")
     const open = dialog.getByRole("link", { name: /Open post/ })
-    check((await open.getAttribute("href")) === videoPost, "Open post links to the post")
+    const href = await open.getAttribute("href")
+    check(href?.endsWith(videoPost.split("/").at(-1)), `Open post links to the post (${href})`)
     return state
   })
 

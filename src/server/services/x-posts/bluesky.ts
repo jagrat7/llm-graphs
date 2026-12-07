@@ -5,6 +5,7 @@ import type { XPost, XPostBody } from "./x-posts"
 
 /** Bluesky's public AppView: it reads posts without auth, but answers search only on this host. */
 const THREAD_URL = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread"
+const RESOLVE_URL = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle"
 const SEARCH_URL = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts"
 
 const POST_LINK =
@@ -139,12 +140,12 @@ function readBody(
   media: Array<Media>,
 ): XPostBody {
   const rkey = uri.split("/").at(-1) ?? ""
-  const actor = author.handle === "handle.invalid" ? author.did : author.handle
   const created = Date.parse(record.createdAt)
 
   return {
     id: rkey,
-    url: blueskyLink({ actor, rkey }),
+    // The DID, unlike the handle, stays the same when the author changes handle.
+    url: blueskyLink({ actor: author.did, rkey }),
     author: {
       name: author.displayName?.trim() || author.handle,
       handle: author.handle,
@@ -157,20 +158,25 @@ function readBody(
   }
 }
 
+/** A post's own media, and the record it quotes if any. */
+function readEmbed(raw: unknown) {
+  const embed = quoteEmbedSchema.safeParse(raw)
+  if (!embed.success) return { media: readMedia(raw), quoted: undefined }
+  if (embed.data.$type === "app.bsky.embed.record#view") {
+    return { media: [], quoted: embed.data.record }
+  }
+  return { media: readMedia(embed.data.media), quoted: embed.data.record.record }
+}
+
 /** A post view from Bluesky's AppView, with the post it quotes when that's a readable post. */
 export function readBlueskyPost(raw: unknown): XPost {
   const view = postSchema.parse(raw)
-  const embed = quoteEmbedSchema.safeParse(view.embed)
-  if (!embed.success) return { ...readBody(view, readMedia(view.embed)), quote: null }
-
-  const quotedRecord =
-    embed.data.$type === "app.bsky.embed.record#view" ? embed.data.record : embed.data.record.record
-  const quoted = quotedSchema.safeParse(quotedRecord)
-  const media = embed.data.$type === "app.bsky.embed.record#view" ? [] : readMedia(embed.data.media)
+  const { media, quoted } = readEmbed(view.embed)
+  const quote = quotedSchema.safeParse(quoted)
   return {
     ...readBody(view, media),
-    quote: quoted.success
-      ? readBody({ ...quoted.data, record: quoted.data.value }, readMedia(quoted.data.embeds[0]))
+    quote: quote.success
+      ? readBody({ ...quote.data, record: quote.data.value }, readEmbed(quote.data.embeds[0]).media)
       : null,
   }
 }
@@ -221,6 +227,22 @@ export async function loadBlueskyPost({ actor, rkey }: BlueskyPostRef): Promise<
     quote ? withDurations(quote) : null,
   ])
   return { ...body, quote: quoted }
+}
+
+const resolvedSchema = z.object({ did: z.string() })
+
+/** The DID a Bluesky handle points at, or null when it points nowhere. */
+export async function resolveBlueskyHandle(handle: string) {
+  try {
+    const response = await fetchOk(
+      "Bluesky handle",
+      `${RESOLVE_URL}?handle=${encodeURIComponent(handle)}`,
+      { timeoutMs: 5_000 },
+    )
+    return resolvedSchema.parse(await response.json()).did
+  } catch {
+    return null
+  }
 }
 
 const searchSchema = z.object({ posts: z.array(z.unknown()) })

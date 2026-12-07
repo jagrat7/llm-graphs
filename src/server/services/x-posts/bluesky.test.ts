@@ -43,7 +43,7 @@ const quoted = {
   ],
 }
 
-it("reads a video post into a card's post, linking to it on bsky.app", () => {
+it("reads a video post into a card's post, linking to it on bsky.app by DID", () => {
   const post = readBlueskyPost(
     view({
       $type: "app.bsky.embed.video#view",
@@ -57,7 +57,7 @@ it("reads a video post into a card's post, linking to it on bsky.app", () => {
 
   expect(post).toEqual({
     id: "3n3kgrlewxc2a",
-    url: "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a",
+    url: `https://bsky.app/profile/${DID}/post/3n3kgrlewxc2a`,
     author: {
       name: "Theo Sanderson",
       handle: "theo.io",
@@ -126,7 +126,7 @@ it("reads a quoted post, and leads with its media when the quote has none", () =
   const post = readBlueskyPost(view({ $type: "app.bsky.embed.record#view", record: quoted }))
 
   expect(post.quote).toMatchObject({
-    url: "https://bsky.app/profile/atelier-fan.com/post/3n3ds5aj4g22d",
+    url: "https://bsky.app/profile/did:plc:nwjv7rjo5463pko3ndjvngjk/post/3n3ds5aj4g22d",
     author: { name: "atelier-fan.com", avatarUrl: "" },
     likes: 36,
   })
@@ -149,6 +149,21 @@ it("reads a quote post's own media apart from the post it quotes", () => {
   expect(post.quote?.media.map((media) => media.previewUrl)).toEqual([`${CDN}/q`])
 })
 
+it("reads the media of a quoted post that quotes another", () => {
+  const nested = {
+    ...quoted,
+    embeds: [
+      {
+        $type: "app.bsky.embed.recordWithMedia#view",
+        record: { $type: "app.bsky.embed.record#view", record: { uri: "at://carol" } },
+        media: quoted.embeds[0],
+      },
+    ],
+  }
+  const post = readBlueskyPost(view({ $type: "app.bsky.embed.record#view", record: nested }))
+  expect(leadMedia(post).map((media) => media.previewUrl)).toEqual([`${CDN}/q`])
+})
+
 it("keeps a post whose quoted record isn't a readable post", () => {
   const post = readBlueskyPost(
     view({
@@ -157,11 +172,6 @@ it("keeps a post whose quoted record isn't a readable post", () => {
     }),
   )
   expect(post.quote).toBeNull()
-})
-
-it("links by DID when the author's handle doesn't verify", () => {
-  const post = readBlueskyPost(view(undefined, { author: { did: DID, handle: "handle.invalid" } }))
-  expect(post.url).toBe(`https://bsky.app/profile/${DID}/post/3n3kgrlewxc2a`)
 })
 
 it("only takes links to posts on bsky.app", () => {

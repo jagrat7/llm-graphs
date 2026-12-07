@@ -177,6 +177,20 @@ it("blocks and unblocks posts and authors", async () => {
   await expect(setBlocked({ post: "not a post" }, true)).rejects.toThrow("Not a post id or link")
 })
 
+it("blocks a Bluesky handle's DID with it, since kept Bluesky posts link by DID", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ did: "did:plc:artist" }))
+  try {
+    await setBlocked({ author: "@Artist.bsky.social" }, true)
+    expect((await discoveryStats()).blockedAuthors).toEqual(
+      expect.arrayContaining(["artist.bsky.social", "did:plc:artist"]),
+    )
+    await setBlocked({ author: "artist.bsky.social" }, false)
+    expect((await discoveryStats()).blockedAuthors).not.toContain("did:plc:artist")
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it("keeps a post it can't read, and its blocklists, through a write", async () => {
   const key = "llm-scores:x-posts:discovered:v1"
   const known = {

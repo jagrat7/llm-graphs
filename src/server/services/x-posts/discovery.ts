@@ -6,6 +6,7 @@ import { SourceCache } from "../cache/cache"
 import { fetchOk } from "../providers/utils"
 import {
   blueskyLink,
+  resolveBlueskyHandle,
   blueskyPostRef,
   isBlueskyThumbnail,
   searchBluesky,
@@ -585,7 +586,8 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       leadMedia(post).length === 0 ||
       (!checked && post.likes < MIN_LIKES) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
-      blocked.hasAuthor(post.author.handle)
+      blocked.hasAuthor(post.author.handle) ||
+      blocked.hasAuthor(authorOf(post.url))
     ) {
       return
     }
@@ -764,16 +766,19 @@ export async function setBlocked(target: BlockTarget, blocked: boolean) {
   const post = link == null ? null : idOf(link)
   const author = target.author?.trim().replace(/^@/, "").toLowerCase() || null
   if (!post && !author) throw new Error("Give a post or an author")
+  // Kept Bluesky posts link by DID, so blocking a Bluesky handle blocks its DID too.
+  const did = author?.includes(".") ? await resolveBlueskyHandle(author) : null
 
-  const toggle = (list: Array<string>, item: string | null) => {
-    if (item == null) return list
-    const rest = list.filter((entry) => entry.toLowerCase() !== item)
-    return blocked ? [...rest, item] : rest
-  }
+  const toggle = (list: Array<string>, ...items: Array<string | null>) =>
+    items.reduce((current, item) => {
+      if (item == null) return current
+      const rest = current.filter((entry) => entry.toLowerCase() !== item.toLowerCase())
+      return blocked ? [...rest, item] : rest
+    }, list)
   await updateState((state) => ({
     ...state,
     blockedPosts: toggle(state.blockedPosts, post),
-    blockedAuthors: toggle(state.blockedAuthors, author),
+    blockedAuthors: toggle(state.blockedAuthors, author, did),
   }))
   return { post, author, blocked }
 }
