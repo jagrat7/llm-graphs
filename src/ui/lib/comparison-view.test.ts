@@ -4,7 +4,10 @@ import { aggregateModels } from "#/server/services/model-aggregator/derive"
 import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
 
+import { activeCategoryGraph, CATEGORY_GRAPHS } from "./category-graphs"
 import { comparisonModels, comparisonSlice } from "./comparison-view"
+import { axisSettings } from "./graph-state"
+import { METRICS, metricProviders } from "./metrics"
 import { PHONE_PICK_LIMITS } from "./model-view"
 import { DEFAULT_SETTINGS } from "./settings"
 
@@ -82,4 +85,30 @@ describe("a saved DesignArena pick", () => {
       expect(models.map((model) => model.model)).toEqual(picks)
     },
   )
+})
+
+describe("on a graph tab", () => {
+  // Every benchmark of the tab's category on Y, against every X metric.
+  const charts = CATEGORY_GRAPHS.flatMap((graph) =>
+    metricProviders(graph.y, info)
+      .filter((source) => info.sources[source].category === graph.category)
+      .flatMap((ySource) => METRICS.map((x) => ({ graph, chart: { x, y: graph.y, ySource } }))),
+  ).filter(({ graph, chart }) => activeCategoryGraph(axisSettings(chart, info), info) === graph.key)
+
+  it("offers only models with a row in the tab's category", () => {
+    expect(charts.length).toBeGreaterThan(CATEGORY_GRAPHS.length)
+    for (const { graph, chart } of charts) {
+      const inCategory = new Set(
+        [...new Set(Object.values(info.metricProviders).flat())]
+          .filter((source) => info.sources[source].category === graph.category)
+          .flatMap((source) => snapshot.variants[source].map((row) => row.entryId)),
+      )
+      const { models } = comparisonModels(snapshot, info, chart, settings)
+
+      expect(
+        models.filter((model) => !inCategory.has(model.model)),
+        JSON.stringify(chart),
+      ).toEqual([])
+    }
+  })
 })
