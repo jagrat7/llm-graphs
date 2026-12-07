@@ -3,7 +3,7 @@
 - `bun run lint` / `bun run lint:fix` — oxlint (type-aware)
 - `bun run fmt` / `bun run fmt:check` — oxfmt
 - Config: `.oxlintrc.json`, `.oxfmtrc.json`
-- Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`)
+- Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`, `local/no-unit-test-mocks`)
 - `bun run typecheck` — tsrs, the Rust port of TypeScript that also runs type-aware lint
 
 ## Tests
@@ -13,6 +13,7 @@
   - **A property**, written with `@fast-check/vitest` (`it.prop`): invariants, round trips, idempotence, ordering, caps and bounds over generated inputs. Prefer a property to hand-picked examples.
   - **An integration test**, in `<module>.integration.test.ts(x)`: it goes in through a public entry point (a service, route, MCP tool or a component with its real children) and real code runs past at least one boundary, such as PGlite through `useTestDatabase()`, the in-memory cache store, a real stream or a render. Fake only the process's edge (network, clock, missing browser APIs); never `vi.mock` the repo's own modules.
   - **A regression for a real bug**, with the commit or issue it pins cited in a comment above it.
+- Unit tests fake nothing: `local/no-unit-test-mocks` fails lint on any `vi.*` (mocks, spies, stubs, fake timers) or any overwrite of `globalThis`, `window`, `global` or `self` in a `*.test.ts(x)` file that isn't an `.integration.test`. A test that needs a fake network, clock or browser is an integration test.
 - Don't add tests that check a fixture holds its own values, check constants, or mostly check their own mocks. Loop over a table inside one test instead of `it.each`.
 
 ## Worktrees
