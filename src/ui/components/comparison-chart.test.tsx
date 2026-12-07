@@ -1016,7 +1016,7 @@ describe("share menu", () => {
       renderChart()
       await chooseShareItem("Download data")
 
-      expect(filenames).toEqual(["llm-graphs-score-vs-cost.csv"])
+      expect(filenames).toEqual(["ai-empirically-score-vs-cost.csv"])
       expect(await createObjectURL.mock.calls[0][0].text()).toContain("Alpha,Alpha,low,2,40")
       expect(await screen.findByRole("button", { name: "CSV saved" })).not.toBeNull()
     } finally {

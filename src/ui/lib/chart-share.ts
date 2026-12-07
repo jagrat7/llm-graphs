@@ -18,7 +18,7 @@ export function shareTitle(data: PlotData) {
     .join(" vs ")
 }
 
-/** `llm-graphs-score-vs-cost.png`: names the comparison, not the moment it was saved. */
+/** `ai-empirically-score-vs-cost.png`: names the comparison, not the moment it was saved. */
 export function shareFilename(data: PlotData, extension: "csv" | "png") {
   const slug = APP_NAME.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")
   const metrics = titleAxes(data).map((axis) =>

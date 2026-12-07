@@ -61,7 +61,7 @@ export const project: Project = {
     { name: "2xs", classes: "text-2xs font-medium" },
   ],
   specimens: {
-    brand: { text: "LLM Graphs" },
+    brand: { text: APP_NAME },
     title: { text: "Where the numbers come from" },
     field: { text: "Search models" },
     control: { text: "Cost per task · Intelligence index" },

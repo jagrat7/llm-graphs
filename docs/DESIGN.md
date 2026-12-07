@@ -151,7 +151,7 @@ Model marks take their hue from the vendor's brand; lightness and chroma come fr
 
 **Body Font:** Instrument Sans Variable (with ui-sans-serif, system-ui)
 **Label/Mono Font:** Martian Mono Variable (with ui-monospace, SFMono-Regular, Menlo)
-**Wordmark Font:** Space Mono 700, only in the tokenized "LLM Graphs" wordmark.
+**Wordmark Font:** Space Mono 700, only in the tokenized "AI Empirically" wordmark.
 
 **Character:** A crisp, slightly technical sans for reading, with a wide mono for the numbers, like the printed scale on a ruler.
 

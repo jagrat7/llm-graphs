@@ -1,6 +1,6 @@
 {
   "type": "web",
-  "title": "LLM Graphs",
+  "title": "AI Empirically",
   "description": "Interactive 2D and 3D charts for comparing language models across benchmarks, cost, speed, and quality.",
   "tags": ["TypeScript", "React", "Three.js"],
   "image": "docs/images/chart-dark.png",
