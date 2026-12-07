@@ -1,5 +1,4 @@
 import { RiSearchLine } from "@remixicon/react"
-import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 
 import { ModelLogo } from "#/ui/components/model-logo"
@@ -8,7 +7,7 @@ import { Button } from "#/ui/components/ui/button"
 import { Checkbox } from "#/ui/components/ui/checkbox"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/ui/components/ui/input-group"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
-import { modelSnapshotQuery } from "#/ui/lib/model-snapshot"
+import { useModelSnapshot } from "#/ui/lib/model-snapshot"
 import { providerOptions, useSettings } from "#/ui/lib/settings"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { cn } from "#/ui/lib/utils"
@@ -19,10 +18,12 @@ import { cn } from "#/ui/lib/utils"
  * the dialog is open, so the app bar never reads the snapshot to build a list no one has opened,
  * and closing the dialog clears the search.
  */
+const NO_SOURCES: ReadonlyArray<never> = []
+
 export default function SettingsProviders() {
   const [settings, setSettings] = useSettings()
-  // The compare route's own query, so this reads that cache entry instead of refetching.
-  const { data: snapshot } = useQuery(modelSnapshotQuery)
+  // Only the models and logos, which the compare page has usually fetched already.
+  const { snapshot } = useModelSnapshot({ sources: NO_SOURCES })
   const providers = useMemo(() => (snapshot ? providerOptions(snapshot) : []), [snapshot])
   const [query, setQuery] = useState("")
 

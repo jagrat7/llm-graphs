@@ -6,7 +6,7 @@ import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inp
 import { ProvidersService } from "#/server/services/providers"
 
 import { type CategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "./category-graphs"
-import { comparisonModels, comparisonSlice } from "./comparison-view"
+import { comparisonModels, comparisonSlice, comparisonSources } from "./comparison-view"
 import { graphSearchArbitrary } from "./graph-arbitraries"
 import { axisBindings, axisSettings, categoryGraphModels, graphCases } from "./graph-state"
 import { METRICS, metricProviders } from "./metrics"
@@ -78,6 +78,40 @@ describe("comparison slice", () => {
       )
     },
   )
+})
+
+describe("the sources a chart reads", () => {
+  /** The snapshot as a page holds it before the other sources' parts arrive. */
+  function withOnly(sources: ReadonlyArray<string>): typeof snapshot {
+    return {
+      ...snapshot,
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot's own keys
+      variants: Object.fromEntries(
+        Object.entries(snapshot.variants).map(([source, rows]) => [
+          source,
+          sources.includes(source) ? rows : [],
+        ]),
+      ) as typeof snapshot.variants,
+    }
+  }
+
+  it.prop([searchArbitrary, settingsArbitrary])(
+    "draw and open the same chart as the whole snapshot",
+    (chart, device) => {
+      expect(
+        comparisonModels(withOnly(comparisonSources(chart, info)), info, chart, device),
+      ).toEqual(comparisonModels(snapshot, info, chart, device))
+    },
+  )
+
+  it("include every score source when Score is off the chart, as the opening picks rank by them", () => {
+    expect(comparisonSources({ x: "cost", y: "speed" }, info)).toEqual(
+      expect.arrayContaining(metricProviders("score", info)),
+    )
+    expect(comparisonSources({ x: "cost", y: "score" }, info).length).toBeLessThan(
+      metricProviders("score", info).length,
+    )
+  })
 })
 
 describe("comparison models", () => {
