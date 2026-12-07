@@ -30,8 +30,8 @@ import {
   searchHn,
   type HnStory,
 } from "./hn-posts"
+import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
-import { shrinkJpeg } from "./shrink-jpeg"
 import { leadMedia, loadLinkedPost, type XPost, type XPostBody } from "./x-posts"
 
 export type DiscoveryModel = {
@@ -298,66 +298,66 @@ function describeX(post: XPost) {
   return lines.join("\n")
 }
 
-/** The JPEG or PNG resizes a site serves an image at, each with the longest side it fits in. */
+/** The JPEG or PNG resizes a site serves an image at, smallest first, each with the longest side it fits in. */
 function resizes(previewUrl: string): ReadonlyArray<readonly [string, number]> {
   if (isBlueskyThumbnail(previewUrl)) return [[`${previewUrl}@jpeg`, THUMBNAIL_SIDE]]
   if (!previewUrl.startsWith("https://pbs.twimg.com/")) return [[previewUrl, Infinity]]
   return [
     [`${previewUrl}?name=small`, 680],
     [`${previewUrl}?name=medium`, 1200],
+    [`${previewUrl}?name=large`, 2048],
   ]
 }
 
-/**
- * The site's own resize that fits Jev's limits, else its largest when that is only too big, to be
- * shrunk here, or null.
- */
-function coverForJev(cover: XPostBody["media"][number]) {
-  const format: JevImage["format"] = cover.previewUrl.endsWith(".png") ? "png" : "jpeg"
-  let largest: string | null = null
-  for (const [url, longest] of resizes(cover.previewUrl)) {
+/** The smallest resize the site serves that fits Jev's limits as it is, else its largest, to be refitted here. */
+function coverUrl(cover: XPostBody["media"][number]) {
+  const sizes = resizes(cover.previewUrl)
+  const fitting = sizes.find(([, longest]) => {
     const scale = Math.min(1, longest / Math.max(cover.width, cover.height))
     const sides = [cover.width * scale, cover.height * scale]
-    if (sides.some((side) => side < JEV_MIN_SIDE)) continue
-    if (sides.every((side) => side <= JEV_MAX_SIDE)) return { url, format, shrink: false }
-    largest = url
-  }
-  return largest ? { url: largest, format, shrink: true } : null
+    return sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)
+  })
+  return (fitting ?? sizes.at(-1))?.[0] ?? null
 }
 
 type JevImage = { format: "png" | "jpeg"; data: Buffer }
 
-/** A Bluesky video's cover comes only at full size, so a large one is shrunk to fit Jev. */
-async function loadXImage(post: XPostBody): Promise<JevImage | null> {
-  const cover = post.media[0]
-  const image = cover ? coverForJev(cover) : null
-  if (!image) return null
-  const response = await fetchOk("Post media", image.url, { timeoutMs: 10_000 })
-  const data = Buffer.from(await response.arrayBuffer())
-  if (!image.shrink) return { format: image.format, data }
-  if (imageSize(data)?.format !== "jpeg") return null
-  const shrunk = shrinkJpeg(data, JEV_MAX_SIDE)
-  if (Math.min(shrunk.width, shrunk.height) < JEV_MIN_SIDE) return null
-  return { format: "jpeg", data: shrunk.data }
+const JEV_IMAGE_BYTES = 5 * 1024 * 1024
+/** The most of a site's preview image downloaded: anything up to it can be refitted for Jev. */
+const SITE_IMAGE_BYTES = 15 * 1024 * 1024
+
+/** A PNG or JPEG as Jev takes it: as it is when it fits Jev's limits, else refitted to a JPEG, or null. */
+function forJev(data: Buffer): JevImage | null {
+  const size = imageSize(data)
+  if (size?.format !== "png" && size?.format !== "jpeg") return null
+  const sides = [size.width, size.height]
+  if (
+    data.length < JEV_IMAGE_BYTES &&
+    sides.every((side) => side >= JEV_MIN_SIDE && side <= JEV_MAX_SIDE)
+  ) {
+    return { format: size.format, data }
+  }
+  const fitted = fitImage(data, size.format, { minSide: JEV_MIN_SIDE, maxSide: JEV_MAX_SIDE })
+  return fitted ? { format: "jpeg", data: fitted } : null
 }
 
-const JEV_IMAGE_BYTES = 5 * 1024 * 1024
+async function loadXImage(post: XPostBody): Promise<JevImage | null> {
+  const cover = post.media[0]
+  const url = cover ? coverUrl(cover) : null
+  if (!url) return null
+  const response = await fetchOk("Post media", url, { timeoutMs: 10_000 })
+  return forJev(Buffer.from(await response.arrayBuffer()))
+}
 
-/** A site's preview image, when it's a whole PNG or JPEG of a size Jev takes. */
+/** A site's preview image as Jev takes it, when it's a whole PNG or JPEG. */
 async function loadSiteImage(post: HnStory): Promise<JevImage | null> {
   if (!post.cover) return null
   const { body } = await fetchPublic(post.cover.url, {
     accept: "image/png,image/jpeg",
-    maxBytes: JEV_IMAGE_BYTES,
+    maxBytes: SITE_IMAGE_BYTES,
     timeoutMs: 10_000,
   })
-  const size = imageSize(body)
-  if (body.length >= JEV_IMAGE_BYTES || (size?.format !== "png" && size?.format !== "jpeg")) {
-    return null
-  }
-  const sides = [size.width, size.height]
-  if (sides.some((side) => side < JEV_MIN_SIDE || side > JEV_MAX_SIDE)) return null
-  return { format: size.format, data: body }
+  return body.length < SITE_IMAGE_BYTES ? forJev(body) : null
 }
 
 /** What screening needs from a post, whichever site it's on. */

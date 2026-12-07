@@ -1,4 +1,5 @@
 import { encode } from "jpeg-js"
+import { PNG } from "pngjs"
 import { expect, it, vi } from "vitest"
 import { z } from "zod"
 
@@ -13,40 +14,103 @@ const requestSchema = z.object({
   assets: z.record(z.string(), z.object({ data_base64: z.string() })).optional(),
 })
 
-const THUMBNAIL = "https://video.bsky.app/watch/did%3Aplc%3Aartist/bafkreiclip/thumbnail.jpg"
+const jpeg = (width: number, height: number) =>
+  Buffer.from(
+    encode({ width, height, data: new Uint8Array(width * height * 4).fill(128) }, 80).data,
+  )
+
+function png(width: number, height: number) {
+  const image = new PNG({ width, height })
+  image.data.fill(200)
+  return PNG.sync.write(image)
+}
+
+/** Each post's cover: where the site serves it, its size as the post reports it, and the bytes served. */
+const COVERS = {
+  "https://bsky.app/profile/did:plc:artist/post/3n3lxewjoa22x": {
+    previewUrl: "https://video.bsky.app/watch/did%3Aplc%3Aartist/bafkreiclip/thumbnail.jpg",
+    width: 1920,
+    height: 1080,
+    served: jpeg(1920, 1080),
+  },
+  "https://x.com/i/status/2059000000000000010": {
+    previewUrl: "https://pbs.twimg.com/media/tall.jpg",
+    width: 335,
+    height: 1584,
+    served: jpeg(335, 1584),
+  },
+  "https://x.com/i/status/2059000000000000011": {
+    previewUrl: "https://pbs.twimg.com/tweet_video_thumb/tiny.jpg",
+    width: 256,
+    height: 256,
+    served: jpeg(256, 256),
+  },
+}
+const SITE_IMAGE = { url: "https://stillwet.art/card.png", served: png(2400, 1260) }
 
 vi.mock("./x-posts", async (original) => ({
   ...(await original<typeof import("./x-posts")>()),
-  loadLinkedPost: async (url: string) => ({
-    source: "bluesky",
+  loadLinkedPost: async (url: keyof typeof COVERS) => ({
+    source: url.startsWith("https://bsky.app/") ? "bluesky" : "x",
     id: url.split("/").at(-1),
     url,
-    author: { name: "Artist", handle: "artist.bsky.social", avatarUrl: "" },
+    author: { name: "Artist", handle: "artist", avatarUrl: "" },
     text: "Tried MAGI-2 today",
     postedAt: "2026-12-01T00:00:00.000Z",
     likes: 20,
-    media: [
-      {
-        kind: "video",
-        previewUrl: THUMBNAIL,
-        width: 1920,
-        height: 1080,
-        alt: null,
-        videoUrl: null,
-        durationMs: null,
-      },
-    ],
+    media: [{ kind: "photo", alt: null, videoUrl: null, durationMs: null, ...COVERS[url] }],
   }),
 }))
 
-it("shows Jev a Bluesky video's full-size cover, shrunk to fit, and drops what Jev finds unsuitable", async () => {
-  const cover = encode(
-    { width: 1920, height: 1080, data: new Uint8Array(1920 * 1080 * 4).fill(128) },
-    80,
-  ).data
-  const sent: Array<{ width: number; height: number } | null> = []
+vi.mock("./hn-posts", async (original) => ({
+  ...(await original<typeof import("./hn-posts")>()),
+  loadHnPost: async (url: string) => ({
+    source: "hn",
+    id: `hn:${url.split("=")[1]}`,
+    url,
+    site: "https://stillwet.art/",
+    title: "Show HN: A film made with MAGI-2",
+    text: "",
+    author: "artist",
+    postedAt: "2026-12-01T00:00:00.000Z",
+    points: 30,
+    comments: 2,
+    cover: { url: SITE_IMAGE.url, width: 2400, height: 1260, alt: null },
+  }),
+}))
+
+vi.mock("./public-fetch", async (original) => ({
+  ...(await original<typeof import("./public-fetch")>()),
+  fetchPublic: async (url: string) => ({ url, contentType: "image/png", body: SITE_IMAGE.served }),
+}))
+
+const magi = {
+  id: "magi-2",
+  name: "MAGI-2",
+  vendor: null,
+  releaseDate: "2026-11-28",
+  makes: "video" as const,
+}
+
+it.each([
+  ["a Bluesky video's full-size cover", Object.keys(COVERS)[0], 1568, 882],
+  ["a tall X image, from X's largest resize", Object.keys(COVERS)[1], 332, 1568],
+  ["a tiny X cover, enlarged", Object.keys(COVERS)[2], 280, 280],
+  [
+    "a Hacker News site's large PNG preview",
+    "https://news.ycombinator.com/item?id=50200000",
+    1568,
+    823,
+  ],
+])("shows Jev %s, refitted to its limits", async (_, link, width, height) => {
+  const fetched: Array<string> = []
+  const sent: Array<ReturnType<typeof imageSize>> = []
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url === THUMBNAIL) return new Response(new Uint8Array(cover))
+    const cover = Object.values(COVERS).find((entry) => url.startsWith(entry.previewUrl))
+    if (cover) {
+      fetched.push(url)
+      return new Response(new Uint8Array(cover.served))
+    }
     const { assets } = requestSchema.parse(
       JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
     )
@@ -64,21 +128,13 @@ it("shows Jev a Bluesky video's full-size cover, shrunk to fit, and drops what J
   })
 
   try {
-    const magi = {
-      id: "magi-2",
-      name: "MAGI-2",
-      vendor: null,
-      releaseDate: "2026-11-28",
-      makes: "video" as const,
-    }
-    const report = await submit(
-      ["https://bsky.app/profile/did:plc:artist/post/3n3lxewjoa22x"],
-      magi.id,
-      [magi],
-    )
+    const report = await submit([link], magi.id, [magi])
 
-    expect(sent).toEqual([{ width: 1568, height: 882, format: "jpeg" }])
+    expect(sent).toEqual([{ width, height, format: "jpeg" }])
     expect(report).toMatchObject({ screened: 1, accepted: [], errors: [] })
+    if (link === Object.keys(COVERS)[1]) {
+      expect(fetched).toEqual(["https://pbs.twimg.com/media/tall.jpg?name=large"])
+    }
   } finally {
     vi.unstubAllGlobals()
   }
