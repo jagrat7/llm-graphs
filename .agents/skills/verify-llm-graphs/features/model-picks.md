@@ -5,6 +5,7 @@ A reader starts on a default set of models for the current benchmark, can pick t
 ## Sub-features
 
 - `picks-default` opens on the benchmark's default picks (9 unless the settings say otherwise).
+- `picks-pinned` opens a graph tab on its pinned models first (Video pins Seedance 2.5 in code); the MCP's `pin_models` replaces a tab's pins on the next load, and a reader's or link's picks still win.
 - `picks-url` shows exactly the models listed in `models` URL params.
 - `picks-persist` brings a reader's saved picks back on a bare `/` through the `picked-models` cookie.
 - `picks-url-wins` lets a link's `models` override saved picks for that view.
@@ -16,6 +17,7 @@ A reader starts on a default set of models for the current benchmark, can pick t
 ## How to get to it (user POV)
 
 - Open `/` with no picks: the `Models N` chips row shows the defaults.
+- Open a graph tab, such as Video, with no picks: its pinned models are among the chips.
 - Open a link carrying `models=<id>&models=<id>`.
 - Choose `Models N` or `Search models` (or press `/`), then check or uncheck models in the popover.
 - Choose the `×` on a chip. Visible chips' buttons have no accessible name; those in the `Show N more selected models` popover are named `Remove <model name>`.
