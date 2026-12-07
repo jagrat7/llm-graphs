@@ -8,6 +8,7 @@
 
 ## Tests
 
+- CI's Checks workflow (`.github/workflows/checks.yml`) runs `typecheck`, `lint`, `fmt:check` and `test` on every PR and push to `main`.
 - `bun run test` runs both vitest projects; `bun run test:unit` and `bun run test:integration` run one each. Tests run with blank Upstash and Neon env (`vitest.config.ts`), so they never touch the shared Redis or Neon.
 - A test stays only if it is one of these:
   - **A property**, written with `@fast-check/vitest` (`it.prop`): invariants, round trips, idempotence, ordering, caps and bounds over generated inputs. Prefer a property to hand-picked examples.
