@@ -6,12 +6,8 @@ import { afterAll, beforeAll, expect, vi } from "vitest"
 import type { PickedModels } from "#/ui/lib/picked-models"
 
 import { FakeCookieStore } from "#/ui/lib/fake-cookie-store"
-import {
-  parsePickedModels,
-  PICKED_MODELS_COOKIE,
-  savePickedModels,
-  usePickedModels,
-} from "#/ui/lib/picked-models"
+import { parsePickedModels, savePickedModels, usePickedModels } from "#/ui/lib/picked-models"
+import { PICKED_MODELS_COOKIE } from "#/packages/contracts"
 
 const store = new FakeCookieStore()
 

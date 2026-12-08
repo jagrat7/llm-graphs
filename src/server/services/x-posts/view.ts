@@ -8,7 +8,6 @@ import { database, type Connection } from "../db/client"
 import { selectRevision } from "../db/revisions"
 import { shownPosts, type BlockLists, type KeptPost } from "./shown"
 import {
-  EXAMPLES_RECORD,
   NotMigratedError,
   readBlockRows,
   selectBlocks,
@@ -18,10 +17,7 @@ import {
   type PostContent,
 } from "./store"
 import type { XPostsPayload } from "./x-posts"
-
-/** The built examples, shared so a fresh instance needn't wake Neon. Gzipped: it's ~0.5 MB of JSON. */
-const VIEW_KEY = "llm-scores:examples-view:v1"
-const RETRY_MS = 60_000
+import { CHANGE_RECORDS, EXAMPLES_VIEW_KEY, EXAMPLES_VIEW_RETRY_MS } from "#/packages/contracts"
 
 type View = { revision: number; payload: XPostsPayload }
 
@@ -71,7 +67,7 @@ export function buildPayload(
 async function readFromDatabase(connection: Connection): Promise<View> {
   const { db } = connection
   const [[found], rows, blockRows, unloaded] = await connection.atomic([
-    selectRevision(db, EXAMPLES_RECORD),
+    selectRevision(db, CHANGE_RECORDS.examples),
     selectShowable(db),
     selectBlocks(db),
     selectUnloaded(db),
@@ -109,7 +105,12 @@ function adopt(view: View) {
 
 async function publish(view: View) {
   try {
-    await sharedSourceCache().publish(VIEW_KEY, encode(view), EXAMPLES_RECORD, view.revision)
+    await sharedSourceCache().publish(
+      EXAMPLES_VIEW_KEY,
+      encode(view),
+      CHANGE_RECORDS.examples,
+      view.revision,
+    )
   } catch (error) {
     if (!(error instanceof StoreUnreachableError)) throw error
     console.warn("[examples] the shared copy wasn't saved; other instances catch up later:", error)
@@ -123,13 +124,13 @@ async function publish(view: View) {
 function republish(view: View) {
   if (publishing || Date.now() < publishRetryAt) return
   publishing = sharedSourceCache()
-    .publish(VIEW_KEY, encode(view), EXAMPLES_RECORD, view.revision)
+    .publish(EXAMPLES_VIEW_KEY, encode(view), CHANGE_RECORDS.examples, view.revision)
     .then((wrote) => {
       // Redis holds a copy as new under a missing or older marker: leave it for a while.
-      if (!wrote) publishRetryAt = Date.now() + RETRY_MS
+      if (!wrote) publishRetryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
     })
     .catch((error: unknown) => {
-      publishRetryAt = Date.now() + RETRY_MS
+      publishRetryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
       if (!(error instanceof StoreUnreachableError)) throw error
     })
     .finally(() => {
@@ -140,7 +141,7 @@ function republish(view: View) {
 
 async function readSharedCopy() {
   try {
-    return decode(await sharedSourceCache().readShared(VIEW_KEY))
+    return decode(await sharedSourceCache().readShared(EXAMPLES_VIEW_KEY))
   } catch (error) {
     if (!(error instanceof StoreUnreachableError)) throw error
     return null
@@ -166,7 +167,7 @@ function loadCold(): Promise<View | null> {
     try {
       return await reload(connection)
     } catch (error) {
-      retryAt = Date.now() + RETRY_MS
+      retryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
       console.warn("[examples] couldn't load the examples:", error)
       return null
     }
@@ -190,10 +191,11 @@ function catchUp(revision: number) {
     if (!connection) return
     // Neon behind the marker, as when another dataset shares this Redis: wait before reading
     // Neon again, rather than on every request.
-    if ((await reload(connection)).revision < revision) retryAt = Date.now() + RETRY_MS
+    if ((await reload(connection)).revision < revision)
+      retryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
   })()
     .catch((error: unknown) => {
-      retryAt = Date.now() + RETRY_MS
+      retryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
       console.warn("[examples] couldn't catch up with another instance's change:", error)
     })
     .finally(() => {
@@ -213,13 +215,13 @@ function verify() {
   if (verified || verifying || !connection || Date.now() < retryAt) return
 
   verifying = (async () => {
-    const [found] = await selectRevision(connection.db, EXAMPLES_RECORD)
+    const [found] = await selectRevision(connection.db, CHANGE_RECORDS.examples)
     // `reload` marks it verified once it has the newer view, so a failed one is tried again.
     if (found && current && found.revision > current.revision) await reload(connection)
     else verified = true
   })()
     .catch((error: unknown) => {
-      retryAt = Date.now() + RETRY_MS
+      retryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
       console.warn("[examples] couldn't compare the examples with Neon:", error)
     })
     .finally(() => {
@@ -240,7 +242,7 @@ export async function examplesView(): Promise<XPostsPayload | null> {
   }
 
   try {
-    const marker = await sharedSourceCache().changeMarker(EXAMPLES_RECORD)
+    const marker = await sharedSourceCache().changeMarker(CHANGE_RECORDS.examples)
     const revision = marker == null ? Number.NaN : Number(marker)
     if (revision > current.revision) runInBackground(catchUp(revision))
     // A missing or older marker means a publish failed: this process's copy is the newest.
@@ -264,7 +266,7 @@ export async function refreshView(connection: Connection) {
   } catch (error) {
     // Checked again once the retry wait is over, so the change shows without another write.
     verified = false
-    retryAt = Date.now() + RETRY_MS
+    retryAt = Date.now() + EXAMPLES_VIEW_RETRY_MS
     console.warn("[examples] saved, but the examples weren't rebuilt:", error)
   }
 }

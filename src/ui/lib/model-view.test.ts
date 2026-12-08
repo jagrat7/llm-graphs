@@ -2,15 +2,17 @@ import { describe, expect } from "vitest"
 import { fc, it } from "@fast-check/vitest"
 
 import type { MetricKey, ModelSnapshot } from "#/server/api"
-import type { MetricBinding, Model, PickLimits } from "#/ui/lib/model-view"
+import type { MetricBinding, Model } from "#/ui/lib/model-view"
+import type { PickLimits } from "#/packages/contracts"
 
 import { aggregateModels } from "#/server/services/model-aggregator/derive"
 import { allFixtureInputs, fixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
-import { DEFAULT_PICKS_PER_VENDOR, defaultPicks, offeredVariants } from "#/ui/lib/model-view"
+import { defaultPicks, offeredVariants } from "#/ui/lib/model-view"
 import { makeModel } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { METRIC_CONFIG, METRICS, metricProviders } from "#/ui/lib/metrics"
+import { DEFAULT_PICK_LIMITS } from "#/packages/contracts"
 
 const info = ProvidersService.info()
 const { snapshot } = aggregateModels(fixtureInputs())
@@ -490,7 +492,8 @@ describe("defaultPicks", () => {
     const extra = offered.find(
       (model) =>
         !original.includes(model.model) &&
-        kept.filter((id) => vendorOf.get(id) === model.vendor).length < DEFAULT_PICKS_PER_VENDOR,
+        kept.filter((id) => vendorOf.get(id) === model.vendor).length <
+          DEFAULT_PICK_LIMITS.perVendor,
     )!
     const flat = offered.map((model) => ({
       ...model,
@@ -513,7 +516,8 @@ describe("defaultPicks", () => {
     const full = [...new Set(original.map((id) => vendorOf.get(id)))].find(
       (vendor) =>
         vendor !== vendorOf.get(original.at(-1)!) &&
-        original.filter((id) => vendorOf.get(id) === vendor).length === DEFAULT_PICKS_PER_VENDOR,
+        original.filter((id) => vendorOf.get(id) === vendor).length ===
+          DEFAULT_PICK_LIMITS.perVendor,
     )
     const extra = offered.find((model) => !original.includes(model.model) && model.vendor === full)!
     const flat = offered.map((model) => ({
@@ -534,7 +538,8 @@ describe("defaultPicks", () => {
     const extra = offered.find(
       (model) =>
         !original.includes(model.model) &&
-        kept.filter((id) => vendorOf.get(id) === model.vendor).length < DEFAULT_PICKS_PER_VENDOR,
+        kept.filter((id) => vendorOf.get(id) === model.vendor).length <
+          DEFAULT_PICK_LIMITS.perVendor,
     )!
     // Only the weakest pick varies on cost; only an unpicked model varies on score.
     const flat = offered.map((model) => ({

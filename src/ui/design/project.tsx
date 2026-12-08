@@ -5,10 +5,10 @@ import { useLayoutEffect } from "react"
 
 import { TokenWordmark } from "#/ui/components/brand-marks"
 import { APP_NAME } from "#/ui/lib/app-meta"
-import { THEME_STORAGE_KEY } from "#/ui/lib/theme"
 
 import type { Theme } from "./tokens"
 import type { DemoModule, Project } from "./types"
+import { THEME_STORAGE_KEY } from "#/packages/contracts"
 
 /** The vendor hues the chart draws in (`vendorColor` in model-view.ts), a few of them. */
 const HUES = [25, 70, 145, 200, 262, 320]

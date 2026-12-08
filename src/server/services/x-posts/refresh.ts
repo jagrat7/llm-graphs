@@ -15,9 +15,18 @@ import {
 } from "./bluesky"
 import { hnItemId, loadHnPost, readHit, searchHnAnswers, type HnPost } from "./hn-posts"
 import { blocklist } from "./shown"
-import { EXAMPLES_RECORD, readBlockRows, selectBlocks, type PostContent } from "./store"
+import { readBlockRows, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { loadPost, PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import {
+  CHANGE_RECORDS,
+  GONE_AFTER,
+  HN_AT_ONCE,
+  MASS_GONE_MIN,
+  MASS_GONE_SHARE,
+  RECENT_MS,
+  X_AT_ONCE,
+} from "#/packages/contracts"
 
 /** Every post, or only those posted in the last week plus any that may be gone. */
 export type RefreshScope = "all" | "recent"
@@ -35,18 +44,6 @@ export type RefreshReport = {
   skipped: number
   errors: Array<string>
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000
-const RECENT_MS = 7 * DAY_MS
-/** X publishes no limit for its embed data, so a few at a time, stopping at the first refusal. */
-const X_AT_ONCE = 4
-/** Algolia's tag filter grows with each story; this many keeps the query short. */
-const HN_AT_ONCE = 50
-/** A post is hidden only after its site says it's gone in this many runs in a row. */
-const GONE_AFTER = 2
-/** When this share of one site's posts look gone at once, the site is failing, not the posts. */
-const MASS_GONE_SHARE = 0.2
-const MASS_GONE_MIN = 5
 
 type Row = {
   id: string
@@ -391,7 +388,7 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
     await connection.atomic([
       first,
       ...rest,
-      ...(changed ? [bumpRevision(db, EXAMPLES_RECORD)] : []),
+      ...(changed ? [bumpRevision(db, CHANGE_RECORDS.examples)] : []),
     ])
   }
   if (changed) await refreshView(connection)

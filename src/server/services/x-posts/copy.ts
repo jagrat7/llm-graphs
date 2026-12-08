@@ -7,13 +7,6 @@ import { idOf, linkAuthor } from "./discovery"
 import { hnKey } from "./hn-posts"
 import type { PostContent } from "./store"
 
-/** Where the examples lived in Redis before Neon. */
-export const REDIS_KEYS = {
-  record: "llm-scores:x-posts:discovered:v1",
-  examples: "llm-scores:x-posts:v5",
-  pins: "llm-scores:graph-pins:v1",
-}
-
 const keptSchema = z.object({
   url: z.string(),
   alt: z.string(),

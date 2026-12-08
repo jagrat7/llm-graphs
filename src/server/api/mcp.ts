@@ -14,8 +14,8 @@ import { ProvidersService } from "../services/providers"
 import { XPostsService } from "../services/x-posts"
 import { refreshSources, snapshot } from "./models"
 import { discoveryModels } from "./x-posts"
+import { DAY_MS } from "#/packages/contracts"
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const CATEGORIES = [
   "coding",
   "agents",

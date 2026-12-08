@@ -8,8 +8,7 @@ import type { ExampleCategory } from "./examples"
 import type { HnPost } from "./hn-posts"
 import type { BlockLists, KeptPost } from "./shown"
 import type { XPost } from "./x-posts"
-
-export const EXAMPLES_RECORD = "examples"
+import { CHANGE_RECORDS } from "#/packages/contracts"
 
 const CATEGORIES: ReadonlyArray<string> = [
   "coding",
@@ -101,7 +100,7 @@ export async function keptPosts(db: Database) {
  */
 export async function requireCopied() {
   const connection = requireDatabase()
-  const [found] = await selectRevision(connection.db, EXAMPLES_RECORD)
+  const [found] = await selectRevision(connection.db, CHANGE_RECORDS.examples)
   if (!found) throw new NotMigratedError()
   return connection
 }

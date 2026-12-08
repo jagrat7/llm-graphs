@@ -5,14 +5,10 @@ import type { Settings } from "#/ui/lib/settings"
 
 import { pinnedModels } from "#/ui/lib/category-graphs"
 import { axisBindings, axisSettings, scoreSourceOf } from "#/ui/lib/graph-state"
-import {
-  DEFAULT_PICK_LIMITS,
-  defaultPicks,
-  offeredVariants,
-  PHONE_PICK_LIMITS,
-} from "#/ui/lib/model-view"
+import { defaultPicks, offeredVariants } from "#/ui/lib/model-view"
 import { metricProviders } from "#/ui/lib/metrics"
 import { withoutHiddenProviders } from "#/ui/lib/settings"
+import { DEFAULT_PICK_LIMITS, PHONE_PICK_LIMITS } from "#/packages/contracts"
 
 /**
  * The settings that change which models a comparison offers and opens on, whether the reader

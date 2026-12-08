@@ -7,6 +7,7 @@ import { graphPins } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 
 import { GraphPinsService } from "./index"
+import { GRAPH_PINS_KEY } from "#/packages/contracts"
 
 let cache = new SourceCache(new MemoryStore())
 
@@ -70,7 +71,7 @@ it("keeps both of two tabs pinned at the same time", async () => {
 
 it("leaves a tab whose pins it can't read to the code, and reads the rest", async () => {
   await GraphPinsService.set("image", ["seedream-5-0"])
-  await cache.writeSharedHashField("llm-scores:graph-pins:v1", "video", "seedance")
+  await cache.writeSharedHashField(GRAPH_PINS_KEY, "video", "seedance")
 
   expect(await GraphPinsService.read()).toEqual({ image: ["seedream-5-0"] })
 })
@@ -82,7 +83,7 @@ it("puts the pins back from Neon once, when Redis lost them", async () => {
     { tab: "video", models: ["seedance-2-5"] },
     { tab: "image", models: ["seedream-5-0"] },
   ])
-  await cache.writeSharedHashField("llm-scores:graph-pins:v1", "image", JSON.stringify(["newer"]))
+  await cache.writeSharedHashField(GRAPH_PINS_KEY, "image", JSON.stringify(["newer"]))
 
   expect(await GraphPinsService.read()).toEqual({ video: ["seedance-2-5"], image: ["newer"] })
   await db.delete(graphPins)

@@ -17,6 +17,7 @@ import { APP_DESCRIPTION, APP_NAME } from "#/ui/lib/app-meta"
 import { PhoneContext, readPhone } from "#/ui/lib/device"
 import { DEFAULT_SETTINGS, readSettings, SavedSettingsContext } from "#/ui/lib/settings"
 import { providersInfoQueryOptions } from "#/ui/lib/use-providers-info"
+import { THEME_STORAGE_KEY } from "#/packages/contracts"
 
 import TanStackQueryDevtools from "../components/integrations/tanstack-query/devtools"
 import instrumentSansLatin from "@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url"
@@ -30,7 +31,7 @@ interface MyRouterContext {
 
 // Runs before paint, so it cannot import from `#/ui/lib/theme` — keep the two in
 // step: no stored value means the system preference decides.
-const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem('theme');var resolved=stored==='light'||stored==='dark'?stored:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);root.style.colorScheme=resolved}catch(e){}})()`
+const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var resolved=stored==='light'||stored==='dark'?stored:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);root.style.colorScheme=resolved}catch(e){}})()`
 
 // Watchtower (self-hosted Umami) page views, only in builds given a website ID. Counts paths
 // alone, since the chart's controls live in the query.

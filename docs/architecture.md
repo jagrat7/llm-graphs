@@ -55,6 +55,8 @@ flowchart LR
 
 Solid lines happen on a schedule, on traffic or on a request. Dotted lines happen only when something changed.
 
+The numbers and names this page gives, such as the check interval, the Redis keys, the cache headers and the schedules, live in `src/packages/contracts`, which the server and the browser both import.
+
 ## What is kept where
 
 | Data | In server memory | In Redis | In Neon |

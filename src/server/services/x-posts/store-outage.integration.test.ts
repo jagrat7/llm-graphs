@@ -9,6 +9,13 @@ import { useTestDatabase } from "../db/test-database"
 import { GraphPinsService } from "../graph-pins"
 import { XPostsService } from "./index"
 import { forgetView } from "./view"
+import {
+  CHANGE_MARKER_PREFIX,
+  CHANGE_RECORDS,
+  EXAMPLES_VIEW_KEY,
+  SOURCE_STAMPS_KEY,
+  STAMPS_CHECK_INTERVAL_MS,
+} from "#/packages/contracts"
 
 const clock = { now: 0 }
 let store = new CountingStore(() => clock.now)
@@ -145,8 +152,8 @@ it("serves a page's examples and pins from memory, with one small read every few
 
   expect(counted.queries).toBe(0)
   expect(store.valueReads).toEqual([])
-  expect(store.hashReads.filter((key) => key !== "llm-scores:sources")).toEqual([])
-  expect(store.commands).toBe(60_000 / 5_000)
+  expect(store.hashReads.filter((key) => key !== SOURCE_STAMPS_KEY)).toEqual([])
+  expect(store.commands).toBe(60_000 / STAMPS_CHECK_INTERVAL_MS)
 })
 
 it("catches up in the background with a change another instance saved but couldn't share", async () => {
@@ -158,13 +165,17 @@ it("catches up in the background with a change another instance saved but couldn
   // Another instance blocked the post and bumped the revision, then its copy never reached Redis.
   await db.insert(blocks).values({ kind: "post", key: post.id })
   await db.update(revisions).set({ revision: 1 }).where(eq(revisions.record, "examples"))
-  await store.setHashField("llm-scores:sources", "changed:examples", "1")
+  await store.setHashField(
+    SOURCE_STAMPS_KEY,
+    `${CHANGE_MARKER_PREFIX}${CHANGE_RECORDS.examples}`,
+    "1",
+  )
 
-  clock.now += 5_000
+  clock.now += STAMPS_CHECK_INTERVAL_MS
   expect(await XPostsService.examples()).toBe(before)
   await vi.waitFor(async () => {
     expect(await XPostsService.examples()).toMatchObject({ posts: [] })
   })
   // The copy it rebuilt is shared too, so a fresh instance starts from it.
-  expect(await store.get("llm-scores:examples-view:v1")).toMatchObject({ revision: 1 })
+  expect(await store.get(EXAMPLES_VIEW_KEY)).toMatchObject({ revision: 1 })
 })

@@ -8,13 +8,9 @@ import type { GraphChoices, SavedGraphChoices } from "#/ui/lib/graph-choices"
 
 import { CHART_VIEWS } from "#/ui/lib/chart-views"
 import { FakeCookieStore } from "#/ui/lib/fake-cookie-store"
-import {
-  GRAPH_CHOICES_COOKIE,
-  parseSavedGraphChoices,
-  saveGraphChoices,
-  useGraphChoices,
-} from "#/ui/lib/graph-choices"
+import { parseSavedGraphChoices, saveGraphChoices, useGraphChoices } from "#/ui/lib/graph-choices"
 import { METRICS } from "#/ui/lib/metrics"
+import { GRAPH_CHOICES_COOKIE } from "#/packages/contracts"
 
 const store = new FakeCookieStore()
 

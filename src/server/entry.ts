@@ -3,11 +3,10 @@ import {
   createStartHandler,
   defaultStreamHandler,
 } from "@tanstack/react-start/server"
+import { COMPRESSIBLE_TYPE, MIN_COMPRESSIBLE_BYTES } from "#/packages/contracts"
 
 const startFetch = createStartHandler(defaultStreamHandler)
 
-const COMPRESSIBLE_TYPE = /^(text\/|application\/json\b|image\/svg\+xml\b)/
-const MIN_COMPRESSIBLE_BYTES = 1024
 const ACCEPTS_GZIP = /\bgzip\b(?!\s*;\s*q=0(\.0*)?\b)/
 
 function compressibleBody(request: Request, response: Response) {

@@ -15,20 +15,14 @@ import {
   type SnapshotIndex,
   type SnapshotParts,
 } from "./snapshot-parts"
-
-/** How long a checked snapshot is served before the next request checks the sources' stamps. */
-const CHECK_INTERVAL_MS = 5_000
-/** How long a version a rebuild couldn't reach is left alone, so a source that can't be read isn't asked on every check. */
-const UNREACHED_VERSION_RETRY_MS = 60_000
-/** A deploy's shared parts outlive it briefly; the next deploy builds and stores its own. */
-const SHARED_PARTS_TTL_SECONDS = 7 * 24 * 60 * 60
-/** The shared hash's field naming the version its parts make up; every other field is a part. */
-const INDEX_FIELD = "index"
-/**
- * How many versions' parts are still served once newer ones replace them, so a page that read
- * an older index can still fetch its parts.
- */
-const SERVED_VERSIONS = 3
+import {
+  SERVED_VERSIONS,
+  SNAPSHOT_INDEX_FIELD,
+  SNAPSHOT_PARTS_TTL_SECONDS,
+  STAMPS_CHECK_INTERVAL_MS,
+  UNREACHED_VERSION_RETRY_MS,
+  snapshotPartsKey,
+} from "#/packages/contracts"
 
 /** Listed in metadata order, the catalog last: the order `inputsVersion` joins stamps in. */
 const SOURCES: ReadonlyArray<SourceDefinition<unknown>> = [
@@ -209,7 +203,7 @@ export class ModelAggregatorService {
   }
 
   private current() {
-    if (this.latest && this.now() - this.checkedAt < CHECK_INTERVAL_MS) {
+    if (this.latest && this.now() - this.checkedAt < STAMPS_CHECK_INTERVAL_MS) {
       return Promise.resolve(this.latest)
     }
 
@@ -321,7 +315,7 @@ export class ModelAggregatorService {
 
   /** One hash per deploy: its index field and one field per part, by hash. */
   private sharedKey() {
-    return this.shareBuilt ? `llm-scores:snapshot-parts:${this.buildId}` : null
+    return this.shareBuilt ? snapshotPartsKey(this.buildId) : null
   }
 
   /**
@@ -333,7 +327,7 @@ export class ModelAggregatorService {
     if (!key || version == null) return null
 
     try {
-      const [stored] = await this.cache.readSharedFields(key, [INDEX_FIELD])
+      const [stored] = await this.cache.readSharedFields(key, [SNAPSHOT_INDEX_FIELD])
       const shared: unknown = typeof stored === "string" ? JSON.parse(await gunzip(stored)) : null
       if (!isSharedIndex(shared) || shared.version !== version) return null
 
@@ -375,13 +369,15 @@ export class ModelAggregatorService {
     const { index, bodies } = await this.partsOf(aggregation)
     const stored = new Set(await this.cache.sharedFieldNames(key))
     const upload: Record<string, string> = {
-      [INDEX_FIELD]: await gzip(JSON.stringify({ version, index } satisfies SharedIndex)),
+      [SNAPSHOT_INDEX_FIELD]: await gzip(JSON.stringify({ version, index } satisfies SharedIndex)),
     }
     for (const [hash, body] of bodies) {
       if (!stored.has(hash)) upload[hash] = await gzip(body)
     }
-    const unnamed = [...stored].filter((field) => field !== INDEX_FIELD && !bodies.has(field))
-    await this.cache.updateSharedHash(key, upload, unnamed, SHARED_PARTS_TTL_SECONDS)
+    const unnamed = [...stored].filter(
+      (field) => field !== SNAPSHOT_INDEX_FIELD && !bodies.has(field),
+    )
+    await this.cache.updateSharedHash(key, upload, unnamed, SNAPSHOT_PARTS_TTL_SECONDS)
     this.sharedVersion = version
     // Logged under the request that built it only while the platform keeps the instance alive
     // past the response, so it shows whether the after-response save finishes.

@@ -5,20 +5,13 @@ import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { database } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { graphPins } from "../db/schema"
-
-/**
- * One field per graph tab, so changing one tab's pins never rewrites another's. Pages read them
- * here; Neon keeps the copy that outlives Redis.
- */
-const PINS_KEY = "llm-scores:graph-pins:v1"
-const CHANGE_RECORD = "graph-pins"
+import { CHANGE_RECORDS, GRAPH_PINS_KEY, PINS_RESTORE_RETRY_MS } from "#/packages/contracts"
 
 const tabPinsSchema = z.array(z.string())
 
 /** Each graph tab's pinned model ids, for the tabs whose pins were set here rather than in code. */
 export type GraphPins = Record<string, ReadonlyArray<string>>
 
-const RESTORE_RETRY_MS = 60_000
 let restoreRetryAt = 0
 /** One restore at a time, however many requests find the marker missing together. */
 let restoring: Promise<string | null> | undefined
@@ -40,7 +33,7 @@ function safeJson(text: string): unknown {
 }
 
 async function readStored(): Promise<GraphPins> {
-  const stored = (await sharedSourceCache().readSharedHash(PINS_KEY)) ?? {}
+  const stored = (await sharedSourceCache().readSharedHash(GRAPH_PINS_KEY)) ?? {}
 
   return Object.fromEntries(
     Object.entries(stored).flatMap(([tab, raw]) => {
@@ -62,7 +55,7 @@ async function saveToDatabase(tab: string, models: ReadonlyArray<string> | null)
           .insert(graphPins)
           .values({ tab, models: [...models] })
           .onConflictDoUpdate({ target: graphPins.tab, set: { models: [...models] } }),
-    bumpRevision(db, CHANGE_RECORD),
+    bumpRevision(db, CHANGE_RECORDS.graphPins),
   ])
 }
 
@@ -86,14 +79,14 @@ async function restoreOnce() {
     const cache = sharedSourceCache()
     if (rows.length > 0) {
       await cache.fillSharedHash(
-        PINS_KEY,
+        GRAPH_PINS_KEY,
         Object.fromEntries(rows.map((row) => [row.tab, JSON.stringify(row.models)])),
       )
     }
-    return await cache.markChanged(CHANGE_RECORD)
+    return await cache.markChanged(CHANGE_RECORDS.graphPins)
   } catch (error) {
     if (error instanceof StoreUnreachableError) throw error
-    restoreRetryAt = Date.now() + RESTORE_RETRY_MS
+    restoreRetryAt = Date.now() + PINS_RESTORE_RETRY_MS
     console.warn("[graph-pins] couldn't read the pins from Neon:", error)
     return null
   }
@@ -106,7 +99,7 @@ export const GraphPinsService = {
    */
   async read(): Promise<GraphPins> {
     try {
-      let marker: string | null = await sharedSourceCache().changeMarker(CHANGE_RECORD)
+      let marker: string | null = await sharedSourceCache().changeMarker(CHANGE_RECORDS.graphPins)
       if (marker == null) marker = await restoreFromDatabase()
       if (latest?.marker !== marker) latest = { marker, pins: await readStored() }
       return latest.pins
@@ -120,8 +113,12 @@ export const GraphPinsService = {
   async set(tab: string, models: ReadonlyArray<string> | null) {
     await saveToDatabase(tab, models)
     const cache = sharedSourceCache()
-    await cache.writeSharedHashField(PINS_KEY, tab, models == null ? null : JSON.stringify(models))
-    latest = { marker: await cache.markChanged(CHANGE_RECORD), pins: await readStored() }
+    await cache.writeSharedHashField(
+      GRAPH_PINS_KEY,
+      tab,
+      models == null ? null : JSON.stringify(models),
+    )
+    latest = { marker: await cache.markChanged(CHANGE_RECORDS.graphPins), pins: await readStored() }
 
     return latest.pins
   },

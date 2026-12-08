@@ -7,6 +7,11 @@ import { useEffect, useRef, useState } from "react"
 import type { ModelSnapshot, ProviderName, SnapshotIndex } from "#/server/api"
 
 import { api } from "#/server/api"
+import {
+  BACKGROUND_PARTS_TIMEOUT_MS,
+  SNAPSHOT_INDEX_PATH,
+  snapshotPartPath,
+} from "#/packages/contracts"
 
 /**
  * The browser fetches the snapshot in parts: a small index naming each part by a hash of its
@@ -19,7 +24,7 @@ import { api } from "#/server/api"
 const fetchSnapshotIndex = createIsomorphicFn()
   .server(() => api.models.snapshotIndex())
   .client(async (): Promise<SnapshotIndex> => {
-    const response = await fetch("/api/models/snapshot-index")
+    const response = await fetch(SNAPSHOT_INDEX_PATH)
     if (!response.ok) throw new Error(`Snapshot index request failed: ${response.status}`)
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- our own route serializes this type
@@ -41,7 +46,7 @@ function snapshotPartQuery(hash: string) {
   return queryOptions({
     queryKey: ["models", "snapshot-part", hash],
     queryFn: async (): Promise<unknown> => {
-      const response = await fetch(`/api/models/snapshot-part/${hash}`)
+      const response = await fetch(snapshotPartPath(hash))
       if (response.status === 404) throw new PartGoneError(`Snapshot part ${hash} is gone`)
       if (!response.ok) throw new Error(`Snapshot part request failed: ${response.status}`)
 
@@ -162,11 +167,9 @@ function combineParts(
   }
 }
 
-const IDLE_TIMEOUT_MS = 2_000
-
 function whenIdle(run: () => void) {
   if (typeof requestIdleCallback === "function") {
-    const handle = requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
+    const handle = requestIdleCallback(run, { timeout: BACKGROUND_PARTS_TIMEOUT_MS })
     return () => cancelIdleCallback(handle)
   }
   const handle = setTimeout(run, 200)

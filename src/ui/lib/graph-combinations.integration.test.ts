@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { MemoryStore, SOURCE_STAMPS_KEY, SourceCache } from "#/server/services/cache/cache"
+import { MemoryStore, SourceCache } from "#/server/services/cache/cache"
 import { ModelAggregatorService } from "#/server/services/model-aggregator"
 import { fixtures } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
@@ -16,6 +16,7 @@ import {
 } from "./graph-state"
 import { defaultPicks, offeredVariants } from "./model-view"
 import { METRICS, METRIC_CONFIG } from "./metrics"
+import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
 
 /** Every source's committed payload, as the refresh job leaves it in the store. */
 const payloads = [

@@ -1,11 +1,10 @@
+import { THEME_STORAGE_KEY } from "#/packages/contracts"
 /**
  * Two themes, no third mode: an absent stored value *is* "system". That keeps
  * the control a toggle rather than a menu — the system preference is the
  * starting point, and the first toggle is the user opting out of it.
  */
 export type Theme = "light" | "dark"
-
-export const THEME_STORAGE_KEY = "theme"
 
 export function systemTheme(): Theme {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"

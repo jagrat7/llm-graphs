@@ -1,7 +1,6 @@
 import { fc, it } from "@fast-check/vitest"
 import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
-import { SOURCE_STAMPS_KEY } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
 import { ProvidersService } from "../providers"
 import { fixtures } from "./fixture-inputs"
@@ -14,17 +13,23 @@ import {
   sources,
   start,
 } from "./fixture-service"
+import {
+  SNAPSHOT_INDEX_FIELD,
+  SOURCE_STAMPS_KEY,
+  STAMPS_CHECK_INTERVAL_MS,
+  snapshotPartsKey,
+} from "#/packages/contracts"
 
 const HOUR = 60 * 60 * 1000
-const SHARED_KEY = "llm-scores:snapshot-parts:build-1"
+const SHARED_KEY = snapshotPartsKey("build-1")
 
 const payloadReads = (store: CountingStore) => store.valueReads.length
 const isPart = (field: string) =>
-  field.startsWith(`${SHARED_KEY} `) && field !== `${SHARED_KEY} index`
+  field.startsWith(`${SHARED_KEY} `) && field !== `${SHARED_KEY} ${SNAPSHOT_INDEX_FIELD}`
 const partDownloads = (store: CountingStore) => store.fieldReads.filter(isPart).length
 const partUploads = (store: CountingStore) => store.fieldWrites.filter(isPart).length
 const indexUploads = (store: CountingStore) =>
-  store.fieldWrites.filter((field) => field === `${SHARED_KEY} index`).length
+  store.fieldWrites.filter((field) => field === `${SHARED_KEY} ${SNAPSHOT_INDEX_FIELD}`).length
 
 /** Saves a changed copy of one source, as another instance's refresh does. */
 async function refreshMetr(store: CountingStore, refreshedAt: string) {
@@ -144,7 +149,7 @@ describe("snapshot caching", () => {
     const refreshedAt = new Date(start + 1).toISOString()
     await refreshMetr(store, refreshedAt)
     store.reset()
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     const release = holdPayloadReads(store)
 
     expect(await aggregator.getSnapshot()).toBe(first)
@@ -171,7 +176,7 @@ describe("snapshot caching", () => {
 
     await shortenMetr(store, new Date(start + 1).toISOString())
     store.reset()
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     await aggregator.getSnapshot()
     await settle()
     const after = await aggregator.getSnapshotIndex()
@@ -202,12 +207,12 @@ describe("snapshot caching", () => {
 
     const refreshedAt = new Date(start + 1).toISOString()
     await refreshMetr(store, refreshedAt)
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     await first.getSnapshot()
     await settle()
 
     store.reset()
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     expect(await second.getSnapshot()).toBe(before)
     await settle()
     expect((await second.getSnapshot()).fetchedAt.metr).toBe(refreshedAt)
@@ -293,12 +298,12 @@ describe("snapshot caching", () => {
     const aggregator = service(store, clock)
     const { tag } = await aggregator.getTaggedSnapshot()
 
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     expect((await aggregator.getTaggedSnapshot()).tag).toBe(tag)
     expect((await service(store, clock, "build-2").getTaggedSnapshot()).tag).not.toBe(tag)
 
     await refreshMetr(store, new Date(start + 1).toISOString())
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     // The older snapshot is still what this answer carries, so its tag still names it.
     expect((await aggregator.getTaggedSnapshot()).tag).toBe(tag)
     await settle()
@@ -374,7 +379,7 @@ describe("the snapshot in parts", () => {
     await settle()
 
     await shortenMetr(store, new Date(start + 1).toISOString())
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     await aggregator.getSnapshot()
     await settle()
 
@@ -398,10 +403,20 @@ describe("a day of refreshes that find nothing new", () => {
     )
   })
 
-  const gapArb = fc.constantFrom(0, 1, 4_999, 5_000, 5_001, 59_999, 60_000, HOUR, HOUR + 1)
+  const gapArb = fc.constantFrom(
+    0,
+    1,
+    STAMPS_CHECK_INTERVAL_MS - 1,
+    STAMPS_CHECK_INTERVAL_MS,
+    STAMPS_CHECK_INTERVAL_MS + 1,
+    59_999,
+    60_000,
+    HOUR,
+    HOUR + 1,
+  )
 
   it.prop([fc.array(gapArb, { minLength: 1, maxLength: 25 })], { numRuns: 20 })(
-    "serves one snapshot at any pace of checks, reading only the stamps, at most every 5 seconds",
+    "serves one snapshot at any pace of checks, reading only the stamps, at most once per check interval",
     async (gaps) => {
       const clock = { now: start }
       const store = await seededStore(clock)
@@ -421,7 +436,7 @@ describe("a day of refreshes that find nothing new", () => {
           values: store.valueReads.length,
         }
         expect(await aggregator.getSnapshot()).toBe(first)
-        const fresh = clock.now - checkedAt < 5_000
+        const fresh = clock.now - checkedAt < STAMPS_CHECK_INTERVAL_MS
 
         // A stale check may also start a source's refresh, whose lock and stamp are its own work.
         if (fresh) expect(store.commands).toBe(before.commands)
@@ -458,7 +473,7 @@ describe("a day of refreshes that find nothing new", () => {
       clock.now = start + hour * (HOUR + 60_000)
       await aggregator.getSnapshot()
       await settle()
-      clock.now += 10_000
+      clock.now += STAMPS_CHECK_INTERVAL_MS
       await aggregator.getSnapshot()
       await settle()
     }
@@ -487,7 +502,7 @@ describe("a day of refreshes that find nothing new", () => {
     await settle()
     const checkedAt = new Date(clock.now).toISOString()
     await refreshMetr(store, new Date(clock.now + 1).toISOString())
-    clock.now += 10_000
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     await aggregator.getSnapshot()
     await settle()
 

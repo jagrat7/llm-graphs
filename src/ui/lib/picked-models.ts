@@ -1,6 +1,5 @@
 import { createCookieStore, parseJsonCookie } from "#/ui/lib/cookie-store"
-
-export const PICKED_MODELS_COOKIE = "picked-models"
+import { PICKED_MODELS_COOKIE } from "#/packages/contracts"
 
 /** `null` means the reader has never picked, so the chart opens on its default models. */
 export type PickedModels = Array<string> | null

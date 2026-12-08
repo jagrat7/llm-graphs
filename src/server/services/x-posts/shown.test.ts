@@ -2,15 +2,8 @@ import { fc, it } from "@fast-check/vitest"
 import { describe, expect } from "vitest"
 
 import type { ExampleCategory } from "./examples"
-import {
-  blocklist,
-  KEEP_OFF_X,
-  KEEP_PER_AUTHOR,
-  KEEP_PER_MODEL,
-  shownPosts,
-  type BlockLists,
-  type KeptPost,
-} from "./shown"
+import { blocklist, shownPosts, type BlockLists, type KeptPost } from "./shown"
+import { KEEP_OFF_X, KEEP_PER_AUTHOR, KEEP_PER_MODEL } from "#/packages/contracts"
 
 const MODELS = ["veo-3-1", "kling-2-5"]
 const CATEGORIES: Array<ExampleCategory> = ["video", "image"]

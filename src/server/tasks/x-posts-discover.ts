@@ -1,5 +1,7 @@
 import { defineTask } from "nitro/task"
 
+import { SCHEDULED_TASKS } from "#/packages/contracts"
+
 import { callScheduled, currentSlot, isProduction } from "./scheduled-call"
 
 /**
@@ -8,7 +10,7 @@ import { callScheduled, currentSlot, isProduction } from "./scheduled-call"
  */
 export default defineTask({
   meta: {
-    name: "x-posts:discover",
+    name: SCHEDULED_TASKS.discover.name,
     description: "Search X, Bluesky and Hacker News for new example posts, then refresh every post",
   },
   async run() {

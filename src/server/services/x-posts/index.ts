@@ -4,7 +4,7 @@ import { env } from "#/env"
 
 import { requireDatabase } from "../db/client"
 import { claimRun } from "../db/job-runs"
-import { copyToDatabase, REDIS_KEYS, redisFromDatabase, type RedisExamples } from "./copy"
+import { copyToDatabase, redisFromDatabase, type RedisExamples } from "./copy"
 import {
   discover,
   discoveryStats,
@@ -19,6 +19,7 @@ import {
 import { refreshPosts, type RefreshScope } from "./refresh"
 import { examplesView } from "./view"
 import type { XPostsPayload } from "./x-posts"
+import { LEGACY_REDIS_KEYS } from "#/packages/contracts"
 
 export const XPostsService = {
   async examples() {
@@ -53,7 +54,7 @@ export const XPostsService = {
   stats: () => discoveryStats(),
 
   /** Where the examples lived in Redis before Neon, for the scripts that copy them across. */
-  redisKeys: REDIS_KEYS,
+  redisKeys: LEGACY_REDIS_KEYS,
   /** Copies what Redis held into Neon, once, at the switch; scripts/redis-to-neon.ts runs it. */
   copyFromRedis: (redis: RedisExamples, options?: { dryRun?: boolean }) =>
     copyToDatabase(requireDatabase(), redis, options),

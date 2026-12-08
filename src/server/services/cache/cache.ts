@@ -3,34 +3,26 @@ import { Redis } from "@upstash/redis"
 import { env } from "#/env"
 
 import type { SourceDefinition } from "../providers"
+import {
+  CHANGE_MARKER_PREFIX,
+  CHECKED_SUFFIX,
+  COLD_HEARTBEAT_MS,
+  COLD_LOCK_SECONDS,
+  COLD_POLL_MS,
+  FIRST_OUTAGE_RETRY_MS,
+  HELD_LOCK_RETRY_MS,
+  LONGEST_OUTAGE_RETRY_MS,
+  REFRESH_LOCK_SECONDS,
+  SOURCE_STAMPS_KEY,
+  STAMPS_CHECK_INTERVAL_MS,
+} from "#/packages/contracts"
 
-/**
- * Longer than the slowest fetch (AA pages through its whole list), so a second refresh can't
- * start while the first is still running. A failed background refresh retries once it expires.
- */
-const REFRESH_LOCK_SECONDS = 5 * 60
-/**
- * A cold fetch holds a short lock and keeps extending it while it runs, so a slow fetch keeps
- * its lock but one whose holder died frees it quickly for a waiting request.
- */
-const COLD_LOCK_SECONDS = 30
-const COLD_HEARTBEAT_MS = 10_000
-const COLD_POLL_MS = 500
 /** Deletes the lock only while it still holds the caller's token. */
 const RELEASE_LOCK_SCRIPT =
   'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0'
 /** Extends the lock only while it still holds the caller's token. */
 const EXTEND_LOCK_SCRIPT =
   'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("expire", KEYS[1], ARGV[2]) end return 0'
-
-/** One hash of every source's last fetch time, so a reader can tell what changed in one read. */
-export const SOURCE_STAMPS_KEY = "llm-scores:sources"
-const STAMPS_MAX_AGE_MS = 5_000
-const CHECKED_SUFFIX = ":checked"
-const CHANGE_MARKER_PREFIX = "changed:"
-const HELD_LOCK_RETRY_MS = 30_000
-const FIRST_OUTAGE_RETRY_MS = 5_000
-const LONGEST_OUTAGE_RETRY_MS = 5 * 60 * 1000
 
 /** The store couldn't answer. A missing value is null, never this. */
 export class StoreUnreachableError extends Error {
@@ -556,7 +548,7 @@ export class SourceCache {
   }
 
   private async recentStamps() {
-    if (this.stamped && this.now() - this.stamped.at < STAMPS_MAX_AGE_MS) {
+    if (this.stamped && this.now() - this.stamped.at < STAMPS_CHECK_INTERVAL_MS) {
       return this.stamped.fields
     }
 

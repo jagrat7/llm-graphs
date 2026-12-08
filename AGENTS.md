@@ -6,6 +6,11 @@
 - Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`, `local/no-unit-test-mocks`)
 - `bun run typecheck` — tsrs, the Rust port of TypeScript that also runs type-aware lint
 
+## Contracts
+
+- `src/packages/contracts/` holds every value the server, the browser and storage must agree on: timings and intervals, TTLs and retries, Redis keys and fields, cookie and storage names, cache headers, caps and limits, routes the browser fetches, and schedules. Import them from `#/packages/contracts`; never spell one out again, in code or in a test.
+- Styling, chart sizes, parser tables and a provider's own URLs and timeouts stay next to the code that uses them.
+
 ## Tests
 
 - CI's Checks workflow (`.github/workflows/checks.yml`) runs `typecheck`, `lint`, `fmt:check` and `test` on every PR and push to `main`.

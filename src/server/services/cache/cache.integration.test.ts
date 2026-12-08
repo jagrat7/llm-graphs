@@ -3,8 +3,9 @@ import { afterEach, describe, expect, vi } from "vitest"
 
 import type { SourceDefinition } from "../providers"
 
-import { MemoryStore, SOURCE_STAMPS_KEY, SourceCache } from "./cache"
+import { MemoryStore, SourceCache } from "./cache"
 import { CountingStore } from "./counting-store"
+import { SOURCE_STAMPS_KEY, STAMPS_CHECK_INTERVAL_MS } from "#/packages/contracts"
 
 const HOUR = 60 * 60 * 1000
 
@@ -189,8 +190,6 @@ describe("SourceCache", () => {
   })
 })
 
-const STAMP_POLL_MS = 5_000
-
 describe("SourceCache's copy in memory", () => {
   it("downloads a payload once, then reads only the stamps until another instance's refresh moves its stamp", async () => {
     const clock = { now: 0 }
@@ -207,11 +206,11 @@ describe("SourceCache's copy in memory", () => {
       })
     }
     expect(store.valueReads).toEqual([])
-    expect(store.commands).toBe(100_000 / STAMP_POLL_MS)
+    expect(store.commands).toBe(100_000 / STAMPS_CHECK_INTERVAL_MS)
 
     await new SourceCache(store, () => clock.now).refreshNow(source(async () => "v2"))
     store.reset()
-    clock.now += STAMP_POLL_MS
+    clock.now += STAMPS_CHECK_INTERVAL_MS
     await expect(reader.read(source(async () => "unused"))).resolves.toMatchObject({
       payload: "v2",
     })
@@ -336,7 +335,7 @@ describe("SourceCache with the store unreachable", () => {
     await emptied.set("test:source", null)
     await emptied.setHashField(SOURCE_STAMPS_KEY, "test:source", null)
 
-    clock.now = STAMP_POLL_MS
+    clock.now = STAMPS_CHECK_INTERVAL_MS
     await expect(moved.read(source(async () => "v1"))).resolves.toMatchObject({ payload: "v1" })
     await flush()
     await expect(emptied.get("test:source")).resolves.toMatchObject({ payload: "v1" })

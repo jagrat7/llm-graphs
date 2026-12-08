@@ -1,6 +1,8 @@
 import type { ProviderName, SourceName } from "../providers"
 import type { ModelSnapshot } from "./model-aggregator.types"
 
+import { PART_HASH_BYTES } from "#/packages/contracts"
+
 /**
  * What a page needs to fetch the snapshot piece by piece: each part's hash, which names its
  * content, and the sources' ages, which are too small to be a part of their own.
@@ -21,7 +23,7 @@ export type SnapshotParts = {
 async function hashOf(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
 
-  return Array.from(new Uint8Array(digest).subarray(0, 16), (byte) =>
+  return Array.from(new Uint8Array(digest).subarray(0, PART_HASH_BYTES), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("")
 }

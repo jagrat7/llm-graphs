@@ -1,5 +1,4 @@
-/** Browsers keep their copy but ask each visit, and get an empty 304 until it changes. */
-const REVALIDATE = "public, max-age=0, must-revalidate"
+import { REVALIDATE } from "#/packages/contracts"
 
 /** A JSON answer tagged with `tag`, or an empty 304 when the browser already holds it. */
 export function taggedJson(request: Request, tag: string, value: () => unknown) {

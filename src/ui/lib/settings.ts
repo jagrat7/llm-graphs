@@ -7,8 +7,7 @@ import type { ModelSnapshot } from "#/server/api"
 
 import { createCookieStore, parseJsonCookie } from "#/ui/lib/cookie-store"
 import { logoDataUrl, pinRank, vendorColor, vendorLabel } from "#/ui/lib/model-view"
-
-export const SETTINGS_COOKIE = "settings"
+import { SETTINGS_COOKIE } from "#/packages/contracts"
 
 /**
  * Each field falls back on its own, so a stored value from an older build, or one

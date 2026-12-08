@@ -2,9 +2,10 @@ import type { AxisState } from "#/ui/components/axis-controls"
 import type { GraphPins, ProvidersInfo, ProviderName, ModelSnapshot } from "#/server/api"
 import type { MetricBinding } from "./model-view"
 import { categoryGraphSearch, pinnedModels, type CategoryGraph } from "./category-graphs"
-import { DEFAULT_PICK_LIMITS, defaultPicks, offeredVariants } from "./model-view"
+import { defaultPicks, offeredVariants } from "./model-view"
 import { buildPlotData, plotQuality } from "./comparison-plot-data"
 import { METRICS, METRIC_CONFIG, resolveSource, metricProviders, type Metric } from "./metrics"
+import { DEFAULT_PICK_LIMITS } from "#/packages/contracts"
 
 export type GraphSearch = {
   x: Metric

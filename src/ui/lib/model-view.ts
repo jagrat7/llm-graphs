@@ -7,6 +7,7 @@ import type {
 } from "#/server/api"
 
 import { metricProviders, metricRecord } from "#/ui/lib/metrics"
+import { DEFAULT_PICK_LIMITS, type PickLimits } from "#/packages/contracts"
 
 type ModelEntry = ModelSnapshot["entries"][number]
 type ModelVariant = ModelSnapshot["variants"][ProviderName][number]
@@ -46,20 +47,6 @@ export type MetricBinding = {
   required?: boolean
   scope?: "model"
 }
-
-/** How many models the chart opens on. */
-export const DEFAULT_PICK_COUNT = 9
-/** The most models one vendor contributes to the opening selection. */
-export const DEFAULT_PICKS_PER_VENDOR = 3
-
-export type PickLimits = { count: number; perVendor: number }
-
-export const DEFAULT_PICK_LIMITS: PickLimits = {
-  count: DEFAULT_PICK_COUNT,
-  perVendor: DEFAULT_PICKS_PER_VENDOR,
-}
-/** A phone's chart is a few centimetres wide, so it opens on a few labs' best model each. */
-export const PHONE_PICK_LIMITS: PickLimits = { count: 4, perVendor: 1 }
 
 export function vendorColor({ hue, shade }: { hue: number | null; shade?: number }) {
   if (shade != null) return `oklch(var(--vendor-ink-${shade}) var(--vendor-tint-c) ${hue ?? 0})`

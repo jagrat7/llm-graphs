@@ -10,8 +10,8 @@ import { comparisonModels, comparisonSlice, comparisonSources } from "./comparis
 import { graphSearchArbitrary } from "./graph-arbitraries"
 import { axisBindings, axisSettings, categoryGraphModels, graphCases } from "./graph-state"
 import { METRICS, metricProviders } from "./metrics"
-import { PHONE_PICK_LIMITS } from "./model-view"
 import { DEFAULT_SETTINGS } from "./settings"
+import { PHONE_PICK_LIMITS } from "#/packages/contracts"
 
 const info = ProvidersService.info()
 const { snapshot } = aggregateModels(allFixtureInputs())

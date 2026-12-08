@@ -29,17 +29,30 @@ import {
 } from "./hn-posts"
 import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
-import { blocklist, KEEP_PER_AUTHOR, KEEP_PER_MODEL, shownPosts, type KeptPost } from "./shown"
-import {
-  EXAMPLES_RECORD,
-  keptPosts,
-  readBlockRows,
-  requireCopied,
-  selectBlocks,
-  type PostContent,
-} from "./store"
+import { blocklist, shownPosts, type KeptPost } from "./shown"
+import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { leadMedia, loadLinkedPost, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import {
+  BLUESKY_GAP_MS,
+  CHANGE_RECORDS,
+  DAILY_SEARCHES,
+  DAY_MS,
+  FILTERS_VERSION,
+  HN_SEARCH_GAP_MS,
+  KEEP_PER_AUTHOR,
+  KEEP_PER_MODEL,
+  MAX_RUNS,
+  MAX_SEEN,
+  MIN_LIKES,
+  MIN_POINTS,
+  MIN_P_CREDITED,
+  MIN_P_OUTPUT,
+  MIN_P_SUITABLE,
+  SCREENS_AT_ONCE,
+  SEARCH_GAP_MS,
+  SWITCH_MARGIN,
+} from "#/packages/contracts"
 
 export type DiscoveryModel = {
   id: string
@@ -77,29 +90,9 @@ export type DiscoveryReport = {
   errors: Array<string>
 }
 
-const MAX_SEEN = 20_000
-const MAX_RUNS = 30
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** Firecrawl's free plan allows 500 searches a month. */
-const DAILY_SEARCHES = 15
-const SEARCH_GAP_MS = 7_000
-/** Algolia allows 10,000 requests an hour; the gap keeps the searches polite all the same. */
-const HN_SEARCH_GAP_MS = 1_000
 const PHRASES = ["one-shot", '("built with" OR "made with")', "prompt"]
 /** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
 const BLUESKY_SEARCHES = 20
-const BLUESKY_GAP_MS = 3_000
-
-/** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 5
-const MIN_LIKES = 5
-const MIN_POINTS = 10
-const MIN_P_OUTPUT = 0.7
-const MIN_P_SUITABLE = 0.5
-const MIN_P_CREDITED = 0.1
-const SWITCH_MARGIN = 0.1
-const SCREENS_AT_ONCE = 6
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
 const FIRECRAWL_URL = "https://api.firecrawl.dev/v2/search"
@@ -783,7 +776,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
                 .limit(MAX_RUNS),
             ),
           ),
-        ...(rows.length > 0 ? [bumpRevision(db, EXAMPLES_RECORD)] : []),
+        ...(rows.length > 0 ? [bumpRevision(db, CHANGE_RECORDS.examples)] : []),
       ])
       if (rows.length > 0) await refreshView(connection)
       return report
@@ -941,7 +934,7 @@ export async function setBlocked(target: BlockTarget, blocked: boolean) {
             sql`, `,
           )})`,
         ),
-    bumpRevision(db, EXAMPLES_RECORD),
+    bumpRevision(db, CHANGE_RECORDS.examples),
   ])
   await refreshView(connection)
   return { post, author, blocked }

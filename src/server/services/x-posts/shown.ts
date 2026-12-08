@@ -4,14 +4,7 @@ import {
   BLOCKED_POSTS,
   type ExampleCategory,
 } from "./examples"
-
-export const KEEP_PER_MODEL = 24
-export const KEEP_PER_AUTHOR = 4
-/**
- * Of each model and category's posts, how many go to the best Bluesky and Hacker News posts
- * first. Their likes and points run far below X likes, so by count alone they'd never make it.
- */
-export const KEEP_OFF_X = 3
+import { KEEP_OFF_X, KEEP_PER_AUTHOR, KEEP_PER_MODEL } from "#/packages/contracts"
 
 /** A kept post as the database lists it, without its content. */
 export type KeptPost = {

@@ -1,0 +1,34 @@
+import { DAY_MS, SECOND_MS } from "./time"
+
+/** One hash of every source's last fetch time, so a reader can tell what changed in one read. */
+export const SOURCE_STAMPS_KEY = "llm-scores:sources"
+/** A stamps hash field: `changed:<record>` moves whenever that record changes outside the cache. */
+export const CHANGE_MARKER_PREFIX = "changed:"
+/** A stamps hash field: `<cache key>:checked` says when a refresh last found the same content. */
+export const CHECKED_SUFFIX = ":checked"
+/** The records whose changes show as `changed:<record>` markers. */
+export const CHANGE_RECORDS = { graphPins: "graph-pins", examples: "examples" } as const
+
+/**
+ * One field per graph tab, so changing one tab's pins never rewrites another's. Pages read them
+ * here; Neon keeps the copy that outlives Redis.
+ */
+export const GRAPH_PINS_KEY = "llm-scores:graph-pins:v1"
+/** The built examples, shared so a fresh server needn't wake Neon. Gzipped: it's ~0.5 MB of JSON. */
+export const EXAMPLES_VIEW_KEY = "llm-scores:examples-view:v1"
+
+/** One hash per deploy holding its snapshot's index field and one field per part, by hash. */
+export function snapshotPartsKey(buildId: string) {
+  return `llm-scores:snapshot-parts:${buildId}`
+}
+/** The snapshot parts hash's field naming the version its parts make up; every other field is a part. */
+export const SNAPSHOT_INDEX_FIELD = "index"
+/** A deploy's shared parts outlive it briefly; the next deploy builds and stores its own. */
+export const SNAPSHOT_PARTS_TTL_SECONDS = (7 * DAY_MS) / SECOND_MS
+
+/** Where the examples lived in Redis before Neon. */
+export const LEGACY_REDIS_KEYS = {
+  record: "llm-scores:x-posts:discovered:v1",
+  examples: "llm-scores:x-posts:v5",
+  pins: GRAPH_PINS_KEY,
+}

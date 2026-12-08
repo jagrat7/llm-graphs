@@ -1,5 +1,7 @@
 import { defineTask } from "nitro/task"
 
+import { SCHEDULED_TASKS } from "#/packages/contracts"
+
 import { callScheduled, currentSlot, isProduction } from "./scheduled-call"
 
 /**
@@ -8,7 +10,7 @@ import { callScheduled, currentSlot, isProduction } from "./scheduled-call"
  */
 export default defineTask({
   meta: {
-    name: "x-posts:refresh",
+    name: SCHEDULED_TASKS.refresh.name,
     description: "Refresh the last week's example posts and any that may be gone",
   },
   async run() {
