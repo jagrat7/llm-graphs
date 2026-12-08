@@ -1,4 +1,4 @@
-import type { MetricSource, SourceDefinition, SourcePayload } from "../providers"
+import type { MetricSource, SourceDefinition, SourceName, SourcePayload } from "../providers"
 import type { AggregatorInputs, ModelSnapshot } from "./model-aggregator.types"
 
 import { runInBackground } from "../background"
@@ -60,6 +60,12 @@ function isBuiltSnapshot(value: unknown): value is BuiltSnapshot {
  * only an instance with nothing to serve builds on the request.
  */
 export class ModelAggregatorService {
+  /** Every source the snapshot is built from, by name. */
+  static readonly sourceNames: ReadonlyArray<SourceName> = [
+    ...ProvidersService.names,
+    ProvidersService.catalog.name,
+  ]
+
   private latest: Aggregation | null = null
   private checkedAt = Number.NEGATIVE_INFINITY
   /** One check at a time, however many requests arrive while it runs. */
@@ -96,6 +102,31 @@ export class ModelAggregatorService {
     ).join("")
 
     return { tag, snapshot }
+  }
+
+  /**
+   * Fetches the named sources now instead of when their copies go stale, then rebuilds from them.
+   * A source whose fetch fails keeps its last good copy and has no `fetchedAt`.
+   */
+  async refreshSources(names: ReadonlyArray<SourceName>) {
+    const before = new Set((await this.getSnapshot()).entries.map((entry) => entry.id))
+    const wanted = new Set<string>(names)
+    const refreshed = await Promise.all(
+      SOURCES.filter((source) => wanted.has(source.name)).map(async (source) => ({
+        source: source.name,
+        fetchedAt: (await this.cache.refreshNow(source))?.fetchedAt ?? null,
+      })),
+    )
+    // A build that started before the refreshes read the old copies, so this one waits it out.
+    await this.building?.catch(() => undefined)
+    const { snapshot } = await this.rebuild()
+
+    return {
+      refreshed,
+      added: snapshot.entries
+        .filter((entry) => !before.has(entry.id))
+        .map(({ id, name }) => ({ id, name })),
+    }
   }
 
   /** The same result production serves, so it shows what today's rules do with new models. */
@@ -265,4 +296,4 @@ function stampsOf(inputs: AggregatorInputs) {
 }
 
 export type { ModelEntry, ModelSnapshot, ModelVariant } from "./model-aggregator.types"
-export type { MetricKey, ReasoningMode } from "../providers"
+export type { MetricKey, ReasoningMode, SourceName } from "../providers"

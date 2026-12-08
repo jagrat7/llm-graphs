@@ -307,8 +307,10 @@ export class SourceCache {
   }
 
   /** Fetches and stores a new copy now, for a caller that knows the source changed. */
-  async refreshNow<T>(source: SourceDefinition<T>) {
-    return (await inFlight.get(source.cacheKey)) ?? this.refresh(source)
+  async refreshNow<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keyed by this source
+    const running = (await inFlight.get(source.cacheKey)) as CachedPayload<T> | null | undefined
+    return running ?? this.refresh(source)
   }
 
   /** A value shared across instances, such as a built snapshot. */

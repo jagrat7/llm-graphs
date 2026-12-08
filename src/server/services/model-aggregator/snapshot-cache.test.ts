@@ -348,3 +348,61 @@ describe("snapshot caching", () => {
     expect((await store.getHash(SOURCE_STAMPS_KEY))?.[cacheKey]).toBe(refreshedAt)
   })
 })
+
+describe("refreshing sources on demand", () => {
+  const listing = ProvidersService.metricSources.modelsDevListing
+  const fullListing = fixtures.modelsDevListing.payload
+
+  /** A store whose models.dev listing is the oldest copy and lacks a model the source now lists. */
+  async function storeMissingListedModel() {
+    const store = await seededStore()
+    const [, ...rest] = fullListing.rows
+    await store.set(listing.cacheKey, {
+      fetchedAt: new Date(start).toISOString(),
+      payload: { ...fullListing, rows: rest },
+    })
+    store.reset()
+    return store
+  }
+
+  it("fetches a fresh source now, rebuilds from it and names the models it added", async () => {
+    const store = await storeMissingListedModel()
+    const clock = { now: start }
+    const aggregator = service(store, clock)
+    const before = await aggregator.getSnapshot()
+    const fetch = vi.spyOn(listing, "fetchPayload").mockResolvedValue(fullListing)
+
+    clock.now += 1_000
+    const result = await aggregator.refreshSources(["modelsDevListing"])
+    expect(fetch).toHaveBeenCalledOnce()
+    fetch.mockRestore()
+
+    expect(result.refreshed).toEqual([
+      { source: "modelsDevListing", fetchedAt: new Date(clock.now).toISOString() },
+    ])
+    expect(result.added.length).toBeGreaterThan(0)
+    expect(before.entries.map((entry) => entry.id)).not.toContain(result.added[0].id)
+    expect((await aggregator.getSnapshot()).entries.map((entry) => entry.id)).toContain(
+      result.added[0].id,
+    )
+  })
+
+  it("keeps a source's last good copy when its fetch fails", async () => {
+    const store = await seededStore()
+    const clock = { now: start }
+    const aggregator = service(store, clock)
+    const before = await aggregator.getSnapshot()
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const fetch = vi.spyOn(listing, "fetchPayload").mockRejectedValue(new Error("offline"))
+
+    const result = await aggregator.refreshSources(["modelsDevListing"])
+    fetch.mockRestore()
+    warn.mockRestore()
+
+    expect(result).toEqual({
+      refreshed: [{ source: "modelsDevListing", fetchedAt: null }],
+      added: [],
+    })
+    expect((await aggregator.getSnapshot()).entries).toEqual(before.entries)
+  })
+})
