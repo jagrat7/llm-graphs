@@ -36,7 +36,7 @@ flowchart LR
   browser -- "every page, the index<br/>and each part once" --> aggregator
   browser -- "/examples" --> view
   aggregator -- "builds from" --> cache
-  cache -- "poll, at most every 5 s while there is traffic" --> stamps
+  cache -- "poll, at most every 10 s while there is traffic" --> stamps
   cache -. "download, only when its stamp moved" .-> copies
   cache -- "refresh once a source's window passes" --> upstream
   aggregator -. "write the index and the parts that changed" .-> snapshot
@@ -75,7 +75,7 @@ The numbers and names this page gives, such as the check interval, the Redis key
 
 - **`<cache key>`**: when the stored copy's content was first fetched. It moves only when the content changes, so it names a version. A copy in memory is good for as long as its stamp is unchanged.
 - **`<cache key>:checked`**: when a refresh last found the same content. The refresh window counts from the later of the two fields.
-- **`changed:<record>`**: a marker written whenever a record kept outside the cache changes. `changed:examples` holds the examples' revision from Neon. `changed:graph-pins` moves on every pin change. An instance reads the record again only when its marker moves, so another instance's change shows within 5 seconds at no extra read.
+- **`changed:<record>`**: a marker written whenever a record kept outside the cache changes. `changed:examples` holds the examples' revision from Neon. `changed:graph-pins` moves on every pin change. An instance reads the record again only when its marker moves, so another instance's change shows within 10 seconds at no extra read.
 
 The snapshot's version is the sources' stamps joined together, and its ETag is a hash of the build id and that version. A refresh that finds nothing new leaves both alone: no rebuild, and browsers keep getting `304`.
 
@@ -131,7 +131,7 @@ Each task claims its run in `job_runs` by job and hour before starting. When sev
 | Event | Redis | Neon |
 | --- | --- | --- |
 | A page view | None | None |
-| A check, at most every 5 s while there is traffic | Read the stamps hash, about 4 KB | None |
+| A check, at most every 10 s while there is traffic | Read the stamps hash, about 4 KB | None |
 | A server start | Every source copy and the examples copy once, up to 1.3 MB. A restart of a build that already shared this version reads its index and parts in place of the sources | None, unless Redis has no examples copy |
 | A source refresh that finds new content | Write the copy, then the index and the parts that changed: usually the models' part, about 35 KB, and that source's, not all 240 KB | None |
 | Another instance changed the examples | Download the copy, about 160 KB | None |

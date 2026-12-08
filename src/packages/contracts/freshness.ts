@@ -5,7 +5,7 @@ import { MINUTE_MS, SECOND_MS } from "./time"
  * anything changed elsewhere: another server, a deploy that overlaps this one, or a script.
  * Changes a server makes itself show at once. Checks happen only while requests arrive.
  */
-export const STAMPS_CHECK_INTERVAL_MS = 5 * SECOND_MS
+export const STAMPS_CHECK_INTERVAL_MS = 10 * SECOND_MS
 
 /** With Redis unreachable, the first wait before asking again; each failure doubles it. */
 export const FIRST_OUTAGE_RETRY_MS = 5 * SECOND_MS
