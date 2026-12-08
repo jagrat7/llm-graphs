@@ -22,6 +22,10 @@ const text = (result: unknown) => toolAnswer.parse(result).content[0].text
 
 vi.mock("./models", () => ({
   snapshot: async () => aggregateModels(allFixtureInputs()).snapshot,
+  refreshSources: async (names: Array<string>) => ({
+    refreshed: names.map((source) => ({ source, fetchedAt: "2026-12-08T00:00:00.000Z" })),
+    added: [],
+  }),
 }))
 
 describe("examples MCP", () => {
@@ -43,6 +47,26 @@ describe("examples MCP", () => {
 
     expect(tools.map((tool) => tool.name)).toContain("submit_posts")
     expect(calls.filter((call) => call.method === "GET")).toEqual([{ method: "GET", status: 405 }])
+  })
+})
+
+describe("refresh_sources", () => {
+  it("refreshes the named sources and refuses a name no source has", async () => {
+    const client = await connect()
+    const refreshed = await client.callTool({
+      name: "refresh_sources",
+      arguments: { sources: ["modelsDev", "designArena"] },
+    })
+    const unknown = await client.callTool({
+      name: "refresh_sources",
+      arguments: { sources: ["notASource"] },
+    })
+    await client.close()
+
+    expect(
+      JSON.parse(text(refreshed)).refreshed.map((each: { source: string }) => each.source),
+    ).toEqual(["modelsDev", "designArena"])
+    expect(unknown.isError).toBe(true)
   })
 })
 

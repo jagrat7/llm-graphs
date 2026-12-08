@@ -22,6 +22,7 @@
 - When asked to add example posts, user usally means get them from the user's own browser or from links the user gives you. User will ask for Firecrawl or any other search API, if they need it
 - Search X at a random human pace, a few searches at a time. X suspends accounts that look automated.
 - Add posts with the `llm-graphs-examples` MCP: `list_models` for the model id, then `submit_posts`, which takes up to 100 X or Bluesky links per call for one model. Send calls one at a time, because each call rewrites the same Redis key.
+- A model that launched today may not be in `list_models` yet. `refresh_sources` fetches the sources now (`modelsDev` and `modelsDevListing` for the catalog, the arenas for scores) and returns the models the rebuild added.
 
 ## Pinned models
 

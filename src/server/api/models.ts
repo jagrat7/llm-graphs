@@ -1,6 +1,6 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start"
 
-import { ModelAggregatorService } from "../services/model-aggregator"
+import { ModelAggregatorService, type SourceName } from "../services/model-aggregator"
 
 let modelAggregator: ModelAggregatorService | undefined
 
@@ -22,4 +22,9 @@ export const taggedSnapshot = createServerOnlyFn(() => aggregator().getTaggedSna
 /** How today's matching rules treat each source's rows. Served at GET /api/models/diagnostics. */
 export const diagnostics = createServerFn({ method: "GET" }).handler(() =>
   aggregator().getDiagnostics(),
+)
+
+/** Fetches the named sources now and rebuilds the snapshot, for the MCP's refresh_sources. */
+export const refreshSources = createServerOnlyFn((names: ReadonlyArray<SourceName>) =>
+  aggregator().refreshSources(names),
 )
