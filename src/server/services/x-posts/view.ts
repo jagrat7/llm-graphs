@@ -214,8 +214,9 @@ function verify() {
 
   verifying = (async () => {
     const [found] = await selectRevision(connection.db, EXAMPLES_RECORD)
-    verified = true
+    // `reload` marks it verified once it has the newer view, so a failed one is tried again.
     if (found && current && found.revision > current.revision) await reload(connection)
+    else verified = true
   })()
     .catch((error: unknown) => {
       retryAt = Date.now() + RETRY_MS
