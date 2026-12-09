@@ -78,7 +78,7 @@ export const PLATE_CLASS =
 export const POST_DIALOG_CLASS =
   "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:overflow-hidden"
 export const POST_DIALOG_MEDIA_CLASS =
-  "border-border bg-muted flex shrink-0 flex-col gap-px max-lg:border-y lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:overflow-y-auto lg:border-r"
+  "border-border bg-muted flex shrink-0 flex-col gap-px max-lg:border-y lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:justify-center-safe lg:overflow-y-auto lg:border-r"
 export const POST_DIALOG_BODY_CLASS =
   "flex flex-col gap-4 p-4 lg:col-start-2 lg:overflow-y-auto lg:pt-0"
 export const CAPTION_CLASS = "@container flex min-w-0 grow flex-col gap-1 px-2.5 pt-2 pb-2.5"

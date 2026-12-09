@@ -13,6 +13,7 @@ The Examples page (`/examples`) shows real outputs people posted on X and Bluesk
 - `examples-quote-post` shows a quote post's quoted post inside it, on the card and in the preview: its author, text and media, with the quoted media leading when the post has none of its own, and the card's quote opening the preview **(browser: [`examples-quote-post.mjs`](../journeys/examples-quote-post.mjs))**.
 - `examples-bluesky` credits a Bluesky post to Bluesky and links to it, streams its HLS video in the preview through hls.js, and opens its photos at full size **(browser: [`examples-bluesky.mjs`](../journeys/examples-bluesky.mjs))**.
 - `examples-sort` orders each category's posts newest first, or most liked from the `Sort posts` menu beside the filter, mixing every model's posts; the link keeps it as `sort=liked` through a reload, a tab change and Clear, and on a phone the menu shrinks to its icon on the filter's row **(browser: [`examples-sort.mjs`](../journeys/examples-sort.mjs), with the fixture)**.
+- `examples-preview-centered` centres a post's media in the preview's media column on wide screens, so a wide video sits in the middle rather than at the top, while media taller than the column still starts at the top and scrolls **(browser: [`examples-preview-centered.mjs`](../journeys/examples-preview-centered.mjs), with the fixture)**.
 - `examples-live-cap` drops the toggle when a model filter makes an open section fit, and brings it back when a shorter window lowers the cap **(browser)**.
 
 ## How to get to it (user POV)
@@ -26,7 +27,7 @@ Preconditions:
 
 - `llmg up` runs with an in-memory store, so the page starts with no posts. Send post links for a model to the run's own MCP until a section overflows: `curl -X POST <url>/api/mcp -H "Authorization: Bearer $MCP_SECRET" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_posts","arguments":{"model":"<id>","posts":["<x.com status link or bsky.app post link>", ...]}}}'`. Or start with `X_POSTS_FIXTURE=dev/bombadil/x-posts.json llmg up`, which shows the fixture's X and Bluesky posts with no MCP or Jev. Each call screens the posts with Jev and takes about a minute for 100.
 
-- **Everything above (browser).** Run `llmg browse examples-show-more.mjs`, `llmg browse examples-sort.mjs` (fixture only), `llmg browse examples-post-cursor.mjs` and, after submitting a quote post, `llmg browse examples-quote-post.mjs`. `llmg browse examples-bluesky.mjs` needs the fixture or submitted Bluesky posts. Every step checks its own result; `result.json` records pass or fail.
+- **Everything above (browser).** Run `llmg browse examples-show-more.mjs`, `llmg browse examples-sort.mjs` (fixture only), `llmg browse examples-post-cursor.mjs` and, after submitting a quote post, `llmg browse examples-quote-post.mjs`. `llmg browse examples-preview-centered.mjs` (fixture; `POST=` a many-photo post checks the overflow) and `llmg browse examples-bluesky.mjs` need the fixture or submitted Bluesky posts. Every step checks its own result; `result.json` records pass or fail.
 
 ## Gotchas
 
