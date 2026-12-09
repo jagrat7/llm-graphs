@@ -147,6 +147,21 @@ it.prop([fc.array(submitted, { maxLength: 12 })], { numRuns: 15 })(
   },
 )
 
+it("keeps a post's DID link over a handle its author no longer uses, in either order", async () => {
+  const rkey = RKEYS[0]
+  const byDid = `https://bsky.app/profile/${ARTIST}/post/${rkey}`
+  const byOldHandle = `https://bsky.app/profile/old-name.bsky.social/post/${rkey}`
+
+  for (const links of [
+    [byDid, byOldHandle],
+    [byOldHandle, byDid],
+  ]) {
+    await freshStores()
+    const report = await submit(links, veo.id, [veo], { checked: true })
+    expect(report.accepted.map((post) => idOf(post.url))).toEqual([rkey])
+  }
+})
+
 describe("with the examples database", () => {
   beforeEach(freshStores)
 
