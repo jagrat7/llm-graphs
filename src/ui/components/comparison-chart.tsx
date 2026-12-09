@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 
 import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
@@ -20,7 +20,8 @@ import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 /**
  * The 2D comparison: plots the models on two metrics and draws them as a scatter, bars or
  * quadrants.
- * It opens on bars where every effort of a model shares one metric, otherwise the scatter.
+ * It opens on bars where every effort of a model shares one metric, on quadrants or bars at
+ * random where no model has more than one effort, otherwise the scatter.
  */
 export function ComparisonChart({
   models,
@@ -57,6 +58,9 @@ export function ComparisonChart({
   examples?: ChartExamples
 }) {
   const info = useProvidersInfo()
+  // Rolled once when the chart mounts, so redraws and tab switches keep it. Charts with no
+  // reasoning levels open on it, so readers meet the views besides the scatter.
+  const [singleLevelView] = useState<ChartView>(() => (Math.random() < 0.5 ? "quadrant" : "bars"))
   const { x: xSource, y: ySource } = sources
   // The page builds its sources afresh each render; the views memoise on this one.
   const plotSources = useMemo(() => ({ x: xSource, y: ySource }), [xSource, ySource])
@@ -88,7 +92,9 @@ export function ComparisonChart({
   const lit = data.series.some((series) => series.points[0]?.model.model === highlight)
     ? highlight
     : null
-  const view: ChartView = chosenView ?? (flat == null ? "scatter" : "bars")
+  const singleLevel = data.series.every((series) => series.points.length === 1)
+  const view: ChartView =
+    chosenView ?? (flat != null ? "bars" : singleLevel ? singleLevelView : "scatter")
   const frame = {
     data,
     sources: plotSources,

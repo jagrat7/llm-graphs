@@ -100,7 +100,11 @@ beforeAll(() => {
 
 afterEach(cleanup)
 
-function renderChart(chartModels: Array<Model>, highlight: string | null = null) {
+function renderChart(
+  chartModels: Array<Model>,
+  highlight: string | null = null,
+  view?: ChartProps["view"],
+) {
   const client = new QueryClient()
   client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
   const priced = chartModels.some((model) => model.costPerMTokens != null)
@@ -113,6 +117,7 @@ function renderChart(chartModels: Array<Model>, highlight: string | null = null)
         xMetric={priced ? "price" : "cost"}
         yMetric="score"
         highlight={highlight}
+        view={view}
         logMetrics={[]}
         onLogMetricChange={() => {}}
       />
@@ -144,7 +149,7 @@ const modelOf = (node: Element) => node.getAttribute("data-ts-key")!.split(":")[
 const opacityOf = (node: Element) => Number(node.getAttribute("opacity") ?? 1)
 
 describe("comparison chart", () => {
-  // A higher effort scores and costs more, so no model's efforts stack and the chart stays a scatter.
+  // A higher effort scores and costs more, so no model's efforts stack on the scatter.
   const runs = fc
     .tuple(
       fc.integer({ min: 1, max: 60 }),
@@ -186,7 +191,7 @@ describe("comparison chart", () => {
     "dims every other model while a plotted model's pill is highlighted, and nothing otherwise",
     ([chartModels, highlight]) => {
       cleanup()
-      const { container } = renderChart(chartModels, highlight)
+      const { container } = renderChart(chartModels, highlight, "scatter")
       const lit = chartModels.some((model) => model.model === highlight) ? highlight : null
       const markers = [...container.querySelectorAll('circle[data-ts-key^="model-runs-3:"]')]
 
@@ -205,7 +210,7 @@ describe("comparison chart", () => {
     "guides the focused point to both axes and lets its model alone stand out, over any pill highlight",
     async ([chartModels, highlight], step) => {
       cleanup()
-      const { container } = renderChart(chartModels, highlight)
+      const { container } = renderChart(chartModels, highlight, "scatter")
       const svg = container.querySelector<SVGSVGElement>("svg.ts-chart")!
 
       await focusPoint(svg, 1 + (step % chartModels.length))
@@ -240,6 +245,22 @@ describe("comparison chart", () => {
       }
     },
   )
+
+  it.prop(
+    [
+      plotted.filter(
+        ([chartModels]) =>
+          new Set(chartModels.map((model) => model.model)).size === chartModels.length,
+      ),
+    ],
+    { numRuns: 10 },
+  )("opens on quadrants or bars when no model has more than one effort", ([chartModels]) => {
+    cleanup()
+    const { container } = renderChart(chartModels)
+    const picked = container.querySelector('[aria-label="Chart view"] [aria-pressed="true"]')
+
+    expect(["Bars", "Quadrant"]).toContain(picked?.getAttribute("aria-label"))
+  })
 
   // Regression: d6a0047, the visible card showed another effort than the one announced.
   it("announces the focused effort with app formatting and shows the card", async () => {
