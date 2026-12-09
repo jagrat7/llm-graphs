@@ -139,7 +139,7 @@ function ExamplesPage() {
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
       <h1 className="sr-only">Examples</h1>
-      <div className="mx-auto mb-4 w-2xl max-w-full">
+      <div className="mx-auto mb-4 w-xl max-w-full">
         <CategoryTabs
           target="examples"
           className="w-0 min-w-full"
