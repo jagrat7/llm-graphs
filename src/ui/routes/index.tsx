@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { ErrorInfo, ReactNode } from "react"
 
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ClientOnly,
   createFileRoute,
@@ -59,7 +59,7 @@ import { useSettings } from "#/ui/lib/settings"
 import { usePhone } from "#/ui/lib/device"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
-import { prefetchSnapshot, useModelSnapshot } from "#/ui/lib/model-snapshot"
+import { fetchWholeSnapshot, prefetchSnapshot, useModelSnapshot } from "#/ui/lib/model-snapshot"
 import { rememberGraph } from "#/ui/lib/last-graph"
 import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
@@ -247,6 +247,7 @@ function ComparePage() {
   const search = Route.useSearch()
   useEffect(() => rememberGraph(search), [search])
   const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const axes = axisSettings(search, info)
@@ -308,8 +309,15 @@ function ComparePage() {
   }
 
   function handleSourceChange(axis: AxisKey, source: ProviderName) {
+    void chooseSource(axis, source)
+  }
+
+  async function chooseSource(axis: AxisKey, source: ProviderName) {
     const next = { ...search, [AXIS_SOURCE_KEY[axis]]: source }
-    const compatible = fullSnapshot ? compatibleComparison(next, info, fullSnapshot, pins) : next
+    // The closest chart the new source can draw needs every source's rows, which may still be
+    // arriving in the background.
+    const whole = fullSnapshot ?? (await fetchWholeSnapshot(queryClient).catch(() => undefined))
+    const compatible = whole ? compatibleComparison(next, info, whole, pins) : next
     setMorphPhase("instant")
     updateSearch({
       ...compatible,

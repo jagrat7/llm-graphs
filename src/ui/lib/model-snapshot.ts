@@ -77,6 +77,20 @@ export async function prefetchSnapshot(
 }
 
 /**
+ * Every source's rows, fetched now where they aren't in yet, for a choice that must check them
+ * all before the background parts arrive.
+ */
+export async function fetchWholeSnapshot(queryClient: QueryClient) {
+  const index = await queryClient.ensureQueryData(snapshotIndexQuery)
+  const hashes = allParts(index)
+  const bodies = await Promise.all(
+    hashes.map((hash) => queryClient.ensureQueryData(snapshotPartQuery(hash))),
+  )
+
+  return assembleSnapshot(index, new Map(hashes.map((hash, at) => [hash, bodies[at]])))
+}
+
+/**
  * The snapshot from `parts`, by hash, or undefined until the models and logos are among them.
  * A source whose part is missing has no rows.
  */
