@@ -463,8 +463,8 @@ describe("refreshing sources on demand", () => {
   const fullListing = fixtures.modelsDevListing.payload
 
   /** A store whose models.dev listing is the oldest copy and lacks a model the source now lists. */
-  async function storeMissingListedModel() {
-    const store = await seededStore()
+  async function storeMissingListedModel(clock: { now: number }) {
+    const store = await seededStore(clock)
     const [, ...rest] = fullListing.rows
     await store.set(listing.cacheKey, {
       fetchedAt: new Date(start).toISOString(),
@@ -475,8 +475,8 @@ describe("refreshing sources on demand", () => {
   }
 
   it("fetches a fresh source now, rebuilds from it and names the models it added", async () => {
-    const store = await storeMissingListedModel()
     const clock = { now: start }
+    const store = await storeMissingListedModel(clock)
     const aggregator = service(store, clock)
     const before = await aggregator.getSnapshot()
     const fetch = vi.spyOn(listing, "fetchPayload").mockResolvedValue(fullListing)
@@ -497,8 +497,8 @@ describe("refreshing sources on demand", () => {
   })
 
   it("keeps a source's last good copy when its fetch fails", async () => {
-    const store = await seededStore()
     const clock = { now: start }
+    const store = await seededStore(clock)
     const aggregator = service(store, clock)
     const before = await aggregator.getSnapshot()
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
