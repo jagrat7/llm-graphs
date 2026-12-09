@@ -1,9 +1,10 @@
+import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
+
 import { SourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
 import { ProvidersService, type SourceDefinition } from "../providers"
 import { fixtures } from "./fixture-inputs"
 import { ModelAggregatorService } from "."
-import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
 
 /** Every source's committed fixture, under the key the cache stores it at. */
 export const payloads = [

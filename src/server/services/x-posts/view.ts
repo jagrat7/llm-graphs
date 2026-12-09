@@ -2,6 +2,8 @@ import { gunzipSync, gzipSync } from "node:zlib"
 
 import { z } from "zod"
 
+import { CHANGE_RECORDS, EXAMPLES_VIEW_KEY, EXAMPLES_VIEW_RETRY_MS } from "#/packages/contracts"
+
 import { runInBackground } from "../background"
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { database, type Connection } from "../db/client"
@@ -17,7 +19,6 @@ import {
   type PostContent,
 } from "./store"
 import type { XPostsPayload } from "./x-posts"
-import { CHANGE_RECORDS, EXAMPLES_VIEW_KEY, EXAMPLES_VIEW_RETRY_MS } from "#/packages/contracts"
 
 type View = { revision: number; payload: XPostsPayload }
 

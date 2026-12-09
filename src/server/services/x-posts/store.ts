@@ -1,5 +1,7 @@
 import { and, isNotNull, isNull, sql } from "drizzle-orm"
 
+import { CHANGE_RECORDS } from "#/packages/contracts"
+
 import { requireDatabase, type Database } from "../db/client"
 
 import { selectRevision } from "../db/revisions"
@@ -8,7 +10,6 @@ import type { ExampleCategory } from "./examples"
 import type { HnPost } from "./hn-posts"
 import type { BlockLists, KeptPost } from "./shown"
 import type { XPost } from "./x-posts"
-import { CHANGE_RECORDS } from "#/packages/contracts"
 
 const CATEGORIES: ReadonlyArray<string> = [
   "coding",

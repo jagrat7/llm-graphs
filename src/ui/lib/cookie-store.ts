@@ -1,6 +1,7 @@
 import { createIsomorphicFn } from "@tanstack/react-start"
 import { getCookie } from "@tanstack/react-start/server"
 import { useSyncExternalStore } from "react"
+
 import { COOKIE_MAX_AGE_MS } from "#/packages/contracts"
 
 /** The Cookie Store API exists only in secure contexts, so a plain-HTTP LAN address goes without. */

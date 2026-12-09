@@ -1,6 +1,15 @@
 import type { MetricSource, SourceDefinition, SourceName, SourcePayload } from "../providers"
 import type { AggregatorInputs, ModelSnapshot } from "./model-aggregator.types"
 
+import {
+  SERVED_VERSIONS,
+  SNAPSHOT_INDEX_FIELD,
+  SNAPSHOT_PARTS_TTL_SECONDS,
+  STAMPS_CHECK_INTERVAL_MS,
+  UNREACHED_VERSION_RETRY_MS,
+  snapshotPartsKey,
+} from "#/packages/contracts"
+
 import { runInBackground } from "../background"
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { ProvidersService } from "../providers"
@@ -15,14 +24,6 @@ import {
   type SnapshotIndex,
   type SnapshotParts,
 } from "./snapshot-parts"
-import {
-  SERVED_VERSIONS,
-  SNAPSHOT_INDEX_FIELD,
-  SNAPSHOT_PARTS_TTL_SECONDS,
-  STAMPS_CHECK_INTERVAL_MS,
-  UNREACHED_VERSION_RETRY_MS,
-  snapshotPartsKey,
-} from "#/packages/contracts"
 
 /** Listed in metadata order, the catalog last: the order `inputsVersion` joins stamps in. */
 const SOURCES: ReadonlyArray<SourceDefinition<unknown>> = [

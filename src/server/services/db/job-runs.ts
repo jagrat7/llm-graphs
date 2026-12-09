@@ -1,8 +1,9 @@
 import { lt } from "drizzle-orm"
 
+import { JOB_RUNS_KEEP_MS } from "#/packages/contracts"
+
 import type { Connection } from "./client"
 import { jobRuns } from "./schema"
-import { JOB_RUNS_KEEP_MS } from "#/packages/contracts"
 
 /**
  * Claims `job`'s run in `slot`, such as the hour it was scheduled for. Of several instances

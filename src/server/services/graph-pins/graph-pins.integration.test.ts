@@ -1,13 +1,14 @@
 import { fc, it } from "@fast-check/vitest"
 import { beforeEach, expect } from "vitest"
 
+import { GRAPH_PINS_KEY } from "#/packages/contracts"
+
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { useDatabase } from "../db/client"
 import { graphPins } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 
 import { GraphPinsService } from "./index"
-import { GRAPH_PINS_KEY } from "#/packages/contracts"
 
 let cache = new SourceCache(new MemoryStore())
 

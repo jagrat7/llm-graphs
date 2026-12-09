@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
 import { categoryGraphModels } from "#/ui/lib/graph-state"
+import { DAY_MS } from "#/packages/contracts"
 
 import type { ModelSnapshot } from "./index"
 
@@ -14,7 +15,6 @@ import { ProvidersService } from "../services/providers"
 import { XPostsService } from "../services/x-posts"
 import { refreshSources, snapshot } from "./models"
 import { discoveryModels } from "./x-posts"
-import { DAY_MS } from "#/packages/contracts"
 
 const CATEGORIES = [
   "coding",

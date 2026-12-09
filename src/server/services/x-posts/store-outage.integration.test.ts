@@ -1,6 +1,14 @@
 import { eq } from "drizzle-orm"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import {
+  CHANGE_MARKER_PREFIX,
+  CHANGE_RECORDS,
+  EXAMPLES_VIEW_KEY,
+  SOURCE_STAMPS_KEY,
+  STAMPS_CHECK_INTERVAL_MS,
+} from "#/packages/contracts"
+
 import { SourceCache, useSourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
 import { useDatabase, type Connection } from "../db/client"
@@ -9,13 +17,6 @@ import { useTestDatabase } from "../db/test-database"
 import { GraphPinsService } from "../graph-pins"
 import { XPostsService } from "./index"
 import { forgetView } from "./view"
-import {
-  CHANGE_MARKER_PREFIX,
-  CHANGE_RECORDS,
-  EXAMPLES_VIEW_KEY,
-  SOURCE_STAMPS_KEY,
-  STAMPS_CHECK_INTERVAL_MS,
-} from "#/packages/contracts"
 
 const clock = { now: 0 }
 let store = new CountingStore(() => clock.now)

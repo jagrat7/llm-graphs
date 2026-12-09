@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises"
 
 import { env } from "#/env"
+import { LEGACY_REDIS_KEYS } from "#/packages/contracts"
 
 import { requireDatabase } from "../db/client"
 import { claimRun } from "../db/job-runs"
@@ -19,7 +20,6 @@ import {
 import { refreshPosts, type RefreshScope } from "./refresh"
 import { examplesView } from "./view"
 import type { XPostsPayload } from "./x-posts"
-import { LEGACY_REDIS_KEYS } from "#/packages/contracts"
 
 export const XPostsService = {
   async examples() {

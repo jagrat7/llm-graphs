@@ -1,8 +1,6 @@
 import { Redis } from "@upstash/redis"
 
 import { env } from "#/env"
-
-import type { SourceDefinition } from "../providers"
 import {
   CHANGE_MARKER_PREFIX,
   CHECKED_SUFFIX,
@@ -16,6 +14,8 @@ import {
   SOURCE_STAMPS_KEY,
   STAMPS_CHECK_INTERVAL_MS,
 } from "#/packages/contracts"
+
+import type { SourceDefinition } from "../providers"
 
 /** Deletes the lock only while it still holds the caller's token. */
 const RELEASE_LOCK_SCRIPT =

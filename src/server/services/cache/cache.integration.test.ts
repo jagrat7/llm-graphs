@@ -3,9 +3,10 @@ import { afterEach, describe, expect, vi } from "vitest"
 
 import type { SourceDefinition } from "../providers"
 
+import { SOURCE_STAMPS_KEY, STAMPS_CHECK_INTERVAL_MS } from "#/packages/contracts"
+
 import { MemoryStore, SourceCache } from "./cache"
 import { CountingStore } from "./counting-store"
-import { SOURCE_STAMPS_KEY, STAMPS_CHECK_INTERVAL_MS } from "#/packages/contracts"
 
 const HOUR = 60 * 60 * 1000
 

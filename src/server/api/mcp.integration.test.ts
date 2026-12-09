@@ -6,6 +6,7 @@ import { z } from "zod"
 
 import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
 import { categoryGraphModels } from "#/ui/lib/graph-state"
+import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
 
 import { MemoryStore, SourceCache, useSourceCache } from "../services/cache/cache"
 import { fixtures } from "../services/model-aggregator/fixture-inputs"
@@ -13,7 +14,6 @@ import { fixtures } from "../services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "../services/providers"
 import { handleMcp } from "./mcp"
 import { snapshot } from "./models"
-import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
 
 // Without Start's compiler a server function can't run in a test, so each one runs its handler,
 // as it does on the server.
