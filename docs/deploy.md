@@ -71,10 +71,10 @@ Production kept the examples in Redis before Neon. The switch happens once, outs
 
 1. Rehearse on staging. Point `DATABASE_URL` at a fresh `dev` branch, migrate it, and run `bun scripts/redis-to-neon.ts --dry-run`, then `bun scripts/redis-to-neon.ts`, with the dev Redis in the environment. Deploy the branch to staging and check `/examples` and the MCP's `stats`.
 2. Migrate the `production` branch: `DATABASE_URL=<production URL> bun run db:migrate`.
-3. Copy production's Redis into it: `bun scripts/redis-to-neon.ts --dry-run`, check the counts, then run it without `--dry-run`. It only reads Redis, and once Neon has the copy it writes nothing, so it's safe to run again. It fills `revisions` in the same transaction; until then, the app refuses to change the examples.
-4. Set `DATABASE_URL` on production and deploy. The first server to start reads the examples from Neon once and publishes the copy every other instance starts from.
+3. Copy production's Redis into it: `DATABASE_URL=<production URL> bun scripts/redis-to-neon.ts --dry-run`, with production's Redis in the environment, check the counts, then run it without `--dry-run`. It only reads Redis, and once Neon has the copy it writes nothing, so it's safe to run again. It fills `revisions` in the same transaction; until then, the app refuses to change the examples.
+4. Set `DATABASE_URL` on production, then merge, which deploys. The build before Neon ignores the variable, while a build with Neon and without it shows no examples. The first server to start reads the examples from Neon once and publishes the copy every other instance starts from.
 
-To roll back, deploy the build from before Neon and write the examples back to Redis for it: `bun scripts/neon-to-redis.ts`, check the counts, then `bun scripts/neon-to-redis.ts --write`. That build loads the posts' content again itself within six hours.
+To roll back, stop submitting, blocking and pinning through the MCP, and write the examples back to Redis first: `bun scripts/neon-to-redis.ts`, check the counts, then `bun scripts/neon-to-redis.ts --write`, which replaces the pins hash too. Then deploy the build from before Neon. It loads the posts' content again itself within six hours. Changes made after the rollback stay in Redis: copy them into a fresh Neon branch before switching forward again.
 
 ## Scheduled jobs
 

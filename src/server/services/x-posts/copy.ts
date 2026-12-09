@@ -197,14 +197,12 @@ export async function copyToDatabase(
     rows.runs.length > 0 ? db.insert(discoveryRuns).values(rows.runs) : null,
     rows.pins.length > 0 ? db.insert(graphPins).values(rows.pins).onConflictDoNothing() : null,
   ].filter((query) => query != null)
+  // A second copy run at the same time fails here, whole, rather than adding its rows twice.
   await connection.atomic([
-    db
-      .insert(revisions)
-      .values([
-        { record: "examples", revision: 1 },
-        { record: "graph-pins", revision: 1 },
-      ])
-      .onConflictDoNothing(),
+    db.insert(revisions).values([
+      { record: "examples", revision: 1 },
+      { record: "graph-pins", revision: 1 },
+    ]),
     ...inserts,
   ])
   return report

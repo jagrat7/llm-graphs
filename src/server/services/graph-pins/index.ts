@@ -20,6 +20,8 @@ export type GraphPins = Record<string, ReadonlyArray<string>>
 
 const RESTORE_RETRY_MS = 60_000
 let restoreRetryAt = 0
+/** One restore at a time, however many requests find the marker missing together. */
+let restoring: Promise<string | null> | undefined
 let latest: { marker: string | null; pins: GraphPins } | undefined
 
 /** A tab whose pins this build can't read keeps the pins in code; the other tabs are unaffected. */
@@ -69,7 +71,14 @@ async function saveToDatabase(tab: string, models: ReadonlyArray<string> | null)
  * lacks, and marks the pins changed, so this happens once. Answers the marker, or null without
  * a database.
  */
-async function restoreFromDatabase() {
+function restoreFromDatabase() {
+  restoring ??= restoreOnce().finally(() => {
+    restoring = undefined
+  })
+  return restoring
+}
+
+async function restoreOnce() {
   const connection = database()
   if (!connection || Date.now() < restoreRetryAt) return null
   try {

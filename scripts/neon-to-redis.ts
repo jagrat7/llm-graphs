@@ -35,7 +35,11 @@ if (!write) {
   console.info("Counted only: pass --write to write them to Redis.")
 } else {
   const redis = Redis.fromEnv()
-  await redis.set(XPostsService.redisKeys.record, record, { ex: RECORD_TTL_SECONDS })
-  if (Object.keys(pins).length > 0) await redis.hset(XPostsService.redisKeys.pins, pins)
+  // The pins hash is replaced whole, so a tab unpinned in Neon doesn't come back.
+  const transaction = redis.multi()
+  transaction.set(XPostsService.redisKeys.record, record, { ex: RECORD_TTL_SECONDS })
+  transaction.del(XPostsService.redisKeys.pins)
+  if (Object.keys(pins).length > 0) transaction.hset(XPostsService.redisKeys.pins, pins)
+  await transaction.exec()
   console.info("Written to Redis.")
 }

@@ -34,6 +34,9 @@ let retryAt = 0
 /** Whether this process has compared its view with Neon's revision since it started. */
 let verified = false
 let verifying: Promise<void> | undefined
+/** One upload of the shared copy at a time, and none for a while after one fails. */
+let publishing: Promise<void> | undefined
+let publishRetryAt = 0
 
 /** The page's examples from the kept posts: most liked first, capped, blocked ones left out. */
 export function buildPayload(
@@ -113,6 +116,28 @@ async function publish(view: View) {
   }
 }
 
+/**
+ * Shares this process's copy again when the marker shows none newer. Each upload is ~160 KB, and
+ * the marker is read from memory for a few seconds, so requests in that time share one upload.
+ */
+function republish(view: View) {
+  if (publishing || Date.now() < publishRetryAt) return
+  publishing = sharedSourceCache()
+    .publish(VIEW_KEY, encode(view), EXAMPLES_RECORD, view.revision)
+    .then((wrote) => {
+      // Redis holds a copy as new under a missing or older marker: leave it for a while.
+      if (!wrote) publishRetryAt = Date.now() + RETRY_MS
+    })
+    .catch((error: unknown) => {
+      publishRetryAt = Date.now() + RETRY_MS
+      if (!(error instanceof StoreUnreachableError)) throw error
+    })
+    .finally(() => {
+      publishing = undefined
+    })
+  runInBackground(publishing)
+}
+
 async function readSharedCopy() {
   try {
     return decode(await sharedSourceCache().readShared(VIEW_KEY))
@@ -162,7 +187,10 @@ function catchUp(revision: number) {
       return
     }
     const connection = database()
-    if (connection) await reload(connection)
+    if (!connection) return
+    // Neon behind the marker, as when another dataset shares this Redis: wait before reading
+    // Neon again, rather than on every request.
+    if ((await reload(connection)).revision < revision) retryAt = Date.now() + RETRY_MS
   })()
     .catch((error: unknown) => {
       retryAt = Date.now() + RETRY_MS
@@ -215,7 +243,7 @@ export async function examplesView(): Promise<XPostsPayload | null> {
     const revision = marker == null ? Number.NaN : Number(marker)
     if (revision > current.revision) runInBackground(catchUp(revision))
     // A missing or older marker means a publish failed: this process's copy is the newest.
-    else if (!(revision >= current.revision)) runInBackground(publish(current))
+    else if (!(revision >= current.revision)) republish(current)
   } catch (error) {
     if (!(error instanceof StoreUnreachableError)) throw error
   }
@@ -248,4 +276,6 @@ export function forgetView() {
   retryAt = 0
   verified = false
   verifying = undefined
+  publishing = undefined
+  publishRetryAt = 0
 }
