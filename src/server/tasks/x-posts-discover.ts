@@ -1,18 +1,17 @@
-import { serverFetch } from "nitro/app"
 import { defineTask } from "nitro/task"
 
-function isProduction() {
-  return process.env.RAILWAY_ENVIRONMENT_NAME === "production"
-}
+import { SCHEDULED_TASKS } from "#/packages/contracts"
+
+import { callScheduled, currentSlot, isProduction } from "./scheduled-call"
 
 /**
- * Runs daily from `scheduledTasks` in `vite.config.ts`, in production only. It calls the discover
- * route in-process, since TanStack Start's server code only runs inside a request.
+ * Runs daily from `scheduledTasks` in `vite.config.ts`, in production only: searches for new
+ * posts, then loads every kept post again for its counts.
  */
 export default defineTask({
   meta: {
-    name: "x-posts:discover",
-    description: "Search X, Bluesky and Hacker News for new example posts",
+    name: SCHEDULED_TASKS.discover.name,
+    description: "Search X, Bluesky and Hacker News for new example posts, then refresh every post",
   },
   async run() {
     if (!isProduction()) {
@@ -20,12 +19,14 @@ export default defineTask({
       return { result: "skipped" }
     }
 
-    const response = await serverFetch("/api/x-posts/discover", {
-      headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
-    })
-    if (!response.ok) {
-      throw new Error(`discovery answered ${response.status}: ${await response.text()}`)
-    }
+    const slot = currentSlot()
+    // The refresh doesn't depend on the search, so a failed search mustn't skip it.
+    const discovery = await callScheduled("/api/x-posts/discover", slot).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+    )
+    await callScheduled("/api/x-posts/refresh?scope=all", slot)
+    if (discovery) throw discovery
     return { result: "done" }
   },
 })

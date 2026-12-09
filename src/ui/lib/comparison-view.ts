@@ -1,17 +1,14 @@
-import type { GraphPins, ModelSnapshot, ProvidersInfo } from "#/server/api"
+import type { GraphPins, ModelSnapshot, ProviderName, ProvidersInfo } from "#/server/api"
 import type { GraphSearch } from "#/ui/lib/graph-state"
 import type { PickedModels } from "#/ui/lib/picked-models"
 import type { Settings } from "#/ui/lib/settings"
 
 import { pinnedModels } from "#/ui/lib/category-graphs"
 import { axisBindings, axisSettings, scoreSourceOf } from "#/ui/lib/graph-state"
-import {
-  DEFAULT_PICK_LIMITS,
-  defaultPicks,
-  offeredVariants,
-  PHONE_PICK_LIMITS,
-} from "#/ui/lib/model-view"
+import { defaultPicks, offeredVariants } from "#/ui/lib/model-view"
+import { metricProviders } from "#/ui/lib/metrics"
 import { withoutHiddenProviders } from "#/ui/lib/settings"
+import { DEFAULT_PICK_LIMITS, PHONE_PICK_LIMITS } from "#/packages/contracts"
 
 /**
  * The settings that change which models a comparison offers and opens on, whether the reader
@@ -20,6 +17,18 @@ import { withoutHiddenProviders } from "#/ui/lib/settings"
 export type ComparisonSettings = Pick<Settings, "hiddenProviders"> & {
   phone?: boolean
   pins?: GraphPins
+}
+
+/**
+ * The sources `comparisonModels` reads: the axes' own, and, with Score off the chart, every score
+ * source, since the opening picks then rank each model across all of them.
+ */
+export function comparisonSources(search: GraphSearch, info: ProvidersInfo): Array<ProviderName> {
+  const axes = axisSettings(search, info)
+  const sources = axisBindings(axes, info).map((binding) => binding.source)
+  const ranking = scoreSourceOf(axes) == null ? metricProviders("score", info) : []
+
+  return [...new Set([...sources, ...ranking])]
 }
 
 /** The models the axes can draw, and the ones the chart opens on before the reader picks. */

@@ -1,8 +1,11 @@
+import { count, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { env } from "#/env"
 
-import { SourceCache } from "../cache/cache"
+import { database } from "../db/client"
+import { bumpRevision } from "../db/revisions"
+import { blocks, discoveryRuns, posts as postsTable, seenPosts } from "../db/schema"
 import { fetchOk } from "../providers/utils"
 import {
   blueskyLink,
@@ -11,15 +14,9 @@ import {
   isBlueskyThumbnail,
   searchBluesky,
   THUMBNAIL_SIDE,
+  withDurations,
 } from "./bluesky"
-import {
-  BLOCKED_AUTHOR_PATTERNS,
-  BLOCKED_AUTHORS,
-  BLOCKED_POSTS,
-  BLOCKED_TEXT,
-  type ExampleCategory,
-  type ModelExamples,
-} from "./examples"
+import { BLOCKED_TEXT, type ExampleCategory } from "./examples"
 import {
   hnItemId,
   hnItemUrl,
@@ -32,7 +29,30 @@ import {
 } from "./hn-posts"
 import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
-import { leadMedia, loadLinkedPost, type XPost, type XPostBody } from "./x-posts"
+import { blocklist, shownPosts, type KeptPost } from "./shown"
+import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
+import { refreshView } from "./view"
+import { leadMedia, loadLinkedPost, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import {
+  BLUESKY_GAP_MS,
+  CHANGE_RECORDS,
+  DAILY_SEARCHES,
+  DAY_MS,
+  FILTERS_VERSION,
+  HN_SEARCH_GAP_MS,
+  KEEP_PER_AUTHOR,
+  KEEP_PER_MODEL,
+  MAX_RUNS,
+  MAX_SEEN,
+  MIN_LIKES,
+  MIN_POINTS,
+  MIN_P_CREDITED,
+  MIN_P_OUTPUT,
+  MIN_P_SUITABLE,
+  SCREENS_AT_ONCE,
+  SEARCH_GAP_MS,
+  SWITCH_MARGIN,
+} from "#/packages/contracts"
 
 export type DiscoveryModel = {
   id: string
@@ -47,10 +67,7 @@ export type DiscoveryModel = {
   makes: "image" | "video" | "text-to-speech" | "speech-to-speech" | "speech-to-text" | null
 }
 
-/**
- * What a post's site counts it by. A Hacker News post stores `points`, not `likes`, so a build
- * from before Hacker News sets it aside in `unreadPosts` rather than show it as an X post.
- */
+/** What a post's site counts it by: likes on X and Bluesky, points on Hacker News. */
 type Standing = { likes: number } | { source: "hn"; author: string; points: number }
 
 export type DiscoveredPost = {
@@ -65,29 +82,6 @@ export type DiscoveredPost = {
 
 type RunSource = "search" | "submitted"
 
-type DiscoveryState = {
-  posts: Array<DiscoveredPost>
-  /**
-   * Posts this build can't read, such as one a newer build filed under a category this one
-   * doesn't know. They are written back untouched, so rolling back never loses them.
-   */
-  unreadPosts?: Array<unknown>
-  seen: Array<string>
-  filters?: number
-  blockedPosts: Array<string>
-  blockedAuthors: Array<string>
-  runs: Array<{
-    at: string
-    source: RunSource
-    model?: string
-    searches: number
-    candidates: number
-    screened: number
-    accepted: number
-    errors: number
-  }>
-}
-
 export type DiscoveryReport = {
   searches: number
   candidates: number
@@ -96,38 +90,9 @@ export type DiscoveryReport = {
   errors: Array<string>
 }
 
-const STATE_KEY = "llm-scores:x-posts:discovered:v1"
-const STATE_TTL_SECONDS = 180 * 24 * 60 * 60
-const MAX_SEEN = 20_000
-const MAX_RUNS = 30
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** Firecrawl's free plan allows 500 searches a month. */
-const DAILY_SEARCHES = 15
-const SEARCH_GAP_MS = 7_000
-/** Algolia allows 10,000 requests an hour; the gap keeps the searches polite all the same. */
-const HN_SEARCH_GAP_MS = 1_000
 const PHRASES = ["one-shot", '("built with" OR "made with")', "prompt"]
 /** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
 const BLUESKY_SEARCHES = 20
-const BLUESKY_GAP_MS = 3_000
-
-/** Bumped whenever the filters change, so posts they rejected are screened again. */
-const FILTERS_VERSION = 5
-const MIN_LIKES = 5
-const MIN_POINTS = 10
-const MIN_P_OUTPUT = 0.7
-const MIN_P_SUITABLE = 0.5
-const MIN_P_CREDITED = 0.1
-const SWITCH_MARGIN = 0.1
-const KEEP_PER_MODEL = 24
-const KEEP_PER_AUTHOR = 4
-/**
- * Of each model and category's posts, how many go to the best Bluesky and Hacker News posts
- * first. Their likes and points run far below X likes, so by count alone they'd never make it.
- */
-const KEEP_OFF_X = 3
-const SCREENS_AT_ONCE = 6
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
 const FIRECRAWL_URL = "https://api.firecrawl.dev/v2/search"
@@ -391,6 +356,8 @@ type Candidate = {
   text: string
   description: string
   covers: Array<{ label: string; load: () => Promise<JevImage | null> }>
+  /** The post as loaded, kept as the page's copy once it's accepted. */
+  content: XPost | HnStory
 }
 
 function xCandidate(post: XPost): Candidate {
@@ -410,6 +377,7 @@ function xCandidate(post: XPost): Candidate {
       { label: "cover image", load: () => loadXImage(post) },
       ...(quote ? [{ label: "quoted post's cover image", load: () => loadXImage(quote) }] : []),
     ],
+    content: post,
   }
 }
 
@@ -438,6 +406,7 @@ function hnCandidate(post: HnStory): Candidate {
         load: () => loadSiteImage(post).catch(() => null),
       },
     ],
+    content: post,
   }
 }
 
@@ -543,164 +512,68 @@ async function search(query: string) {
   return data.web.flatMap(({ url }) => toPostLink(url) ?? [])
 }
 
-const storedSchema = z.object({
-  url: z.string(),
-  alt: z.string(),
-  model: z.string(),
-  modelName: z.string(),
-  category: z.enum([
-    "coding",
-    "agents",
-    "reasoning",
-    "chat",
-    "speed",
-    "image",
-    "video",
-    "text-to-speech",
-    "speech-to-speech",
-    "speech-to-text",
-  ]),
-  pOutput: z.number(),
-  foundAt: z.string(),
-})
-
-const postSchema = z.union([
-  storedSchema.extend({ likes: z.number() }),
-  storedSchema.extend({ source: z.literal("hn"), author: z.string(), points: z.number() }),
-])
-
-const runSchema = z.object({
-  at: z.string(),
-  source: z.enum(["search", "submitted"]),
-  model: z.string().optional(),
-  searches: z.number(),
-  candidates: z.number(),
-  screened: z.number(),
-  accepted: z.number(),
-  errors: z.number(),
-})
-
-const stateSchema = z.object({
-  posts: z.array(z.unknown()),
-  seen: z.array(z.string()),
-  filters: z.number().optional(),
-  blockedPosts: z.array(z.string()).default([]),
-  blockedAuthors: z.array(z.string()).default([]),
-  runs: z.array(runSchema).default([]),
-})
-
-let cache: SourceCache | undefined
-
-async function readState(): Promise<DiscoveryState> {
-  cache ??= new SourceCache()
-  const parsed = stateSchema.safeParse(await cache.readShared(STATE_KEY))
-  if (!parsed.success) {
-    return { posts: [], seen: [], blockedPosts: [], blockedAuthors: [], runs: [] }
-  }
-  // One post this build can't read sets only that post aside, never the record and its blocklists.
-  const posts: Array<DiscoveredPost> = []
-  const unreadPosts: Array<unknown> = []
-  for (const raw of parsed.data.posts) {
-    const post = postSchema.safeParse(raw)
-    if (post.success) posts.push(post.data)
-    else unreadPosts.push(raw)
-  }
-  const state = { ...parsed.data, posts, unreadPosts }
-  // Posts rejected under older, stricter filters get another look.
-  return parsed.data.filters === FILTERS_VERSION ? state : { ...state, seen: [] }
-}
-
-/** Applies `change` to the latest state, so a write never drops what another run saved meanwhile. */
-async function updateState(change: (state: DiscoveryState) => DiscoveryState) {
-  const { unreadPosts = [], ...next } = change(await readState())
-  cache ??= new SourceCache()
-  await cache.writeShared(
-    STATE_KEY,
-    {
-      ...next,
-      posts: [...next.posts, ...unreadPosts],
-      seen: next.seen.slice(-MAX_SEEN),
-      runs: next.runs.slice(-MAX_RUNS),
-      filters: FILTERS_VERSION,
-    },
-    STATE_TTL_SECONDS,
-  )
-}
-
 /** A post's id in the records: X's numeric id, a Bluesky post's record key, or `hn:` and an item id. */
-function idOf(url: string) {
+export function idOf(url: string) {
   const item = hnItemId(url)
   return item ? hnKey(item) : (url.split("/").at(-1) ?? "")
 }
 
 /** The handle or DID in an X or Bluesky post's link. */
-const linkAuthor = (url: string) =>
+export const linkAuthor = (url: string) =>
   /^https:\/\/(?:x\.com|bsky\.app\/profile)\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? ""
-
-/** The author block list's name for a post's author: a handle or DID, or `hn:` and a username. */
-function authorOf(post: DiscoveredPost) {
-  return "source" in post ? hnKey(post.author.toLowerCase()) : linkAuthor(post.url)
-}
 
 const scoreOf = (standing: Standing) => ("source" in standing ? standing.points : standing.likes)
 
-function blocklist(state: DiscoveryState) {
-  const authors = new Set(
-    [...BLOCKED_AUTHORS, ...state.blockedAuthors].map((handle) => handle.toLowerCase()),
-  )
+/** The page's copy of an accepted post, its cover described by `alt` when its site gives none. */
+async function storedContent(content: XPost | HnStory, alt: string): Promise<PostContent | null> {
+  if (content.source === "hn") {
+    const { cover } = content
+    return cover ? { ...content, cover: { ...cover, alt: cover.alt ?? alt } } : null
+  }
+  // A Bluesky search leaves out video lengths, which only its playlists give.
+  const [body, quote] =
+    content.source === "bluesky"
+      ? await Promise.all([
+          withDurations(content),
+          content.quote ? withDurations(content.quote) : null,
+        ])
+      : [content, content.quote ?? null]
+  return withLeadAlt({ ...content, ...body, quote }, alt)
+}
+
+type Accepted = { post: DiscoveredPost; content: XPost | HnStory }
+
+async function postRow({ post, content }: Accepted, now: string) {
+  const stored = await storedContent(content, post.alt).catch(() => null)
+  const authorHandle = content.source === "bluesky" ? content.author.handle.toLowerCase() : null
   return {
-    posts: new Set([...BLOCKED_POSTS, ...state.blockedPosts]),
-    hasAuthor: (handle: string) =>
-      authors.has(handle.toLowerCase()) ||
-      BLOCKED_AUTHOR_PATTERNS.some((pattern) => pattern.test(handle)),
+    id: idOf(post.url),
+    source: content.source,
+    url: post.url,
+    authorKey: content.source === "hn" ? hnKey(content.author.toLowerCase()) : linkAuthor(post.url),
+    authorHandle,
+    model: post.model,
+    modelName: post.modelName,
+    category: post.category,
+    alt: post.alt,
+    pOutput: post.pOutput,
+    score: scoreOf(post),
+    postedAt: content.postedAt,
+    foundAt: post.foundAt,
+    content: stored,
+    loadedAt: stored ? now : null,
+    checkedAt: now,
   }
 }
 
-const postedOnX = (post: DiscoveredPost) => post.url.startsWith("https://x.com/")
-
-/**
- * The posts the page shows: most liked first, capped per model and per author, blocked ones left
- * out. A few of each model and category's places go to the best posts off X first.
- */
-function shownPosts(state: DiscoveryState) {
-  const blocked = blocklist(state)
-  const ranked = state.posts
-    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
-    .filter((post) => !blocked.posts.has(idOf(post.url)) && !blocked.hasAuthor(authorOf(post)))
-  const kept = new Set<DiscoveredPost>()
-  const perGroup = new Map<string, number>()
-  const perAuthor = new Map<string, number>()
-  const keep = (limit: number) => (post: DiscoveredPost) => {
-    if (kept.has(post)) return
-    const group = `${post.category}:${post.model}`
-    const author = `${group}:${authorOf(post)}`
-    const fromGroup = perGroup.get(group) ?? 0
-    const fromAuthor = perAuthor.get(author) ?? 0
-    if (fromGroup >= limit || fromAuthor >= KEEP_PER_AUTHOR) return
-    kept.add(post)
-    perGroup.set(group, fromGroup + 1)
-    perAuthor.set(author, fromAuthor + 1)
-  }
-  ranked.filter((post) => !postedOnX(post)).forEach(keep(KEEP_OFF_X))
-  ranked.forEach(keep(KEEP_PER_MODEL))
-  return ranked.filter((post) => kept.has(post))
-}
-
-/** The discovered posts as example groups, one per model and category. */
-export async function discoveredExamples(): Promise<Array<ModelExamples>> {
-  const groups = new Map<string, ModelExamples & { posts: Array<{ url: string; alt: string }> }>()
-  for (const post of shownPosts(await readState())) {
-    const key = `${post.category}:${post.model}`
-    const group = groups.get(key) ?? {
-      label: post.modelName,
-      category: post.category,
-      models: [post.model],
-      posts: [],
-    }
-    group.posts.push({ url: post.url, alt: post.alt })
-    groups.set(key, group)
-  }
-  return [...groups.values()]
+/** A kept post as discovery reported it when it was found. */
+function discovered(post: KeptPost): DiscoveredPost {
+  const { url, alt, model, modelName, category, pOutput, foundAt } = post
+  const standing: Standing =
+    post.source === "hn"
+      ? { source: "hn", author: post.authorKey.replace(/^hn:/, ""), points: post.score }
+      : { likes: post.score }
+  return { url, alt, model, modelName, category, pOutput, foundAt, ...standing }
 }
 
 /** Runs at most `limit` tasks at once; `done` waits for every task started so far. */
@@ -739,14 +612,27 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     throw new Error("TYPESAFE_API_KEY is needed to screen posts")
   }
 
-  const state = await readState()
-  const blocked = blocklist(state)
+  const connection = await requireCopied()
+  const { db } = connection
+  const [keptIds, seenIds, blockRows] = await Promise.all([
+    db.select({ id: postsTable.id }).from(postsTable),
+    // Posts turned down under older filters get another look.
+    checked
+      ? []
+      : db
+          .select({ id: seenPosts.id })
+          .from(seenPosts)
+          .where(eq(seenPosts.filters, FILTERS_VERSION)),
+    selectBlocks(db),
+  ])
+  const blocked = blocklist(readBlockRows(blockRows))
   const known = new Set([
-    ...(checked ? [] : state.seen),
-    ...state.posts.map((post) => idOf(post.url)),
+    ...seenIds.map(({ id }) => id),
+    ...keptIds.map(({ id }) => id),
     ...blocked.posts,
   ])
   const fresh: Array<string> = []
+  const accepted: Array<Accepted> = []
   const pool = limited(SCREENS_AT_ONCE)
   const report: DiscoveryReport = {
     searches: 0,
@@ -781,8 +667,12 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     }
 
     report.screened++
+    const accept = (found: DiscoveredPost) => {
+      report.accepted.push(found)
+      accepted.push({ post: found, content: post.content })
+    }
     if (checked) {
-      report.accepted.push({
+      accept({
         url: post.url,
         alt: post.alt ?? `Output from ${model.name}`,
         model: model.id,
@@ -798,7 +688,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       const screened = await screenPost(post, model, family)
       const verdict = judge(screened, model, family)
       if (!verdict) return
-      report.accepted.push({
+      accept({
         url: post.url,
         alt: post.alt ?? `Output from ${verdict.model.name}`,
         model: verdict.model.id,
@@ -833,27 +723,62 @@ async function screening(source: RunSource, now: number, checked?: { category: E
         pool.run(() => consider(candidate, model, family))
       }
     },
+    /** Saves the accepted posts with their content, the posts seen, and the run, in one step. */
     async finish(model?: string) {
       await pool.done()
-      const accepted = new Set(report.accepted.map((post) => post.url))
-      await updateState((latest) => ({
-        ...latest,
-        posts: [...latest.posts.filter((post) => !accepted.has(post.url)), ...report.accepted],
-        seen: [...new Set([...latest.seen, ...fresh])],
-        runs: [
-          ...latest.runs,
-          {
-            at: new Date(now).toISOString(),
-            source,
-            ...(model ? { model } : {}),
-            searches: report.searches,
-            candidates: report.candidates,
-            screened: report.screened,
-            accepted: report.accepted.length,
-            errors: report.errors.length,
-          },
-        ],
-      }))
+      const at = new Date(now).toISOString()
+      const rows = await Promise.all(accepted.map((found) => postRow(found, at)))
+      await connection.atomic([
+        db.insert(discoveryRuns).values({
+          at,
+          source,
+          model: model ?? null,
+          searches: report.searches,
+          candidates: report.candidates,
+          screened: report.screened,
+          accepted: report.accepted.length,
+          errors: report.errors.length,
+        }),
+        ...(rows.length > 0 ? [db.insert(postsTable).values(rows).onConflictDoNothing()] : []),
+        ...(fresh.length > 0
+          ? [
+              db
+                .insert(seenPosts)
+                .values(fresh.map((id) => ({ id, filters: FILTERS_VERSION, seenAt: at })))
+                .onConflictDoUpdate({
+                  target: seenPosts.id,
+                  set: { filters: FILTERS_VERSION, seenAt: at },
+                }),
+            ]
+          : []),
+        db.delete(seenPosts).where(ne(seenPosts.filters, FILTERS_VERSION)),
+        db
+          .delete(seenPosts)
+          .where(
+            inArray(
+              seenPosts.id,
+              db
+                .select({ id: seenPosts.id })
+                .from(seenPosts)
+                .orderBy(desc(seenPosts.seenAt))
+                .offset(MAX_SEEN),
+            ),
+          ),
+        db
+          .delete(discoveryRuns)
+          .where(
+            notInArray(
+              discoveryRuns.id,
+              db
+                .select({ id: discoveryRuns.id })
+                .from(discoveryRuns)
+                .orderBy(desc(discoveryRuns.id))
+                .limit(MAX_RUNS),
+            ),
+          ),
+        ...(rows.length > 0 ? [bumpRevision(db, CHANGE_RECORDS.examples)] : []),
+      ])
+      if (rows.length > 0) await refreshView(connection)
       return report
     },
   }
@@ -924,7 +849,8 @@ export async function discover(
   return run.finish()
 }
 
-const X_POST_LINK = /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})/
+const X_POST_LINK =
+  /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})(?!\d)/
 const HN_LINK = /^(?:https?:\/\/)?news\.ycombinator\.com\/item\?id=(\d{1,10})(?:[&#]|$)/
 
 /**
@@ -960,15 +886,23 @@ export async function submit(
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
   const filed = model.makes ?? category
   if (checked && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
-  const links = [...new Set(posts.map(toPostLink))]
-  const valid = links.filter((link): link is string => link != null)
+  const links = posts.map(toPostLink)
+  // A Bluesky post linked by handle and by DID is one post, so it's screened and counted once,
+  // by its DID link: a DID names the account for good, a handle may be one it no longer uses.
+  const byPost = new Map<string, string>()
+  for (const link of links) {
+    if (link == null) continue
+    const kept = byPost.get(idOf(link))
+    if (kept == null || !kept.includes("/profile/did:")) byPost.set(idOf(link), link)
+  }
+  const valid = [...byPost.values()]
 
   const run = await screening("submitted", now, checked && filed ? { category: filed } : undefined)
   run.offer(valid, model, siblings(model, models))
   const report = await run.finish(model.id)
   return {
     ...report,
-    invalid: links.length - valid.length,
+    invalid: links.filter((link) => link == null).length,
     alreadySeen: valid.length - report.candidates,
   }
 }
@@ -985,52 +919,77 @@ export async function setBlocked(target: BlockTarget, blocked: boolean) {
   // Kept Bluesky posts link by DID, so blocking a Bluesky handle blocks its DID too.
   const did = author?.includes(".") ? await resolveBlueskyHandle(author) : null
 
-  const toggle = (list: Array<string>, ...items: Array<string | null>) =>
-    items.reduce((current, item) => {
-      if (item == null) return current
-      const rest = current.filter((entry) => entry.toLowerCase() !== item.toLowerCase())
-      return blocked ? [...rest, item] : rest
-    }, list)
-  await updateState((state) => ({
-    ...state,
-    blockedPosts: toggle(state.blockedPosts, post),
-    blockedAuthors: toggle(state.blockedAuthors, author, did),
-  }))
+  const keys = [
+    ...(post ? [{ kind: "post", key: post }] : []),
+    ...[author, did].flatMap((key) => (key ? [{ kind: "author", key: key.toLowerCase() }] : [])),
+  ]
+  const connection = await requireCopied()
+  const { db } = connection
+  await connection.atomic([
+    blocked
+      ? db.insert(blocks).values(keys).onConflictDoNothing()
+      : db.delete(blocks).where(
+          sql`(${blocks.kind}, ${blocks.key}) in (${sql.join(
+            keys.map(({ kind, key }) => sql`(${kind}, ${key})`),
+            sql`, `,
+          )})`,
+        ),
+    bumpRevision(db, CHANGE_RECORDS.examples),
+  ])
+  await refreshView(connection)
   return { post, author, blocked }
 }
 
+/** What a server without a database reads, as a server without Redis read an empty store. */
+const NOTHING_KEPT = { posts: [], blocks: { posts: [], authors: [] } }
+
 export type PostFilter = { model?: string; category?: ExampleCategory; limit?: number }
+
+/** The posts the page can show: not gone, and loaded. */
+const showable = <Post extends { gone: boolean; loaded: boolean }>(kept: ReadonlyArray<Post>) =>
+  kept.filter((post) => !post.gone && post.loaded)
 
 /** Kept posts, most liked first, each marked with whether the page shows it. */
 export async function listPosts({ model, category, limit = 50 }: PostFilter) {
-  const state = await readState()
-  const shown = new Set(shownPosts(state).map((post) => post.url))
-  const blocked = blocklist(state)
-  const matching = state.posts
+  const connection = database()
+  const kept = connection ? await keptPosts(connection.db) : NOTHING_KEPT
+  const shown = new Set(shownPosts(showable(kept.posts), kept.blocks).map((post) => post.id))
+  const blocked = blocklist(kept.blocks)
+  const matching = kept.posts
     .filter(
       (post) =>
         (model == null || post.model === model) && (category == null || post.category === category),
     )
-    .toSorted((left, right) => scoreOf(right) - scoreOf(left))
+    .toSorted((left, right) => right.score - left.score)
   return {
     total: matching.length,
     posts: matching.slice(0, limit).map((post) => ({
-      ...post,
-      shown: shown.has(post.url),
-      blocked: blocked.posts.has(idOf(post.url)) || blocked.hasAuthor(authorOf(post)),
+      ...discovered(post),
+      shown: shown.has(post.id),
+      blocked: blocked.hides(post),
+      gone: post.gone,
+      loaded: post.loaded,
     })),
   }
 }
 
 /** Posts kept and shown per model, the block lists, and the latest runs. */
 export async function discoveryStats() {
-  const state = await readState()
-  const shown = shownPosts(state)
+  const db = database()?.db
+  const [kept, [seen], runs] = db
+    ? await Promise.all([
+        keptPosts(db),
+        db.select({ count: count() }).from(seenPosts).where(eq(seenPosts.filters, FILTERS_VERSION)),
+        db.select().from(discoveryRuns).orderBy(desc(discoveryRuns.id)).limit(10),
+      ])
+    : [NOTHING_KEPT, [], []]
+  const live = kept.posts.filter((post) => !post.gone)
+  const shown = shownPosts(showable(kept.posts), kept.blocks)
   const perModel = new Map<
     string,
     { model: string; modelName: string; kept: number; shown: number }
   >()
-  for (const post of state.posts) {
+  for (const post of live) {
     const entry = perModel.get(post.model) ?? {
       model: post.model,
       modelName: post.modelName,
@@ -1045,9 +1004,11 @@ export async function discoveryStats() {
     if (entry) entry.shown++
   }
   return {
-    kept: state.posts.length,
+    kept: live.length,
     shown: shown.length,
-    seen: state.seen.length,
+    gone: kept.posts.length - live.length,
+    notLoaded: live.filter((post) => !post.loaded).length,
+    seen: seen?.count ?? 0,
     limits: {
       perModelAndCategory: KEEP_PER_MODEL,
       perAuthor: KEEP_PER_AUTHOR,
@@ -1055,8 +1016,8 @@ export async function discoveryStats() {
       minPoints: MIN_POINTS,
     },
     models: [...perModel.values()].toSorted((left, right) => right.kept - left.kept),
-    blockedPosts: state.blockedPosts,
-    blockedAuthors: state.blockedAuthors,
-    runs: state.runs.slice(-10).toReversed(),
+    blockedPosts: kept.blocks.posts,
+    blockedAuthors: kept.blocks.authors,
+    runs: runs.map(({ id: _id, model, ...run }) => ({ ...run, ...(model ? { model } : {}) })),
   }
 }

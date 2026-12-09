@@ -10,6 +10,7 @@ export const api = {
   },
   models: {
     snapshot: models.snapshot,
+    snapshotIndex: models.snapshotIndex,
     diagnostics: models.diagnostics,
   },
   providers: {
@@ -21,6 +22,7 @@ export const api = {
 }
 
 export type ModelSnapshot = Awaited<ReturnType<typeof api.models.snapshot>>
+export type SnapshotIndex = Awaited<ReturnType<typeof api.models.snapshotIndex>>
 export type ProvidersInfo = Awaited<ReturnType<typeof api.providers.info>>
 export type ModelExamples = NonNullable<Awaited<ReturnType<typeof api.xPosts.examples>>>
 export type ExamplePost = ModelExamples["posts"][number]

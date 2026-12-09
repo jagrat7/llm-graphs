@@ -1,8 +1,7 @@
 import { createIsomorphicFn } from "@tanstack/react-start"
 import { getCookie } from "@tanstack/react-start/server"
 import { useSyncExternalStore } from "react"
-
-const ONE_YEAR_MS = 1000 * 60 * 60 * 24 * 365
+import { COOKIE_MAX_AGE_MS } from "#/packages/contracts"
 
 /** The Cookie Store API exists only in secure contexts, so a plain-HTTP LAN address goes without. */
 function hasCookieStore() {
@@ -110,7 +109,7 @@ export function createCookieStore<T>({
       await cookieStore.set({
         name,
         value: encoded,
-        expires: Date.now() + ONE_YEAR_MS,
+        expires: Date.now() + COOKIE_MAX_AGE_MS,
         path: "/",
         sameSite: "lax",
       })

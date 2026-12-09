@@ -56,6 +56,18 @@
   },
   "overrides": [
     {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "local/no-unit-test-mocks": "error"
+      }
+    },
+    {
+      "files": ["**/*.integration.test.ts", "**/*.integration.test.tsx"],
+      "rules": {
+        "local/no-unit-test-mocks": "off"
+      }
+    },
+    {
       "files": ["src/server/services/**/index.ts", "src/server/services/**/index.tsx"],
       "rules": {
         "local/only-service-export": "error"

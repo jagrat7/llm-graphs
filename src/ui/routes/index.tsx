@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { ErrorInfo, ReactNode } from "react"
 
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ClientOnly,
   createFileRoute,
@@ -52,14 +52,14 @@ import { chartExamples, examplesQuery, postsByModel } from "#/ui/lib/examples"
 import { graphPinsQuery } from "#/ui/lib/graph-pins"
 import { Alert, AlertTitle } from "#/ui/components/ui/alert"
 import { Button } from "#/ui/components/ui/button"
-import { comparisonModels, comparisonSlice } from "#/ui/lib/comparison-view"
+import { comparisonModels, comparisonSlice, comparisonSources } from "#/ui/lib/comparison-view"
 import { readPickedModels, savePickedModels, usePickedModels } from "#/ui/lib/picked-models"
 import { readSavedGraphChoices, useGraphChoices } from "#/ui/lib/graph-choices"
 import { useSettings } from "#/ui/lib/settings"
 import { usePhone } from "#/ui/lib/device"
 import { providersInfoQueryOptions, useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { api } from "#/server/api"
-import { modelSnapshotQuery as snapshotQuery } from "#/ui/lib/model-snapshot"
+import { fetchWholeSnapshot, prefetchSnapshot, useModelSnapshot } from "#/ui/lib/model-snapshot"
 import { rememberGraph } from "#/ui/lib/last-graph"
 import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
@@ -125,18 +125,26 @@ type ComparisonRequest = {
 }
 
 /**
- * The server sends only what the first render draws, so the HTML stays small; the browser
- * fetches the whole snapshot once it has hydrated. A browser navigation starts that fetch but
- * doesn't wait for it: the page redraws from the new link at once and the chart shows its
- * skeleton until the snapshot arrives. Waiting would leave the old chart and pickers on screen
- * under the new link for as long as the download takes.
+ * The server sends only what the first render draws and the snapshot's index, so the HTML stays
+ * small; the browser fetches the parts the chart draws once it has hydrated. A browser
+ * navigation, or a hover over its link, starts fetching the parts that chart draws but doesn't
+ * wait: the page redraws from the new link at once and the chart shows its skeleton until they
+ * arrive. Waiting would leave the old chart and pickers on screen under the new link for as long
+ * as the download takes.
  */
 const loadComparison = createIsomorphicFn()
-  .server(async (_queryClient: QueryClient, { info, search, picks, settings }: ComparisonRequest) =>
-    comparisonSlice(await api.models.snapshot(), info, search, picks, settings),
+  .server(
+    async (_queryClient: QueryClient, { info, search, picks, settings }: ComparisonRequest) => {
+      const [snapshot, index] = await Promise.all([
+        api.models.snapshot(),
+        api.models.snapshotIndex(),
+      ])
+
+      return { slice: comparisonSlice(snapshot, info, search, picks, settings), index }
+    },
   )
-  .client(async (queryClient: QueryClient) => {
-    void queryClient.prefetchQuery(snapshotQuery)
+  .client(async (queryClient: QueryClient, { info, search }: ComparisonRequest) => {
+    void prefetchSnapshot(queryClient, comparisonSources(search, info)).catch(() => undefined)
     return null
   })
 
@@ -216,14 +224,19 @@ export const Route = createFileRoute("/")({
       readSavedGraphChoices(),
       context.queryClient.ensureQueryData(graphPinsQuery).catch(() => ({})),
     ])
-    const slice = await loadComparison(context.queryClient, {
+    const loaded = await loadComparison(context.queryClient, {
       info: await context.queryClient.ensureQueryData(providersInfoQueryOptions),
       search,
       picks: search.models ?? savedPicks,
       settings: { ...context.savedSettings, phone: context.phone, pins },
     }).catch(() => null)
 
-    return { savedPicks, savedChoices, slice }
+    return {
+      savedPicks,
+      savedChoices,
+      slice: loaded?.slice ?? null,
+      snapshotIndex: loaded?.index ?? null,
+    }
   },
   component: ComparePage,
 })
@@ -234,18 +247,28 @@ function ComparePage() {
   const search = Route.useSearch()
   useEffect(() => rememberGraph(search), [search])
   const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const axes = axisSettings(search, info)
   const unavailable = unavailableMetrics(axes, info)
-  const { savedPicks, savedChoices, slice } = Route.useLoaderData()
-  // Starts once the page has hydrated: the server never fetches it, so it stays out of the HTML.
-  // Hydration draws from the server's slice even when the snapshot is already cached, as it is
-  // when the settings opened first, so the first render matches the server's.
+  const { savedPicks, savedChoices, slice, snapshotIndex } = Route.useLoaderData()
+  // Starts once the page has hydrated: the server never fetches the parts, so they stay out of
+  // the HTML. Hydration draws from the server's slice even when the parts are already cached, as
+  // they are when the settings opened first, so the first render matches the server's.
   const hydrated = useHydrated()
-  const snapshotQueryResult = useQuery(snapshotQuery)
-  const snapshot = hydrated ? snapshotQueryResult.data : undefined
-  const isError = hydrated && snapshotQueryResult.isError
+  const loaded = useModelSnapshot({
+    sources: comparisonSources(search, info),
+    enabled: hydrated,
+    rest: true,
+    seed: snapshotIndex,
+  })
+  // Drawn only once this chart's sources are in; until then the slice or the skeleton stands in.
+  const snapshot = hydrated ? loaded.snapshot : undefined
+  // Checks across every source wait for all of them, so a source still on its way never reads
+  // as one with nothing to show.
+  const fullSnapshot = hydrated ? loaded.complete : undefined
+  const isError = hydrated && loaded.isError
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const { data: pins } = useQuery(graphPinsQuery)
   const [settings, setSettings] = useSettings()
@@ -286,8 +309,15 @@ function ComparePage() {
   }
 
   function handleSourceChange(axis: AxisKey, source: ProviderName) {
+    void chooseSource(axis, source)
+  }
+
+  async function chooseSource(axis: AxisKey, source: ProviderName) {
     const next = { ...search, [AXIS_SOURCE_KEY[axis]]: source }
-    const compatible = snapshot ? compatibleComparison(next, info, snapshot, pins) : next
+    // The closest chart the new source can draw needs every source's rows, which may still be
+    // arriving in the background.
+    const whole = fullSnapshot ?? (await fetchWholeSnapshot(queryClient).catch(() => undefined))
+    const compatible = whole ? compatibleComparison(next, info, whole, pins) : next
     setMorphPhase("instant")
     updateSearch({
       ...compatible,
@@ -300,27 +330,29 @@ function ComparePage() {
 
   const unavailableChoices = useMemo(() => {
     const choices = (axis: AxisKey) =>
-      snapshot
+      fullSnapshot
         ? METRICS.filter((metric) => {
             if (search[axis] === metric) return false
             const candidate = { ...search, [axis]: metric, [AXIS_SOURCE_KEY[axis]]: undefined }
-            return !hasMeaningfulComparison(candidate, info, snapshot, pins)
+            return !hasMeaningfulComparison(candidate, info, fullSnapshot, pins)
           })
         : []
     return { x: choices("x"), y: choices("y"), z: choices("z") }
-  }, [search, info, snapshot, pins])
+  }, [search, info, fullSnapshot, pins])
 
   // A chip whose benchmark sent nothing this time is switched off rather than opening an empty chart.
   const unavailableCategories = useMemo(
     () =>
-      snapshot
+      fullSnapshot
         ? CATEGORY_GRAPHS.filter((graph) => {
             const candidate = categoryGraphSearch(graph, info)
 
-            return candidate != null && !hasMeaningfulComparison(candidate, info, snapshot, pins)
+            return (
+              candidate != null && !hasMeaningfulComparison(candidate, info, fullSnapshot, pins)
+            )
           }).map((graph) => graph.key)
         : [],
-    [info, snapshot, pins],
+    [info, fullSnapshot, pins],
   )
 
   /** Changing a metric drops its source override so the new metric starts on its own default. */

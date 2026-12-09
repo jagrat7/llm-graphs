@@ -172,7 +172,14 @@ function slotFor(counts: ReadonlyArray<number>, width: number) {
       (sum, bars, index) => (pinned.has(index) ? sum : sum + bars + GROUP_PAD),
       0,
     )
-    const slot = units === 0 ? MAX_SLOT : (width - pinned.size * MIN_CELL) / units
+    // With every group pinned, the bars fill the narrowest `MIN_CELL` rather than jump to
+    // `MAX_SLOT`, which would widen every cell past the plot.
+    const slot =
+      units > 0
+        ? (width - pinned.size * MIN_CELL) / units
+        : counts.length > 0
+          ? Math.min(...counts.map((bars) => MIN_CELL / (bars + GROUP_PAD)))
+          : MAX_SLOT
     const newly = counts.flatMap((bars, index) =>
       !pinned.has(index) && slot * (bars + GROUP_PAD) < MIN_CELL ? [index] : [],
     )

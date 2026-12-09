@@ -90,13 +90,33 @@ export function readHit(hit: HnHit): Omit<HnStory, "cover"> {
 
 const hitsSchema = z.object({ hits: z.array(z.unknown()) })
 
-/** Algolia's search; hits without a link or a field this reads are left out. */
-export async function searchHn(params: Record<string, string>) {
+const objectIdSchema = z.object({ objectID: z.string() })
+
+/**
+ * Algolia's search: the hits this reads, the item ids of those it can't, and how many it can't
+ * even tell apart.
+ */
+export async function searchHnAnswers(params: Record<string, string>) {
   const query = new URLSearchParams(params)
   const response = await fetchOk("Hacker News", `${ALGOLIA}?${query}`, { timeoutMs: 10_000 })
-  return hitsSchema
-    .parse(await response.json())
-    .hits.flatMap((hit) => hitSchema.safeParse(hit).data ?? [])
+  const hits: Array<z.infer<typeof hitSchema>> = []
+  const unreadable = new Set<string>()
+  let unidentified = 0
+  for (const raw of hitsSchema.parse(await response.json()).hits) {
+    const hit = hitSchema.safeParse(raw)
+    if (hit.success) hits.push(hit.data)
+    else {
+      const id = objectIdSchema.safeParse(raw).data?.objectID
+      if (id) unreadable.add(id)
+      else unidentified++
+    }
+  }
+  return { hits, unreadable, unidentified }
+}
+
+/** Algolia's search; hits without a link or a field this reads are left out. */
+export async function searchHn(params: Record<string, string>) {
+  return (await searchHnAnswers(params)).hits
 }
 
 type ImageSize = { width: number; height: number; format: "png" | "jpeg" | "gif" | "webp" }

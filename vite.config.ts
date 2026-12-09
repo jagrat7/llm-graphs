@@ -6,6 +6,8 @@ import { nitro } from "nitro/vite"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite"
 
+import { SCHEDULED_TASKS } from "./src/packages/contracts/schedules"
+
 /**
  * One id per build, shared by every server instance running it and new on the next build, on any
  * host. It versions the snapshot's ETag and the snapshot instances share through Redis.
@@ -24,11 +26,16 @@ const config = defineConfig({
       rollupConfig: { external: [/^@sentry\//] },
       experimental: { tasks: true },
       tasks: {
-        "x-posts:discover": {
+        [SCHEDULED_TASKS.discover.name]: {
           handler: fileURLToPath(new URL("src/server/tasks/x-posts-discover.ts", import.meta.url)),
         },
+        [SCHEDULED_TASKS.refresh.name]: {
+          handler: fileURLToPath(new URL("src/server/tasks/x-posts-refresh.ts", import.meta.url)),
+        },
       },
-      scheduledTasks: { "0 6 * * *": ["x-posts:discover"] },
+      scheduledTasks: Object.fromEntries(
+        Object.values(SCHEDULED_TASKS).map((task) => [task.cron, [task.name]]),
+      ),
     }),
     tailwindcss(),
     tanstackStart({

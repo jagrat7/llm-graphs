@@ -6,21 +6,21 @@ import { SourceLogo } from "#/ui/components/source-logo"
 import { Button } from "#/ui/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "#/ui/components/ui/popover"
 import { ageRange, shortAge, sourceAges } from "#/ui/lib/data-age"
-import { modelSnapshotQuery } from "#/ui/lib/model-snapshot"
+import { snapshotIndexQuery } from "#/ui/lib/model-snapshot"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 
 /**
  * How old the chart's data is, from its freshest source to its stalest, with each source's own
- * age on hover or tap. It reads the snapshot only when a page has already loaded it, since the
- * snapshot is too large to fetch for a footer.
+ * age on hover or tap. It reads the snapshot's index only when a page has already loaded it, so
+ * a page without a chart never fetches it for a footer.
  */
 export function DataAge() {
-  const { data: snapshot } = useQuery({ ...modelSnapshotQuery, enabled: false })
+  const { data: index } = useQuery({ ...snapshotIndexQuery, enabled: false })
   const info = useProvidersInfo()
   const [now] = useState(Date.now)
-  if (!snapshot) return null
+  if (!index) return null
 
-  const ages = sourceAges(snapshot.fetchedAt, info.displayNames, now)
+  const ages = sourceAges(index.fetchedAt, info.displayNames, now)
   const known = ages.flatMap((source) => (source.ageMs === null ? [] : [source.ageMs]))
   if (known.length === 0) return null
 

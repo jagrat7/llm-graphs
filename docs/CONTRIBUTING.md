@@ -19,7 +19,7 @@ Environment variables, all optional:
 | `VITE_WATCHTOWER_WEBSITE_ID`                         | Watchtower website ID, read at build time. Without it, no page-view tracker loads.                                  |
 | `VITE_WATCHTOWER_SCRIPT_URL`                         | Watchtower tracker script, read at build time. Defaults to `https://watchtower.jr7.dev/script.js`.                  |
 
-Sources are fetched on the server, cached, and refreshed in the background once stale. A failed refresh keeps the last good copy.
+Sources are fetched on the server, cached, and refreshed in the background once stale. A failed refresh keeps the last good copy. [architecture.md](architecture.md) shows where each piece of data is kept.
 
 ## Development
 

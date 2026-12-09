@@ -1,0 +1,46 @@
+name: Checks
+
+# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Types, lint, format and tests pass
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # Vitest runs on Node, and its `--no-experimental-webstorage` flag needs Node 25 or later.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      # The route tree is generated and gitignored, and types and lint read it.
+      - run: bun run generate-routes
+      # Each check runs even when one before it fails, so a PR sees every problem at once.
+      - name: Types
+        if: ${{ !cancelled() }}
+        run: bun run typecheck
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: bun run lint
+      - name: Format
+        if: ${{ !cancelled() }}
+        run: bun run fmt:check
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: bun run test

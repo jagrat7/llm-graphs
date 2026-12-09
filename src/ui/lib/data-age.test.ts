@@ -1,56 +1,91 @@
-import { describe, expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect } from "vitest"
 
+import type { ProviderName } from "#/server/api"
+
+import { ProvidersService } from "#/server/services/providers"
 import { ageRange, shortAge, sourceAges } from "./data-age"
 
 const MINUTE = 60_000
-const HOUR = 60 * MINUTE
+const UNITS = { m: MINUTE, h: 60 * MINUTE, d: 24 * 60 * MINUTE } as const
+const TEN_YEARS = 10 * 365 * UNITS.d
+
+/** The span a label stands for, in milliseconds: "9h" is [9h, 10h). */
+function span(label: string) {
+  if (label === "now") return { from: 0, to: MINUTE }
+  const [suffix, unit] = Object.entries(UNITS).find(([each]) => label.endsWith(each))!
+  const count = Number(label.slice(0, -suffix.length))
+
+  return { from: count * unit, to: (count + 1) * unit }
+}
+
+const age = fc.integer({ min: 0, max: TEN_YEARS })
 
 describe("shortAge", () => {
-  it("steps from now through minutes and hours to days", () => {
-    expect(shortAge(30_000)).toBe("now")
-    expect(shortAge(14 * MINUTE)).toBe("14m")
-    expect(shortAge(9 * HOUR + 59 * MINUTE)).toBe("9h")
-    expect(shortAge(50 * HOUR)).toBe("2d")
+  it.prop([age])("names the largest whole unit an age has reached, never rounding up", (ms) => {
+    const label = shortAge(ms)
+    const { from, to } = span(label)
+
+    expect(label).toMatch(/^(now|([1-9]|[1-5]\d)m|([1-9]|1\d|2[0-3])h|[1-9]\d*d)$/)
+    expect(ms).toBeGreaterThanOrEqual(from)
+    expect(ms).toBeLessThan(to)
+  })
+
+  it.prop([age, age])("never reads an older age as fresher", (a, b) => {
+    const [younger, older] = a <= b ? [a, b] : [b, a]
+
+    expect(span(shortAge(younger)).from).toBeLessThanOrEqual(span(shortAge(older)).from)
   })
 })
 
 describe("ageRange", () => {
-  it("spans the freshest source to the stalest", () => {
-    expect(ageRange(14 * MINUTE, 9 * HOUR)).toBe("14m – 9h ago")
-  })
+  it.prop([age, age])(
+    "spans the freshest source to the stalest, collapsing when both ends read the same",
+    (a, b) => {
+      const [newest, oldest] = a <= b ? [a, b] : [b, a]
+      const range = ageRange(newest, oldest)
 
-  it("collapses to one age when both ends round the same", () => {
-    expect(ageRange(3 * HOUR, 3 * HOUR + 20 * MINUTE)).toBe("3h ago")
-    expect(ageRange(0, 20_000)).toBe("just now")
-  })
+      if (shortAge(newest) !== shortAge(oldest))
+        expect(range).toBe(`${shortAge(newest)} – ${shortAge(oldest)} ago`)
+      else if (oldest < MINUTE) expect(range).toBe("just now")
+      else expect(range).toBe(`${shortAge(oldest)} ago`)
+    },
+  )
 })
 
 describe("sourceAges", () => {
+  const { displayNames } = ProvidersService.info()
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the record's keys are provider names
+  const providers = Object.keys(displayNames) as Array<ProviderName>
   const now = Date.parse("2026-12-02T12:00:00Z")
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a two-source slice of the record
-  const names = { metr: "METR", arena: "Arena Text" } as Parameters<typeof sourceAges>[1]
+  const stamp = fc
+    .integer({ min: now - TEN_YEARS, max: now + UNITS.d })
+    .map((ms) => new Date(ms).toISOString())
+  const fetchedAt = fc.dictionary(
+    fc.constantFrom(...providers, "modelsDev"),
+    fc.option(stamp, { nil: null }),
+  )
 
-  it("orders freshest first, puts sources without data last, and names the catalog", () => {
-    const ages = sourceAges(
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a three-source slice of the record
-      {
-        arena: null,
-        metr: "2026-12-02T09:00:00Z",
-        modelsDev: "2026-12-02T11:46:00Z",
-      } as Parameters<typeof sourceAges>[0],
-      names,
-      now,
-    )
+  it.prop([fetchedAt])(
+    "names each source, orders them freshest first, puts sources without data last, and never reads an age below zero",
+    (stamps) => {
+      const ages = sourceAges(stamps, displayNames, now)
+      const known = ages.map((source) => source.ageMs).filter((ms) => ms != null)
 
-    expect(ages).toEqual([
-      {
-        key: "modelsDev",
-        name: "models.dev catalog",
-        logo: "modelsDevListing",
-        ageMs: 14 * MINUTE,
-      },
-      { key: "metr", name: "METR", logo: "metr", ageMs: 3 * HOUR },
-      { key: "arena", name: "Arena Text", logo: "arena", ageMs: null },
-    ])
-  })
+      expect(ages.map((source) => source.key).toSorted()).toEqual(Object.keys(stamps).toSorted())
+      expect(ages.slice(0, known.length).every((source) => source.ageMs != null)).toBe(true)
+      expect(known).toEqual(known.toSorted((a, b) => a - b))
+      for (const { key, name, logo, ageMs } of ages) {
+        const stamped = stamps[key]
+        const provider = providers.find((each) => each === key)
+
+        expect(ageMs).toBe(stamped ? Math.max(0, now - Date.parse(stamped)) : null)
+        expect([name, logo]).toEqual(
+          provider == null
+            ? ["models.dev catalog", "modelsDevListing"]
+            : [displayNames[provider], provider],
+        )
+      }
+    },
+  )
 })

@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect } from "vitest"
 
 import type { ModelExamples } from "#/server/api"
+import type { CategoryKey } from "#/ui/lib/category-graphs"
 
+import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 import { chartExamples, filterOptions, postsByModel, sortPosts } from "#/ui/lib/examples"
 
-function examples(groups: Array<Omit<ModelExamples["groups"][number], "label">>): ModelExamples {
+const MODELS = ["alpha", "beta", "gamma", "delta", "epsilon"]
+const CATEGORIES = CATEGORY_GRAPHS.slice(0, 3).map((graph) => graph.key)
+
+type Group = Omit<ModelExamples["groups"][number], "label">
+
+function examples(groups: Array<Group>): ModelExamples {
   return {
     groups: groups.map((group) => ({ ...group, label: group.models.join(" vs ") })),
     posts: [],
@@ -13,95 +21,132 @@ function examples(groups: Array<Omit<ModelExamples["groups"][number], "label">>)
   }
 }
 
-const posts = postsByModel(
-  examples([
-    { category: "coding", models: ["alpha"], posts: ["1", "2"] },
-    { category: "image", models: ["alpha", "beta"], posts: ["2", "3"] },
-    { category: "chat", models: ["gamma"], posts: [] },
-  ]),
+/** Small pools of models, categories and posts, so groups share them and overlap. */
+const groupsArbitrary = fc.array(
+  fc.record({
+    category: fc.constantFrom(...CATEGORIES),
+    models: fc.subarray(MODELS, { minLength: 1 }),
+    posts: fc.array(fc.constantFrom("1", "2", "3", "4", "5", "6")),
+  }),
 )
 
+const category = fc.option(fc.constantFrom<CategoryKey>(...CATEGORIES), { nil: null })
+
 describe("chart examples", () => {
-  it("counts each model's distinct posts across its groups", () => {
-    expect(posts.get("alpha")?.posts.size).toBe(3)
-    expect(posts.get("beta")?.posts.size).toBe(2)
-    expect(posts.has("gamma")).toBe(false)
-  })
+  it.prop([groupsArbitrary])(
+    "counts each model's distinct posts across its groups, and only groups with posts",
+    (groups) => {
+      const byModel = postsByModel(examples(groups))
 
-  it("has nothing while X is unreachable", () => {
-    expect(postsByModel(null).size).toBe(0)
-    expect(chartExamples(undefined, ["alpha"], "coding")).toBeUndefined()
-  })
+      for (const model of MODELS) {
+        const listing = groups.filter(
+          (group) => group.posts.length > 0 && group.models.includes(model),
+        )
 
-  it("leads only to charted models that have posts, once each", () => {
-    expect(chartExamples(posts, ["alpha", "alpha", "beta", "gamma"], null)).toEqual({
-      countByModel: new Map([
-        ["alpha", 3],
-        ["beta", 2],
-      ]),
-      search: { category: undefined, models: ["alpha", "beta"] },
-    })
-    expect(chartExamples(posts, ["gamma", "delta"], "coding")).toBeUndefined()
-  })
+        expect(byModel.has(model)).toBe(listing.length > 0)
+        if (listing.length === 0) continue
+        expect(byModel.get(model)?.posts).toEqual(new Set(listing.flatMap((group) => group.posts)))
+        expect(byModel.get(model)?.categories).toEqual(
+          new Set(listing.map((group) => group.category)),
+        )
+      }
+    },
+  )
 
-  it("keeps the graph's category only when one of the models has posts in it", () => {
-    expect(chartExamples(posts, ["beta"], "image")?.search.category).toBe("image")
-    expect(chartExamples(posts, ["beta"], "coding")?.search.category).toBeUndefined()
-  })
+  it.prop([groupsArbitrary, fc.array(fc.constantFrom(...MODELS, "unknown")), category])(
+    "leads only to charted models that have posts, once each and in chart order",
+    (groups, charted, tab) => {
+      const posts = postsByModel(examples(groups))
+      const result = chartExamples(posts, charted, tab)
+      const withPosts = [...new Set(charted)].filter((id) => posts.has(id))
+
+      // While X is unreachable there are no posts, so nothing leads to examples.
+      expect(postsByModel(null).size).toBe(0)
+      expect(chartExamples(undefined, charted, tab)).toBeUndefined()
+
+      if (withPosts.length === 0) {
+        expect(result).toBeUndefined()
+        return
+      }
+      expect(result?.search.models).toEqual(withPosts)
+      expect(result?.countByModel).toEqual(
+        new Map(withPosts.map((id) => [id, posts.get(id)!.posts.size])),
+      )
+      // The graph's category carries over only when one of the models has posts in it.
+      const inTab = withPosts.some((id) => tab != null && posts.get(id)!.categories.has(tab))
+      expect(result?.search.category).toBe(inTab ? tab : undefined)
+    },
+  )
 })
-
-const ids = (offered: ReadonlyArray<{ model: string }>) => offered.map(({ model }) => model)
 
 describe("the examples filter", () => {
-  const options = ["alpha", "beta", "gamma", "delta"].map((model) => ({ model }))
+  const options = MODELS.map((model) => ({ model }))
 
-  it("offers every model with no category picked", () => {
-    expect(ids(filterOptions(options, posts, undefined, []))).toEqual([
-      "alpha",
-      "beta",
-      "gamma",
-      "delta",
-    ])
-  })
+  it.prop([groupsArbitrary, fc.subarray(MODELS)])(
+    "offers every model with no category picked",
+    (groups, picked) => {
+      expect(filterOptions(options, postsByModel(examples(groups)), undefined, picked)).toEqual(
+        options,
+      )
+    },
+  )
 
-  it("offers only the models with posts in the picked category", () => {
-    expect(ids(filterOptions(options, posts, "coding", []))).toEqual(["alpha"])
-    expect(ids(filterOptions(options, posts, "image", []))).toEqual(["alpha", "beta"])
-    // A group with no posts doesn't put its model on the tab.
-    expect(ids(filterOptions(options, posts, "chat", []))).toEqual([])
-  })
+  it.prop([groupsArbitrary, fc.constantFrom<CategoryKey>(...CATEGORIES), fc.subarray(MODELS)])(
+    "offers the models with posts in the picked category, and keeps every pick so it can be removed",
+    (groups, tab, picked) => {
+      const offered = filterOptions(options, postsByModel(examples(groups)), tab, picked)
+      // A group with no posts doesn't put its model on the tab.
+      const postedInTab = (model: string) =>
+        groups.some(
+          (group) =>
+            group.category === tab && group.models.includes(model) && group.posts.length > 0,
+        )
 
-  it("keeps a pick from another category, so it can be removed", () => {
-    expect(ids(filterOptions(options, posts, "coding", ["beta", "delta"]))).toEqual([
-      "alpha",
-      "beta",
-      "delta",
-    ])
-  })
+      expect(offered.map(({ model }) => model)).toEqual(
+        MODELS.filter((model) => picked.includes(model) || postedInTab(model)),
+      )
+    },
+  )
 })
 
-function dated(id: string, postedAt: string, score: number, source: "x" | "hn") {
-  return {
-    post:
-      source === "hn"
-        ? { id, source, postedAt, points: score }
-        : { id, source, postedAt, likes: score },
-  }
-}
+const sortable = fc.record({
+  post: fc.oneof(
+    fc.record({
+      id: fc.uuid(),
+      source: fc.constant("hn" as const),
+      postedAt: fc.date({ noInvalidDate: true }).map((date) => date.toISOString()),
+      points: fc.nat(),
+    }),
+    fc.record({
+      id: fc.uuid(),
+      source: fc.constantFrom("x" as const, "bluesky" as const),
+      postedAt: fc.date({ noInvalidDate: true }).map((date) => date.toISOString()),
+      likes: fc.nat(),
+    }),
+  ),
+})
 
 describe("sortPosts", () => {
-  const entries = [
-    dated("old", "2026-09-01T00:00:00.000Z", 5_000, "x"),
-    dated("new", "2026-11-30T00:00:00.000Z", 50, "x"),
-    dated("show-hn", "2026-11-01T00:00:00.000Z", 320, "hn"),
-  ]
-  const order = (sorted: typeof entries) => sorted.map((entry) => entry.post.id)
+  it.prop([fc.array(sortable)])("puts the newest post first, whoever posted it", (entries) => {
+    const sorted = sortPosts(entries, "newest")
+    const times = sorted.map(({ post }) => Date.parse(post.postedAt))
 
-  it("puts the newest post first, whoever posted it", () => {
-    expect(order(sortPosts(entries, "newest"))).toEqual(["new", "show-hn", "old"])
+    expect(sorted.toSorted((a, b) => a.post.id.localeCompare(b.post.id))).toEqual(
+      entries.toSorted((a, b) => a.post.id.localeCompare(b.post.id)),
+    )
+    expect(times).toEqual(times.toSorted((a, b) => b - a))
   })
 
-  it("puts the most liked first, counting Hacker News points as likes", () => {
-    expect(order(sortPosts(entries, "liked"))).toEqual(["old", "show-hn", "new"])
-  })
+  it.prop([fc.array(sortable)])(
+    "puts the most liked first, counting Hacker News points as likes",
+    (entries) => {
+      const sorted = sortPosts(entries, "liked")
+      const likes = sorted.map(({ post }) => (post.source === "hn" ? post.points : post.likes))
+
+      expect(sorted.toSorted((a, b) => a.post.id.localeCompare(b.post.id))).toEqual(
+        entries.toSorted((a, b) => a.post.id.localeCompare(b.post.id)),
+      )
+      expect(likes).toEqual(likes.toSorted((a, b) => b - a))
+    },
+  )
 })

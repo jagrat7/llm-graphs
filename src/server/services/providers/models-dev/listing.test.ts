@@ -1,73 +1,113 @@
-import { describe, expect, it } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { describe, expect } from "vitest"
 
 import { ModelsDevListingProvider, parseModelsDevListing } from "./listing"
 
 const provider = new ModelsDevListingProvider()
 
-function model(id: string, context: number | null = 200_000) {
-  return { id, name: id, limit: context == null ? undefined : { context, output: 8192 } }
+const LABS = ["openai", "anthropic", "google", "meta", "xai"] as const
+const slug = fc.stringMatching(/^[a-z0-9][a-z0-9.-]{0,8}$/)
+const reseller = slug.filter((host) => !(LABS as ReadonlyArray<string>).includes(host))
+
+const catalog = fc.uniqueArray(
+  fc.record({
+    lab: fc.constantFrom(...LABS),
+    model: slug,
+    context: fc.option(fc.nat(2_000_000), { nil: undefined }),
+  }),
+  { minLength: 1, maxLength: 6, selector: ({ lab, model }) => `${lab}/${model}` },
+)
+
+const price = fc.oneof(
+  fc.double({ min: 0, max: 100, noNaN: true }),
+  fc.constantFrom(0, -1, Infinity, NaN),
+)
+const listing = fc.oneof(
+  fc.record({ cost: fc.record({ input: price, output: price }, { requiredKeys: [] }) }),
+  fc.constant({}),
+)
+
+function models(entries: Array<{ lab: string; model: string; context?: number }>) {
+  return Object.fromEntries(
+    entries.map(({ lab, model, context }) => [
+      `${lab}/${model}`,
+      { id: `${lab}/${model}`, name: model, limit: context == null ? undefined : { context } },
+    ]),
+  )
 }
 
-function listing(models: Array<ReturnType<typeof model>>, hosts: Record<string, unknown>) {
-  return parseModelsDevListing(Object.fromEntries(models.map((entry) => [entry.id, entry])), hosts)
+function labHosts(entries: Array<{ lab: string; model: string }>, listings: Array<unknown>) {
+  const hosts: Record<string, { models: Record<string, unknown> }> = {}
+  entries.forEach(({ lab, model }, index) => {
+    hosts[lab] ??= { models: {} }
+    hosts[lab].models[model] = listings[index]
+  })
+  return hosts
+}
+
+const valid = (value: number | undefined): value is number =>
+  value != null && Number.isFinite(value) && value >= 0
+
+/** A price both ways, at least one of them charged, or nothing. */
+function labPrice({ cost }: { cost?: { input?: number; output?: number } }) {
+  return cost && valid(cost.input) && valid(cost.output) && (cost.input > 0 || cost.output > 0)
+    ? { input: cost.input, output: cost.output }
+    : null
 }
 
 describe("ModelsDevListingProvider", () => {
-  it("prices a model from its own lab's API and ignores resellers", () => {
-    const { rows } = listing([model("openai/gpt-5"), model("meta/llama-4")], {
-      openai: { models: { "gpt-5": { cost: { input: 1.25, output: 10, cache_read: 0.125 } } } },
-      deepinfra: { models: { "llama-4": { cost: { input: 0.1, output: 0.3 } } } },
-    })
+  it.prop([catalog, fc.array(listing, { minLength: 6, maxLength: 6 })])(
+    "lists each catalog model once, priced only by a valid listing on its own lab's API",
+    (entries, listings) => {
+      const payload = parseModelsDevListing(models(entries), labHosts(entries, listings))
 
-    expect(rows.map((row) => provider.readMetrics(row))).toEqual([
-      { inputPricePerMTokens: 1.25, outputPricePerMTokens: 10, contextTokens: 200_000 },
-      { inputPricePerMTokens: null, outputPricePerMTokens: null, contextTokens: 200_000 },
-    ])
-  })
+      expect(payload.dropped).toEqual([])
+      expect(payload.rows).toEqual(
+        entries.map(({ lab, model, context }, index) => ({
+          id: `${lab}/${model}`,
+          contextTokens: context || null,
+          prices: labPrice(listings[index]),
+        })),
+      )
+      expect(provider.toMetricRows(payload)).toEqual(
+        payload.rows.map((row) =>
+          expect.objectContaining({
+            sourceModelId: row.id,
+            rawId: row.id,
+            mode: "unknown",
+            level: "unknown",
+            metadata: null,
+            metrics: {
+              inputPricePerMTokens: row.prices?.input ?? null,
+              outputPricePerMTokens: row.prices?.output ?? null,
+              contextTokens: row.contextTokens,
+            },
+          }),
+        ),
+      )
+    },
+  )
 
-  it.each([
-    ["listed at $0 in and out", { cost: { input: 0, output: 0 } }],
-    ["without a cost", {}],
-    ["with half a price", { cost: { input: 2 } }],
-    ["with a negative price", { cost: { input: -1, output: 4 } }],
-  ])("leaves a model unpriced when its lab lists it %s", (_, entry) => {
-    const { rows } = listing([model("google/gemma-4")], {
-      google: { models: { "gemma-4": entry } },
-    })
+  it.prop([
+    catalog,
+    fc.array(listing, { minLength: 6, maxLength: 6 }),
+    fc.uniqueArray(reseller, { maxLength: 3 }),
+    fc.array(listing, { minLength: 6, maxLength: 6 }),
+    fc.dictionary(reseller, fc.jsonValue()),
+  ])(
+    "ignores resellers' prices and hosts that don't parse",
+    (entries, labListings, resellers, listings, unparsed) => {
+      const labs = labHosts(entries, labListings)
+      const resold = Object.fromEntries(
+        resellers.map((host) => [
+          host,
+          { models: Object.fromEntries(entries.map(({ model }, i) => [model, listings[i]])) },
+        ]),
+      )
+      const alone = parseModelsDevListing(models(entries), labs)
+      const crowded = parseModelsDevListing(models(entries), { ...unparsed, ...resold, ...labs })
 
-    expect(rows[0].prices).toBeNull()
-  })
-
-  it("keeps a model whose context is 0 or missing, without a context", () => {
-    const { rows, dropped } = listing([model("openai/gpt-image-2", 0), model("x/y", null)], {
-      openai: { models: { "gpt-image-2": { cost: { input: 5, output: 40 } } } },
-    })
-
-    expect(dropped).toEqual([])
-    expect(rows.map((row) => [row.contextTokens, row.prices])).toEqual([
-      [null, { input: 5, output: 40 }],
-      [null, null],
-    ])
-  })
-
-  it("skips a host that doesn't parse without losing the others", () => {
-    const { rows } = listing([model("anthropic/claude-opus-4-5"), model("xai/grok-5")], {
-      anthropic: { models: { "claude-opus-4-5": { cost: { input: 5, output: 25 } } } },
-      xai: "not a host",
-    })
-
-    expect(rows.map((row) => row.prices)).toEqual([{ input: 5, output: 25 }, null])
-  })
-
-  it("gives each catalog model one row with no effort, for the catalog to name", () => {
-    const [row] = provider.toMetricRows(listing([model("openai/gpt-5")], {}))
-
-    expect(row).toMatchObject({
-      sourceModelId: "openai/gpt-5",
-      rawId: "openai/gpt-5",
-      mode: "unknown",
-      level: "unknown",
-      metadata: null,
-    })
-  })
+      expect(crowded).toEqual(alone)
+    },
+  )
 })

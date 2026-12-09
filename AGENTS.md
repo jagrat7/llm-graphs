@@ -3,8 +3,24 @@
 - `bun run lint` / `bun run lint:fix` — oxlint (type-aware)
 - `bun run fmt` / `bun run fmt:check` — oxfmt
 - Config: `.oxlintrc.json`, `.oxfmtrc.json`
-- Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`)
+- Custom rules: `dev/oxlint/` (`local/no-server-deep-imports`, `local/only-service-export`, `local/no-unit-test-mocks`)
 - `bun run typecheck` — tsrs, the Rust port of TypeScript that also runs type-aware lint
+
+## Contracts
+
+- `src/packages/contracts/` holds every value the server, the browser and storage must agree on: timings and intervals, TTLs and retries, Redis keys and fields, cookie and storage names, cache headers, caps and limits, routes the browser fetches, and schedules. Import them from `#/packages/contracts`; never spell one out again, in code or in a test.
+- Styling, chart sizes, parser tables and a provider's own URLs and timeouts stay next to the code that uses them.
+
+## Tests
+
+- CI's Checks workflow (`.github/workflows/checks.yml`) runs `typecheck`, `lint`, `fmt:check` and `test` on every PR and push to `main`.
+- `bun run test` runs both vitest projects; `bun run test:unit` and `bun run test:integration` run one each. Tests run with blank Upstash and Neon env (`vitest.config.ts`), so they never touch the shared Redis or Neon.
+- A test stays only if it is one of these:
+  - **A property**, written with `@fast-check/vitest` (`it.prop`): invariants, round trips, idempotence, ordering, caps and bounds over generated inputs. Prefer a property to hand-picked examples.
+  - **An integration test**, in `<module>.integration.test.ts(x)`: it goes in through a public entry point (a service, route, MCP tool or a component with its real children) and real code runs past at least one boundary, such as PGlite through `useTestDatabase()`, the in-memory cache store, a real stream or a render. Fake only the process's edge (network, clock, missing browser APIs); never `vi.mock` the repo's own modules.
+  - **A regression for a real bug**, with the commit or issue it pins cited in a comment above it.
+- Unit tests fake nothing: `local/no-unit-test-mocks` fails lint on any `vi.*` (mocks, spies, stubs, fake timers) or any overwrite of `globalThis`, `window`, `global` or `self` in a `*.test.ts(x)` file that isn't an `.integration.test`. A test that needs a fake network, clock or browser is an integration test.
+- Don't add tests that check a fixture holds its own values, check constants, or mostly check their own mocks. Loop over a table inside one test instead of `it.each`.
 
 ## Worktrees
 
@@ -21,17 +37,17 @@
 
 - When asked to add example posts, user usally means get them from the user's own browser or from links the user gives you. User will ask for Firecrawl or any other search API, if they need it
 - Search X at a random human pace, a few searches at a time. X suspends accounts that look automated.
-- Add posts with the `llm-graphs-examples` MCP: `list_models` for the model id, then `submit_posts`, which takes up to 100 X or Bluesky links per call for one model. Send calls one at a time, because each call rewrites the same Redis key.
+- Add posts with the `llm-graphs-examples` MCP: `list_models` for the model id, then `submit_posts`, which takes up to 100 X or Bluesky links per call for one model. Each call adds its posts as rows in Neon, so calls never overwrite each other.
 - A model that launched today may not be in `list_models` yet. `refresh_sources` fetches the sources now (`modelsDev` and `modelsDevListing` for the catalog, the arenas for scores) and returns the models the rebuild added.
 
 ## Pinned models
 
-- A graph tab can always open on certain models: `pinned` in `CATEGORY_GRAPHS` (`src/ui/lib/category-graphs.ts`) is the default, and the MCP's `pin_models` overrides a tab's pins in Redis without a deploy. `list_pins` shows each tab's pins and where they come from.
+- A graph tab can always open on certain models: `pinned` in `CATEGORY_GRAPHS` (`src/ui/lib/category-graphs.ts`) is the default, and the MCP's `pin_models` overrides a tab's pins in Neon and Redis without a deploy. `list_pins` shows each tab's pins and where they come from.
 
 ## Bombadil
 
 - `bun run test:bombadil` builds the app, serves it on port 3100 and lets [Bombadil](https://github.com/antithesishq/bombadil) explore it at random: 3 minutes, stopping at the first violation. Set `BOMBADIL_TIME_LIMIT` to change the length; extra flags such as `--width 390 --height 844` go to Bombadil.
-- The examples page shows `dev/bombadil/x-posts.json`, the widest cards on production, since CI has no Redis. Refresh it when new kinds of cards appear; `X_POSTS_FIXTURE=` uses Redis instead.
+- The examples page shows `dev/bombadil/x-posts.json`, the widest cards on production, since CI has no Redis or Neon. Refresh it when new kinds of cards appear; `X_POSTS_FIXTURE=` uses Neon instead.
 - Properties and actions live in `dev/bombadil/specification.ts`. Add a property there when a change adds state the view switch, link, pickers or chart must agree on.
 - It runs against a build because the Vite dev server's JavaScript never runs under Bombadil. It runs with `--instrument-javascript files` because instrumenting inline scripts breaks hydration of the theme script.
 - Bombadil clicks within milliseconds of a page load, so it catches hydration races. `src/ui/lib/route-hydration.ts` holds navigation until the first page's route hydrates (TanStack/router#8198); drop it once TanStack/router#8576 ships.
@@ -41,5 +57,5 @@
 
 ## Staging
 
-- Check hosting behaviour (compression, the CDN, headers, response sizes, timings) on staging, <https://llm-graphs-staging.up.railway.app>, not on production. It uses the dev Redis.
+- Check hosting behaviour (compression, the CDN, headers, response sizes, timings) on staging, <https://llm-graphs-staging.up.railway.app>, not on production. It uses the dev Redis and Neon's `dev` branch.
 - One PR uses staging at a time. Hold the `staging` label on your PR before deploying, and queue with `staging-queue` while another PR holds it. Release it when done. The steps are in [docs/deploy.md](docs/deploy.md#taking-turns).

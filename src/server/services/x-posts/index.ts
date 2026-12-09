@@ -2,8 +2,9 @@ import { readFile } from "node:fs/promises"
 
 import { env } from "#/env"
 
-import { runInBackground } from "../background"
-import { SourceCache } from "../cache/cache"
+import { requireDatabase } from "../db/client"
+import { claimRun } from "../db/job-runs"
+import { copyToDatabase, redisFromDatabase, type RedisExamples } from "./copy"
 import {
   discover,
   discoveryStats,
@@ -15,15 +16,10 @@ import {
   type PostFilter,
   type SubmitOptions,
 } from "./discovery"
-import { xPostsSource, type XPostsPayload } from "./x-posts"
-
-let cache: SourceCache | undefined
-
-/** Rebuilds the examples so a change to the kept posts shows straight away. */
-async function refresh() {
-  cache ??= new SourceCache()
-  await cache.refreshNow(xPostsSource)
-}
+import { refreshPosts, type RefreshScope } from "./refresh"
+import { examplesView } from "./view"
+import type { XPostsPayload } from "./x-posts"
+import { LEGACY_REDIS_KEYS } from "#/packages/contracts"
 
 export const XPostsService = {
   async examples() {
@@ -31,38 +27,41 @@ export const XPostsService = {
       const fixture: XPostsPayload = JSON.parse(await readFile(env.X_POSTS_FIXTURE, "utf8"))
       return fixture
     }
-    cache ??= new SourceCache()
-    return (await cache.read(xPostsSource, runInBackground))?.payload ?? null
+    return examplesView()
   },
 
-  /** Finds new example posts on X, Bluesky and Hacker News, then refreshes the examples so they show. */
-  async discover(models: ReadonlyArray<DiscoveryModel>) {
-    const report = await discover(models)
-    if (report.accepted.length > 0) await refresh()
-    return report
-  },
+  /** Finds new example posts on X, Bluesky and Hacker News; the examples show them straight away. */
+  discover: (models: ReadonlyArray<DiscoveryModel>) => discover(models),
 
   /** Screens posts found elsewhere for one model, keeping the sure outputs. */
-  async submit(
+  submit: (
     posts: ReadonlyArray<string>,
     modelId: string,
     models: ReadonlyArray<DiscoveryModel>,
     options?: SubmitOptions,
-  ) {
-    const report = await submit(posts, modelId, models, options)
-    if (report.accepted.length > 0) await refresh()
-    return report
-  },
+  ) => submit(posts, modelId, models, options),
 
-  async setBlocked(target: BlockTarget, blocked: boolean) {
-    const result = await setBlocked(target, blocked)
-    await refresh()
-    return result
-  },
+  setBlocked: (target: BlockTarget, blocked: boolean) => setBlocked(target, blocked),
+
+  /** Loads the kept posts again from their sites, for new counts and posts that went. */
+  refresh: (scope: RefreshScope) => refreshPosts(scope),
+
+  /** Claims a scheduled job's run, so of several instances only one runs it in each slot. */
+  claim: (job: "discover" | `refresh-${RefreshScope}`, slot: string) =>
+    claimRun(requireDatabase(), job, slot),
 
   list: (filter: PostFilter) => listPosts(filter),
   stats: () => discoveryStats(),
+
+  /** Where the examples lived in Redis before Neon, for the scripts that copy them across. */
+  redisKeys: LEGACY_REDIS_KEYS,
+  /** Copies what Redis held into Neon, once, at the switch; scripts/redis-to-neon.ts runs it. */
+  copyFromRedis: (redis: RedisExamples, options?: { dryRun?: boolean }) =>
+    copyToDatabase(requireDatabase(), redis, options),
+  /** What Redis held, built back from Neon, for rolling back; scripts/neon-to-redis.ts runs it. */
+  forRollback: () => redisFromDatabase(requireDatabase()),
 }
 
 export type { XPost, XPostsPayload } from "./x-posts"
 export type { BlockTarget, DiscoveryModel, DiscoveryReport, PostFilter } from "./discovery"
+export type { RefreshReport, RefreshScope } from "./refresh"

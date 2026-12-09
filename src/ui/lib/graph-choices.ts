@@ -6,8 +6,7 @@ import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 import { isChartView } from "#/ui/lib/chart-views"
 import { createCookieStore, parseJsonCookie } from "#/ui/lib/cookie-store"
 import { METRICS } from "#/ui/lib/metrics"
-
-export const GRAPH_CHOICES_COOKIE = "graph-choices"
+import { GRAPH_CHOICES_COOKIE } from "#/packages/contracts"
 
 /**
  * What a reader changed on one graph tab's chart. Anything left out follows the settings,

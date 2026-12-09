@@ -5,6 +5,9 @@ import type { XPost, XPostBody } from "./x-posts"
 
 /** Bluesky's public AppView: it reads posts without auth, but answers search only on this host. */
 const THREAD_URL = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread"
+const POSTS_URL = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts"
+/** The most posts getPosts answers at once. */
+export const POSTS_AT_ONCE = 25
 const RESOLVE_URL = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle"
 const SEARCH_URL = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts"
 
@@ -203,7 +206,7 @@ export async function playlistDurationMs(playlist: string) {
   return seconds > 0 ? Math.round(seconds * 1000) : null
 }
 
-async function withDurations(body: XPostBody): Promise<XPostBody> {
+export async function withDurations(body: XPostBody): Promise<XPostBody> {
   const media = await Promise.all(
     body.media.map(async (item) =>
       item.videoUrl
@@ -228,6 +231,38 @@ export async function loadBlueskyPost({ actor, rkey }: BlueskyPostRef): Promise<
     quote ? withDurations(quote) : null,
   ])
   return { source: "bluesky", ...body, quote: quoted }
+}
+
+const postsSchema = z.object({ posts: z.array(z.unknown()) })
+const postUriSchema = z.object({ uri: z.string() })
+const POST_URI = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
+
+/**
+ * The posts at these refs, which must name their authors by DID, read in one request without
+ * video lengths. A post Bluesky leaves out of the answer no longer exists or can't be seen. A post
+ * in the answer this build can't read is in `unreadable`; `unidentified` counts those it couldn't
+ * even tell apart, which leaves every post missing from the answer in doubt.
+ */
+export async function loadBlueskyPosts(refs: ReadonlyArray<BlueskyPostRef>) {
+  if (refs.length > POSTS_AT_ONCE) throw new Error(`getPosts takes at most ${POSTS_AT_ONCE} posts`)
+  const params = new URLSearchParams(
+    refs.map(({ actor, rkey }) => ["uris", `at://${actor}/app.bsky.feed.post/${rkey}`]),
+  )
+  const response = await fetchOk("Bluesky", `${POSTS_URL}?${params}`, { timeoutMs: 15_000 })
+  const found = new Map<string, XPost>()
+  const unreadable = new Set<string>()
+  let unidentified = 0
+  for (const raw of postsSchema.parse(await response.json()).posts) {
+    try {
+      const post = readBlueskyPost(raw)
+      found.set(post.url, post)
+    } catch {
+      const [, actor, rkey] = POST_URI.exec(postUriSchema.safeParse(raw).data?.uri ?? "") ?? []
+      if (actor && rkey) unreadable.add(blueskyLink({ actor, rkey }))
+      else unidentified++
+    }
+  }
+  return { found, unreadable, unidentified }
 }
 
 const resolvedSchema = z.object({ did: z.string() })
