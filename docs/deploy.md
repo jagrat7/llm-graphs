@@ -56,7 +56,7 @@ If a PR has held staging for hours with no sign of activity, ask the user before
 
 ## Neon
 
-The example posts, their content, the block lists and the graph pins are kept in the Neon project `llm-graphs`, in AWS `us-east-2`, on the free plan. It has two branches: `production` for production, and `dev` for local servers and staging. The app connects over Neon's HTTP driver with the pooled connection string, so each query is one HTTPS request and there's no pool to keep open. Neon sleeps after 5 idle minutes, and pages never wake it: see [architecture.md](architecture.md#the-examples).
+The example posts, their content, the block lists and the graph pins are kept in the Neon project `llm-graphs`, in AWS `us-east-2`, on the free plan. It has two branches: `production` for production, and `dev` for local servers and staging. The app connects over Neon's HTTP driver with the pooled connection string, so each query is one HTTPS request and there's no pool to keep open. Neon sleeps after 5 idle minutes, and pages never wake it, apart from one small read when a server starts: see [architecture.md](architecture.md#the-examples).
 
 The schema is in [`schema.ts`](../src/server/services/db/schema.ts). After changing it, generate a migration and apply it to each branch before deploying the build that needs it:
 

@@ -194,9 +194,7 @@ export async function copyToDatabase(
     rows.posts.length > 0 ? db.insert(posts).values(rows.posts).onConflictDoNothing() : null,
     rows.blocks.length > 0 ? db.insert(blocks).values(rows.blocks).onConflictDoNothing() : null,
     rows.seen.length > 0 ? db.insert(seenPosts).values(rows.seen).onConflictDoNothing() : null,
-    rows.runs.length > 0 && !report.alreadyCopied
-      ? db.insert(discoveryRuns).values(rows.runs)
-      : null,
+    rows.runs.length > 0 ? db.insert(discoveryRuns).values(rows.runs) : null,
     rows.pins.length > 0 ? db.insert(graphPins).values(rows.pins).onConflictDoNothing() : null,
   ].filter((query) => query != null)
   await connection.atomic([

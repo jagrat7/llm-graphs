@@ -31,6 +31,9 @@ let current: View | undefined
 let loading: Promise<View | null> | undefined
 let catchingUp: Promise<void> | undefined
 let retryAt = 0
+/** Whether this process has compared its view with Neon's revision since it started. */
+let verified = false
+let verifying: Promise<void> | undefined
 
 /** The page's examples from the kept posts: most liked first, capped, blocked ones left out. */
 export function buildPayload(
@@ -122,6 +125,7 @@ async function readSharedCopy() {
 /** Reads the view from Neon, keeps it, and shares it. */
 async function reload(connection: Connection) {
   const view = adopt(await readFromDatabase(connection))
+  verified = true
   await publish(view)
   return view
 }
@@ -172,11 +176,39 @@ function catchUp(revision: number) {
 }
 
 /**
+ * Compares the view with Neon's revision once per process, in the background, and again after a
+ * rebuild fails. A change saved to Neon whose shared copy never landed, because Redis was down
+ * and the process that saved it restarted, would otherwise wait for the next write.
+ */
+function verify() {
+  const connection = database()
+  if (verified || verifying || !connection || Date.now() < retryAt) return
+
+  verifying = (async () => {
+    const [found] = await selectRevision(connection.db, EXAMPLES_RECORD)
+    verified = true
+    if (found && current && found.revision > current.revision) await reload(connection)
+  })()
+    .catch((error: unknown) => {
+      retryAt = Date.now() + RETRY_MS
+      console.warn("[examples] couldn't compare the examples with Neon:", error)
+    })
+    .finally(() => {
+      verifying = undefined
+    })
+  runInBackground(verifying)
+}
+
+/**
  * The examples the page shows, from memory. The marker in the stamps hash, read every few seconds
  * anyway, says when another instance changed them; a request never waits on Neon then.
  */
 export async function examplesView(): Promise<XPostsPayload | null> {
-  if (!current) return (await loadCold())?.payload ?? null
+  if (!current) {
+    const view = await loadCold()
+    verify()
+    return view?.payload ?? null
+  }
 
   try {
     const marker = await sharedSourceCache().changeMarker(EXAMPLES_RECORD)
@@ -187,18 +219,23 @@ export async function examplesView(): Promise<XPostsPayload | null> {
   } catch (error) {
     if (!(error instanceof StoreUnreachableError)) throw error
   }
+  verify()
 
   return current.payload
 }
 
 /**
  * After a write: reads the new view from Neon, keeps it and shares it with the other instances.
- * The write already happened, so a failure here is only logged; the next write shares it.
+ * The write already happened, so a failure here is only logged, and the view is compared with
+ * Neon again once the retry wait is over.
  */
 export async function refreshView(connection: Connection) {
   try {
     await reload(connection)
   } catch (error) {
+    // Checked again once the retry wait is over, so the change shows without another write.
+    verified = false
+    retryAt = Date.now() + RETRY_MS
     console.warn("[examples] saved, but the examples weren't rebuilt:", error)
   }
 }
@@ -209,4 +246,6 @@ export function forgetView() {
   loading = undefined
   catchingUp = undefined
   retryAt = 0
+  verified = false
+  verifying = undefined
 }

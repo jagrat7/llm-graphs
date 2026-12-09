@@ -82,7 +82,7 @@ it("says the examples aren't loading, not that there are none, when it starts wi
   expect(await XPostsService.examples()).toBeNull()
 })
 
-it("starts from the copy in Redis without waking the database", async () => {
+it("starts from the copy in Redis, then checks only the database's revision, in the background", async () => {
   const { db, connection } = await useTestDatabase()
   await db.insert(posts).values(post)
   const shown = await XPostsService.examples()
@@ -91,7 +91,25 @@ it("starts from the copy in Redis without waking the database", async () => {
   forgetView()
   const counted = countQueries(connection)
   expect(await XPostsService.examples()).toEqual(shown)
-  expect(counted.queries).toBe(0)
+  await vi.waitFor(() => expect(counted.queries).toBeGreaterThan(0))
+  const check = counted.queries
+  for (let request = 0; request < 100; request++) await XPostsService.examples()
+  expect(counted.queries).toBe(check)
+})
+
+it("shows a change saved to the database whose shared copy never landed, once it restarts", async () => {
+  const { db } = await useTestDatabase()
+  await db.insert(posts).values(post)
+  expect((await XPostsService.examples())?.posts).toHaveLength(1)
+
+  // A block saved while Redis was down, by a process that then restarted before sharing it.
+  await db.insert(blocks).values({ kind: "post", key: post.id })
+  await db.update(revisions).set({ revision: 1 }).where(eq(revisions.record, "examples"))
+  forgetView()
+
+  await vi.waitFor(async () => {
+    expect(await XPostsService.examples()).toMatchObject({ posts: [] })
+  })
 })
 
 it("keeps showing the examples it has, and the pins it last read, through an outage", async () => {

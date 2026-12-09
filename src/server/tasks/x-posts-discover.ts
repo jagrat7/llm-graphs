@@ -18,8 +18,13 @@ export default defineTask({
     }
 
     const slot = currentSlot()
-    await callScheduled("/api/x-posts/discover", slot)
+    // The refresh doesn't depend on the search, so a failed search mustn't skip it.
+    const discovery = await callScheduled("/api/x-posts/discover", slot).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+    )
     await callScheduled("/api/x-posts/refresh?scope=all", slot)
+    if (discovery) throw discovery
     return { result: "done" }
   },
 })
