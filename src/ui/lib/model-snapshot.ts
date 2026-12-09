@@ -101,9 +101,12 @@ export function assembleSnapshot(
 type PartsState = {
   snapshot: ModelSnapshot | undefined
   complete: ModelSnapshot | undefined
+  /** A part the chart needs failed for a reason other than the server no longer having it. */
   failed: boolean
   /** The parts the server said it no longer has, so a change means the index is out of date. */
   gone: string
+  /** Whether the chart needs one of those parts. */
+  goneWanted: boolean
 }
 
 /**
@@ -130,7 +133,15 @@ function combineParts(
         : undefined,
     complete:
       index && fetched.size === hashes.length ? assembleSnapshot(index, fetched) : undefined,
-    failed: hashes.some((hash, at) => wanted.includes(hash) && results[at]?.isError),
+    failed: hashes.some(
+      (hash, at) =>
+        wanted.includes(hash) &&
+        results[at]?.isError &&
+        !(results[at].error instanceof PartGoneError),
+    ),
+    goneWanted: hashes.some(
+      (hash, at) => wanted.includes(hash) && results[at]?.error instanceof PartGoneError,
+    ),
     gone: results
       .flatMap((result) => (result.error instanceof PartGoneError ? [result.error.message] : []))
       .join(","),
@@ -202,20 +213,31 @@ export function useModelSnapshot({
 
   // A part the server no longer has means a newer version replaced the index: read it again,
   // then ask once more for any part it still names, which another server may have had a moment
-  // ago, as during a deploy. Once for each set of missing parts.
+  // ago, as during a deploy. Once for each set of missing parts, and only a part still missing
+  // after that counts as an error, so the chart waits rather than flashing one.
+  const [recovered, setRecovered] = useState("")
   useEffect(() => {
-    if (!parts.gone) return
-    void queryClient.refetchQueries({ queryKey: snapshotIndexQuery.queryKey }).then(() =>
-      queryClient.refetchQueries({
-        queryKey: ["models", "snapshot-part"],
-        predicate: (query) => query.state.status === "error",
-      }),
-    )
+    if (!parts.gone) return undefined
+    let current = true
+    void queryClient
+      .refetchQueries({ queryKey: snapshotIndexQuery.queryKey })
+      .then(() =>
+        queryClient.refetchQueries({
+          queryKey: ["models", "snapshot-part"],
+          predicate: (query) => query.state.status === "error",
+        }),
+      )
+      .finally(() => {
+        if (current) setRecovered(parts.gone)
+      })
+    return () => {
+      current = false
+    }
   }, [queryClient, parts.gone])
 
   return {
     snapshot: parts.snapshot,
     complete: parts.complete,
-    isError: indexFailed || parts.failed,
+    isError: indexFailed || parts.failed || (parts.goneWanted && recovered === parts.gone),
   }
 }
