@@ -97,9 +97,13 @@ describe("refresh_sources", () => {
     })
     await client.close()
 
-    expect(
-      JSON.parse(text(refreshed)).refreshed.map((each: { source: string }) => each.source),
-    ).toEqual(["modelsDev", "designArena"])
+    // The network is down here, so each source keeps its last copy and reports no fetch time.
+    expect(JSON.parse(text(refreshed)).refreshed).toEqual(
+      expect.arrayContaining([
+        { source: "modelsDev", fetchedAt: null },
+        { source: "designArena", fetchedAt: null },
+      ]),
+    )
     expect(unknown.isError).toBe(true)
   })
 })
