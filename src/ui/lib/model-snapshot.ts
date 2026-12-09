@@ -2,7 +2,7 @@ import type { QueryClient, UseQueryResult } from "@tanstack/react-query"
 
 import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createIsomorphicFn } from "@tanstack/react-start"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import type { ModelSnapshot, ProviderName, SnapshotIndex } from "#/server/api"
 
@@ -227,12 +227,15 @@ export function useModelSnapshot({
 
   // A part the server no longer has means a newer version replaced the index: read it again,
   // then ask once more for any part it still names, which another server may have had a moment
-  // ago, as during a deploy. Once for each set of missing parts, and only a part still missing
-  // after that counts as an error, so the chart waits rather than flashing one.
-  const [recovered, setRecovered] = useState("")
+  // ago, as during a deploy. Once for each set of missing parts: the retry clears their errors
+  // while it runs, so the set it retried is kept in a ref that outlives the effect. Only a part
+  // still missing after that counts as an error, so the chart waits rather than flashing one.
+  const retried = useRef("")
+  const [settled, setSettled] = useState("")
   useEffect(() => {
-    if (!parts.gone) return undefined
-    let current = true
+    if (!parts.gone || parts.gone === retried.current) return
+    const gone = parts.gone
+    retried.current = gone
     void queryClient
       .refetchQueries({ queryKey: snapshotIndexQuery.queryKey })
       .then(() =>
@@ -241,17 +244,12 @@ export function useModelSnapshot({
           predicate: (query) => query.state.status === "error",
         }),
       )
-      .finally(() => {
-        if (current) setRecovered(parts.gone)
-      })
-    return () => {
-      current = false
-    }
+      .finally(() => setSettled(gone))
   }, [queryClient, parts.gone])
 
   return {
     snapshot: parts.snapshot,
     complete: parts.complete,
-    isError: indexFailed || parts.failed || (parts.goneWanted && recovered === parts.gone),
+    isError: indexFailed || parts.failed || (parts.goneWanted && settled === parts.gone),
   }
 }
