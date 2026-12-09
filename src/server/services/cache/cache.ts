@@ -543,10 +543,6 @@ export class SourceCache {
     await this.store.setHashField(key, field, value)
   }
 
-  async writeShared(key: string, value: unknown, ttlSeconds: number) {
-    await this.store.set(key, value, ttlSeconds)
-  }
-
   private isStale<T>(source: SourceDefinition<T>, copy: { fetchedAt: string; checkedAt?: string }) {
     return this.now() - Date.parse(copy.checkedAt ?? copy.fetchedAt) > source.refreshWindowMs
   }

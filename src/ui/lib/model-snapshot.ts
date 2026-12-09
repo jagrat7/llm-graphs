@@ -201,9 +201,16 @@ export function useModelSnapshot({
   }, [rest, ready, idle])
 
   // A part the server no longer has means a newer version replaced the index: read it again,
-  // once for each set of missing parts.
+  // then ask once more for any part it still names, which another server may have had a moment
+  // ago, as during a deploy. Once for each set of missing parts.
   useEffect(() => {
-    if (parts.gone) void queryClient.refetchQueries({ queryKey: snapshotIndexQuery.queryKey })
+    if (!parts.gone) return
+    void queryClient.refetchQueries({ queryKey: snapshotIndexQuery.queryKey }).then(() =>
+      queryClient.refetchQueries({
+        queryKey: ["models", "snapshot-part"],
+        predicate: (query) => query.state.status === "error",
+      }),
+    )
   }, [queryClient, parts.gone])
 
   return {
