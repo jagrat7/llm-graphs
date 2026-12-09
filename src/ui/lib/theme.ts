@@ -1,4 +1,5 @@
 import { THEME_STORAGE_KEY } from "#/packages/contracts"
+
 /**
  * Two themes, no third mode: an absent stored value *is* "system". That keeps
  * the control a toggle rather than a menu — the system preference is the

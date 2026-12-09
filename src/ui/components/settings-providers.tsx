@@ -12,14 +12,14 @@ import { providerOptions, useSettings } from "#/ui/lib/settings"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { cn } from "#/ui/lib/utils"
 
+const NO_SOURCES: ReadonlyArray<never> = []
+
 /**
  * The settings' provider list. Turning a provider off takes its models out of the picker, the
  * opening selection, and the chart; turning it back on restores any picks. It mounts only while
  * the dialog is open, so the app bar never reads the snapshot to build a list no one has opened,
  * and closing the dialog clears the search.
  */
-const NO_SOURCES: ReadonlyArray<never> = []
-
 export default function SettingsProviders() {
   const [settings, setSettings] = useSettings()
   // Only the models and logos, which the compare page has usually fetched already.

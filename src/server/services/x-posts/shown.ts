@@ -1,10 +1,11 @@
+import { KEEP_OFF_X, KEEP_PER_AUTHOR, KEEP_PER_MODEL } from "#/packages/contracts"
+
 import {
   BLOCKED_AUTHOR_PATTERNS,
   BLOCKED_AUTHORS,
   BLOCKED_POSTS,
   type ExampleCategory,
 } from "./examples"
-import { KEEP_OFF_X, KEEP_PER_AUTHOR, KEEP_PER_MODEL } from "#/packages/contracts"
 
 /** A kept post as the database lists it, without its content. */
 export type KeptPost = {

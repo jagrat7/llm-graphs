@@ -4,6 +4,7 @@ import { describe, expect } from "vitest"
 import { aggregateModels } from "#/server/services/model-aggregator/derive"
 import { allFixtureInputs } from "#/server/services/model-aggregator/fixture-inputs"
 import { ProvidersService } from "#/server/services/providers"
+import { PHONE_PICK_LIMITS } from "#/packages/contracts"
 
 import { type CategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "./category-graphs"
 import { comparisonModels, comparisonSlice, comparisonSources } from "./comparison-view"
@@ -11,7 +12,6 @@ import { graphSearchArbitrary } from "./graph-arbitraries"
 import { axisBindings, axisSettings, categoryGraphModels, graphCases } from "./graph-state"
 import { METRICS, metricProviders } from "./metrics"
 import { DEFAULT_SETTINGS } from "./settings"
-import { PHONE_PICK_LIMITS } from "#/packages/contracts"
 
 const info = ProvidersService.info()
 const { snapshot } = aggregateModels(allFixtureInputs())

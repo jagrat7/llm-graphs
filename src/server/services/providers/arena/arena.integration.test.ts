@@ -2,11 +2,12 @@ import { readFile } from "node:fs/promises"
 import { fc, it } from "@fast-check/vitest"
 import { afterEach, describe, expect, vi } from "vitest"
 
+import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
+
 import { MemoryStore, SourceCache } from "../../cache/cache"
 import arenaFixture from "../../model-aggregator/fixtures/arena.json"
 import { ProvidersService } from ".."
 import { ArenaProvider } from "./arena"
-import { SOURCE_STAMPS_KEY } from "#/packages/contracts"
 
 afterEach(() => {
   vi.unstubAllGlobals()

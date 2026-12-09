@@ -2,6 +2,26 @@ import { count, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { env } from "#/env"
+import {
+  BLUESKY_GAP_MS,
+  CHANGE_RECORDS,
+  DAILY_SEARCHES,
+  DAY_MS,
+  FILTERS_VERSION,
+  HN_SEARCH_GAP_MS,
+  KEEP_PER_AUTHOR,
+  KEEP_PER_MODEL,
+  MAX_RUNS,
+  MAX_SEEN,
+  MIN_LIKES,
+  MIN_POINTS,
+  MIN_P_CREDITED,
+  MIN_P_OUTPUT,
+  MIN_P_SUITABLE,
+  SCREENS_AT_ONCE,
+  SEARCH_GAP_MS,
+  SWITCH_MARGIN,
+} from "#/packages/contracts"
 
 import { database } from "../db/client"
 import { bumpRevision } from "../db/revisions"
@@ -33,26 +53,6 @@ import { blocklist, shownPosts, type KeptPost } from "./shown"
 import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { leadMedia, loadLinkedPost, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
-import {
-  BLUESKY_GAP_MS,
-  CHANGE_RECORDS,
-  DAILY_SEARCHES,
-  DAY_MS,
-  FILTERS_VERSION,
-  HN_SEARCH_GAP_MS,
-  KEEP_PER_AUTHOR,
-  KEEP_PER_MODEL,
-  MAX_RUNS,
-  MAX_SEEN,
-  MIN_LIKES,
-  MIN_POINTS,
-  MIN_P_CREDITED,
-  MIN_P_OUTPUT,
-  MIN_P_SUITABLE,
-  SCREENS_AT_ONCE,
-  SEARCH_GAP_MS,
-  SWITCH_MARGIN,
-} from "#/packages/contracts"
 
 export type DiscoveryModel = {
   id: string

@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
+import { CHANGE_RECORDS, GRAPH_PINS_KEY, PINS_RESTORE_RETRY_MS } from "#/packages/contracts"
+
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { database } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { graphPins } from "../db/schema"
-import { CHANGE_RECORDS, GRAPH_PINS_KEY, PINS_RESTORE_RETRY_MS } from "#/packages/contracts"
 
 const tabPinsSchema = z.array(z.string())
 

@@ -1,6 +1,13 @@
 import { fc, it } from "@fast-check/vitest"
 import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
+import {
+  SNAPSHOT_INDEX_FIELD,
+  SOURCE_STAMPS_KEY,
+  STAMPS_CHECK_INTERVAL_MS,
+  snapshotPartsKey,
+} from "#/packages/contracts"
+
 import { CountingStore } from "../cache/counting-store"
 import { ProvidersService } from "../providers"
 import { fixtures } from "./fixture-inputs"
@@ -13,12 +20,6 @@ import {
   sources,
   start,
 } from "./fixture-service"
-import {
-  SNAPSHOT_INDEX_FIELD,
-  SOURCE_STAMPS_KEY,
-  STAMPS_CHECK_INTERVAL_MS,
-  snapshotPartsKey,
-} from "#/packages/contracts"
 
 const HOUR = 60 * 60 * 1000
 const SHARED_KEY = snapshotPartsKey("build-1")

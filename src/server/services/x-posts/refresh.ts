@@ -2,6 +2,16 @@ import { isDeepStrictEqual } from "node:util"
 
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm"
 
+import {
+  CHANGE_RECORDS,
+  GONE_AFTER,
+  HN_AT_ONCE,
+  MASS_GONE_MIN,
+  MASS_GONE_SHARE,
+  RECENT_MS,
+  X_AT_ONCE,
+} from "#/packages/contracts"
+
 import { requireDatabase } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { posts } from "../db/schema"
@@ -18,15 +28,6 @@ import { blocklist } from "./shown"
 import { readBlockRows, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { loadPost, PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
-import {
-  CHANGE_RECORDS,
-  GONE_AFTER,
-  HN_AT_ONCE,
-  MASS_GONE_MIN,
-  MASS_GONE_SHARE,
-  RECENT_MS,
-  X_AT_ONCE,
-} from "#/packages/contracts"
 
 /** Every post, or only those posted in the last week plus any that may be gone. */
 export type RefreshScope = "all" | "recent"
