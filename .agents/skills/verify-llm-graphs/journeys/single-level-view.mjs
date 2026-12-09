@@ -1,7 +1,9 @@
 /**
  * A graph with no reasoning levels, one point per model, opens on the quadrant or bar view at
- * random rather than the scatter, and keeps that view while the page stays open. Opens TAB (a chip label, Video by default) on ROLLS fresh loads, then checks a
- * coding chart, whose models have reasoning levels, still opens on the scatter or bars.
+ * random rather than the scatter, keeps that view while the page stays open, and gives way to
+ * the view saved for the tab in the graph-choices cookie. Opens TAB (a chip label, Video by
+ * default) on ROLLS fresh loads, saves the scatter there and reloads, then checks a coding
+ * chart, whose models have reasoning levels, still opens on the scatter or bars.
  */
 const TAB = process.env.TAB ?? "Video"
 const ROLLS = Number(process.env.ROLLS ?? 6)
@@ -15,6 +17,12 @@ export default async function singleLevelView({ page, context, step, check }) {
     await frame.waitFor({ timeout: 60_000 })
     await page.waitForTimeout(900)
   }
+  // Read from the page: the runner's cookie jar lookup misses cookies the page sets itself.
+  const savedChoices = () =>
+    page.evaluate(() => {
+      const raw = document.cookie.match(/(?:^|; )graph-choices=([^;]*)/)?.[1]
+      return raw == null ? null : JSON.parse(decodeURIComponent(raw))
+    })
   const shown = () => view.locator('button[aria-pressed="true"]').getAttribute("aria-label")
   const openTab = async (label) => {
     await tabs.getByRole("link", { name: label, exact: true }).click()
@@ -42,6 +50,27 @@ export default async function singleLevelView({ page, context, step, check }) {
     return { before, after: await shown() }
   })
   check(kept.before === kept.after, "the roll holds for the rest of the page load")
+
+  // The scatter is never rolled, so it holding across fresh loads proves the cookie wins.
+  await step(`pick the scatter on ${TAB}`, async () => {
+    await view.getByRole("button", { name: "Scatter" }).click()
+    await page.waitForTimeout(900)
+    return { view: await shown(), saved: await savedChoices() }
+  })
+  for (let load = 1; load <= 3; load++) {
+    const saved = await step(`${TAB.toLowerCase()} reload ${load} with its saved view`, async () => {
+      await page.goto("/")
+      await settle()
+      await openTab(TAB)
+      return { url: page.url(), view: await shown(), saved: await savedChoices() }
+    })
+    check(
+      Object.values(saved.saved ?? {}).some((choices) => choices.view === "scatter"),
+      "the tab's scatter is saved in graph-choices",
+    )
+    check(saved.url.includes("view=") === false, "the link names no view")
+    check(saved.view === "Scatter", `the saved scatter wins over the roll, got ${saved.view}`)
+  }
 
   const coding = await step("coding keeps its usual view", async () => {
     await context.clearCookies()
