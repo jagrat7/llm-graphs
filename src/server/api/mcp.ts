@@ -9,9 +9,10 @@ import { categoryGraphModels } from "#/ui/lib/graph-state"
 import type { ModelSnapshot } from "./index"
 
 import { GraphPinsService, type GraphPins } from "../services/graph-pins"
+import { ModelAggregatorService } from "../services/model-aggregator"
 import { ProvidersService } from "../services/providers"
 import { XPostsService } from "../services/x-posts"
-import { snapshot } from "./models"
+import { refreshSources, snapshot } from "./models"
 import { discoveryModels } from "./x-posts"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -185,6 +186,23 @@ function examplesServer() {
         "Runs the daily search now: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits), up to 20 free Bluesky searches and free Show HN searches through Algolia, about 2 minutes.",
     },
     async () => reply(await XPostsService.discover(await discoveryModels())),
+  )
+
+  server.registerTool(
+    "refresh_sources",
+    {
+      description:
+        "Fetches benchmark sources or the models.dev catalog now, instead of when their copies go stale (6 hours for most, a day for models.dev), then rebuilds the model list. Use it when a model just launched and list_models doesn't have it yet. Returns each source's new fetch time, null when the fetch failed and the last good copy stays, and the models the rebuild added.",
+      inputSchema: {
+        sources: z
+          .array(z.enum(ModelAggregatorService.sourceNames))
+          .min(1)
+          .describe(
+            "Source names: modelsDev and modelsDevListing for the catalog, designArena, artificialAnalysisImage and higgsfieldArenaImage for image arenas, and so on",
+          ),
+      },
+    },
+    async ({ sources }) => reply(await refreshSources(sources)),
   )
 
   server.registerTool(
