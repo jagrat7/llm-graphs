@@ -32,7 +32,7 @@ Variables, on the service. Railway passes them to the build too, which is where 
 
 `staging` is a second environment of the same project, for checks that need the real host: compression, the CDN, headers, response sizes and timings. Its service is at <https://llm-graphs-staging.up.railway.app>, with the same CDN settings as production, and it sleeps when idle. It reads and writes the dev Redis and Neon's `dev` branch, so nothing done there touches production's data.
 
-**For now production uses the dev Redis too**, since its own database ran out of bandwidth on Dec 7. Until production has its own Redis again, keep `DATABASE_URL` off staging, and don't change the examples or pins from a local server (the MCP, scripts or discovery). A server on Neon's `dev` branch publishes its examples to the same Redis key production reads, and production would show them.
+**For now production uses the dev Redis too**, since its own database ran out of bandwidth on Dec 7. Until production has its own Redis again, keep `DATABASE_URL` off staging, and don't change the examples or pins from a local server on the dev Redis (`bun run dev:shared`, the MCP, scripts or discovery). A server on Neon's `dev` branch publishes its examples to the same Redis key production reads, and production would show them. `bun run dev` uses a local Docker Redis instead, so it never reaches that key.
 
 Deploy a branch to it from that branch's checkout:
 
