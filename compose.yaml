@@ -1,0 +1,31 @@
+# Local Redis for `bun run dev`. The app talks to Redis through Upstash's REST API, so
+# serverless-redis-http serves that API in front of a plain Redis. One fixed project name means
+# every worktree shares the same containers and data.
+name: llm-graphs-dev
+
+services:
+  redis:
+    image: redis:8.4.10-alpine
+    volumes:
+      - redis-data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  redis-http:
+    image: hiett/serverless-redis-http:0.0.10
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: local-dev-token
+      SRH_CONNECTION_STRING: redis://redis:6379
+    ports:
+      - "127.0.0.1:8079:80"
+
+volumes:
+  redis-data:

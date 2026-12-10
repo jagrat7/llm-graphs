@@ -32,7 +32,7 @@ It returns only when ready: `/api/models/snapshot` answers with at least one ent
 
 Every later command needs the run id: prefix it as `LLMG_RUN=<id> $V doctor`. Shell state does not persist between tool calls. With exactly one active run, the id may be omitted.
 
-Several runs can live side by side; each gets its own port, scratch dir (`$TMPDIR/llmg-verify-$UID/<id>/`), and evidence dir. Never drive a server you did not start with `up`. The user's own `bun run dev` on :3000 reads and writes the shared dev Redis cache.
+Several runs can live side by side; each gets its own port, scratch dir (`$TMPDIR/llmg-verify-$UID/<id>/`), and evidence dir. Never drive a server you did not start with `up`. The user's own `bun run dev` on :3000 reads and writes the local Docker Redis (`compose.yaml`), and `bun run dev:shared` the shared dev Upstash cache.
 
 ## Doctor
 

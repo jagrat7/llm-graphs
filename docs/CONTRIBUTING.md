@@ -2,7 +2,7 @@
 
 ## Running locally
 
-Requires [Bun](https://bun.sh/).
+Requires [Bun](https://bun.sh/) and Docker.
 
 ```bash
 bun install
@@ -10,12 +10,14 @@ cp .env.example .env
 bun run dev   # http://localhost:3000
 ```
 
+`bun run dev` starts a Redis in Docker (`compose.yaml`) and points the server at it, over [serverless-redis-http](https://github.com/hiett/serverless-redis-http), which speaks Upstash's REST API. Every worktree shares that one Redis, and its data survives restarts. `bun run redis:stop` stops it. `bun run dev:shared` uses the Upstash credentials in `.env` instead, and `docker compose down -v` empties the local Redis.
+
 Environment variables, all optional:
 
 | Variable                                             | Purpose                                                                                                             |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `AA_API_KEY`                                         | [Artificial Analysis API](https://artificialanalysis.ai/documentation) key. Without it, that source is unavailable. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shares the source cache across server instances. Without them, each server caches in memory.                        |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shares the source cache across server instances. Without them, each server caches in memory. `bun run dev` overrides them with the local Docker Redis. |
 | `VITE_WATCHTOWER_WEBSITE_ID`                         | Watchtower website ID, read at build time. Without it, no page-view tracker loads.                                  |
 | `VITE_WATCHTOWER_SCRIPT_URL`                         | Watchtower tracker script, read at build time. Defaults to `https://watchtower.jr7.dev/script.js`.                  |
 
