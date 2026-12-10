@@ -6,7 +6,9 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3000",
+    "dev": "docker compose up -d --wait && UPSTASH_REDIS_REST_URL=http://localhost:8079 UPSTASH_REDIS_REST_TOKEN=local-dev-token vite dev --port 3000",
+    "dev:shared": "vite dev --port 3000",
+    "redis:stop": "docker compose down",
     "generate-routes": "tsr generate",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun scripts/db-migrate.ts",

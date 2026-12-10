@@ -27,6 +27,10 @@
 - `scripts/setup-worktree.sh` runs on worktree creation (via `t3.json`): it symlinks the main checkout's `.env` into the worktree and runs `bun install`.
 - Edit env files in the main checkout, not in a worktree — the worktree copies are symlinks.
 
+## Local Redis
+
+- `bun run dev` starts the Redis in `compose.yaml` (Redis behind serverless-redis-http, which speaks Upstash's REST API, on `localhost:8079`) and overrides `.env`'s Upstash credentials with it. `bun run dev:shared` uses the shared dev Upstash from `.env`; `bun run redis:stop` stops the containers.
+
 ## Design page
 
 - `/design` (dev only: 404 in a build, and none of its code ships) shows the design system as it is: the shadcn preset, colours, type, shape, and every component in light and dark. It reads `src/ui/styles.css`, `components.json` and `src/ui/components/ui/` itself; the page lives in `src/ui/design/`.
