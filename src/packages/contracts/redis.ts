@@ -35,3 +35,5 @@ export const LEGACY_REDIS_KEYS = {
 
 /** OpenRouter's daily and weekly-coding rankings with the names of the models in them, as one payload. */
 export const OPENROUTER_USAGE_KEY = "llm-scores:source:openRouter:usage:v1"
+/** Vercel AI Gateway's public leaderboard export, as the Usage page reads it. */
+export const VERCEL_USAGE_KEY = "llm-scores:source:vercel:leaderboard:v1"

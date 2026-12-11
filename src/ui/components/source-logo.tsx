@@ -128,6 +128,11 @@ const USAGE_SOURCE_MARKS: Partial<Record<UsageSourceName, SourceMark>> = {
     maskClassName: "mask-[url(/benchmarks/open-router.svg)]",
     brand: { light: "#111111", dark: "#FAFAFA" },
   },
+  vercel: {
+    viewBox: "0 0 76 65",
+    brand: { light: "#000000", dark: "#FFFFFF" },
+    paths: ["M37.5274 0L75.0548 65H0L37.5274 0Z"],
+  },
 }
 
 const MARKS: Partial<Record<ProviderName | UsageSourceName, SourceMark>> = {
