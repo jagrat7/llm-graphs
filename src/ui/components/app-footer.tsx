@@ -1,7 +1,7 @@
-import { RiFeedbackLine, RiFileTextLine, RiGithubFill } from "@remixicon/react"
+import { RiFileTextLine, RiGithubFill } from "@remixicon/react"
 
 import { buttonVariants } from "#/ui/components/ui/button"
-import { FEEDBACK_URL, REPO_URL } from "#/ui/lib/app-meta"
+import { REPO_URL } from "#/ui/lib/app-meta"
 import {
   FOOTER_LINK_CLASS,
   FOOTER_LINK_LABEL_CLASS,
@@ -10,6 +10,7 @@ import {
 import { cn } from "#/ui/lib/utils"
 
 import { DataAge } from "./data-age"
+import FeedbackDialog from "./feedback-dialog"
 import SourcesDialog from "./sources-dialog"
 
 const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_LINK_CLASS)
@@ -41,16 +42,7 @@ export default function AppFooter() {
               <RiGithubFill aria-hidden="true" />
               <span className={FOOTER_LINK_LABEL_CLASS}>GitHub</span>
             </a>
-            <a
-              href={FEEDBACK_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Send feedback"
-              className={FOOTER_LINK}
-            >
-              <RiFeedbackLine aria-hidden="true" />
-              <span className={FOOTER_LINK_LABEL_CLASS}>Feedback</span>
-            </a>
+            <FeedbackDialog />
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
