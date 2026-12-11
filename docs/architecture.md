@@ -110,7 +110,7 @@ Instances share parts in one Redis hash per deploy: an `index` field naming the 
 
 ## Usage
 
-`/usage` ranks models by how much they are used. `UsageService` reads each source in `USAGE_SOURCES` (`src/server/services/usage/sources.ts`) through `SourceCache`, like a benchmark source, and turns its payload into boards: one source, one kind (API usage or mentions), one category or none. It matches each row to the snapshot's models by name, then by id, and when two or more sources publish daily token shares it adds a combined board, the mean of their shares day by day. A source that fails is left out; the others still show.
+`/usage` ranks models by how much they are used. `UsageService` reads each source in `USAGE_SOURCES` (`src/server/services/usage/sources.ts`) through `SourceCache`, like a benchmark source, and turns its payload into boards: one source, one kind (API usage or mentions), one category or none. It matches each row to the snapshot's models by name, then by id, and it adds a combined board, the mean day by day of the daily token shares of every source that publishes them, even when only one does, so the page always opens on "All". A source that fails is left out; the others still show.
 
 ## The examples
 
