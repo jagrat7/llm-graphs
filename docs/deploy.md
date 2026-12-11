@@ -22,6 +22,7 @@ Variables, on the service. Railway passes them to the build too, which is where 
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | The dev database, the one in the local `.env`                 |
 | `DATABASE_URL`                                       | Neon's `dev` branch, the one in the local `.env`              |
 | `AA_API_KEY`                                         | Same, or the Artificial Analysis source is missing            |
+| `OPENROUTER_API_KEY`                                 | Same, or the Usage page has no OpenRouter boards              |
 | `CRON_SECRET`                                        | Same, and unused: discovery runs only in production           |
 | `MCP_SECRET`                                         | Not set, so staging has no MCP                                |
 | `FIRECRAWL_API_KEY`, `TYPESAFE_API_KEY`              | Not set                                                       |

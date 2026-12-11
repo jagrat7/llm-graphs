@@ -32,3 +32,6 @@ export const LEGACY_REDIS_KEYS = {
   examples: "llm-scores:x-posts:v5",
   pins: GRAPH_PINS_KEY,
 }
+
+/** OpenRouter's daily and weekly-coding rankings with the names of the models in them, as one payload. */
+export const OPENROUTER_USAGE_KEY = "llm-scores:source:openRouter:usage:v1"

@@ -12,6 +12,11 @@ type SourceMark =
       fillRule?: "evenodd"
     }
   | { src: string }
+  | {
+      /** A monochrome SVG drawn as a mask so it takes the brand colour in either theme. */
+      maskClassName: string
+      brand: { light: string; dark: string }
+    }
 
 /** Artificial Analysis's mark, shared by its language index, media arenas and speech-to-text board. */
 const ARTIFICIAL_ANALYSIS_MARK: SourceMark = {
@@ -118,7 +123,12 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
 }
 
 /** The usage sources' marks, each added with its source. A source without one shows none. */
-const USAGE_SOURCE_MARKS: Partial<Record<UsageSourceName, SourceMark>> = {}
+const USAGE_SOURCE_MARKS: Partial<Record<UsageSourceName, SourceMark>> = {
+  openRouter: {
+    maskClassName: "mask-[url(/benchmarks/open-router.svg)]",
+    brand: { light: "#111111", dark: "#FAFAFA" },
+  },
+}
 
 const MARKS: Partial<Record<ProviderName | UsageSourceName, SourceMark>> = {
   ...SOURCE_MARKS,
@@ -160,6 +170,20 @@ export function SourceLogo({
         : monochromeColor === "inherit"
           ? "inherit"
           : `light-dark(${mark.brand.light}, ${mark.brand.dark})`
+
+  if ("maskClassName" in mark) {
+    return (
+      <span
+        aria-hidden="true"
+        style={{ color }}
+        className={cn(
+          "size-3.5 shrink-0 bg-current mask-contain mask-center mask-no-repeat",
+          mark.maskClassName,
+          className,
+        )}
+      />
+    )
+  }
 
   return (
     <svg
