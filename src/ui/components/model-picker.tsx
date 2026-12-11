@@ -73,6 +73,8 @@ type ModelPickerProps = {
   emptyMeansAll?: boolean
   /** Clears the filter the picker is part of: given, the list button carries a button for it. */
   onClear?: () => void
+  /** Reports what is typed in the search, for a page that narrows its own list by it. */
+  onQueryChange?: (query: string) => void
 }
 
 export function ModelPicker({
@@ -87,6 +89,7 @@ export function ModelPicker({
   placeholder = "Search or browse models",
   emptyMeansAll = false,
   onClear,
+  onQueryChange,
 }: ModelPickerProps) {
   const inputId = useId()
   const anchor = useComboboxAnchor()
@@ -225,6 +228,7 @@ export function ModelPicker({
         onItemHighlighted={(model: PickableModel | undefined, { reason }: { reason: string }) =>
           setListModel(reason === "none" ? null : (model?.model ?? null))
         }
+        onInputValueChange={onQueryChange}
         onOpenChange={(open: boolean) => {
           setSuggestionsOpen(open)
           if (open) return

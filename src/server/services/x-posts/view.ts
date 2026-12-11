@@ -28,6 +28,11 @@ let current: View | undefined
 let loading: Promise<View | null> | undefined
 let catchingUp: Promise<void> | undefined
 let retryAt = 0
+/**
+ * Redis had no shared copy when last asked, with nothing else to read: the change marker then,
+ * and until when to leave it. A copy lands with a new marker, so the next look waits for one.
+ */
+let missing: { marker: string | null; until: number } | undefined
 /** Whether this process has compared its view with Neon's revision since it started. */
 let verified = false
 let verifying: Promise<void> | undefined
@@ -149,6 +154,16 @@ async function readSharedCopy() {
   }
 }
 
+/** The examples' change marker, from the stamps read every few seconds; null without Redis. */
+async function examplesMarker() {
+  try {
+    return await sharedSourceCache().changeMarker(CHANGE_RECORDS.examples)
+  } catch (error) {
+    if (!(error instanceof StoreUnreachableError)) throw error
+    return null
+  }
+}
+
 /** Reads the view from Neon, keeps it, and shares it. */
 async function reload(connection: Connection) {
   const view = adopt(await readFromDatabase(connection))
@@ -157,14 +172,27 @@ async function reload(connection: Connection) {
   return view
 }
 
-/** A fresh process: the shared copy when there is one, else Neon, which only this case waits on. */
+/**
+ * A fresh process: the shared copy when there is one, else Neon, which only this case waits on.
+ * With neither, it asks Redis again only once the marker moves or the retry wait is over.
+ */
 function loadCold(): Promise<View | null> {
   loading ??= (async () => {
-    const copy = await readSharedCopy()
-    if (copy) return adopt(copy)
-
     const connection = database()
-    if (!connection || Date.now() < retryAt) return null
+    const waiting = !connection || Date.now() < retryAt
+    const marker = await examplesMarker()
+    if (waiting && missing?.marker === marker && Date.now() < missing.until) return null
+
+    const copy = await readSharedCopy()
+    if (copy) {
+      missing = undefined
+      return adopt(copy)
+    }
+
+    if (waiting) {
+      missing = { marker, until: Date.now() + EXAMPLES_VIEW_RETRY_MS }
+      return null
+    }
     try {
       return await reload(connection)
     } catch (error) {
@@ -278,6 +306,7 @@ export function forgetView() {
   loading = undefined
   catchingUp = undefined
   retryAt = 0
+  missing = undefined
   verified = false
   verifying = undefined
   publishing = undefined

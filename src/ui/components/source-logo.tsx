@@ -1,4 +1,4 @@
-import type { ProviderName } from "#/server/api"
+import type { ProviderName, UsageSourceName } from "#/server/api"
 
 import { cn } from "#/ui/lib/utils"
 
@@ -12,6 +12,11 @@ type SourceMark =
       fillRule?: "evenodd"
     }
   | { src: string }
+  | {
+      /** A monochrome SVG drawn as a mask so it takes the brand colour in either theme. */
+      maskClassName: string
+      brand: { light: string; dark: string }
+    }
 
 /** Artificial Analysis's mark, shared by its language index, media arenas and speech-to-text board. */
 const ARTIFICIAL_ANALYSIS_MARK: SourceMark = {
@@ -117,17 +122,40 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },
 }
 
+/** The usage sources' marks, each added with its source. A source without one shows none. */
+const USAGE_SOURCE_MARKS: Partial<Record<UsageSourceName, SourceMark>> = {
+  openRouter: {
+    maskClassName: "mask-[url(/benchmarks/open-router.svg)]",
+    brand: { light: "#111111", dark: "#FAFAFA" },
+  },
+  vercel: {
+    viewBox: "0 0 76 65",
+    brand: { light: "#000000", dark: "#FFFFFF" },
+    paths: ["M37.5274 0L75.0548 65H0L37.5274 0Z"],
+  },
+  huggingFace: { src: "/benchmarks/hugging-face.svg" },
+  bluesky: { src: "/benchmarks/bluesky.svg" },
+  hackerNews: { src: "/benchmarks/hacker-news.svg" },
+}
+
+const MARKS: Partial<Record<ProviderName | UsageSourceName, SourceMark>> = {
+  ...SOURCE_MARKS,
+  ...USAGE_SOURCE_MARKS,
+}
+
 export function SourceLogo({
   source,
   className,
   monochromeColor = "brand",
 }: {
-  source: ProviderName
+  source: ProviderName | UsageSourceName
   className?: string
   /** Inherit contrasting text on surfaces such as tooltips; colored brands keep their colors. */
   monochromeColor?: "brand" | "inherit"
 }) {
-  const mark = SOURCE_MARKS[source]
+  const mark = MARKS[source]
+
+  if (mark == null) return null
 
   if ("src" in mark) {
     return (
@@ -150,6 +178,20 @@ export function SourceLogo({
         : monochromeColor === "inherit"
           ? "inherit"
           : `light-dark(${mark.brand.light}, ${mark.brand.dark})`
+
+  if ("maskClassName" in mark) {
+    return (
+      <span
+        aria-hidden="true"
+        style={{ color }}
+        className={cn(
+          "size-3.5 shrink-0 bg-current mask-contain mask-center mask-no-repeat",
+          mark.maskClassName,
+          className,
+        )}
+      />
+    )
+  }
 
   return (
     <svg

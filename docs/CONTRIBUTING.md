@@ -17,6 +17,7 @@ Environment variables, all optional:
 | Variable                                             | Purpose                                                                                                             |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `AA_API_KEY`                                         | [Artificial Analysis API](https://artificialanalysis.ai/documentation) key. Without it, that source is unavailable. |
+| `OPENROUTER_API_KEY`                                 | [OpenRouter](https://openrouter.ai/settings/keys) key. Without it, the Usage page has no OpenRouter boards.        |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Shares the source cache across server instances. Without them, each server caches in memory. `bun run dev` overrides them with the local Docker Redis. |
 | `VITE_WATCHTOWER_WEBSITE_ID`                         | Watchtower website ID, read at build time. Without it, no page-view tracker loads.                                  |
 | `VITE_WATCHTOWER_SCRIPT_URL`                         | Watchtower tracker script, read at build time. Defaults to `https://watchtower.jr7.dev/script.js`.                  |

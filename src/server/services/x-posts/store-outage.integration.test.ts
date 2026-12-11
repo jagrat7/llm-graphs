@@ -157,6 +157,33 @@ it("serves a page's examples and pins from memory, with one small read every few
   expect(store.commands).toBe(60_000 / STAMPS_CHECK_INTERVAL_MS)
 })
 
+// A server with no database and no shared copy read Redis for the copy on every request, which
+// the Redis check's first run caught: 787 reads in 75 s of page views.
+it("looks for a missing shared copy only when the marker moves, without a database to read instead", async () => {
+  const { db } = await useTestDatabase()
+  await db.insert(posts).values(post)
+  await XPostsService.examples()
+  const copy = await store.get(EXAMPLES_VIEW_KEY)
+  const field = CHANGE_MARKER_PREFIX + CHANGE_RECORDS.examples
+  const marker = Number((await store.getHash(SOURCE_STAMPS_KEY))?.[field])
+
+  store = new CountingStore(() => clock.now)
+  useSourceCache(new SourceCache(store, () => clock.now))
+  useDatabase(null)
+  forgetView()
+  for (let request = 0; request < 600; request++) {
+    clock.now += 100
+    expect(await XPostsService.examples()).toBeNull()
+  }
+  expect(store.valueReads).toEqual([EXAMPLES_VIEW_KEY])
+  expect(store.commands).toBe(1 + 60_000 / STAMPS_CHECK_INTERVAL_MS)
+
+  // Another instance shares its copy, and the marker says so at the next stamps check.
+  await store.setIfNewerRevision(EXAMPLES_VIEW_KEY, copy, SOURCE_STAMPS_KEY, field, marker)
+  clock.now += STAMPS_CHECK_INTERVAL_MS
+  expect((await XPostsService.examples())?.posts).toMatchObject([{ id: post.id }])
+})
+
 it("catches up in the background with a change another instance saved but couldn't share", async () => {
   const { db } = await useTestDatabase()
   await db.insert(posts).values(post)

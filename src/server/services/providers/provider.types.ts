@@ -1,3 +1,5 @@
+import type { UsageSourceName } from "../usage/usage.types"
+
 /** The metric sources. models.dev is the catalog, not a metric source. */
 export type ProviderName = import("./index").RegisteredProviderName
 export type SourceName = ProviderName | "modelsDev"
@@ -16,9 +18,11 @@ export type SourceCategory =
   | "speech-to-text"
 
 export type SourceDefinition<TPayload> = {
-  readonly name: SourceName | "xPosts"
+  readonly name: SourceName | "xPosts" | UsageSourceName
   readonly cacheKey: string
   readonly refreshWindowMs: number
+  /** A fetch too slow for a request to wait on: with no copy yet, it runs after the response. */
+  readonly fillsInBackground?: true
   fetchPayload(): Promise<TPayload>
   /** Reject semantically empty refreshes before replacing a last good snapshot. */
   validatePayload?(payload: TPayload, previous?: TPayload): void

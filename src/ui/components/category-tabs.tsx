@@ -84,8 +84,8 @@ export function CategoryTabs({
   active: CategoryKey | null
   /** Keys whose graph has nothing to draw right now, as when a benchmark is unreachable. */
   unavailable?: ReadonlyArray<CategoryKey>
-  /** Where a chip leads: that subject's graph, or its examples, where the open chip clears. */
-  target?: "graph" | "examples"
+  /** Where a chip leads: that subject's graph, or its examples or usage, where the open chip clears. */
+  target?: "graph" | "examples" | "usage"
   /** Shows only these subjects, and none of the upcoming ones. */
   only?: ReadonlyArray<CategoryKey>
   className?: string
@@ -138,7 +138,13 @@ export function CategoryTabs({
       <nav
         ref={watch}
         onScroll={(event) => measure(event.currentTarget)}
-        aria-label={target === "graph" ? "Graphs by category" : "Examples by category"}
+        aria-label={
+          target === "graph"
+            ? "Graphs by category"
+            : target === "usage"
+              ? "Usage by category"
+              : "Examples by category"
+        }
         className="no-scrollbar flex justify-center-safe gap-1 overflow-x-auto overscroll-x-contain"
       >
         {CATEGORY_GRAPHS.filter((graph) => only == null || only.includes(graph.key)).map(
@@ -165,6 +171,30 @@ export function CategoryTabs({
               "aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground",
             )
 
+            const closeMark =
+              graph.key === active ? (
+                <RiCloseLine aria-hidden="true" className="-me-1 size-3.5 opacity-60" />
+              ) : null
+
+            if (target === "usage") {
+              return (
+                <Link
+                  key={graph.key}
+                  to="/usage"
+                  search={(previous) => ({
+                    ...previous,
+                    category: graph.key === active ? undefined : graph.key,
+                  })}
+                  resetScroll={false}
+                  aria-current={graph.key === active ? "page" : undefined}
+                  className={chipClass}
+                >
+                  {content}
+                  {closeMark}
+                </Link>
+              )
+            }
+
             if (target === "examples" || search == null) {
               return (
                 <Link
@@ -180,9 +210,7 @@ export function CategoryTabs({
                 >
                   {content}
                   {/* The open chip filters the page, and a click on it lifts the filter. */}
-                  {graph.key === active ? (
-                    <RiCloseLine aria-hidden="true" className="-me-1 size-3.5 opacity-60" />
-                  ) : null}
+                  {closeMark}
                 </Link>
               )
             }

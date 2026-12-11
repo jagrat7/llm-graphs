@@ -26,6 +26,12 @@ export const COLD_HEARTBEAT_MS = 10 * SECOND_MS
 export const COLD_POLL_MS = 500
 /** The shortest gap between one server's background refreshes of one source, whether or not it got the lock. */
 export const HELD_LOCK_RETRY_MS = 30 * SECOND_MS
+/**
+ * How long a server waits after a failed cold fetch before trying again, so a source with nothing
+ * stored that keeps failing (a missing key, a site that is down) isn't fetched, locked and read
+ * on every request.
+ */
+export const COLD_FAILURE_RETRY_MS = MINUTE_MS
 
 /** How long a snapshot version a rebuild couldn't reach is left alone, so a source that can't be read isn't asked on every check. */
 export const UNREACHED_VERSION_RETRY_MS = MINUTE_MS

@@ -3,7 +3,11 @@ import { afterEach, describe, expect, vi } from "vitest"
 
 import type { SourceDefinition } from "../providers"
 
-import { SOURCE_STAMPS_KEY, STAMPS_CHECK_INTERVAL_MS } from "#/packages/contracts"
+import {
+  COLD_FAILURE_RETRY_MS,
+  SOURCE_STAMPS_KEY,
+  STAMPS_CHECK_INTERVAL_MS,
+} from "#/packages/contracts"
 
 import { MemoryStore, SourceCache } from "./cache"
 import { CountingStore } from "./counting-store"
@@ -272,6 +276,37 @@ describe("SourceCache's copy in memory", () => {
     }
 
     expect(store.valueReads).toEqual(["test:source"])
+  })
+})
+
+describe("SourceCache with nothing stored and a failing source", () => {
+  it("waits before fetching again, touching the store only for the stamps, and takes another instance's copy at once", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const clock = { now: 0 }
+    const store = new CountingStore()
+    const cache = new SourceCache(store, () => clock.now)
+    const failing = vi.fn(async (): Promise<string> => {
+      throw new Error("no key")
+    })
+    await expect(cache.read(source(failing))).resolves.toBeNull()
+
+    store.reset()
+    for (let request = 0; request < 50; request++) {
+      clock.now += 1_000
+      await expect(cache.read(source(failing))).resolves.toBeNull()
+    }
+    expect(failing).toHaveBeenCalledTimes(1)
+    expect(store.valueReads).toEqual([])
+    expect(store.commands).toBe(50_000 / STAMPS_CHECK_INTERVAL_MS)
+
+    clock.now = COLD_FAILURE_RETRY_MS
+    await cache.read(source(failing))
+    expect(failing).toHaveBeenCalledTimes(2)
+
+    await new SourceCache(store, () => clock.now).refreshNow(source(async () => "theirs"))
+    clock.now += STAMPS_CHECK_INTERVAL_MS
+    await expect(cache.read(source(failing))).resolves.toMatchObject({ payload: "theirs" })
+    expect(failing).toHaveBeenCalledTimes(2)
   })
 })
 

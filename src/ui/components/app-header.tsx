@@ -1,4 +1,4 @@
-import { RiChatQuoteLine, RiLineChartLine } from "@remixicon/react"
+import { RiChatQuoteLine, RiFireLine, RiLineChartLine } from "@remixicon/react"
 import { Link } from "@tanstack/react-router"
 
 import { buttonVariants } from "#/ui/components/ui/button"
@@ -47,6 +47,10 @@ export default function AppHeader() {
           <Link to="/examples" className={NAV_LINK_CLASS}>
             <RiChatQuoteLine aria-hidden="true" />
             <span className="max-sm:sr-only">Examples</span>
+          </Link>
+          <Link to="/usage" className={NAV_LINK_CLASS}>
+            <RiFireLine aria-hidden="true" />
+            <span className="max-sm:sr-only">Usage</span>
           </Link>
         </nav>
 

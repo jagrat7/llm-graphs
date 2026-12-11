@@ -2,6 +2,9 @@ import { DAY_MS, SECOND_MS } from "./time"
 
 /** One hash of every source's last fetch time, so a reader can tell what changed in one read. */
 export const SOURCE_STAMPS_KEY = "llm-scores:sources"
+/** The mentions sources' cached counts: posts naming each recent model on Bluesky, and on Hacker News. */
+export const BLUESKY_MENTIONS_KEY = "llm-scores:source:bluesky:mentions:7d:v1"
+export const HACKER_NEWS_MENTIONS_KEY = "llm-scores:source:hacker-news:mentions:7d:v1"
 /** A stamps hash field: `changed:<record>` moves whenever that record changes outside the cache. */
 export const CHANGE_MARKER_PREFIX = "changed:"
 /** A stamps hash field: `<cache key>:checked` says when a refresh last found the same content. */
@@ -32,3 +35,10 @@ export const LEGACY_REDIS_KEYS = {
   examples: "llm-scores:x-posts:v5",
   pins: GRAPH_PINS_KEY,
 }
+
+/** OpenRouter's daily and weekly-coding rankings with the names of the models in them, as one payload. */
+export const OPENROUTER_USAGE_KEY = "llm-scores:source:openRouter:usage:v1"
+/** Vercel AI Gateway's public leaderboard export, as the Usage page reads it. */
+export const VERCEL_USAGE_KEY = "llm-scores:source:vercel:leaderboard:v1"
+/** The cached Hugging Face downloads the Usage page reads: every lab's repos and each category's top repos. */
+export const HUGGING_FACE_USAGE_KEY = "llm-scores:source:hugging-face:usage:v1"
