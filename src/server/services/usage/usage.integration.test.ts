@@ -159,7 +159,7 @@ describe("UsageService.view", () => {
     ])
   })
 
-  it("reads each source once, and leaves out a source that can't be reached", async () => {
+  it("reads each source once, and leaves out a source that can't be reached but keeps the combined board", async () => {
     site.set("https://usage.test/openrouter/ranking.json", {
       days: DAYS,
       models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share: 12 }],
@@ -170,7 +170,7 @@ describe("UsageService.view", () => {
 
     expect(second).toEqual(first)
     expect(first.sources.map((source) => source.name)).toEqual(["openRouter"])
-    expect(first.boards.map((board) => board.source)).toEqual(["openRouter"])
+    expect(first.boards.map((board) => board.source)).toEqual(["all", "openRouter"])
     expect(
       requested.filter((url) => url === "https://usage.test/openrouter/ranking.json"),
     ).toHaveLength(1)

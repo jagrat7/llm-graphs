@@ -88,10 +88,12 @@ function vendorTable(catalog: UsageCatalog) {
 
 /**
  * The page's boards: each source's ranked as published, matched to the app's models, plus the
- * combined board when two or more sources publish every API model's daily token share. A row
- * matched to a model no other row on its board matched takes that model's id and name. Two rows
- * of one board that match one model (two snapshots of it, say) keep their own names, under ids
- * made from them, and only the model's colour.
+ * combined board of every source that publishes every API model's daily token share, and the
+ * summed board of every site's mentions. Each is there with even one source, so "All" stays the
+ * page's default while a source is down. A row matched to a model no other row on its board
+ * matched takes that model's id and name. Two rows of one board that match one model (two
+ * snapshots of it, say) keep their own names, under ids made from them, and only the model's
+ * colour.
  */
 export function buildView(published: UsageBoards, catalog: UsageCatalog): UsageView {
   const match = matcherFor(catalog)
@@ -149,9 +151,9 @@ export function buildView(published: UsageBoards, catalog: UsageCatalog): UsageV
   })
 
   const parts = lastOfEach(published.boards, combinable)
-  const combined = parts.length >= 2 ? combinedBoard(parts, identities) : null
+  const combined = parts.length > 0 ? combinedBoard(parts, identities) : null
   const sites = lastOfEach(published.boards, summable)
-  const summed = sites.length >= 2 ? summedBoard(sites, identities) : null
+  const summed = sites.length > 0 ? summedBoard(sites, identities) : null
 
   return {
     boards: [combined, summed, ...boards].filter((board) => board != null),
