@@ -1,6 +1,11 @@
 name: Redis check
 
-# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips.
+# Loads every page of the production build for over a minute against a Redis of its own, and
+# fails when the page views cost more Redis commands than the stamps checks allow. It runs only
+# when a change can reach how the server uses Redis (dev/redis-check/touches-redis.ts says which).
+#
+# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips. The
+# `changes` job decides instead, and a skipped job counts as passed.
 on:
   pull_request:
   push:
@@ -14,21 +19,50 @@ concurrency:
 permissions:
   contents: read
 
-# Every integration test that counts Redis commands with CountingStore: a page view costs
-# nothing between stamps checks, one small read at each, and never a download per request.
 jobs:
+  changes:
+    name: Does the change touch Redis
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      redis: ${{ steps.always.outputs.redis || steps.diff.outputs.redis }}
+    steps:
+      # A manual run checks main whatever changed.
+      - if: github.event_name != 'pull_request' && github.event_name != 'push'
+        id: always
+        run: echo 'redis=true' >> "$GITHUB_OUTPUT"
+      - if: steps.always.outcome == 'skipped'
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - if: steps.always.outcome == 'skipped'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - if: steps.always.outcome == 'skipped'
+        run: bun install --frozen-lockfile
+      # A PR's checkout is its merge commit and a push's is main's new head, so the first parent is
+      # what the change lands on either way.
+      - if: steps.always.outcome == 'skipped'
+        id: diff
+        run: git diff --name-only HEAD^1 HEAD | bun dev/redis-check/touches-redis.ts >> "$GITHUB_OUTPUT"
+
   redis-check:
     name: Redis traffic stays flat
+    needs: changes
+    if: needs.changes.outputs.redis == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      # Vitest runs on Node, and its `--no-experimental-webstorage` flag needs Node 25 or later.
       - uses: actions/setup-node@v5
         with:
           node-version: 26
       - run: bun install --frozen-lockfile
+      - run: bun run build
+        env:
+          NITRO_PRESET: node-server
       - run: bun run test:redis

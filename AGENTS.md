@@ -14,7 +14,7 @@
 ## Tests
 
 - CI's Checks workflow (`.github/workflows/checks.yml`) runs `typecheck`, `lint`, `fmt:check` and `test` on every PR and push to `main`.
-- CI's Redis check (`.github/workflows/redis-check.yml`, `bun run test:redis`) runs every integration test that counts Redis commands with `CountingStore`. A service that reads Redis on page views needs one: it checks a view costs nothing between stamps checks and never a download per request.
+- CI's Redis check (`.github/workflows/redis-check.yml`) builds the app, loads every page for over a minute against a Redis of its own in Docker, and fails when page views cost more than one Redis command per 10 of them. `bun run build && bun run test:redis` runs it locally (needs Docker; it never touches the dev Redis). `dev/redis-check/touches-redis.ts` skips it for changes that can't reach how the server uses Redis. A new page goes in `PAGES` in `dev/redis-check/run.ts`.
 - `bun run test` runs both vitest projects; `bun run test:unit` and `bun run test:integration` run one each. Tests run with blank Upstash and Neon env (`vitest.config.ts`), so they never touch the shared Redis or Neon.
 - A test stays only if it is one of these:
   - **A property**, written with `@fast-check/vitest` (`it.prop`): invariants, round trips, idempotence, ordering, caps and bounds over generated inputs. Prefer a property to hand-picked examples.
