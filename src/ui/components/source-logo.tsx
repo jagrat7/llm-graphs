@@ -1,4 +1,4 @@
-import type { ProviderName } from "#/server/api"
+import type { ProviderName, UsageSourceName } from "#/server/api"
 
 import { cn } from "#/ui/lib/utils"
 
@@ -117,17 +117,27 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },
 }
 
+/** The usage sources' marks, each added with its source. A source without one shows none. */
+const USAGE_SOURCE_MARKS: Partial<Record<UsageSourceName, SourceMark>> = {}
+
+const MARKS: Partial<Record<ProviderName | UsageSourceName, SourceMark>> = {
+  ...SOURCE_MARKS,
+  ...USAGE_SOURCE_MARKS,
+}
+
 export function SourceLogo({
   source,
   className,
   monochromeColor = "brand",
 }: {
-  source: ProviderName
+  source: ProviderName | UsageSourceName
   className?: string
   /** Inherit contrasting text on surfaces such as tooltips; colored brands keep their colors. */
   monochromeColor?: "brand" | "inherit"
 }) {
-  const mark = SOURCE_MARKS[source]
+  const mark = MARKS[source]
+
+  if (mark == null) return null
 
   if ("src" in mark) {
     return (
