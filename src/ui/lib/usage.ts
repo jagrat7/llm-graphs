@@ -94,9 +94,8 @@ export function categoriesWithout(view: UsageView | null, keys: ReadonlyArray<Ca
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 })
 const WHOLE = new Intl.NumberFormat("en-US")
 
-/** A share to three significant figures; a count compact, as 18.9M. */
+/** A share to three significant figures; posts as a whole number. */
 export function formatUsage(value: number, unit: UsageUnit) {
-  if (unit === "downloads") return COMPACT.format(value)
   if (unit === "posts") return WHOLE.format(value)
   return `${value >= 10 ? value.toFixed(1) : value.toFixed(2)}%`
 }
@@ -140,7 +139,6 @@ export function valueTitle(board: RankedBoard, displayName: (source: UsageSource
   const what = {
     tokenShare: `Share of ${of} tokens`,
     generationShare: `Share of ${of} generations`,
-    downloads: "Downloads",
     posts: "Posts",
   }[board.unit]
 

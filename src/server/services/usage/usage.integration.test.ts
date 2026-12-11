@@ -33,7 +33,7 @@ class RankingSource implements UsageSource<Ranking> {
     readonly href: string,
     credit?: string,
   ) {
-    this.cacheKey = `llm-scores:test-usage:${name}`
+    this.cacheKey = `llm-scores:test-usage${new URL(href).pathname}`
     if (credit != null) this.attribution = (asOf) => `${credit}, as of ${asOf}`
   }
 
@@ -82,7 +82,7 @@ const openRouter = new RankingSource(
   "Source: OpenRouter",
 )
 const vercel = new RankingSource("vercel", "Vercel", "https://usage.test/vercel")
-const offline = new RankingSource("huggingFace", "Hugging Face", "https://usage.test/hugging-face")
+const offline = new RankingSource("vercel", "Offline", "https://usage.test/offline")
 
 let catalog: UsageCatalog
 

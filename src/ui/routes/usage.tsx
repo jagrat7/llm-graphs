@@ -279,12 +279,7 @@ function ViaSelect({
           className="w-max max-w-(--available-width) min-w-(--anchor-width)"
         >
           {options.map((option) => {
-            const note =
-              option.board == null
-                ? "no data"
-                : option.board.unit === "downloads"
-                  ? "downloads"
-                  : null
+            const note = option.board == null ? "no data" : null
             return (
               <SelectItem
                 key={option.via}

@@ -1,14 +1,14 @@
 import type { SourceDefinition } from "../providers"
 
 /** Every usage source the page knows how to credit and draw. */
-export type UsageSourceName = "openRouter" | "vercel" | "huggingFace" | "bluesky" | "hackerNews"
+export type UsageSourceName = "openRouter" | "vercel" | "bluesky" | "hackerNews"
 
 export type UsageKind = "api" | "mentions"
 
 /** The Graphs page's category keys that usage can be split by; null on a board means every model. */
 export type UsageCategory = "coding" | "image" | "video" | "text-to-speech" | "speech-to-text"
 
-export type UsageUnit = "tokenShare" | "generationShare" | "downloads" | "posts"
+export type UsageUnit = "tokenShare" | "generationShare" | "posts"
 
 export type UsageRow = {
   /** The source's own model id. */
@@ -17,7 +17,7 @@ export type UsageRow = {
   name: string
   /** The source's org, author or lab id, when it gives one. */
   maker: string | null
-  /** Share in % over the board's window, downloads, or posts. */
+  /** Share in % over the board's window, or posts. */
   value: number
   /** Aligned with the board's `days`; null is no data that day or week. */
   series?: Array<number | null>

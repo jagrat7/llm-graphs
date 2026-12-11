@@ -91,7 +91,7 @@ function facts(
       </span>,
     )
   }
-  if (board.unit === "downloads" || board.unit === "posts") {
+  if (board.unit === "posts") {
     shown.push(
       <span key="count">
         <strong className="text-foreground text-2xs font-mono font-medium">
