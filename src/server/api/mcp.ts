@@ -198,7 +198,7 @@ function examplesServer() {
           .array(z.enum(ModelAggregatorService.sourceNames))
           .min(1)
           .describe(
-            "Source names: modelsDev and modelsDevListing for the catalog, designArena, artificialAnalysisImage and higgsfieldArenaImage for image arenas, and so on",
+            "Source names: modelsDev and modelsDevListing for the catalog, designArena, artificialAnalysisImage, higgsfieldArenaImage and budgetPixelArena for image arenas, and so on",
           ),
       },
     },

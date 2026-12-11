@@ -113,6 +113,7 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   bigBenchAudio: ARTIFICIAL_ANALYSIS_MARK,
   fullDuplexBench: ARTIFICIAL_ANALYSIS_MARK,
   tauVoice: ARTIFICIAL_ANALYSIS_MARK,
+  budgetPixelArena: { src: "/benchmarks/budgetpixel-arena.svg" },
   modelsDevListing: { src: "/benchmarks/models-dev.svg" },
 }
 

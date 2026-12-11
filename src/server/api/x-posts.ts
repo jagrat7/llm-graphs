@@ -93,6 +93,7 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
       ...variants.designArena,
       ...variants.artificialAnalysisImage,
       ...variants.higgsfieldArenaImage,
+      ...variants.budgetPixelArena,
     ].map((row) => [row.entryId, "image"] as const),
   ])
 

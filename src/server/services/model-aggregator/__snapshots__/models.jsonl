@@ -44,7 +44,7 @@
 {"id":"azure-hd-2-5","name":"Azure HD 2.5","vendor":"microsoft","hue":220,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisTts":["off/default"]}}
 {"id":"azure-neural","name":"Azure Neural","vendor":"microsoft","hue":240,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisTts":["off/default"]}}
 {"id":"bach-1-0-pro","name":"Bach 1.0 Pro","vendor":"video-rebirth","hue":23,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisVideo":["off/default"]}}
-{"id":"bagel","name":"Bagel","vendor":"bytedance-seed","hue":268,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
+{"id":"bagel","name":"Bagel","vendor":"bytedance-seed","hue":248,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
 {"id":"baichuan-m2-32b","name":"Baichuan M2 32B","vendor":"baichuan","hue":280,"releaseDate":"2025-08-13","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"beam-1-0","name":"Beam 1.0","vendor":"reflection","hue":118,"releaseDate":null,"logo":true,"runs":{"frontierCode":["on/high/Devin CLI · FrontierCode 2.0","on/low/Devin CLI · FrontierCode 2.0","on/max/Devin CLI · FrontierCode 2.0","on/medium/Devin CLI · FrontierCode 2.0","on/minimal/Devin CLI · FrontierCode 2.0","on/xhigh/Devin CLI · FrontierCode 2.0"]}}
 {"id":"beam-1-0-501b-a23b","name":"Beam 1.0 501B A23B","vendor":"reflection","hue":108,"releaseDate":"2026-10-05","logo":true,"runs":{"arena":["unknown/unknown"],"modelsDevListing":["unknown/unknown"]}}
@@ -223,12 +223,12 @@
 {"id":"dolphin-2-2-1-mistral-7b","name":"Dolphin 2.2.1 Mistral 7B","vendor":"cognitivecomputations","hue":221,"releaseDate":null,"logo":false,"runs":{"arena":["unknown/unknown"]}}
 {"id":"dolphin-mistral-24b-venice-edition","name":"Uncensored","vendor":"cognitivecomputations","hue":211,"releaseDate":"2025-07-09","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"dots-studio-dots3-note-prev","name":"Dots3-Note Preview","vendor":"dots-studio","hue":282,"releaseDate":"2026-08-14","logo":false,"runs":{"arcPrize":["on/max/ARC Prize standard harness · ARC-AGI-2 semi-private"]}}
-{"id":"doubao-seed-code","name":"Doubao Seed Code","vendor":"bytedance-seed","hue":268,"releaseDate":"2025-11-11","logo":true,"runs":{"artificialAnalysis":["unknown/unknown"]}}
+{"id":"doubao-seed-code","name":"Doubao Seed Code","vendor":"bytedance-seed","hue":248,"releaseDate":"2025-11-11","logo":true,"runs":{"artificialAnalysis":["unknown/unknown"]}}
 {"id":"dracarys-llama-3-1-70b-instruct","name":"Dracarys Llama 3.1 70B Instruct","vendor":"abacusai","hue":76,"releaseDate":"2024-08-14","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"dreamina-3-1","name":"Dreamina 3.1","vendor":"bytedance-seed","hue":248,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
-{"id":"dreamina-seedance-2-0","name":"Dreamina Seedance 2.0","vendor":"bytedance-seed","hue":278,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
-{"id":"dreamina-seedance-2-5","name":"Dreamina Seedance 2.5","vendor":"bytedance-seed","hue":238,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
-{"id":"dreamina-seedance-2-5-flash","name":"Dreamina Seedance 2.5 Flash","vendor":"bytedance-seed","hue":258,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default/720p"]}}
+{"id":"dreamina-3-1","name":"Dreamina 3.1","vendor":"bytedance-seed","hue":278,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
+{"id":"dreamina-seedance-2-0","name":"Dreamina Seedance 2.0","vendor":"bytedance-seed","hue":238,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
+{"id":"dreamina-seedance-2-5","name":"Dreamina Seedance 2.5","vendor":"bytedance-seed","hue":258,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
+{"id":"dreamina-seedance-2-5-flash","name":"Dreamina Seedance 2.5 Flash","vendor":"bytedance-seed","hue":268,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default/720p"]}}
 {"id":"eleven-realtime-v1-max","name":"Eleven Realtime v1 Max","vendor":"elevenlabs","hue":260,"releaseDate":null,"shade":2,"logo":true,"runs":{"bigBenchAudio":["unknown/default"],"fullDuplexBench":["unknown/default"],"tauVoice":["unknown/default"]}}
 {"id":"eleven-realtime-v1-mini","name":"Eleven Realtime v1 Mini","vendor":"elevenlabs","hue":260,"releaseDate":null,"shade":0,"logo":true,"runs":{"bigBenchAudio":["unknown/default"],"fullDuplexBench":["unknown/default"],"tauVoice":["unknown/default"]}}
 {"id":"eleven-v3","name":"Eleven v3","vendor":"elevenlabs","hue":260,"releaseDate":null,"shade":1,"logo":true,"runs":{"designArenaTts":["off/default"],"artificialAnalysisTts":["off/default"]}}
@@ -285,9 +285,9 @@
 {"id":"flux-2-klein-4b-distilled","name":"FLUX.2 Klein 4B Distilled","vendor":"black-forest-labs","hue":131,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"]}}
 {"id":"flux-2-klein-9b","name":"FLUX.2 Klein 9B","vendor":"black-forest-labs","hue":111,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"]}}
 {"id":"flux-3","name":"FLUX 3","vendor":"black-forest-labs","hue":141,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
-{"id":"flux-3-1-image","name":"FLUX 3.1 Image","vendor":"black-forest-labs","hue":101,"releaseDate":null,"logo":true,"runs":{"higgsfieldArenaImage":["off/default"]}}
-{"id":"flux-3-image","name":"FLUX 3 Image","vendor":"black-forest-labs","hue":121,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
-{"id":"flux-3-image-klein","name":"FLUX 3 Image Klein","vendor":"black-forest-labs","hue":131,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"flux-3-1-image","name":"FLUX 3.1 Image","vendor":"black-forest-labs","hue":101,"releaseDate":null,"logo":true,"runs":{"higgsfieldArenaImage":["off/default"],"budgetPixelArena":["off/default"]}}
+{"id":"flux-3-image","name":"FLUX 3 Image","vendor":"black-forest-labs","hue":121,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
+{"id":"flux-3-image-klein","name":"FLUX 3 Image Klein","vendor":"black-forest-labs","hue":131,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"flux-3-max","name":"FLUX 3 Max","vendor":"black-forest-labs","hue":111,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"],"artificialAnalysisVideo":["off/default"]}}
 {"id":"flux-3-video","name":"FLUX 3 Video","vendor":"black-forest-labs","hue":141,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
 {"id":"flux1-1-[pro]","name":"FLUX1.1 [pro]","vendor":"black-forest-labs","hue":101,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
@@ -520,10 +520,10 @@
 {"id":"gpt-image-1-5","name":"GPT-Image-1.5","vendor":"openai","hue":170,"releaseDate":"2025-11-25","shade":0,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality high"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"gpt-image-1-mini","name":"GPT-Image-1 Mini","vendor":"openai","hue":170,"releaseDate":null,"shade":0,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality medium"]}}
 {"id":"gpt-image-2","name":"GPT-Image-2","vendor":"openai","hue":170,"releaseDate":"2026-04-21","shade":2,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality high"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"gpt-image-2-5-flare","name":"GPT Image 2.5 Flare","vendor":"openai","hue":170,"releaseDate":"2026-09-08","shade":0,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality max"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"gpt-image-2-5-sunburst","name":"GPT Image 2.5 Sunburst","vendor":"openai","hue":170,"releaseDate":"2026-09-08","shade":1,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality max"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"gpt-image-2-6-flare","name":"GPT Image 2.6 Flare","vendor":"openai","hue":170,"releaseDate":null,"shade":1,"logo":true,"runs":{"designArena":["off/default/quality auto, complexity high","off/default/quality low, complexity medium","off/default/quality low, complexity low"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default/quality max"]}}
-{"id":"gpt-image-2-6-sunburst","name":"GPT Image 2.6 Sunburst","vendor":"openai","hue":170,"releaseDate":null,"shade":2,"logo":true,"runs":{"designArena":["off/default/quality max, complexity high","off/default/quality auto, complexity high"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default/quality max"]}}
+{"id":"gpt-image-2-5-flare","name":"GPT Image 2.5 Flare","vendor":"openai","hue":170,"releaseDate":"2026-09-08","shade":0,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality max"],"budgetPixelArena":["off/default"],"modelsDevListing":["unknown/unknown"]}}
+{"id":"gpt-image-2-5-sunburst","name":"GPT Image 2.5 Sunburst","vendor":"openai","hue":170,"releaseDate":"2026-09-08","shade":1,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality max"],"budgetPixelArena":["off/default"],"modelsDevListing":["unknown/unknown"]}}
+{"id":"gpt-image-2-6-flare","name":"GPT Image 2.6 Flare","vendor":"openai","hue":170,"releaseDate":null,"shade":1,"logo":true,"runs":{"designArena":["off/default/quality auto, complexity high","off/default/quality low, complexity medium","off/default/quality low, complexity low"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default/quality max"],"budgetPixelArena":["off/default"]}}
+{"id":"gpt-image-2-6-sunburst","name":"GPT Image 2.6 Sunburst","vendor":"openai","hue":170,"releaseDate":null,"shade":2,"logo":true,"runs":{"designArena":["off/default/quality max, complexity high","off/default/quality auto, complexity high"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default/quality max"],"budgetPixelArena":["off/default"]}}
 {"id":"gpt-live-1-diamond-alpha-astra","name":"GPT-Live-1 Astra","vendor":"openai","hue":170,"releaseDate":null,"shade":0,"logo":true,"runs":{"bigBenchAudio":["on/medium"],"fullDuplexBench":["on/medium"],"tauVoice":["on/medium"]}}
 {"id":"gpt-live-1-diamond-alpha-sol","name":"GPT-Live-1 Sol","vendor":"openai","hue":170,"releaseDate":null,"shade":1,"logo":true,"runs":{"bigBenchAudio":["on/low"],"fullDuplexBench":["on/low"],"tauVoice":["on/low"]}}
 {"id":"gpt-oss-120b","name":"GPT OSS 120B","vendor":"openai","hue":170,"releaseDate":"2025-08-05","shade":2,"logo":true,"runs":{"artificialAnalysis":["on/high","on/low"],"arena":["unknown/unknown"],"automationBench":["on/high/API, 50-step limit"],"modelsDevListing":["unknown/unknown"]}}
@@ -594,7 +594,7 @@
 {"id":"grok-code-fast-1","name":"x-AI/Grok-Code-Fast 1","vendor":"xai","hue":79,"releaseDate":"2025-09-02","shade":1,"logo":true,"runs":{"artificialAnalysis":["unknown/unknown"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"grok-imagine","name":"Grok Imagine","vendor":"xai","hue":79,"releaseDate":null,"shade":2,"logo":true,"runs":{"designArena":["off/default"],"designArenaVideo":["off/default"]}}
 {"id":"grok-imagine-image","name":"Grok Imagine Image","vendor":"xai","hue":79,"releaseDate":"2026-01-28","shade":1,"logo":true,"runs":{"artificialAnalysisImage":["off/default"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"grok-imagine-image-2-0","name":"Grok Imagine Image 2.0","vendor":"xai","hue":79,"releaseDate":"2026-08-07","shade":1,"logo":true,"runs":{"artificialAnalysisImage":["off/default"],"modelsDevListing":["unknown/unknown"]}}
+{"id":"grok-imagine-image-2-0","name":"Grok Imagine Image 2.0","vendor":"xai","hue":79,"releaseDate":"2026-08-07","shade":1,"logo":true,"runs":{"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"grok-imagine-image-2-auto","name":"Grok Imagine Image 2 Auto","vendor":"xai","hue":79,"releaseDate":null,"shade":0,"logo":true,"runs":{"designArena":["off/default"]}}
 {"id":"grok-imagine-image-2-medium","name":"Grok Imagine Image 2 Medium","vendor":"xai","hue":79,"releaseDate":null,"shade":1,"logo":true,"runs":{"designArena":["off/default"]}}
 {"id":"grok-imagine-image-quality","name":"Grok Imagine Image Quality","vendor":"xai","hue":79,"releaseDate":"2026-04-03","shade":1,"logo":true,"runs":{"artificialAnalysisImage":["off/default"],"modelsDevListing":["unknown/unknown"]}}
@@ -647,7 +647,7 @@
 {"id":"ideogram-4-0","name":"Ideogram 4.0","vendor":"ideogram","hue":13,"releaseDate":null,"logo":false,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default/quality","off/default"]}}
 {"id":"ideogram-4-0-fast","name":"Ideogram 4.0 Fast","vendor":null,"hue":null,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisImage":["off/default/quality","off/default"]}}
 {"id":"ideogram-4-0-instant","name":"Ideogram 4.0 Instant","vendor":null,"hue":null,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisImage":["off/default"]}}
-{"id":"ideogram-4-5","name":"Ideogram 4.5","vendor":"ideogram","hue":353,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisImage":["off/default/quality high"]}}
+{"id":"ideogram-4-5","name":"Ideogram 4.5","vendor":"ideogram","hue":353,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisImage":["off/default/quality high"],"budgetPixelArena":["off/default"]}}
 {"id":"ideogram-4-6","name":"Ideogram 4.6","vendor":"ideogram","hue":23,"releaseDate":null,"logo":false,"runs":{"designArena":["off/default/quality high"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default/quality high"]}}
 {"id":"image-01","name":"MiniMax image-01","vendor":"minimax","hue":32,"releaseDate":"2025-02-15","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"imagen-3-generate-002","name":"Imagen 3 Generate 002","vendor":"google","hue":270,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"]}}
@@ -711,7 +711,7 @@
 {"id":"kling-3-0-omni-1080p-pro","name":"Kling 3.0 Omni 1080p Pro","vendor":"kling","hue":157,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
 {"id":"kling-4-0","name":"Kling 4.0","vendor":"kling","hue":137,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"],"higgsfieldArenaVideo":["off/default"],"artificialAnalysisVideo":["off/default"]}}
 {"id":"kling-image-3-0-omni","name":"Kling Image 3.0 Omni","vendor":"kling","hue":167,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
-{"id":"kling-image-4-0","name":"Kling Image 4.0","vendor":"kling","hue":127,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"kling-image-4-0","name":"Kling Image 4.0","vendor":"kling","hue":127,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"kling-o1-pro","name":"Kling O1 Pro","vendor":"kling","hue":147,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisVideo":["off/default"]}}
 {"id":"kling-o3","name":"Kling O3","vendor":"kling","hue":157,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
 {"id":"kling-v2-5-turbo-pro","name":"Kling v2.5 Turbo Pro","vendor":"kling","hue":137,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
@@ -845,7 +845,7 @@
 {"id":"mai-image-2-5-pro","name":"MAI-Image-2.5-Pro","vendor":"microsoft","hue":260,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
 {"id":"mai-image-2-6","name":"MAI-Image-2.6","vendor":"microsoft","hue":220,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
 {"id":"mai-image-2-6-flash","name":"MAI-Image-2.6 Flash","vendor":"microsoft","hue":240,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
-{"id":"mai-image-2-7","name":"MAI-Image-2.7","vendor":"microsoft","hue":250,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"mai-image-2-7","name":"MAI-Image-2.7","vendor":"microsoft","hue":250,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"mai-image-2-7-flash","name":"MAI-Image-2.7 Flash","vendor":"microsoft","hue":230,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
 {"id":"mai-transcribe-1-5","name":"MAI-Transcribe-1.5","vendor":"microsoft","hue":260,"releaseDate":"2026-06-02","logo":true,"runs":{"artificialAnalysisSpeechToText":["unknown/default"]}}
 {"id":"mai-transcribe-2","name":"MAI-Transcribe-2","vendor":"microsoft","hue":240,"releaseDate":"2026-09-03","logo":true,"runs":{"artificialAnalysisSpeechToText":["unknown/default"]}}
@@ -865,6 +865,7 @@
 {"id":"meta-llama-3-2-3b-instruct","name":"Meta Llama 3.2 3B Instruct","vendor":null,"hue":null,"releaseDate":null,"logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"metavoice-v1","name":"MetaVoice v1","vendor":"metavoice","hue":258,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisTts":["off/default"]}}
 {"id":"mi-dm-k-2-5-pro-dec28","name":"Mi:dm K 2.5 Pro","vendor":"korea-telecom","hue":133,"releaseDate":"2025-12-11","logo":false,"runs":{"artificialAnalysis":["unknown/unknown"]}}
+{"id":"midjourney-v8-2","name":"Midjourney V8.2","vendor":"midjourney","hue":171,"releaseDate":"2026-07-24","shade":0,"logo":true,"runs":{"budgetPixelArena":["off/default"]}}
 {"id":"midm-250-pro-rsnsft","name":"Mi:dm K 2.5 Pro Preview","vendor":"korea-telecom","hue":143,"releaseDate":"2025-12-11","logo":false,"runs":{"artificialAnalysis":["unknown/unknown"]}}
 {"id":"mimo-v2-0206","name":"MiMo-V2-Flash","vendor":"xiaomi","hue":64,"releaseDate":"2025-12-16","logo":true,"runs":{"artificialAnalysis":["unknown/unknown"]}}
 {"id":"mimo-v2-5","name":"MiMo-V2.5","vendor":"xiaomi","hue":24,"releaseDate":"2026-04-22","logo":true,"runs":{"artificialAnalysis":["unknown/unknown"],"arena":["unknown/unknown"],"modelsDevListing":["unknown/unknown"]}}
@@ -891,7 +892,7 @@
 {"id":"minicpm5-1b","name":"MiniCPM5-1B","vendor":"openbmb","hue":70,"releaseDate":"2026-05-19","logo":false,"runs":{"artificialAnalysis":["off/unknown","on/unknown"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"minicpm5-2b","name":"MiniCPM5-2B","vendor":"openbmb","hue":40,"releaseDate":"2026-09-06","logo":false,"runs":{"artificialAnalysis":["unknown/unknown"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"minimax-h3","name":"MiniMax H3","vendor":"minimax","hue":2,"releaseDate":"2026-07-31","logo":true,"runs":{"designArenaVideo":["off/default"],"higgsfieldArenaVideo":["off/default"],"artificialAnalysisVideo":["off/default/768p"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"minimax-h3-image","name":"MiniMax H3-Image","vendor":"minimax","hue":2,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"]}}
+{"id":"minimax-h3-image","name":"MiniMax H3-Image","vendor":"minimax","hue":2,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"minimax-h3-max","name":"MiniMax H3 Max","vendor":"minimax","hue":32,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"],"artificialAnalysisVideo":["off/default"]}}
 {"id":"minimax-hailuo-2-3-pro","name":"MiniMax Hailuo-2.3 Pro","vendor":"minimax","hue":352,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
 {"id":"minimax-hailuo-2-3-standard","name":"MiniMax Hailuo-2.3 Standard","vendor":"minimax","hue":12,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
@@ -990,7 +991,7 @@
 {"id":"murf-speech-gen-2","name":"Murf Speech Gen 2","vendor":"murf-ai","hue":341,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisTts":["off/default"]}}
 {"id":"muse-glimmer","name":"Muse Glimmer","vendor":"meta","hue":238,"releaseDate":"2026-08-10","logo":true,"runs":{"artificialAnalysis":["on/high"],"arena":["unknown/unknown"]}}
 {"id":"muse-glimmer-30b","name":"Muse Glimmer 30B","vendor":"meta","hue":258,"releaseDate":"2026-08-10","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"muse-image","name":"Muse Image","vendor":"meta","hue":258,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"muse-image","name":"Muse Image","vendor":"meta","hue":258,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"muse-spark","name":"Muse Spark","vendor":"meta","hue":248,"releaseDate":"2026-04-08","logo":true,"runs":{"artificialAnalysis":["unknown/unknown"],"arena":["unknown/unknown"]}}
 {"id":"muse-spark-1-1","name":"Muse Spark 1.1","vendor":"meta","hue":278,"releaseDate":"2026-04-08","logo":true,"runs":{"artificialAnalysis":["on/xhigh"],"deepswe":["on/xhigh"],"arena":["unknown/unknown"],"reactBench":["on/high/ReactBench 1.2 · pass@1 over 5 trials per task","on/low/ReactBench 1.2 · pass@1 over 5 trials per task","on/max/ReactBench 1.2 · pass@1 over 5 trials per task","on/medium/ReactBench 1.2 · pass@1 over 5 trials per task","on/xhigh/ReactBench 1.2 · pass@1 over 5 trials per task"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"muse-spark-1-2","name":"Muse Spark 1.2","vendor":"meta","hue":268,"releaseDate":"2026-08-05","logo":true,"runs":{"artificialAnalysis":["on/xhigh"],"deepswe":["on/xhigh"],"arena":["on/xhigh"],"reactBench":["on/xhigh/ReactBench 1.2 · pass@1 over 5 trials per task"],"modelsDevListing":["unknown/unknown"]}}
@@ -1001,7 +1002,7 @@
 {"id":"muse-wonder-full","name":"Muse Wonder Full","vendor":"meta","hue":248,"releaseDate":"2026-10-12","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"mythomax-l2-13b","name":"MythoMax L2 13B","vendor":"gryphe","hue":78,"releaseDate":"2023-08-10","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"nanbeige4-1-3b","name":"Nanbeige4.1-3B","vendor":"nanbeige","hue":86,"releaseDate":"2026-02-11","logo":false,"runs":{"artificialAnalysis":["unknown/unknown"]}}
-{"id":"nano-banana-2-1","name":"Nano Banana 2.1","vendor":"google","hue":280,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"nano-banana-2-1","name":"Nano Banana 2.1","vendor":"google","hue":280,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"nemotron-3-5-content-safety","name":"Nemotron 3.5 Content Safety","vendor":"nvidia","hue":131,"releaseDate":"2026-06-02","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"nemotron-3-5-lightning","name":"Nemotron 3.5 Lightning 30B A3B","vendor":"nvidia","hue":151,"releaseDate":"2026-08-11","logo":true,"runs":{"artificialAnalysis":["unknown/unknown"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"nemotron-3-5-super-120b-a12b","name":"Nemotron 3.5 Super 120B A12B","vendor":"nvidia","hue":141,"releaseDate":"2026-10-15","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
@@ -1148,8 +1149,8 @@
 {"id":"qwen-image-2-1-pro","name":"Qwen-Image-2.1-Pro","vendor":"alibaba","hue":259,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
 {"id":"qwen-image-2-1-turbo","name":"Qwen-Image-2.1-Turbo","vendor":"alibaba","hue":279,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
 {"id":"qwen-image-2512","name":"Qwen Image 2512","vendor":"alibaba","hue":289,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"]}}
-{"id":"qwen-image-3-0","name":"Qwen-Image-3.0","vendor":"alibaba","hue":269,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
-{"id":"qwen-image-3-0-pro","name":"Qwen Image 3.0 Pro","vendor":"alibaba","hue":299,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"qwen-image-3-0","name":"Qwen-Image-3.0","vendor":"alibaba","hue":269,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
+{"id":"qwen-image-3-0-pro","name":"Qwen Image 3.0 Pro","vendor":"alibaba","hue":299,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
 {"id":"qwen-image-plus-2601","name":"Qwen Image Plus 2601","vendor":"alibaba","hue":259,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
 {"id":"qwen-max","name":"Qwen Max","vendor":"alibaba","hue":289,"releaseDate":"2024-04-03","logo":true,"runs":{"arena":["unknown/unknown"],"modelsDevListing":["unknown/unknown"]}}
 {"id":"qwen-mt-plus","name":"Qwen MT Plus","vendor":"alibaba","hue":289,"releaseDate":"2025-07-24","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
@@ -1296,30 +1297,31 @@
 {"id":"schematron-v2-turbo","name":"Schematron V2 Turbo","vendor":"inference-net","hue":320,"releaseDate":"2026-04-16","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"scribe-v2","name":"Scribe v2","vendor":"elevenlabs","hue":260,"releaseDate":"2026-01-09","shade":1,"logo":true,"runs":{"artificialAnalysisSpeechToText":["unknown/default"]}}
 {"id":"scribe-v3","name":"Scribe v3","vendor":"elevenlabs","hue":260,"releaseDate":"2026-11-10","shade":0,"logo":true,"runs":{"artificialAnalysisSpeechToText":["unknown/default"]}}
-{"id":"seed-1-6","name":"Seed 1.6","vendor":"bytedance-seed","hue":248,"releaseDate":"2025-10-15","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-1-6-flash","name":"Seed 1.6 Flash","vendor":"bytedance-seed","hue":278,"releaseDate":"2025-08-28","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-1-6-vision","name":"Seed 1.6 Vision","vendor":"bytedance-seed","hue":258,"releaseDate":"2025-08-15","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-1-8","name":"Seed 1.8","vendor":"bytedance-seed","hue":258,"releaseDate":"2025-12-28","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-2-0-code","name":"Seed 2.0 Code","vendor":"bytedance-seed","hue":258,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-2-0-lite","name":"Seed 2.0 Lite","vendor":"bytedance-seed","hue":268,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-2-0-mini","name":"Seed 2.0 Mini","vendor":"bytedance-seed","hue":248,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-2-0-pro","name":"Seed 2.0 Pro","vendor":"bytedance-seed","hue":278,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-2-1-pro","name":"Seed 2.1 Pro","vendor":"bytedance-seed","hue":268,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-2-1-turbo","name":"Seed 2.1 Turbo","vendor":"bytedance-seed","hue":248,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-character","name":"Seed Character","vendor":"bytedance-seed","hue":278,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-evolving","name":"Seed Evolving","vendor":"bytedance-seed","hue":238,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"seed-oss-36b-instruct","name":"Seed-OSS-36B-Instruct","vendor":"bytedance-seed","hue":238,"releaseDate":"2025-08-20","logo":true,"runs":{"artificialAnalysis":["off/unknown"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"seedance-1-0-pro-fast","name":"Seedance 1.0 Pro Fast","vendor":"bytedance-seed","hue":268,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
-{"id":"seedance-1-5-pro","name":"Seedance 1.5 Pro","vendor":"bytedance-seed","hue":248,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
-{"id":"seedance-2-0","name":"Seedance 2.0","vendor":"bytedance-seed","hue":238,"releaseDate":"2026-02-12","logo":true,"runs":{"designArenaVideo":["off/default"],"higgsfieldArenaVideo":["off/default"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"seedance-2-0-fast","name":"Seedance 2.0 Fast","vendor":"bytedance-seed","hue":278,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
-{"id":"seedance-2-0-mini","name":"Seedance 2.0 Mini","vendor":"bytedance-seed","hue":238,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
-{"id":"seedance-2-5","name":"Seedance 2.5","vendor":"bytedance-seed","hue":258,"releaseDate":"2026-07-31","logo":true,"runs":{"designArenaVideo":["off/default"],"higgsfieldArenaVideo":["off/default"],"modelsDevListing":["unknown/unknown"]}}
-{"id":"seedream-4-0","name":"Seedream 4.0","vendor":"bytedance-seed","hue":258,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"]}}
-{"id":"seedream-4-5","name":"Seedream 4.5","vendor":"bytedance-seed","hue":268,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
-{"id":"seedream-5-0-pro","name":"Seedream 5.0 Pro","vendor":"bytedance-seed","hue":248,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default"]}}
-{"id":"seedream-5-5","name":"Seedream 5.5","vendor":"bytedance-seed","hue":278,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default"]}}
-{"id":"seedream-lite-5-0","name":"Seedream Lite 5.0","vendor":"bytedance-seed","hue":238,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"seed-1-6","name":"Seed 1.6","vendor":"bytedance-seed","hue":278,"releaseDate":"2025-10-15","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-1-6-flash","name":"Seed 1.6 Flash","vendor":"bytedance-seed","hue":238,"releaseDate":"2025-08-28","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-1-6-vision","name":"Seed 1.6 Vision","vendor":"bytedance-seed","hue":268,"releaseDate":"2025-08-15","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-1-8","name":"Seed 1.8","vendor":"bytedance-seed","hue":268,"releaseDate":"2025-12-28","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-2-0-code","name":"Seed 2.0 Code","vendor":"bytedance-seed","hue":268,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-2-0-lite","name":"Seed 2.0 Lite","vendor":"bytedance-seed","hue":248,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-2-0-mini","name":"Seed 2.0 Mini","vendor":"bytedance-seed","hue":278,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-2-0-pro","name":"Seed 2.0 Pro","vendor":"bytedance-seed","hue":238,"releaseDate":"2026-02-14","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-2-1-pro","name":"Seed 2.1 Pro","vendor":"bytedance-seed","hue":248,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-2-1-turbo","name":"Seed 2.1 Turbo","vendor":"bytedance-seed","hue":278,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-character","name":"Seed Character","vendor":"bytedance-seed","hue":238,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-evolving","name":"Seed Evolving","vendor":"bytedance-seed","hue":258,"releaseDate":"2026-06-23","logo":true,"runs":{"modelsDevListing":["unknown/unknown"]}}
+{"id":"seed-oss-36b-instruct","name":"Seed-OSS-36B-Instruct","vendor":"bytedance-seed","hue":258,"releaseDate":"2025-08-20","logo":true,"runs":{"artificialAnalysis":["off/unknown"],"modelsDevListing":["unknown/unknown"]}}
+{"id":"seedance-1-0-pro-fast","name":"Seedance 1.0 Pro Fast","vendor":"bytedance-seed","hue":248,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
+{"id":"seedance-1-5-pro","name":"Seedance 1.5 Pro","vendor":"bytedance-seed","hue":278,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
+{"id":"seedance-2-0","name":"Seedance 2.0","vendor":"bytedance-seed","hue":258,"releaseDate":"2026-02-12","logo":true,"runs":{"designArenaVideo":["off/default"],"higgsfieldArenaVideo":["off/default"],"modelsDevListing":["unknown/unknown"]}}
+{"id":"seedance-2-0-fast","name":"Seedance 2.0 Fast","vendor":"bytedance-seed","hue":238,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
+{"id":"seedance-2-0-mini","name":"Seedance 2.0 Mini","vendor":"bytedance-seed","hue":258,"releaseDate":null,"logo":true,"runs":{"designArenaVideo":["off/default"]}}
+{"id":"seedance-2-5","name":"Seedance 2.5","vendor":"bytedance-seed","hue":268,"releaseDate":"2026-07-31","logo":true,"runs":{"designArenaVideo":["off/default"],"higgsfieldArenaVideo":["off/default"],"modelsDevListing":["unknown/unknown"]}}
+{"id":"seedream-4-0","name":"Seedream 4.0","vendor":"bytedance-seed","hue":268,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"]}}
+{"id":"seedream-4-5","name":"Seedream 4.5","vendor":"bytedance-seed","hue":248,"releaseDate":null,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
+{"id":"seedream-5-0-flash","name":"Seedream 5.0 Flash","vendor":"bytedance-seed","hue":258,"releaseDate":"2026-09-29","logo":true,"runs":{"budgetPixelArena":["off/default"]}}
+{"id":"seedream-5-0-pro","name":"Seedream 5.0 Pro","vendor":"bytedance-seed","hue":278,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"seedream-5-5","name":"Seedream 5.5","vendor":"bytedance-seed","hue":238,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"higgsfieldArenaImage":["off/default"],"artificialAnalysisImage":["off/default"],"budgetPixelArena":["off/default"]}}
+{"id":"seedream-lite-5-0","name":"Seedream Lite 5.0","vendor":"bytedance-seed","hue":258,"releaseDate":null,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
 {"id":"sensenova-u1-pro","name":"SenseNova U1 Pro","vendor":"sensenova","hue":163,"releaseDate":null,"logo":false,"runs":{"designArena":["off/default"]}}
 {"id":"silk-mulberry-1-5","name":"Silk Mulberry 1.5","vendor":"rumik","hue":187,"releaseDate":null,"shade":0,"logo":true,"runs":{"designArenaTts":["off/default"]}}
 {"id":"simba-3-0","name":"Simba 3.0","vendor":"speechifyai","hue":41,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisTts":["off/default"]}}
