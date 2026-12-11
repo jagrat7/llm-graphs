@@ -16,6 +16,7 @@ flowchart LR
     aggregator["Aggregator<br/>the built snapshot,<br/>split into parts"]
     cache["SourceCache<br/>each source's last copy"]
     view["Examples view<br/>and its revision"]
+    usage["Usage view<br/>ranked boards"]
     pins["Graph pins"]
     writers["Discovery, refresh<br/>and block lists"]
   end
@@ -35,6 +36,8 @@ flowchart LR
 
   browser -- "every page, the index<br/>and each part once" --> aggregator
   browser -- "/examples" --> view
+  browser -- "/usage" --> usage
+  usage -- "reads each usage source from" --> cache
   aggregator -- "builds from" --> cache
   cache -- "poll, at most every 10 s while there is traffic" --> stamps
   cache -. "download, only when its stamp moved" .-> copies
@@ -104,6 +107,10 @@ flowchart LR
 - `/api/models/snapshot` still serves the whole snapshot, for `/llms.txt` and agents.
 
 Instances share parts in one Redis hash per deploy: an `index` field naming the version, and one field per part. An instance that builds a version uploads only the parts the hash lacks and drops the ones no longer named, in one step. A cold instance reads the small `index` field first and downloads the parts only when it names the version it needs.
+
+## Usage
+
+`/usage` ranks models by how much they are used. `UsageService` reads each source in `USAGE_SOURCES` (`src/server/services/usage/sources.ts`) through `SourceCache`, like a benchmark source, and turns its payload into boards: one source, one kind (API usage or mentions), one category or none. It matches each row to the snapshot's models by name, then by id, and when two or more sources publish daily token shares it adds a combined board, the mean of their shares day by day. A source that fails is left out; the others still show.
 
 ## The examples
 
