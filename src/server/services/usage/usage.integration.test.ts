@@ -1,6 +1,13 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, vi } from "vitest"
 
-import { DAY_MS, STAMPS_CHECK_INTERVAL_MS, USAGE_WINDOW_DAYS } from "#/packages/contracts"
+import {
+  COLD_FAILURE_RETRY_MS,
+  DAY_MS,
+  HOUR_MS,
+  STAMPS_CHECK_INTERVAL_MS,
+  USAGE_WINDOW_DAYS,
+} from "#/packages/contracts"
 
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
@@ -179,31 +186,52 @@ class FillingSource extends RankingSource {
   }
 }
 
+const gap = fc.constantFrom(
+  0,
+  1,
+  STAMPS_CHECK_INTERVAL_MS - 1,
+  STAMPS_CHECK_INTERVAL_MS,
+  STAMPS_CHECK_INTERVAL_MS + 1,
+  COLD_FAILURE_RETRY_MS - 1,
+  COLD_FAILURE_RETRY_MS,
+  HOUR_MS,
+)
+
 describe("UsageService's Redis traffic", () => {
-  it("reads only the stamps every few seconds, however many people load the page and whichever sources fail or are still filling", async () => {
-    site.set("https://usage.test/openrouter/ranking.json", {
-      days: DAYS,
-      models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share: 12 }],
-    })
-    const clock = { now: Date.parse("2026-12-04T00:00:00Z") }
-    const store = new CountingStore()
-    useSourceCache(new SourceCache(store, () => clock.now))
-    const filling = new FillingSource("mentions", "Mentions", "https://usage.test/mentions")
-    const sources = [openRouter, offline, filling]
-    await UsageService.view({ catalog, sources })
-
-    store.reset()
-    requested.length = 0
-    const views = 500
-    const gapMs = 100
-    for (let view = 0; view < views; view++) {
-      clock.now += gapMs
+  // Before 22b7ac2 a source with nothing stored whose fetch failed cost a read, a lock and an
+  // unlock on every page view.
+  it.prop([fc.array(gap, { minLength: 1, maxLength: 20 })], { numRuns: 25 })(
+    "costs nothing within the check interval and one stamps read after it, plus a lock and unlock when a failing source is retried once a minute",
+    async (gaps) => {
+      site.set("https://usage.test/openrouter/ranking.json", {
+        days: DAYS,
+        models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share: 12 }],
+      })
+      const clock = { now: Date.parse("2026-12-04T00:00:00Z") }
+      const store = new CountingStore(() => clock.now)
+      useSourceCache(new SourceCache(store, () => clock.now))
+      const filling = new FillingSource("bluesky", "Bluesky", "https://usage.test/bluesky")
+      const sources = [openRouter, offline, filling]
       await UsageService.view({ catalog, sources })
-    }
+      let checkedAt = clock.now
+      let retriedAt = clock.now
+      store.reset()
+      requested.length = 0
 
-    const stampReads = Math.ceil((views * gapMs) / STAMPS_CHECK_INTERVAL_MS)
-    expect(store.valueReads).toEqual([])
-    expect(store.commands).toBeLessThanOrEqual(stampReads)
-    expect(requested).toEqual([])
-  })
+      for (const wait of gaps) {
+        clock.now += wait
+        const before = { commands: store.commands, requests: requested.length }
+        const stale = clock.now - checkedAt >= STAMPS_CHECK_INTERVAL_MS
+        const retry = clock.now - retriedAt >= COLD_FAILURE_RETRY_MS
+
+        await UsageService.view({ catalog, sources })
+
+        expect(store.commands - before.commands).toBe((stale ? 1 : 0) + (retry ? 2 : 0))
+        expect(requested.length - before.requests).toBe(retry ? 1 : 0)
+        if (stale) checkedAt = clock.now
+        if (retry) retriedAt = clock.now
+      }
+      expect(store.valueReads).toEqual([])
+    },
+  )
 })
