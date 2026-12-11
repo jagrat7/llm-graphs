@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 import type { RankedBoard, RankedRow, UsageSourceInfo, UsageSourceName } from "#/server/api"
 
 import { ModelLogo } from "#/ui/components/model-logo"
+import { ShowMore, ShowMoreRest } from "#/ui/components/show-more"
 import { SourceLogo } from "#/ui/components/source-logo"
 import {
   createHoverCardHandle,
@@ -39,6 +40,17 @@ const FLAT_GRID_CLASS =
   "grid items-center gap-x-3.5 md:grid-cols-[1.5rem_1.5rem_minmax(0,18rem)_minmax(0,1fr)] max-md:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)] max-md:gap-x-2.5"
 
 const CARD_CHART_WIDTH = 334
+
+/** The rows above the cut. The rest come in once the browser is idle, under "Show more". */
+const FIRST_ROWS = 15
+
+/**
+ * Holds the first rows, and the top of the next under the fade so the cut reads as more to come.
+ * A row is `h-11` on a wide screen and its two lines take 3.625rem on a narrow one, each with a
+ * 1px rule, and the box's `p-2` adds 1rem.
+ */
+const CAP_CLASS =
+  "max-h-[calc(15.4*(2.75rem_+_1px)_+_1rem)] max-md:max-h-[calc(15.4*(3.625rem_+_1px)_+_1rem)]"
 
 /** Sets `--c`, the colour a row's bar, mark and lines draw in. */
 function colorVar(color: string): CSSProperties {
@@ -236,6 +248,99 @@ export function UsageBoard({
   const range =
     board.days.length > 0 ? `${formatDay(board.days[0])} – ${formatDay(board.days.at(-1)!)}` : null
 
+  function item(row: RankedRow) {
+    const look = looks(row)
+    const isOpen = open === row.rank
+    const counted = board.sources.filter((name) => row.bySource?.[name] != null)
+    const change = changeText(row)
+    return (
+      <li
+        key={`${row.rank}:${row.model}`}
+        style={colorVar(look.color)}
+        className="border-border/55 group/row border-b"
+      >
+        <HoverCardTrigger
+          handle={card}
+          payload={row}
+          delay={150}
+          closeDelay={60}
+          render={<button type="button" />}
+          aria-expanded={isOpen}
+          aria-label={[
+            `${row.rank}. ${rowLabel(row)}`,
+            formatUsage(row.value, board.unit),
+            change,
+            counted.length > 0
+              ? `on ${counted.map((name) => bySource.get(name)?.displayName ?? name).join(" and ")}`
+              : null,
+          ]
+            .filter((part) => part != null)
+            .join(", ")}
+          onClick={() => setOpen(isOpen ? null : row.rank)}
+          className={cn(
+            grid,
+            "pointer-fine:hover:bg-accent/40 aria-expanded:bg-accent/40 h-11 w-full px-2 text-start -outline-offset-2 max-md:h-auto max-md:min-h-14 max-md:gap-y-1 max-md:px-1 max-md:py-2",
+          )}
+        >
+          <span className="text-muted-foreground text-2xs text-end font-mono max-md:row-span-2">
+            {row.rank}
+          </span>
+          <MakerMark look={look} name={row.name} />
+          <span className="text-field flex min-w-0 items-center gap-1.5 font-medium">
+            <span className="truncate">{row.name}</span>
+            {row.version == null ? null : (
+              <small className="text-muted-foreground shrink-0 font-mono text-[0.625rem]">
+                {row.version}
+              </small>
+            )}
+            {counted.length > 0 ? (
+              <span className="text-muted-foreground ms-0.5 flex shrink-0 gap-1.5">
+                {counted.map((name) => (
+                  <SourceLogo
+                    key={name}
+                    source={name}
+                    monochromeColor="inherit"
+                    className="size-2.75"
+                  />
+                ))}
+              </span>
+            ) : null}
+          </span>
+          <span
+            className={cn(
+              "border-muted-foreground flex min-w-0 items-center gap-2 self-stretch border-s max-md:h-4.5",
+              flat ? "max-md:col-start-3" : "max-md:col-start-3 max-md:row-start-2",
+            )}
+          >
+            <i
+              className="block h-4 min-w-0.5 shrink-0 rounded-e-sm bg-(--c) max-md:h-2.5"
+              style={{ width: `calc((100% - 4.5rem) * ${row.value / top})` }}
+            />
+            <span className="text-2xs font-mono whitespace-nowrap">
+              {formatUsage(row.value, board.unit)}
+            </span>
+          </span>
+          {flat ? null : (
+            <>
+              {row.series ? (
+                <Sparkline
+                  series={row.series}
+                  className="max-md:col-start-4 max-md:row-start-2 max-md:h-4.5 max-md:w-18"
+                />
+              ) : (
+                <span />
+              )}
+              <span className="max-md:col-start-4 max-md:row-start-1">
+                <Change row={row} />
+              </span>
+            </>
+          )}
+        </HoverCardTrigger>
+        {isOpen ? <OpenDetail board={board} row={row} sources={bySource} /> : null}
+      </li>
+    )
+  }
+
   return (
     <section aria-label={valueTitle(board, (name) => bySource.get(name)?.displayName ?? name)}>
       <div
@@ -257,100 +362,12 @@ export function UsageBoard({
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-field py-8 text-center">{empty}</p>
       ) : (
-        <ol>
-          {rows.map((row) => {
-            const look = looks(row)
-            const isOpen = open === row.rank
-            const counted = board.sources.filter((name) => row.bySource?.[name] != null)
-            const change = changeText(row)
-            return (
-              <li
-                key={`${row.rank}:${row.model}`}
-                style={colorVar(look.color)}
-                className="border-border/55 group/row border-b"
-              >
-                <HoverCardTrigger
-                  handle={card}
-                  payload={row}
-                  delay={150}
-                  closeDelay={60}
-                  render={<button type="button" />}
-                  aria-expanded={isOpen}
-                  aria-label={[
-                    `${row.rank}. ${rowLabel(row)}`,
-                    formatUsage(row.value, board.unit),
-                    change,
-                    counted.length > 0
-                      ? `on ${counted.map((name) => bySource.get(name)?.displayName ?? name).join(" and ")}`
-                      : null,
-                  ]
-                    .filter((part) => part != null)
-                    .join(", ")}
-                  onClick={() => setOpen(isOpen ? null : row.rank)}
-                  className={cn(
-                    grid,
-                    "pointer-fine:hover:bg-accent/40 aria-expanded:bg-accent/40 h-11 w-full px-2 text-start -outline-offset-2 max-md:h-auto max-md:min-h-14 max-md:gap-y-1 max-md:px-1 max-md:py-2",
-                  )}
-                >
-                  <span className="text-muted-foreground text-2xs text-end font-mono max-md:row-span-2">
-                    {row.rank}
-                  </span>
-                  <MakerMark look={look} name={row.name} />
-                  <span className="text-field flex min-w-0 items-center gap-1.5 font-medium">
-                    <span className="truncate">{row.name}</span>
-                    {row.version == null ? null : (
-                      <small className="text-muted-foreground shrink-0 font-mono text-[0.625rem]">
-                        {row.version}
-                      </small>
-                    )}
-                    {counted.length > 0 ? (
-                      <span className="text-muted-foreground ms-0.5 flex shrink-0 gap-1.5">
-                        {counted.map((name) => (
-                          <SourceLogo
-                            key={name}
-                            source={name}
-                            monochromeColor="inherit"
-                            className="size-2.75"
-                          />
-                        ))}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className={cn(
-                      "border-muted-foreground flex min-w-0 items-center gap-2 self-stretch border-s max-md:h-4.5",
-                      flat ? "max-md:col-start-3" : "max-md:col-start-3 max-md:row-start-2",
-                    )}
-                  >
-                    <i
-                      className="block h-4 min-w-0.5 shrink-0 rounded-e-sm bg-(--c) max-md:h-2.5"
-                      style={{ width: `calc((100% - 4.5rem) * ${row.value / top})` }}
-                    />
-                    <span className="text-2xs font-mono whitespace-nowrap">
-                      {formatUsage(row.value, board.unit)}
-                    </span>
-                  </span>
-                  {flat ? null : (
-                    <>
-                      {row.series ? (
-                        <Sparkline
-                          series={row.series}
-                          className="max-md:col-start-4 max-md:row-start-2 max-md:h-4.5 max-md:w-18"
-                        />
-                      ) : (
-                        <span />
-                      )}
-                      <span className="max-md:col-start-4 max-md:row-start-1">
-                        <Change row={row} />
-                      </span>
-                    </>
-                  )}
-                </HoverCardTrigger>
-                {isOpen ? <OpenDetail board={board} row={row} sources={bySource} /> : null}
-              </li>
-            )
-          })}
-        </ol>
+        <ShowMore className={CAP_CLASS}>
+          <ol>
+            {rows.slice(0, FIRST_ROWS).map(item)}
+            <ShowMoreRest>{rows.slice(FIRST_ROWS).map(item)}</ShowMoreRest>
+          </ol>
+        </ShowMore>
       )}
       {open == null ? (
         <HoverCard handle={card}>
