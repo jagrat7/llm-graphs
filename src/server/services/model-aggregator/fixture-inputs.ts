@@ -24,6 +24,7 @@ import designArenaTtsFixture from "./fixtures/design-arena-tts.json"
 import higgsfieldArenaImageFixture from "./fixtures/higgsfield-arena-image.json"
 import higgsfieldArenaVideoFixture from "./fixtures/higgsfield-arena-video.json"
 import higgsfieldArenaTextFixture from "./fixtures/higgsfield-arena-text.json"
+import budgetPixelArenaFixture from "./fixtures/budgetpixel-arena.json"
 import aaTextToImageFixture from "./fixtures/aa-text-to-image.json"
 import aaTextToVideoFixture from "./fixtures/aa-text-to-video.json"
 import aaTextToSpeechFixture from "./fixtures/aa-text-to-speech.json"
@@ -40,6 +41,7 @@ export const fixtures = {
   higgsfieldArenaImage: higgsfieldArenaImageFixture,
   higgsfieldArenaVideo: higgsfieldArenaVideoFixture,
   higgsfieldArenaText: higgsfieldArenaTextFixture,
+  budgetPixelArena: budgetPixelArenaFixture,
   artificialAnalysisImage: aaTextToImageFixture,
   artificialAnalysisVideo: aaTextToVideoFixture,
   artificialAnalysisTts: aaTextToSpeechFixture,
@@ -99,6 +101,7 @@ export function allFixtureInputs(): AggregatorInputs {
       ProvidersService.metricSources.artificialAnalysisImage,
       fixtures.artificialAnalysisImage,
     ),
+    metricSourceInput(ProvidersService.metricSources.budgetPixelArena, fixtures.budgetPixelArena),
     metricSourceInput(
       ProvidersService.metricSources.artificialAnalysisVideo,
       fixtures.artificialAnalysisVideo,

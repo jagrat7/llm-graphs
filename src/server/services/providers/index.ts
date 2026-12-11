@@ -32,6 +32,7 @@ import {
   HIGGSFIELD_ARENA_VIDEO,
   HiggsfieldArenaProvider,
 } from "./higgsfield-arena/higgsfield-arena"
+import { BudgetPixelArenaProvider } from "./budgetpixel-arena/budgetpixel-arena"
 import { TerminalBenchProvider } from "./terminal-bench/terminal-bench"
 import { TerminalBenchScienceProvider } from "./terminal-bench-science/terminal-bench-science"
 import { ModelsDevProvider } from "./models-dev/models-dev"
@@ -81,6 +82,7 @@ const metricSources = {
   bigBenchAudio: new ArtificialAnalysisSpeechProvider(BIG_BENCH_AUDIO),
   fullDuplexBench: new ArtificialAnalysisSpeechProvider(FULL_DUPLEX_BENCH),
   tauVoice: new ArtificialAnalysisSpeechProvider(TAU_VOICE),
+  budgetPixelArena: new BudgetPixelArenaProvider(),
   modelsDevListing: new ModelsDevListingProvider(),
 }
 
