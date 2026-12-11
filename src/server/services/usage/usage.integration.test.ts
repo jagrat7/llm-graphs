@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { DAY_MS, USAGE_WINDOW_DAYS } from "#/packages/contracts"
+import { DAY_MS, STAMPS_CHECK_INTERVAL_MS, USAGE_WINDOW_DAYS } from "#/packages/contracts"
 
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
+import { CountingStore } from "../cache/counting-store"
 import { seededStore, service, start } from "../model-aggregator/fixture-service"
 import { UsageService, type UsageCatalog, type UsageSource, type UsageSourceName } from "."
 import type { UsageBoard } from "./usage.types"
@@ -166,5 +167,43 @@ describe("UsageService.view", () => {
     expect(
       requested.filter((url) => url === "https://usage.test/openrouter/ranking.json"),
     ).toHaveLength(1)
+  })
+})
+
+/** Like the mentions source: fills in the background, and its first fill hasn't finished. */
+class FillingSource extends RankingSource {
+  readonly fillsInBackground = true
+
+  override fetchPayload() {
+    return new Promise<Ranking>(() => {})
+  }
+}
+
+describe("UsageService's Redis traffic", () => {
+  it("reads only the stamps every few seconds, however many people load the page and whichever sources fail or are still filling", async () => {
+    site.set("https://usage.test/openrouter/ranking.json", {
+      days: DAYS,
+      models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share: 12 }],
+    })
+    const clock = { now: Date.parse("2026-12-04T00:00:00Z") }
+    const store = new CountingStore()
+    useSourceCache(new SourceCache(store, () => clock.now))
+    const filling = new FillingSource("mentions", "Mentions", "https://usage.test/mentions")
+    const sources = [openRouter, offline, filling]
+    await UsageService.view({ catalog, sources })
+
+    store.reset()
+    requested.length = 0
+    const views = 500
+    const gapMs = 100
+    for (let view = 0; view < views; view++) {
+      clock.now += gapMs
+      await UsageService.view({ catalog, sources })
+    }
+
+    const stampReads = Math.ceil((views * gapMs) / STAMPS_CHECK_INTERVAL_MS)
+    expect(store.valueReads).toEqual([])
+    expect(store.commands).toBeLessThanOrEqual(stampReads)
+    expect(requested).toEqual([])
   })
 })
