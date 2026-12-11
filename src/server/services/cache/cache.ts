@@ -402,7 +402,7 @@ export class SourceCache {
       }
 
       const kept = this.keptCopy(source)
-      if (!kept) return await this.fillCold(source)
+      if (!kept && !source.fillsInBackground) return await this.fillCold(source)
       background(this.refreshInBackground(source))
       return kept
     } catch (error) {

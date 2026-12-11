@@ -1,5 +1,6 @@
 import { OpenRouterUsage } from "./open-router/open-router"
 import { HuggingFaceUsage } from "./hugging-face/hugging-face"
+import { MentionsUsage } from "./mentions/mentions"
 import type { UsageSource } from "./usage.types"
 import { VercelUsage } from "./vercel/vercel"
 
@@ -11,4 +12,5 @@ export const USAGE_SOURCES: ReadonlyArray<UsageSource<unknown>> = [
   new OpenRouterUsage(),
   new VercelUsage(),
   new HuggingFaceUsage(),
+  new MentionsUsage(),
 ]

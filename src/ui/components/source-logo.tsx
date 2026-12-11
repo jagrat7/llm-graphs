@@ -134,6 +134,7 @@ const USAGE_SOURCE_MARKS: Partial<Record<UsageSourceName, SourceMark>> = {
     paths: ["M37.5274 0L75.0548 65H0L37.5274 0Z"],
   },
   huggingFace: { src: "/benchmarks/hugging-face.svg" },
+  mentions: { src: "/benchmarks/mentions.svg" },
 }
 
 const MARKS: Partial<Record<ProviderName | UsageSourceName, SourceMark>> = {

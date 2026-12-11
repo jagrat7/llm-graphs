@@ -2,6 +2,8 @@ import { DAY_MS, SECOND_MS } from "./time"
 
 /** One hash of every source's last fetch time, so a reader can tell what changed in one read. */
 export const SOURCE_STAMPS_KEY = "llm-scores:sources"
+/** The mentions source's cached counts: Bluesky and Hacker News posts naming each recent model. */
+export const MENTIONS_KEY = "llm-scores:source:mentions:7d:v1"
 /** A stamps hash field: `changed:<record>` moves whenever that record changes outside the cache. */
 export const CHANGE_MARKER_PREFIX = "changed:"
 /** A stamps hash field: `<cache key>:checked` says when a refresh last found the same content. */

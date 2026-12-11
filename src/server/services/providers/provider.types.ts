@@ -21,6 +21,8 @@ export type SourceDefinition<TPayload> = {
   readonly name: SourceName | "xPosts" | UsageSourceName
   readonly cacheKey: string
   readonly refreshWindowMs: number
+  /** A fetch too slow for a request to wait on: with no copy yet, it runs after the response. */
+  readonly fillsInBackground?: true
   fetchPayload(): Promise<TPayload>
   /** Reject semantically empty refreshes before replacing a last good snapshot. */
   validatePayload?(payload: TPayload, previous?: TPayload): void

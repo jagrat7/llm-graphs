@@ -20,6 +20,7 @@ Every registered benchmark has an official source mark in `SourceLogo`. Images a
 | LiveCodeBench          | [Site favicon](https://livecodebench.github.io/images/favicon.svg)      | Original blue/green SVG                                                                                                     |
 | DesignArena (Image, Video, Text to speech) | [Intelligence favicon](https://www.designarena.ai/brand/intelligence-favicon.svg) | Inline even-odd path; the favicon's translate moved into the view box; its #26272B/#F5F4F2 fills as light/dark variants |
 | Higgsfield Arena (Image, Video, Text) | [Site icon](https://higgsfield.ai/icon.png) | Original 192px PNG |
+| Bluesky + Hacker News (usage mentions) | [Bluesky](https://bsky.social) butterfly (Remix Icon path), [Hacker News](https://news.ycombinator.com) Y square | One SVG, `public/benchmarks/mentions.svg`: the butterfly in #1185FE with the Y square in #FF6600 at its corner |
 | BudgetPixel Arena | [Site icon](https://budgetpixel.com/favicon/icon.svg) | Original SVG; its tile and glyph follow the browser colour scheme |
 | Vercel AI Gateway | [Vercel brand guidelines](https://vercel.com/geist/brands) | Inline triangle path; black/white theme variants |
 | Big Bench Audio, Full Duplex Bench, τ-Voice | [Artificial Analysis](https://artificialanalysis.ai/speech-to-speech) | The Artificial Analysis mark above |
