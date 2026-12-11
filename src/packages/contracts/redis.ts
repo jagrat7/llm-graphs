@@ -37,3 +37,5 @@ export const LEGACY_REDIS_KEYS = {
 export const OPENROUTER_USAGE_KEY = "llm-scores:source:openRouter:usage:v1"
 /** Vercel AI Gateway's public leaderboard export, as the Usage page reads it. */
 export const VERCEL_USAGE_KEY = "llm-scores:source:vercel:leaderboard:v1"
+/** The cached Hugging Face downloads the Usage page reads: every lab's repos and each category's top repos. */
+export const HUGGING_FACE_USAGE_KEY = "llm-scores:source:hugging-face:usage:v1"
