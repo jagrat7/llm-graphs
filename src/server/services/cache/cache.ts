@@ -4,6 +4,7 @@ import { env } from "#/env"
 import {
   CHANGE_MARKER_PREFIX,
   CHECKED_SUFFIX,
+  COLD_FAILURE_RETRY_MS,
   COLD_HEARTBEAT_MS,
   COLD_LOCK_SECONDS,
   COLD_POLL_MS,
@@ -371,6 +372,8 @@ export class SourceCache {
   private outage: { failures: number; retryAt: number } | undefined
   private readonly lockRetryAt = new Map<string, number>()
   private readonly coldRetryAt = new Map<string, number>()
+  /** Sources the store had no copy of when last asked. Any copy saved since comes with a stamp. */
+  private readonly absent = new Set<string>()
 
   constructor(
     store?: CacheStore,
@@ -395,14 +398,19 @@ export class SourceCache {
     background: (task: Promise<unknown>) => void = (task) => void task,
   ): Promise<CachedPayload<T> | null> {
     try {
-      const cached = await this.stored(source)
+      const cached = (await this.knownAbsent(source)) ? null : await this.stored(source)
       if (cached) {
         if (this.isStale(source, cached)) background(this.refreshInBackground(source))
         return cached
       }
 
       const kept = this.keptCopy(source)
-      if (!kept && !source.fillsInBackground) return await this.fillCold(source)
+      if (!kept && !source.fillsInBackground) {
+        if (this.now() < (this.coldRetryAt.get(source.cacheKey) ?? 0)) return null
+        const filled = await this.fillCold(source)
+        if (!filled) this.coldRetryAt.set(source.cacheKey, this.now() + COLD_FAILURE_RETRY_MS)
+        return filled
+      }
       background(this.refreshInBackground(source))
       return kept
     } catch (error) {
@@ -595,6 +603,17 @@ export class SourceCache {
     return copy
   }
 
+  /**
+   * A request needn't ask the store for a copy it lacked last time while no stamp names one:
+   * every save stamps its copy. Fills and refreshes still look, in case a copy came unstamped.
+   */
+  private async knownAbsent<T>(source: SourceDefinition<T>) {
+    const stamps = await this.recentStamps()
+    return (
+      stamps[source.cacheKey] == null && !this.keptCopy(source) && this.absent.has(source.cacheKey)
+    )
+  }
+
   /** The store's copy: the one in memory while the stamp names it, a download otherwise. */
   private async stored<T>(source: SourceDefinition<T>): Promise<KeptPayload<T> | null> {
     const stamps = await this.recentStamps()
@@ -608,7 +627,11 @@ export class SourceCache {
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only this source writes its key
     const cached = (await this.store.get(source.cacheKey)) as StoredPayload<T> | null
-    if (!cached) return null
+    if (!cached) {
+      if (stamp == null) this.absent.add(source.cacheKey)
+      return null
+    }
+    this.absent.delete(source.cacheKey)
     if (stamp == null) this.stampUnstamped(source, cached.fetchedAt)
     else if (this.stamped && Date.parse(cached.fetchedAt) > Date.parse(stamp)) {
       // A copy saved since the stamps were read; without this the next reads download it again.
