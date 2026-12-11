@@ -1,7 +1,7 @@
-import { RiFileTextLine, RiGithubFill } from "@remixicon/react"
+import { RiFeedbackLine, RiFileTextLine, RiGithubFill } from "@remixicon/react"
 
 import { buttonVariants } from "#/ui/components/ui/button"
-import { REPO_URL } from "#/ui/lib/app-meta"
+import { FEEDBACK_URL, REPO_URL } from "#/ui/lib/app-meta"
 import {
   FOOTER_LINK_CLASS,
   FOOTER_LINK_LABEL_CLASS,
@@ -40,6 +40,16 @@ export default function AppFooter() {
             >
               <RiGithubFill aria-hidden="true" />
               <span className={FOOTER_LINK_LABEL_CLASS}>GitHub</span>
+            </a>
+            <a
+              href={FEEDBACK_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Send feedback"
+              className={FOOTER_LINK}
+            >
+              <RiFeedbackLine aria-hidden="true" />
+              <span className={FOOTER_LINK_LABEL_CLASS}>Feedback</span>
             </a>
           </nav>
 
