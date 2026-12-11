@@ -132,7 +132,6 @@ function UsagePage() {
       vendorLabel: model?.vendor == null ? null : vendorLabel(model.vendor),
     }
   }
-  const mentionsSource = view?.sources.find((source) => source.kind === "mentions")
 
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
@@ -153,12 +152,14 @@ function UsagePage() {
             value={[choice.measure]}
             onValueChange={(values) => {
               const next = values[0]
-              if (isUsageMeasure(next)) update({ measure: next === "api" ? undefined : next })
+              if (isUsageMeasure(next)) {
+                update({ measure: next === "api" ? undefined : next, via: undefined })
+              }
             }}
             className="bg-foreground/6 rounded-md p-0.5 max-sm:w-full"
           >
             {MEASURES.map(({ measure, label, Icon }) => {
-              const off = measure === "mentions" && choice.mentions == null
+              const off = measure === "mentions" && !choice.mentionsOffered
               return (
                 <ToggleGroupItem
                   key={measure}
@@ -179,21 +180,12 @@ function UsagePage() {
               )
             })}
           </ToggleGroup>
-          {choice.measure === "mentions" ? (
-            <p className="text-muted-foreground text-control flex items-center gap-1.5">
-              <span aria-hidden="true">via</span>
-              <span className="min-h-control-lg text-foreground flex items-center px-2">
-                {mentionsSource?.displayName}
-              </span>
-            </p>
-          ) : (
-            <ViaSelect
-              options={choice.options}
-              value={choice.via}
-              sources={sources}
-              onChange={(via) => update({ via: via === "all" ? undefined : via })}
-            />
-          )}
+          <ViaSelect
+            options={choice.options}
+            value={choice.via}
+            sources={sources}
+            onChange={(via) => update({ via: via === "all" ? undefined : via })}
+          />
           <Separator orientation="vertical" className="h-7 self-center max-lg:hidden" />
           <ModelPicker
             models={offered}

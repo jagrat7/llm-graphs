@@ -1,12 +1,11 @@
 /**
- * The Usage page: it loads on the combined board, switches to Mentions (Bluesky + Hacker News
- * post counts), disables Mentions once a category chip is picked, lists the sources in the via
- * select and filters the list with the model picker. Reads the live sources, so the run needs
- * `OPENROUTER_API_KEY` and network. Name the category chip with CHIP (its label)
- * and the mentions source's name with MENTIONS (what the page calls it).
+ * The Usage page: it loads on the combined board, switches to Mentions (Bluesky and Hacker News
+ * post counts, added up under All, each site in the via select), disables Mentions once a
+ * category chip is picked, lists the sources in the via select and filters the list with the
+ * model picker. Reads the live sources, so the run needs
+ * `OPENROUTER_API_KEY` and network. Name the category chip with CHIP (its label).
  */
 const CHIP = process.env.CHIP ?? "Image"
-const MENTIONS = process.env.MENTIONS ?? "Bluesky + Hacker News"
 
 export default async function usageTab({ page, step, check }) {
   const rows = page.locator("section ol > li, main ol > li")
@@ -64,14 +63,27 @@ export default async function usageTab({ page, step, check }) {
       rows: (await names()).length,
       first: (await names())[0],
       pressed: (await measureState()).mentions,
-      via: await page.getByText(MENTIONS).first().isVisible(),
-      viaSelect: await via.count(),
+      via: (await via.textContent())?.trim(),
+      sites: await (async () => {
+        await via.click()
+        const offered = await page.getByRole("option").allTextContents()
+        await page.keyboard.press("Escape")
+        return offered.map((text) => text.trim())
+      })(),
     }
   })
   check(mentions.pressed === "true", "Mentions is on")
-  check(mentions.via, `the source reads ${MENTIONS}`)
-  check(mentions.viaSelect === 0, "Mentions has no source select")
-  check(/, \d[\d,.]*$/.test(mentions.first), `a row ends in a post count: ${mentions.first}`)
+  check(mentions.via?.startsWith("All"), `the via select reads All: ${mentions.via}`)
+  check(
+    ["All", "Bluesky", "Hacker News"].every((site) =>
+      mentions.sites.some((text) => text.startsWith(site)),
+    ),
+    `the via select offers All, Bluesky and Hacker News: ${mentions.sites.join(", ")}`,
+  )
+  check(
+    /, \d[\d,.]*(, on .+)?$/.test(mentions.first),
+    `a row ends in a post count: ${mentions.first}`,
+  )
 
   const chip = await step(`the ${CHIP} chip disables Mentions`, async () => {
     await page.goto("/usage")

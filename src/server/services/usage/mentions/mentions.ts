@@ -1,18 +1,23 @@
 import { z } from "zod"
 
-import { DAY_MS, MENTIONS_KEY, YEAR_MS } from "#/packages/contracts"
+import {
+  BLUESKY_MENTIONS_KEY,
+  DAY_MS,
+  HACKER_NEWS_MENTIONS_KEY,
+  YEAR_MS,
+} from "#/packages/contracts"
 
 import { sharedSourceCache } from "../../cache/cache"
 import { ModelsDevProvider } from "../../providers/models-dev/models-dev"
 import type { ModelsDevModel } from "../../providers/models-dev/models-dev.types"
 import type { DroppedRow } from "../../providers/provider.types"
-import type { UsageBoard, UsageSource } from "../usage.types"
+import type { UsageBoard, UsageSource, UsageSourceName } from "../usage.types"
 
 const BLUESKY_SEARCH = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts"
 const HN_SEARCH = "https://hn.algolia.com/api/v1/search"
 const DAYS = 7
 const MAX_MODELS = 300
-/** Each of these has one request to a site in flight, which bounds both sites' concurrency. */
+/** How many models a refresh searches for at once, which bounds its load on the site. */
 const MODELS_AT_ONCE = 4
 const MAX_FAILED_SHARE = 0.2
 const REQUEST_TIMEOUT_MS = 10_000
@@ -122,28 +127,36 @@ export function pointReleases(phrase: string, names: ReadonlyArray<string>) {
 }
 
 /**
- * Bluesky's hits plus Hacker News's, less the Hacker News hits for each point release, which
- * Algolia's phrase also finds. The Hacker News part never goes below 0.
+ * Hacker News's hits less those for each point release, which Algolia's phrase also finds. It
+ * never goes below 0.
  */
-export function mentionCount(bluesky: number, hackerNews: number, releases: ReadonlyArray<number>) {
-  const own = releases.reduce((left, release) => left - release, hackerNews)
-  return bluesky + Math.max(0, own)
+export function hackerNewsCount(hits: number, releases: ReadonlyArray<number>) {
+  return Math.max(
+    0,
+    releases.reduce((left, release) => left - release, hits),
+  )
 }
 
+/** What one site's search needs: the week's bounds and the catalog's names. */
+type Search = { since: number; until: number; names: ReadonlyArray<string> }
+
 /**
- * How many posts name each recent model: Bluesky posts plus Hacker News stories and comments,
- * over the last full week. It has no board of its own, so it asks for the catalog's models.
+ * How many posts on one site name each recent model over the last full week. It has no board of
+ * its own, so it asks for the catalog's models.
  */
-export class MentionsUsage implements UsageSource<MentionsPayload> {
-  readonly name = "mentions"
-  readonly displayName = "Bluesky + Hacker News"
-  readonly href = "https://hn.algolia.com/"
+abstract class MentionsSource implements UsageSource<MentionsPayload> {
+  abstract readonly name: UsageSourceName
+  abstract readonly displayName: string
+  abstract readonly href: string
+  abstract readonly cacheKey: string
   readonly kind = "mentions"
-  readonly cacheKey = MENTIONS_KEY
   /** Refetched once its cached copy is a day old. */
   readonly refreshWindowMs = DAY_MS
   /** Hundreds of searches, minutes in all: no request waits on them. */
   readonly fillsInBackground = true
+
+  /** A search for one phrase, made once per refresh. */
+  protected abstract counter(search: Search): (phrase: string) => Promise<number>
 
   async fetchPayload(): Promise<MentionsPayload> {
     const catalog = await sharedSourceCache().read(new ModelsDevProvider())
@@ -152,22 +165,11 @@ export class MentionsUsage implements UsageSource<MentionsPayload> {
     const until = Math.floor(Date.now() / DAY_MS) * DAY_MS
     const since = until - DAYS * DAY_MS
     const models = searchedModels(catalog.payload.rows, day(until - YEAR_MS))
-    const names = catalog.payload.rows.map((model) => model.name)
-
-    const hnCounts = new Map<string, Promise<number>>()
-    const hn = (phrase: string) => {
-      const key = phrase.toLowerCase()
-      const count = hnCounts.get(key) ?? hnCount(phrase, since, until)
-      hnCounts.set(key, count)
-      return count
-    }
-    const mentions = async (phrase: string) => {
-      const bluesky = await blueskyCount(phrase, since, until)
-      const hackerNews = await hn(phrase)
-      // Algolia splits a version at its dot, so "Claude Opus 5" also finds every "Claude Opus 5.5".
-      const releases = await Promise.all(pointReleases(phrase, names).map(hn))
-      return mentionCount(bluesky, hackerNews, releases)
-    }
+    const count = this.counter({
+      since,
+      until,
+      names: catalog.payload.rows.map((model) => model.name),
+    })
 
     const rows: Array<MentionsRow> = []
     const dropped: Array<DroppedRow> = []
@@ -180,8 +182,8 @@ export class MentionsUsage implements UsageSource<MentionsPayload> {
         if (!next) return
         const { id, name } = next.model
         try {
-          const count = await mentions(next.phrase)
-          if (count > 0) rows.push({ id, name, count })
+          const posts = await count(next.phrase)
+          if (posts > 0) rows.push({ id, name, count: posts })
         } catch (error) {
           dropped.push({ id, reason: error instanceof Error ? error.message : String(error) })
         }
@@ -224,5 +226,41 @@ export class MentionsUsage implements UsageSource<MentionsPayload> {
           .toSorted((a, b) => b.value - a.value || a.id.localeCompare(b.id)),
       },
     ]
+  }
+}
+
+/** Bluesky posts naming each recent model. */
+export class BlueskyMentions extends MentionsSource {
+  readonly name = "bluesky"
+  readonly displayName = "Bluesky"
+  readonly href = "https://bsky.app/search"
+  readonly cacheKey = BLUESKY_MENTIONS_KEY
+
+  protected counter({ since, until }: Search) {
+    return (phrase: string) => blueskyCount(phrase, since, until)
+  }
+}
+
+/** Hacker News stories and comments naming each recent model. */
+export class HackerNewsMentions extends MentionsSource {
+  readonly name = "hackerNews"
+  readonly displayName = "Hacker News"
+  readonly href = "https://hn.algolia.com/"
+  readonly cacheKey = HACKER_NEWS_MENTIONS_KEY
+
+  protected counter({ since, until, names }: Search) {
+    const hits = new Map<string, Promise<number>>()
+    const hn = (phrase: string) => {
+      const key = phrase.toLowerCase()
+      const count = hits.get(key) ?? hnCount(phrase, since, until)
+      hits.set(key, count)
+      return count
+    }
+    return async (phrase: string) => {
+      // Algolia splits a version at its dot, so "Claude Opus 5" also finds every "Claude Opus 5.5".
+      const own = await hn(phrase)
+      const releases = await Promise.all(pointReleases(phrase, names).map(hn))
+      return hackerNewsCount(own, releases)
+    }
   }
 }

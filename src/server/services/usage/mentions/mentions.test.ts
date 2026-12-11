@@ -2,7 +2,7 @@ import { fc, it } from "@fast-check/vitest"
 import { describe, expect } from "vitest"
 
 import type { ModelsDevModel } from "../../providers/models-dev/models-dev.types"
-import { MentionsUsage, mentionCount, pointReleases, searchedModels } from "./mentions"
+import { BlueskyMentions, hackerNewsCount, pointReleases, searchedModels } from "./mentions"
 
 const count = fc.integer({ min: 0, max: 1_000_000 })
 
@@ -13,24 +13,21 @@ const model = fc.record({
   family: fc.constant(null),
 }) satisfies fc.Arbitrary<ModelsDevModel>
 
-describe("mentionCount", () => {
-  it.prop([count, count, fc.array(count, { maxLength: 6 })])(
-    "never goes below Bluesky's hits, however many releases are subtracted",
-    (bluesky, hackerNews, releases) => {
-      expect(mentionCount(bluesky, hackerNews, releases)).toBeGreaterThanOrEqual(bluesky)
+describe("hackerNewsCount", () => {
+  it.prop([count, fc.array(count, { maxLength: 6 })])(
+    "never goes below 0, however many releases are subtracted",
+    (hits, releases) => {
+      expect(hackerNewsCount(hits, releases)).toBeGreaterThanOrEqual(0)
     },
   )
 
-  it.prop([count, count])("is the plain sum with no point releases", (bluesky, hackerNews) => {
-    expect(mentionCount(bluesky, hackerNews, [])).toBe(bluesky + hackerNews)
+  it.prop([count])("is the hits themselves with no point releases", (hits) => {
+    expect(hackerNewsCount(hits, [])).toBe(hits)
   })
 
-  it.prop([count, count, count])(
-    "takes the releases off Hacker News's hits alone",
-    (bluesky, own, release) => {
-      expect(mentionCount(bluesky, own + release, [release])).toBe(bluesky + own)
-    },
-  )
+  it.prop([count, count])("takes each release's hits off", (own, release) => {
+    expect(hackerNewsCount(own + release, [release])).toBe(own)
+  })
 })
 
 describe("pointReleases", () => {
@@ -77,7 +74,7 @@ describe("searchedModels", () => {
   )
 })
 
-describe("MentionsUsage.boards", () => {
+describe("a site's mentions board", () => {
   it.prop([
     fc.array(
       fc.record({
@@ -88,7 +85,7 @@ describe("MentionsUsage.boards", () => {
       { maxLength: 30 },
     ),
   ])("ranks by count, highest first, with no negative value", (rows) => {
-    const [board] = new MentionsUsage().boards({
+    const [board] = new BlueskyMentions().boards({
       from: "2026-12-03",
       to: "2026-12-09",
       rows,
@@ -101,6 +98,13 @@ describe("MentionsUsage.boards", () => {
     expect(board.rows.map((row) => row.maker)).toEqual(
       board.rows.map((row) => row.id.split("/")[0]),
     )
-    expect(board).toMatchObject({ unit: "posts", cadence: null, category: null, days: [] })
+    expect(board).toMatchObject({
+      source: "bluesky",
+      kind: "mentions",
+      unit: "posts",
+      cadence: null,
+      category: null,
+      days: [],
+    })
   })
 })

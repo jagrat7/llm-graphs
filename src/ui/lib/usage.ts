@@ -41,33 +41,31 @@ export type UsageChoice = {
   category: CategoryKey | null
   measure: UsageMeasure
   via: UsageSourceName | "all" | null
-  /** Every API source, the combined board first, each with its board for the category. */
+  /** Every source of the measure, the combined board first, each with its board here. */
   options: Array<ViaOption>
-  /** The mentions board, offered only without a category. */
-  mentions: RankedBoard | null
+  /** Whether any site's mentions can be shown: they are, only without a category. */
+  mentionsOffered: boolean
   board: RankedBoard | null
 }
 
 /**
  * What the page shows for a search. A choice the data can't serve falls back: a category with
  * no usage board to every model, mentions under a category to API usage, and a source with no
- * board for the category to the first one that has one.
+ * board here to the first one that has one.
  */
 export function chooseBoard(view: UsageView | null, search: UsageSearch): UsageChoice {
   const boards = view?.boards ?? []
-  const apiBoards = (category: string | null) =>
-    boards.filter((board) => board.kind === "api" && board.category === category)
+  const boardsOf = (measure: UsageMeasure, category: string | null) =>
+    boards.filter((board) => board.kind === measure && board.category === category)
   const category =
-    search.category != null && apiBoards(search.category).length > 0 ? search.category : null
-  const mentions =
-    category == null
-      ? (boards.find((board) => board.kind === "mentions" && board.category == null) ?? null)
-      : null
-  const here = apiBoards(category)
+    search.category != null && boardsOf("api", search.category).length > 0 ? search.category : null
+  const mentionsOffered = category == null && boardsOf("mentions", null).length > 0
+  const measure = search.measure === "mentions" && mentionsOffered ? "mentions" : "api"
+  const here = boardsOf(measure, category)
   const options: Array<ViaOption> = [
     { via: "all", board: here.find((board) => board.source === "all") ?? null },
     ...(view?.sources ?? []).flatMap((source) =>
-      source.kind === "api"
+      source.kind === measure
         ? [{ via: source.name, board: here.find((board) => board.source === source.name) ?? null }]
         : [],
     ),
@@ -75,15 +73,14 @@ export function chooseBoard(view: UsageView | null, search: UsageSearch): UsageC
   const chosen =
     options.find((option) => option.via === (search.via ?? "all") && option.board) ??
     options.find((option) => option.board)
-  const measure = search.measure === "mentions" && mentions ? "mentions" : "api"
 
   return {
     category,
     measure,
     via: chosen?.via ?? null,
     options,
-    mentions,
-    board: measure === "mentions" ? mentions : (chosen?.board ?? null),
+    mentionsOffered,
+    board: chosen?.board ?? null,
   }
 }
 

@@ -6,7 +6,7 @@ import { MemoryStore, SourceCache, useSourceCache } from "../../cache/cache"
 import { seededStore, service, start } from "../../model-aggregator/fixture-service"
 import { ModelsDevProvider } from "../../providers/models-dev/models-dev"
 import { UsageService, type UsageCatalog } from ".."
-import { MentionsUsage } from "./mentions"
+import { BlueskyMentions, HackerNewsMentions } from "./mentions"
 
 const NOW = "2026-12-10T15:00:00Z"
 
@@ -58,8 +58,8 @@ afterEach(() => {
   useSourceCache(undefined)
 })
 
-describe("the mentions source", () => {
-  it("counts both sites' exact-phrase posts over last week, net of point releases and failures", async () => {
+describe("the mentions sources", () => {
+  it("count each site's exact-phrase posts over last week, Hacker News's net of point releases", async () => {
     const filler = ["Filler 1.0", "Filler 2.0", "Filler 3.0", "Filler 4.0"]
     const none = Object.fromEntries(filler.map((name) => [name.toLowerCase(), 0]))
     const asked = await searchOver(
@@ -71,31 +71,37 @@ describe("the mentions source", () => {
         ...filler.map((name, index) => ({ id: `lab/filler-${index}`, name })),
       ],
       { "claude opus 5": 25, "claude opus 5.5": 301, ...none },
-      { "claude opus 5": 23, "claude opus 5.5": 21, "broken 1.0": 1, ...none },
+      { "claude opus 5": 23, "claude opus 5.5": 21, ...none },
     )
 
-    const payload = await new MentionsUsage().fetchPayload()
+    const bluesky = await new BlueskyMentions().fetchPayload()
+    const hackerNews = await new HackerNewsMentions().fetchPayload()
 
-    // Algolia's 23 for "Claude Opus 5" take in the 21 for 5.5.
-    expect(payload.rows.map((row) => [row.name, row.count])).toEqual([
-      ["Claude Opus 5", 27],
-      ["Claude Opus 5.5", 322],
+    expect(bluesky.rows.map((row) => [row.name, row.count])).toEqual([
+      ["Claude Opus 5", 25],
+      ["Claude Opus 5.5", 301],
     ])
-    expect([payload.from, payload.to]).toEqual(["2026-12-03", "2026-12-09"])
-    expect(payload.dropped).toEqual([{ id: "lab/broken", reason: "Bluesky returned 500" }])
-    const [bluesky, hackerNews] = ["api.bsky.app", "hn.algolia.com"].map((host) =>
+    // Algolia's 23 for "Claude Opus 5" take in the 21 for 5.5.
+    expect(hackerNews.rows.map((row) => [row.name, row.count])).toEqual([
+      ["Claude Opus 5", 2],
+      ["Claude Opus 5.5", 21],
+    ])
+    expect([bluesky.from, bluesky.to]).toEqual(["2026-12-03", "2026-12-09"])
+    expect(bluesky.dropped).toEqual([{ id: "lab/broken", reason: "Bluesky returned 500" }])
+    expect(hackerNews.dropped).toEqual([{ id: "lab/broken", reason: "Hacker News returned 500" }])
+    const [blueskyUrl, hackerNewsUrl] = ["api.bsky.app", "hn.algolia.com"].map((host) =>
       asked.find((url) => url.host === host),
     )
-    expect(bluesky?.searchParams.get("q")).toMatch(/^".+"$/)
-    expect(bluesky?.searchParams.get("since")).toBe("2026-12-03T00:00:00.000Z")
-    expect(bluesky?.searchParams.get("until")).toBe("2026-12-10T00:00:00.000Z")
-    expect(hackerNews?.searchParams.get("numericFilters")).toBe(
+    expect(blueskyUrl?.searchParams.get("q")).toMatch(/^".+"$/)
+    expect(blueskyUrl?.searchParams.get("since")).toBe("2026-12-03T00:00:00.000Z")
+    expect(blueskyUrl?.searchParams.get("until")).toBe("2026-12-10T00:00:00.000Z")
+    expect(hackerNewsUrl?.searchParams.get("numericFilters")).toBe(
       "created_at_i>=1796256000,created_at_i<1796860800",
     )
     expect(asked.some((url) => url.search.includes("o3"))).toBe(false)
   })
 
-  it("fails the refresh when more than a fifth of the models can't be searched", async () => {
+  it("fail a site's refresh when more than a fifth of the models can't be searched there", async () => {
     await searchOver(
       [
         { id: "lab/a", name: "Broken 1.0" },
@@ -103,13 +109,14 @@ describe("the mentions source", () => {
         { id: "lab/c", name: "Sound 1.0" },
       ],
       { "sound 1.0": 1 },
-      { "sound 1.0": 1 },
+      { "sound 1.0": 1, "broken 1.0": 1, "broken 2.0": 1 },
     )
 
-    await expect(new MentionsUsage().fetchPayload()).rejects.toThrow("couldn't search")
+    await expect(new BlueskyMentions().fetchPayload()).rejects.toThrow("couldn't search")
+    await expect(new HackerNewsMentions().fetchPayload()).resolves.toMatchObject({ dropped: [] })
   })
 
-  it("is left off the page until its searches finish, then ranks the app's models by posts", async () => {
+  it("are left off the page until their searches finish, then rank the app's models by each site's posts and by both together", async () => {
     const [first, second] = named
     await searchOver(
       named.map((entry, index) => ({
@@ -119,31 +126,38 @@ describe("the mentions source", () => {
       { [first.name.toLowerCase()]: 40, [second.name.toLowerCase()]: 90 },
       { [first.name.toLowerCase()]: 5, [second.name.toLowerCase()]: 0 },
     )
-    const mentions = new MentionsUsage()
+    const sources = [new BlueskyMentions(), new HackerNewsMentions()]
 
-    const cold = await UsageService.view({ catalog, sources: [mentions] })
+    const cold = await UsageService.view({ catalog, sources })
     expect(cold.boards).toEqual([])
 
     await vi.waitFor(async () => {
-      const view = await UsageService.view({ catalog, sources: [mentions] })
-      expect(view.boards).toHaveLength(1)
+      const view = await UsageService.view({ catalog, sources })
+      expect(view.boards).toHaveLength(3)
     })
 
-    const view = await UsageService.view({ catalog, sources: [mentions] })
-    const [board] = view.boards
-    expect(board).toMatchObject({
-      source: "mentions",
+    const view = await UsageService.view({ catalog, sources })
+    const bySource = (source: string) => view.boards.find((board) => board.source === source)!
+    expect(bySource("all")).toMatchObject({
       kind: "mentions",
       unit: "posts",
-      sources: ["mentions"],
+      sources: ["bluesky", "hackerNews"],
     })
-    expect(board.rows.map((row) => [row.model, row.value, row.rank])).toEqual([
-      [second.id, 90, 1],
-      [first.id, 45, 2],
+    expect(bySource("all").rows.map((row) => [row.model, row.value, row.bySource])).toEqual([
+      [second.id, 90, { bluesky: 90 }],
+      [first.id, 45, { bluesky: 40, hackerNews: 5 }],
     ])
-    expect(board.rows[0].change).toBeNull()
-    expect(view.sources.map((source) => [source.name, source.attribution])).toEqual([
-      ["mentions", null],
+    expect(bySource("bluesky").rows.map((row) => [row.model, row.value])).toEqual([
+      [second.id, 90],
+      [first.id, 40],
+    ])
+    expect(bySource("hackerNews").rows.map((row) => [row.model, row.value])).toEqual([
+      [first.id, 5],
+    ])
+    expect(bySource("all").rows[0].change).toBeNull()
+    expect(view.sources.map((source) => [source.name, source.kind])).toEqual([
+      ["bluesky", "mentions"],
+      ["hackerNews", "mentions"],
     ])
   })
 })

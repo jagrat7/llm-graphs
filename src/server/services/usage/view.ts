@@ -26,8 +26,10 @@ function matcherFor(catalog: UsageCatalog) {
 /** How the page names and draws one row's model. */
 type Identity = { model: UsageModel; name: string; version: string | null; matched: boolean }
 
+type SourceBoard = UsageBoard & { source: UsageSourceName }
+
 /** A board that can join the combined one: every API model's daily token share. */
-function combinable(board: UsageBoard): board is UsageBoard & { source: UsageSourceName } {
+function combinable(board: UsageBoard): board is SourceBoard {
   return (
     board.source !== "all" &&
     board.kind === "api" &&
@@ -35,6 +37,23 @@ function combinable(board: UsageBoard): board is UsageBoard & { source: UsageSou
     board.category == null &&
     board.cadence === "day"
   )
+}
+
+/** A board whose posts add up with another site's: every model's mentions on one site. */
+function summable(board: UsageBoard): board is SourceBoard {
+  return board.source !== "all" && board.kind === "mentions" && board.category == null
+}
+
+/** Each source's last board that passes `test`, in the order the sources published them. */
+function lastOfEach(boards: ReadonlyArray<UsageBoard>, test: (board: UsageBoard) => boolean) {
+  return [
+    ...new Map(
+      boards
+        .filter((board): board is SourceBoard => test(board))
+        .toReversed()
+        .map((board) => [board.source, board]),
+    ).values(),
+  ].toReversed()
 }
 
 /** Each vendor's colour and logo, and the vendor each model family's first word belongs to. */
@@ -129,18 +148,13 @@ export function buildView(published: UsageBoards, catalog: UsageCatalog): UsageV
     }
   })
 
-  const parts = [
-    ...new Map(
-      published.boards
-        .filter(combinable)
-        .toReversed()
-        .map((board) => [board.source, board]),
-    ).values(),
-  ].toReversed()
+  const parts = lastOfEach(published.boards, combinable)
   const combined = parts.length >= 2 ? combinedBoard(parts, identities) : null
+  const sites = lastOfEach(published.boards, summable)
+  const summed = sites.length >= 2 ? summedBoard(sites, identities) : null
 
   return {
-    boards: combined ? [combined, ...boards] : boards,
+    boards: [combined, summed, ...boards].filter((board) => board != null),
     models: [...models.values()],
     sources: published.sources,
   }
@@ -148,12 +162,13 @@ export function buildView(published: UsageBoards, catalog: UsageCatalog): UsageV
 
 /**
  * Rows of different sources are one model when they match the same app model, or when their
- * names agree once spelled as match keys.
+ * names agree once spelled as match keys. Answers each row's model key, how each model is shown,
+ * and each source's value for it.
  */
-function combinedBoard(
-  parts: ReadonlyArray<UsageBoard & { source: UsageSourceName }>,
+function grouped(
+  parts: ReadonlyArray<SourceBoard>,
   identities: ReadonlyMap<UsageBoard, ReadonlyArray<Identity>>,
-): RankedBoard {
+) {
   const parent = new Map<string, string>()
   const root = (node: string): string => {
     const up = parent.get(node) ?? node
@@ -189,6 +204,15 @@ function combinedBoard(
     })
   }
 
+  return { keyOf, shownAs, values }
+}
+
+/** The API sources' daily token shares, averaged day by day. */
+function combinedBoard(
+  parts: ReadonlyArray<SourceBoard>,
+  identities: ReadonlyMap<UsageBoard, ReadonlyArray<Identity>>,
+): RankedBoard {
+  const { keyOf, shownAs, values } = grouped(parts, identities)
   const board = combineBoards(parts, (_, row) => keyOf.get(row)!)
   return {
     ...board,
@@ -206,6 +230,43 @@ function combinedBoard(
           ...(row.series ? { series: row.series } : {}),
           change: changeOf(board, row),
           bySource: values.get(row.id) ?? {},
+        }
+      }),
+    ),
+  }
+}
+
+/** Every site's posts for a model, added up: a post on each site is a post. */
+function summedBoard(
+  sites: ReadonlyArray<SourceBoard>,
+  identities: ReadonlyMap<UsageBoard, ReadonlyArray<Identity>>,
+): RankedBoard {
+  const { shownAs, values } = grouped(sites, identities)
+  const latest = (pick: (board: UsageBoard) => string) => sites.map(pick).toSorted().at(-1) ?? ""
+  return {
+    source: "all",
+    sources: sites.map((site) => site.source),
+    kind: "mentions",
+    category: null,
+    unit: "posts",
+    cadence: null,
+    days: [],
+    window: {
+      from: sites.map((site) => site.window.from).toSorted()[0] ?? "",
+      to: latest((site) => site.window.to),
+    },
+    asOf: latest((site) => site.asOf),
+    rows: ranked(
+      [...values].map(([key, bySource]) => {
+        const identity = shownAs.get(key)!
+        return {
+          model: identity.model.id,
+          name: identity.name,
+          version: identity.version,
+          sourceId: null,
+          value: Object.values(bySource).reduce((sum, value) => sum + value, 0),
+          change: null,
+          bySource,
         }
       }),
     ),

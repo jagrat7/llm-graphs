@@ -1,7 +1,7 @@
 import type { SourceDefinition } from "../providers"
 
 /** Every usage source the page knows how to credit and draw. */
-export type UsageSourceName = "openRouter" | "vercel" | "huggingFace" | "mentions"
+export type UsageSourceName = "openRouter" | "vercel" | "huggingFace" | "bluesky" | "hackerNews"
 
 export type UsageKind = "api" | "mentions"
 
