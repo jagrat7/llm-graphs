@@ -10,6 +10,7 @@ import {
 import { cn } from "#/ui/lib/utils"
 
 import { DataAge } from "./data-age"
+import FeedbackDialog from "./feedback-dialog"
 import SourcesDialog from "./sources-dialog"
 
 const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_LINK_CLASS)
@@ -41,6 +42,7 @@ export default function AppFooter() {
               <RiGithubFill aria-hidden="true" />
               <span className={FOOTER_LINK_LABEL_CLASS}>GitHub</span>
             </a>
+            <FeedbackDialog />
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
