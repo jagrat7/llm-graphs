@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "test:redis": "vitest run --project integration $(grep -rlw CountingStore src --include='*.integration.test.ts')",
     "typecheck": "tsrs --noEmit --fast",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",
