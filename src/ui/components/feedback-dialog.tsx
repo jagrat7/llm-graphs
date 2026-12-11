@@ -5,6 +5,8 @@ import { Button, buttonVariants } from "#/ui/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -55,10 +57,10 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
 
   if (sent) {
     return (
-      <p role="status" className="text-muted-foreground flex items-center gap-2">
+      <DialogDescription role="status" className="flex items-center gap-2">
         <RiCheckLine aria-hidden="true" className="text-success size-4" />
         Sent. Thank you!
-      </p>
+      </DialogDescription>
     )
   }
 
@@ -74,7 +76,7 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
         onChange={(event) => setMessage(event.target.value)}
         className="min-h-28"
       />
-      <div className="flex items-center justify-between gap-3">
+      <DialogFooter className="flex-row items-center justify-between sm:justify-between">
         <IssueLink />
         <div className="flex items-center gap-3">
           {message.length >= COUNTER_FROM && (
@@ -86,7 +88,7 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
             Send
           </Button>
         </div>
-      </div>
+      </DialogFooter>
     </form>
   )
 }
@@ -97,10 +99,10 @@ function FeedbackBody() {
 
   return (
     <>
-      <p className="text-muted-foreground">This browser blocks the feedback form.</p>
-      <div className="flex">
+      <DialogDescription>This browser blocks the feedback form.</DialogDescription>
+      <DialogFooter className="flex-row sm:justify-start">
         <IssueLink />
-      </div>
+      </DialogFooter>
     </>
   )
 }
