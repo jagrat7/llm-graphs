@@ -33,3 +33,13 @@ The cache saves the first observation, last result change and last batch of adde
 - **Overdue** means the last successful check is more than two refresh windows old. **Unavailable** means the cache has no copy. Check the server’s refresh logs for a rejected version, schema change or network failure. The app keeps serving any last good results.
 
 The review window is set by `BENCHMARK_REVIEW_MS` in the freshness contracts. No status automatically removes a benchmark.
+
+### Following new editions
+
+CursorBench, Terminal-Bench, FrontierCode and ReactBench check their publishers on refresh. Each adapter reads only its own publisher’s release format. Terminal-Bench also checks the advertised dataset against Harbor. A compatible release starts under observation. It needs at least five scored models, at least half the incumbent’s model count and a later observation adding a model absent from the incumbent. A major change or dropped rows sends the candidate for adapter review. Failed validation leaves the last good copy available. Zapier’s 1.5 reliability score needs a separate adapter from its 1.0 workflow completion archive.
+
+A promotion stores the outgoing normalized rows alongside the new payload in the same cache write. Shared snapshots carry a separate part for each edition. The original source id keeps its original meaning. Later editions use ids like `cursorBench@4.2`. The picker lists previous editions separately and new graphs follow the active edition. Keep the family cache key stable across compatible refreshes. Export the history before replacing a family’s adapter or clearing that key.
+
+### Maintenance PRs
+
+The GitHub workflow publishes the daily report with read-only permissions. The project's scheduled T3 coding task runs the [maintenance procedure](benchmark-maintenance.md) against the deployed app. It needs a running T3 environment with repository access. The app and Actions never receive a GitHub write token. A merge is required to change adapters or remove or restore a benchmark.
