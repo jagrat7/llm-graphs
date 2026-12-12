@@ -2,6 +2,7 @@ import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, isKnownLevel, parseRows, reasoningFromEffort } from "../utils"
 import type { MetricReaders, MetricRow, MetricSource, SourcePayload } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const VERSION = "2.0"
 const DATASET = "main"
@@ -109,7 +110,7 @@ export class FrontierCodeProvider
   readonly category = "coding"
   readonly summary =
     "Coding tasks written by open-source maintainers, scored on whether they would merge the change."
-  readonly cacheKey = `llm-scores:source:frontierCode:${VERSION}:${DATASET}:v1`
+  readonly cacheKey = sourceCacheKey(`frontierCode:${VERSION}:${DATASET}:v1`)
   readonly refreshWindowMs = 60 * 60 * 1000
   readonly metrics: MetricReaders<FrontierCodeRow> = {
     score: {

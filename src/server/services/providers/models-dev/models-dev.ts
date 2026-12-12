@@ -3,9 +3,10 @@ import { z } from "zod"
 import { fetchOk, parseRows } from "../utils"
 import type { SourceDefinition } from "../provider.types"
 import type { ModelsDevHost, ModelsDevModel, ModelsDevPayload } from "./models-dev.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const BASE_URL = "https://models.dev"
-const CACHE_KEY = "llm-scores:source:models-dev:v1"
+const CACHE_KEY = sourceCacheKey("models-dev:v1")
 const REQUEST_TIMEOUT_MS = 30_000
 /** A lab slug models.dev can't know, so its logo is the generic mark it serves for any miss. */
 const GENERIC_LOGO_SLUG = "llm-graphs-no-such-lab"

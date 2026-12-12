@@ -9,6 +9,7 @@ import {
   parseRows,
   reasoningFromEffort,
 } from "../utils"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const VERSION = "1.0.6"
 const PAGE_URL = "https://zapier.com/benchmarks"
@@ -97,7 +98,7 @@ export class AutomationBenchProvider
   readonly category = "agents"
   readonly summary =
     "Business workflows completed through app APIs, graded on the final state of each environment."
-  readonly cacheKey = `llm-scores:source:automationBench:${VERSION}:v1`
+  readonly cacheKey = sourceCacheKey(`automationBench:${VERSION}:v1`)
   readonly refreshWindowMs = 60 * 60 * 1000
   readonly metrics: MetricReaders<AutomationBenchRow> = {
     score: {

@@ -13,6 +13,7 @@ import type {
   SourceCategory,
   SourcePayload,
 } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 /** One of Artificial Analysis's media arenas, read the same way whatever its models make. */
 export type ArtificialAnalysisArena = {
@@ -176,7 +177,7 @@ export class ArtificialAnalysisArenaProvider
     this.category = arena.category
     this.summary = arena.summary
     if (arena.taskCostsFrom) this.taskCostsFrom = arena.taskCostsFrom
-    this.cacheKey = `llm-scores:source:artificial-analysis:${arena.arena}:v1`
+    this.cacheKey = sourceCacheKey(`artificial-analysis:${arena.arena}:v1`)
     this.metrics = {
       score: {
         read: (row) => row.elo,

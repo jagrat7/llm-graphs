@@ -1,5 +1,9 @@
 import { DAY_MS, SECOND_MS } from "./time"
 
+/** Where a source keeps its last good payload: version the last part when its meaning changes. */
+export function sourceCacheKey(name: string) {
+  return `llm-scores:source:${name}`
+}
 /** One hash of every source's last fetch time, so a reader can tell what changed in one read. */
 export const SOURCE_STAMPS_KEY = "llm-scores:sources"
 /** The mentions sources' cached counts: posts naming each recent model on Bluesky, and on Hacker News. */

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { fetchOk, parseRows, describeMetrics } from "../utils"
 import type { MetricReaders, MetricSource, MetricRow } from "../provider.types"
 import type { METRPayload, METRRow } from "./metr.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const resultSchema = z.object({
   benchmark_name: z.literal("METR-Horizon-v1.1"),
@@ -106,7 +107,7 @@ export class METRProvider
   readonly category = "agents"
   readonly summary =
     "Time horizons: how long a task, in human working time, a model can complete reliably."
-  readonly cacheKey = "llm-scores:source:metr:th1.1:v3"
+  readonly cacheKey = sourceCacheKey("metr:th1.1:v3")
   readonly refreshWindowMs = 6 * 60 * 60 * 1000
   readonly metrics = metrics
   toMetricRows(payload: METRPayload): Array<MetricRow> {

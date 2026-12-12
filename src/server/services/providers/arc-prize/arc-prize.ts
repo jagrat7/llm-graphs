@@ -2,6 +2,7 @@ import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, NON_REASONING, parseRows, reasoningFromEffort } from "../utils"
 import type { MetricReaders, MetricRow, MetricSource, SourcePayload } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const DATASET = "v2_Semi_Private"
 const DATA_URL = "https://arcprize.org/media/data/leaderboard/v2.json"
@@ -108,7 +109,7 @@ export class ARCPrizeProvider
   readonly category = "reasoning"
   readonly summary =
     "ARC-AGI-2: abstract reasoning puzzles that are easy for people and hard for models."
-  readonly cacheKey = "llm-scores:source:arcPrize:arc-agi-2:semi-private:v2"
+  readonly cacheKey = sourceCacheKey("arcPrize:arc-agi-2:semi-private:v2")
   readonly refreshWindowMs = 60 * 60 * 1000
   readonly metrics: MetricReaders<ARCRow> = {
     score: {

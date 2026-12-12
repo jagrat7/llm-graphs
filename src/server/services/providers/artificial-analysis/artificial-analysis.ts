@@ -8,9 +8,10 @@ import { namelessEffort, parseArtificialAnalysisEffort } from "./effort"
 import { artificialAnalysisMetrics } from "./metrics"
 import type { MetricRow, MetricSource } from "../provider.types"
 import type { ArtificialAnalysisPayload, ArtificialAnalysisRow } from "./artificial-analysis.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const API_URL = "https://artificialanalysis.ai/api/v2/language/models/free"
-const CACHE_KEY = "llm-scores:source:artificial-analysis:v3"
+const CACHE_KEY = sourceCacheKey("artificial-analysis:v3")
 const MAX_PAGES = 100
 const REQUEST_TIMEOUT_MS = 20_000
 

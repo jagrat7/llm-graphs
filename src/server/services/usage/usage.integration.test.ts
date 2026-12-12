@@ -5,6 +5,7 @@ import {
   COLD_FAILURE_RETRY_MS,
   DAY_MS,
   HOUR_MS,
+  sourceCacheKey,
   STAMPS_CHECK_INTERVAL_MS,
   USAGE_WINDOW_DAYS,
 } from "#/packages/contracts"
@@ -33,7 +34,7 @@ class RankingSource implements UsageSource<Ranking> {
     readonly href: string,
     credit?: string,
   ) {
-    this.cacheKey = `llm-scores:test-usage${new URL(href).pathname}`
+    this.cacheKey = sourceCacheKey(`test-usage${new URL(href).pathname}`)
     if (credit != null) this.attribution = (asOf) => `${credit}, as of ${asOf}`
   }
 

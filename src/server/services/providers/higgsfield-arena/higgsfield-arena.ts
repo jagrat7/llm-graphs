@@ -9,6 +9,7 @@ import type {
   SourceCategory,
   SourcePayload,
 } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 export type HiggsfieldArenaBoard = {
   readonly name: ProviderName
@@ -133,7 +134,7 @@ export class HiggsfieldArenaProvider
     this.displayName = board.displayName
     this.category = board.category
     this.summary = `Ratings from blind, side-by-side human votes between ${board.compares} two anonymous models made from the same prompt.`
-    this.cacheKey = `llm-scores:source:higgsfieldArena:${board.apiCategory}:v1`
+    this.cacheKey = sourceCacheKey(`higgsfieldArena:${board.apiCategory}:v1`)
     this.metrics = {
       score: {
         read: (row) => row.rating,

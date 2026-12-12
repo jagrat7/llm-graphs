@@ -2,6 +2,7 @@ import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, parseRows, reasoningFromEffort } from "../utils"
 import type { MetricReaders, MetricRow, MetricSource, SourcePayload } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const VERSION = "4.1"
 const PAGE = "https://cursor.com/evals"
@@ -93,7 +94,7 @@ export class CursorBenchProvider
   readonly category = "coding"
   readonly summary =
     "Coding tasks drawn from real developer sessions, graded on whether the agent got them right."
-  readonly cacheKey = `llm-scores:source:cursorBench:${VERSION}:v1`
+  readonly cacheKey = sourceCacheKey(`cursorBench:${VERSION}:v1`)
   readonly refreshWindowMs = 60 * 60 * 1000
   readonly metrics: MetricReaders<CursorBenchRow> = {
     score: {

@@ -3,6 +3,7 @@ import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, parseRows } from "../utils"
 import { parseNameEffort } from "./effort"
 import type { MetricReaders, MetricRow, MetricSource, SourcePayload } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 /** The batch board; `/speech-to-text` redirects here. Streaming models have their own page. */
 const PAGE = "https://artificialanalysis.ai/speech-to-text/non-streaming"
@@ -141,7 +142,7 @@ export class ArtificialAnalysisSpeechToTextProvider
   readonly category = "speech-to-text"
   readonly summary =
     "Word error rate on batch transcription of agent calls, parliament speeches and earnings calls, with each API's price per minute of audio."
-  readonly cacheKey = "llm-scores:source:artificialAnalysisSpeechToText:v1"
+  readonly cacheKey = sourceCacheKey("artificialAnalysisSpeechToText:v1")
   readonly refreshWindowMs = 6 * 60 * 60 * 1000
   readonly metrics: MetricReaders<SpeechToTextRow> = {
     score: {

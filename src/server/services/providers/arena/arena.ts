@@ -4,6 +4,7 @@ import { z } from "zod"
 import { fetchOk, parseRows, describeMetrics, KNOWN_LEVELS, normalizeLevel } from "../utils"
 import type { MetricReaders, MetricSource, MetricRow, ReasoningMode } from "../provider.types"
 import type { ArenaPayload, ArenaRow } from "./arena.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const DATASET_URL =
   "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/resolve/main/text_style_control/latest-00000-of-00001.parquet"
@@ -134,7 +135,7 @@ export class ArenaProvider
   readonly publisher = "Arena"
   readonly category = "preference"
   readonly summary = "Ratings from blind, side-by-side human votes between two anonymous models."
-  readonly cacheKey = "llm-scores:source:arena:text-overall-style-control:v5"
+  readonly cacheKey = sourceCacheKey("arena:text-overall-style-control:v5")
   readonly refreshWindowMs = 6 * 60 * 60 * 1000
   readonly metrics = metrics
   toMetricRows(payload: ArenaPayload): Array<MetricRow> {

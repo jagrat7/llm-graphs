@@ -12,6 +12,7 @@ import type {
   ProviderName,
   SourcePayload,
 } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const API_URL = "https://artificialanalysis.ai/api/v2/media/speech-to-speech/models/free"
 const PAGE_URL = "https://artificialanalysis.ai/speech-to-speech"
@@ -184,7 +185,7 @@ export class ArtificialAnalysisSpeechProvider
     this.displayName = benchmark.displayName
     this.abbreviation = benchmark.abbreviation
     this.summary = benchmark.summary
-    this.cacheKey = `llm-scores:source:artificialAnalysisSpeech:${benchmark.field}:v1`
+    this.cacheKey = sourceCacheKey(`artificialAnalysisSpeech:${benchmark.field}:v1`)
     const reader: MetricReader<SpeechToSpeechRow> = {
       read: (row) => this.value(row),
       presentation: { label: benchmark.label, unit: "%", format: "percent" },
