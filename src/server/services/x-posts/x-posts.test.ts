@@ -88,7 +88,6 @@ it.prop([
   },
 )
 
-const MAX_720P_BITRATE = 2_500_000
 const bitrate = (variant: { bitrate?: number }) => variant.bitrate ?? 0
 
 const variantsArb = fc.uniqueArray(
@@ -97,7 +96,7 @@ const variantsArb = fc.uniqueArray(
       content_type: fc.constantFrom("video/mp4", "video/mp4", "application/x-mpegURL"),
       url: fc.webUrl(),
       bitrate: fc.oneof(
-        fc.constantFrom(832_000, 2_176_000, MAX_720P_BITRATE, 10_368_000),
+        fc.constantFrom(832_000, 2_176_000, 10_368_000),
         fc.integer({ min: 0, max: 12_000_000 }),
       ),
     },
@@ -106,38 +105,32 @@ const variantsArb = fc.uniqueArray(
   { selector: (variant) => variant.url, maxLength: 6 },
 )
 
-it.prop([variantsArb])(
-  "plays a video's sharpest mp4 up to 720p's bitrate, its smallest when all are sharper, and nothing without an mp4",
-  (variants) => {
-    const [media] = parseEmbed({
-      id_str: "2059000000000000001",
-      text: "",
-      display_text_range: [0, 0],
-      created_at: "2026-11-30T00:00:00.000Z",
-      favorite_count: 0,
-      user: { name: "Maker", screen_name: "maker", profile_image_url_https: "https://x.com/a.jpg" },
-      mediaDetails: [
-        {
-          type: "video",
-          media_url_https: "https://pbs.twimg.com/a.jpg",
-          original_info: { width: 1280, height: 720 },
-          video_info: { variants },
-        },
-      ],
-    }).media
-    const mp4s = variants.filter((variant) => variant.content_type === "video/mp4")
-    const fitting = mp4s.filter((variant) => bitrate(variant) <= MAX_720P_BITRATE)
-    const chosen = mp4s.find((variant) => variant.url === media?.videoUrl)
+it.prop([variantsArb])("plays a video's sharpest mp4, and nothing without an mp4", (variants) => {
+  const [media] = parseEmbed({
+    id_str: "2059000000000000001",
+    text: "",
+    display_text_range: [0, 0],
+    created_at: "2026-11-30T00:00:00.000Z",
+    favorite_count: 0,
+    user: { name: "Maker", screen_name: "maker", profile_image_url_https: "https://x.com/a.jpg" },
+    mediaDetails: [
+      {
+        type: "video",
+        media_url_https: "https://pbs.twimg.com/a.jpg",
+        original_info: { width: 1280, height: 720 },
+        video_info: { variants },
+      },
+    ],
+  }).media
+  const mp4s = variants.filter((variant) => variant.content_type === "video/mp4")
+  const chosen = mp4s.find((variant) => variant.url === media?.videoUrl)
 
-    if (mp4s.length === 0) {
-      expect(media?.videoUrl).toBeNull()
-      return
-    }
-    expect(chosen && bitrate(chosen)).toBe(
-      fitting.length > 0 ? Math.max(...fitting.map(bitrate)) : Math.min(...mp4s.map(bitrate)),
-    )
-  },
-)
+  if (mp4s.length === 0) {
+    expect(media?.videoUrl).toBeNull()
+    return
+  }
+  expect(chosen && bitrate(chosen)).toBe(Math.max(...mp4s.map(bitrate)))
+})
 
 const mediaArb = fc.array(
   fc.record({

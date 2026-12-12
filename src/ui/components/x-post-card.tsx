@@ -98,7 +98,7 @@ function imageInBox(previewUrl: string, box: (typeof X_IMAGE_BOXES)[number][0]) 
 }
 
 function fullImageUrl(previewUrl: string) {
-  if (onXCdn(previewUrl)) return `${previewUrl}?name=large`
+  if (onXCdn(previewUrl)) return `${previewUrl}?name=orig`
   return previewUrl.replace("/img/feed_thumbnail/", "/img/feed_fullsize/")
 }
 
