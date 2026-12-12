@@ -10,15 +10,15 @@ web
 
 ## Users
 
-AI builders and AI researchers are equally important audiences. They use the product to investigate model performance and compare options across benchmarks, metrics, and data sources on desktop or mobile.
+AI builders and AI researchers are equally important audiences. They want to know how well a model performs, what it costs, what people have made with it, and how widely it’s used.
 
 ## Product Purpose
 
-The product brings different LLM benchmarks and data sources into one place, then turns them into useful, interactive graphs. Users can compare models by quality, cost, speed, and additional metrics, explore tradeoffs, and understand how results differ across sources. A successful visit gives someone the graphs and evidence they need to make a model decision or continue deeper research.
+AI Empirically helps people decide which AI models to try for a task, from writing code to generating images, video or speech etc. A successful visit leaves someone with a shortlist of models and a reason to try each one.
 
 ## Positioning
 
-One clear workspace for comparing LLMs across multiple benchmarks and data sources instead of consulting isolated leaderboards.
+AI Empirically starts with the task. Someone comparing coding models can ask “How much more would a higher score cost?” and see the answer on one graph.
 
 ## Brand Personality
 
@@ -26,14 +26,14 @@ Simple, minimal, and scientific. The product should feel credible and focused wh
 
 ## Anti-references
 
-Avoid complicated interfaces that expose too many controls at once, obscure the graph, or make comparison feel like operating a dense enterprise dashboard.
+Avoid complicated interfaces that expose too many controls at once, hide the evidence, or make comparison feel like operating a dense enterprise dashboard.
 
 ## Design Principles
 
-- Put comparison first: every screen should help users understand meaningful differences between models.
-- Make sources visible: clearly identify where each metric and benchmark result comes from.
+- Make tradeoffs easy to see. A popular model may be a poor fit for the task.
+- Show where each score, cost estimate, example, and usage figure comes from.
 - Reveal complexity progressively: keep the default view simple while supporting deeper research when requested.
-- Let the data lead: graphs and evidence carry the interface; decoration stays restrained.
+- Let the evidence lead. Keep decoration restrained.
 - Work at every viewport: preserve useful comparison and exploration on mobile, not just desktop.
 
 ## Accessibility & Inclusion

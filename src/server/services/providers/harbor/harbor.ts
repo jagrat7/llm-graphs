@@ -9,6 +9,7 @@ import type {
   SourcePayload,
 } from "../provider.types"
 import { describeMetrics, fetchOk, parseRows, reasoningFromEffort } from "../utils"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const optionalNumber = z
   .number()
@@ -111,7 +112,7 @@ export class HarborProvider
     this.publisher = leaderboard.publisher
     this.category = leaderboard.category
     this.summary = leaderboard.summary
-    this.cacheKey = `llm-scores:source:${this.name}:${leaderboard.release}:v2`
+    this.cacheKey = sourceCacheKey(`${this.name}:${leaderboard.release}:v2`)
     this.metrics = {
       score: {
         read: (row) => row.metrics.accuracy,

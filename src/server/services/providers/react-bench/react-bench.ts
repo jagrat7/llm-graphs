@@ -8,6 +8,7 @@ import type {
   ReasoningMode,
   SourcePayload,
 } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const VERSION = "1.2"
 const PAGE = "https://www.reactbench.com/"
@@ -155,7 +156,7 @@ export class ReactBenchProvider
   readonly category = "coding"
   readonly summary =
     "Real React work from open-source repos, passing only when hidden tests pass and React Doctor finds no new issues."
-  readonly cacheKey = `llm-scores:source:reactBench:${VERSION}:v1`
+  readonly cacheKey = sourceCacheKey(`reactBench:${VERSION}:v1`)
   readonly refreshWindowMs = 60 * 60 * 1000
   readonly metrics: MetricReaders<ReactBenchRow> = {
     score: {

@@ -4,9 +4,10 @@ import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, parseRows } from "../utils"
 import type { MetricReaders, MetricRow, MetricSource } from "../provider.types"
 import type { ModelsDevListing, ModelsDevListingPayload } from "./models-dev.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const BASE_URL = "https://models.dev"
-const CACHE_KEY = "llm-scores:source:models-dev-listing:v1"
+const CACHE_KEY = sourceCacheKey("models-dev-listing:v1")
 const REQUEST_TIMEOUT_MS = 30_000
 
 const priceSchema = z.number().nonnegative().finite()

@@ -5,8 +5,8 @@ A 44.7 s launch film for [LLM Graphs](https://llm-graphs.jr7.dev), built in
 of graph paper carries the whole film: ten real leaderboards land on it, fold into one chart, the
 chart switches benchmarks, draws its Pareto frontier, punches in on one model's reasoning levels,
 opens its share menu and saves the chart as an image, turns into a cube, and closes
-on the wordmark. The last frame matches the first, so it loops. The published copy is
-`docs/launch.mp4`; everything in `out/` is a local build product and is not committed. The dark
+on the wordmark. The last frame matches the first, so it loops. Everything in
+`out/` is a local build product and is not committed. The dark
 pad (`LaunchDark`) still builds with `DARK=1 scripts/build.sh` but is not in use.
 
 | Output | File |

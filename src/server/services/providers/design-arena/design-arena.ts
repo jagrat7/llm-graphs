@@ -9,6 +9,7 @@ import type {
   SourceCategory,
   SourcePayload,
 } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 /** One DesignArena leaderboard, read the same way whatever its models make. */
 export type DesignArenaBoard = {
@@ -255,7 +256,7 @@ export class DesignArenaProvider
     this.href = boardPage(board.board)
     this.category = board.category
     this.summary = board.summary
-    this.cacheKey = `llm-scores:source:designArena:${board.board}:v1`
+    this.cacheKey = sourceCacheKey(`designArena:${board.board}:v1`)
     this.metrics = {
       score: {
         read: (row) => row.elo,

@@ -9,6 +9,7 @@ import type {
   SourceCategory,
   SourcePayload,
 } from "../provider.types"
+import { sourceCacheKey } from "#/packages/contracts"
 
 const API = "https://api.budgetpixel.com/api/v1/public/arena/leaderboard?category=overall"
 const PAGE = "https://budgetpixel.com/arena/leaderboard"
@@ -77,7 +78,7 @@ export class BudgetPixelArenaProvider
   readonly category: SourceCategory = "image"
   readonly summary =
     "Ratings from blind, side-by-side human votes between images two anonymous models made from the same prompt, Midjourney among them."
-  readonly cacheKey = "llm-scores:source:budgetPixelArena:overall:v1"
+  readonly cacheKey = sourceCacheKey("budgetPixelArena:overall:v1")
   readonly refreshWindowMs = 6 * 60 * 60 * 1000
   readonly metrics: MetricReaders<BudgetPixelArenaRow> = {
     score: {

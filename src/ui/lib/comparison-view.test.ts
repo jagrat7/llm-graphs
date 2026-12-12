@@ -104,14 +104,15 @@ describe("the sources a chart reads", () => {
     },
   )
 
-  it("include every score source when Score is off the chart, as the opening picks rank by them", () => {
-    expect(comparisonSources({ x: "cost", y: "speed" }, info)).toEqual(
-      expect.arrayContaining(metricProviders("score", info)),
-    )
-    expect(comparisonSources({ x: "cost", y: "score" }, info).length).toBeLessThan(
-      metricProviders("score", info).length,
-    )
-  })
+  it.prop([searchArbitrary])(
+    "include every score source when Score is off the chart, as the opening picks rank by them",
+    (chart) => {
+      fc.pre(![chart.x, chart.y, chart.z].includes("score"))
+      expect(comparisonSources(chart, info)).toEqual(
+        expect.arrayContaining(metricProviders("score", info)),
+      )
+    },
+  )
 })
 
 describe("comparison models", () => {

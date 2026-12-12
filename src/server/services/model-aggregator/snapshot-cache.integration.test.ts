@@ -73,7 +73,7 @@ function holdPayloadReads(store: CountingStore) {
     release = resolve
   })
   store.get = async (key) => {
-    if (!key.startsWith("llm-scores:snapshot:") && !key.endsWith(":lock")) await released
+    if (!key.endsWith(":lock")) await released
     return get(key)
   }
 

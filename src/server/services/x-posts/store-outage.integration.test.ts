@@ -5,6 +5,7 @@ import {
   CHANGE_MARKER_PREFIX,
   CHANGE_RECORDS,
   EXAMPLES_VIEW_KEY,
+  EXAMPLES_VIEW_RETRY_MS,
   SOURCE_STAMPS_KEY,
   STAMPS_CHECK_INTERVAL_MS,
 } from "#/packages/contracts"
@@ -182,6 +183,37 @@ it("looks for a missing shared copy only when the marker moves, without a databa
   await store.setIfNewerRevision(EXAMPLES_VIEW_KEY, copy, SOURCE_STAMPS_KEY, field, marker)
   clock.now += STAMPS_CHECK_INTERVAL_MS
   expect((await XPostsService.examples())?.posts).toMatchObject([{ id: post.id }])
+})
+
+// Two of nine agent attempts at redoing 50fc29d also held the missing-copy wait while a database
+// was only in its retry backoff, which put off the reload once that backoff was over.
+it("reloads from the database once its retry wait is over, even after finding no shared copy meanwhile", async () => {
+  const { db, connection } = await useTestDatabase()
+  await db.insert(posts).values(post)
+  let failing = true
+  useDatabase({
+    ...connection,
+    db: new Proxy(db, {
+      get(target, property, receiver) {
+        if (failing) throw new Error("Neon is down")
+        return Reflect.get(target, property, receiver)
+      },
+    }),
+  })
+  vi.useFakeTimers({ toFake: ["Date"] })
+  try {
+    const start = Date.now()
+    expect(await XPostsService.examples()).toBeNull()
+    failing = false
+
+    vi.setSystemTime(start + EXAMPLES_VIEW_RETRY_MS / 2)
+    expect(await XPostsService.examples()).toBeNull()
+
+    vi.setSystemTime(start + EXAMPLES_VIEW_RETRY_MS + 1)
+    expect((await XPostsService.examples())?.posts).toMatchObject([{ id: post.id }])
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it("catches up in the background with a change another instance saved but couldn't share", async () => {

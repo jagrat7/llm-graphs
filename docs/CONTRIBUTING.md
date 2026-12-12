@@ -28,6 +28,8 @@ Sources are fetched on the server, cached, and refreshed in the background once 
 
 | Command                   | What it runs                                                                        |
 | ------------------------- | ----------------------------------------------------------------------------------- |
+| `bun run check`           | Everything CI's Checks workflow runs, in order                                      |
+| `bun run check:quick`     | The same, but only the tests your changes since `origin/main` touch                |
 | `bun run test`            | Vitest. Tests use committed fixtures and make no upstream requests.                 |
 | `bun run typecheck`       | tsrs, the Rust port of TypeScript                                                   |
 | `bun run lint`            | oxlint (type-aware), with custom rules in `dev/oxlint/`                             |
@@ -49,4 +51,3 @@ To add a benchmark, see [Adding a score provider](adding-a-score-provider.md).
 
 - [PRODUCT.md](PRODUCT.md): who it's for and the design principles
 - [CONTEXT.md](../CONTEXT.md): domain terms such as score, task cost, and task horizon
-- [brand.md](brand.md): the wordmark and seal

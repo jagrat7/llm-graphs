@@ -11,8 +11,6 @@ dist-ssr
 .vinxi
 __unconfig*
 todos.json
-.agents/skills/impeccable/scripts/bin/
-.claude/skills/impeccable/scripts/bin/
 .claude/settings.local.json
 
 # Evidence from the verify-llm-graphs skill
