@@ -133,7 +133,7 @@ it("shows Jev each post's cover refitted to its limits, from the resize the site
       }
     }
 
-    const report = await submit([link], magi.id, [magi])
+    const report = await submit([link], magi.id, [magi], { screen: true })
 
     expect(sent, what).toEqual([{ width, height, format: "jpeg" }])
     expect(report, what).toMatchObject({ screened: 1, accepted: [], errors: [] })

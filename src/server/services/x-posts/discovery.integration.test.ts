@@ -136,13 +136,13 @@ it.prop([fc.array(submitted, { maxLength: 12 })], { numRuns: 15 })(
     const ids = new Set(entries.flatMap((entry) => entry.id ?? []))
     const invalid = entries.filter((entry) => entry.id == null).length
 
-    const first = await submit(inputs, veo.id, [veo], { checked: true })
+    const first = await submit(inputs, veo.id, [veo])
     expect(first).toMatchObject({ candidates: ids.size, invalid })
     // A post linked both by handle and by DID is one new post, not one new and one seen.
     expect(first.alreadySeen).toBe(0)
     expect(new Set(first.accepted.map((post) => idOf(post.url)))).toEqual(ids)
 
-    const again = await submit(inputs, veo.id, [veo], { checked: true })
+    const again = await submit(inputs, veo.id, [veo])
     expect(again).toMatchObject({ candidates: 0, alreadySeen: ids.size, invalid, accepted: [] })
   },
 )
@@ -157,7 +157,7 @@ it("keeps a post's DID link over a handle its author no longer uses, in either o
     [byOldHandle, byDid],
   ]) {
     await freshStores()
-    const report = await submit(links, veo.id, [veo], { checked: true })
+    const report = await submit(links, veo.id, [veo])
     expect(report.accepted.map((post) => idOf(post.url))).toEqual([rkey])
   }
 })
@@ -210,12 +210,12 @@ describe("with the examples database", () => {
     expect(stored.map((post) => post.url)).toEqual([known.url, newer.url])
   })
 
-  it("keeps a post an agent checked without Jev or the like minimum, even one Jev turned down", async () => {
+  it("keeps a submitted post without Jev or the like minimum, even one Jev turned down", async () => {
     const [id] = X_IDS
     await db.insert(seenPosts).values({ id, filters: 5 })
 
     // No TYPESAFE_API_KEY here, so asking Jev would throw.
-    const report = await submit([id], veo.id, [veo], { checked: true })
+    const report = await submit([id], veo.id, [veo])
     expect(report).toMatchObject({ alreadySeen: 0, screened: 1 })
     expect(report.accepted).toMatchObject([
       {
@@ -227,9 +227,7 @@ describe("with the examples database", () => {
       },
     ])
 
-    await expect(submit([id], opus.id, [opus], { checked: true })).rejects.toThrow(
-      "Give a category",
-    )
+    await expect(submit([id], opus.id, [opus])).rejects.toThrow("Give a category")
   })
 
   it("skips Bluesky bots that repost X", async () => {
@@ -252,14 +250,13 @@ describe("with the examples database", () => {
       ],
       veo.id,
       [veo],
-      { checked: true },
     )
     expect(report.accepted.map((post) => post.url)).toEqual([
       `https://bsky.app/profile/did:plc:person/post/${person}`,
     ])
   })
 
-  it("keeps a checked Show HN story by its points, with its text and the site's preview image, and shows it", async () => {
+  it("keeps a submitted Show HN story by its points, with its text and the site's preview image, and shows it", async () => {
     const site = "https://tkgally.github.io/500-clocks/"
     network.hn.set("50137820", {
       objectID: "50137820",
@@ -283,7 +280,7 @@ describe("with the examples database", () => {
     network.sites.set(cover, { contentType: "image/png", body: png(1200, 630) })
     const link = "https://news.ycombinator.com/item?id=50137820"
 
-    const report = await submit([link], opus.id, [opus], { checked: true, category: "coding" })
+    const report = await submit([link], opus.id, [opus], { category: "coding" })
     expect(report.accepted).toEqual([
       expect.objectContaining({ url: link, source: "hn", author: "tkgally", points: 75 }),
     ])
@@ -316,18 +313,17 @@ describe("with the examples database", () => {
     expect(await discoveryStats()).toMatchObject({ blockedPosts: ["hn:50137820"], shown: 0 })
   })
 
-  it("skips a Hacker News story whose site has no preview image, checked or not", async () => {
+  it("skips a Hacker News story whose site has no preview image, even a submitted one", async () => {
     const [id] = HN_IDS
     network.sites.set(`https://stillwet.art/${id}/`, page(`<title>No card</title>`))
 
     const report = await submit([`https://news.ycombinator.com/item?id=${id}`], opus.id, [opus], {
-      checked: true,
       category: "coding",
     })
     expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
   })
 
-  it("skips a fetish post, even one an agent checked", async () => {
+  it("skips a fetish post, even a submitted one", async () => {
     const magi = model("magi-2", "MAGI-2", "2026-11-01", { makes: "video" })
     const [fetish, fine] = X_IDS
     network.x.set(
@@ -335,7 +331,7 @@ describe("with the examples database", () => {
       xEmbed(fetish, { text: "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI" }),
     )
 
-    const report = await submit([fetish, fine], magi.id, [magi], { checked: true })
+    const report = await submit([fetish, fine], magi.id, [magi])
     expect(report.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${fine}`])
   })
 
