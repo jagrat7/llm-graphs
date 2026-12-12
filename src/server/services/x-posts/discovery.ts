@@ -868,24 +868,27 @@ export function toPostLink(input: string) {
 }
 
 export type SubmitOptions = {
-  /** The agent checked each post shows the model's real output, so Jev and the like minimum don't apply. */
-  checked?: boolean
-  /** Where a checked post files when the model makes no media. */
+  /** Ask Jev and count likes, as a search would, for posts nobody has looked at yet. */
+  screen?: boolean
+  /** Where an unscreened post files when the model makes no media. */
   category?: ExampleCategory
 }
 
-/** Screens posts someone found for `modelId`, keeping the sure outputs like a search would. */
+/**
+ * Keeps posts someone already checked for `modelId`, without Jev or the like minimum. With
+ * `screen`, judges them like a search would instead.
+ */
 export async function submit(
   posts: ReadonlyArray<string>,
   modelId: string,
   models: ReadonlyArray<DiscoveryModel>,
-  { checked = false, category }: SubmitOptions = {},
+  { screen = false, category }: SubmitOptions = {},
   now = Date.now(),
 ) {
   const model = models.find((candidate) => candidate.id === modelId)
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
   const filed = model.makes ?? category
-  if (checked && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
+  if (!screen && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
   const links = posts.map(toPostLink)
   // A Bluesky post linked by handle and by DID is one post, so it's screened and counted once,
   // by its DID link: a DID names the account for good, a handle may be one it no longer uses.
@@ -897,7 +900,7 @@ export async function submit(
   }
   const valid = [...byPost.values()]
 
-  const run = await screening("submitted", now, checked && filed ? { category: filed } : undefined)
+  const run = await screening("submitted", now, !screen && filed ? { category: filed } : undefined)
   run.offer(valid, model, siblings(model, models))
   const report = await run.finish(model.id)
   return {

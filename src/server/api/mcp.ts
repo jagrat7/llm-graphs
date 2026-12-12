@@ -103,7 +103,7 @@ function examplesServer() {
     "submit_posts",
     {
       description:
-        "Screens X or Bluesky posts and Hacker News stories found for one model: loads each, skips ones already seen, posts without media or under 5 likes, and stories whose site has no preview image or under 10 points, asks Jev whether it shows that model's real output, and keeps the sure ones on the Examples page. With `checked`, keeps every post with media or a site preview image that isn't kept or blocked already, without asking Jev or counting likes or points, including ones Jev turned down before. Takes about a minute for 100 posts.",
+        "Keeps X or Bluesky posts and Hacker News stories for one model on the Examples page. The links come from the user, who already checked them, so by default every post with media or a site preview image that isn't kept or blocked already is kept as it is: no Jev, no like or point minimum, including ones Jev turned down before. Give `category` for a model that makes no media. Only for posts you found yourself, pass `screen` to have Jev judge each one and to skip posts under 5 likes or stories under 10 points. Takes about a minute for 100 posts.",
       inputSchema: {
         model: z.string().describe("Model id from list_models"),
         posts: z
@@ -113,21 +113,21 @@ function examplesServer() {
           .describe(
             "X post ids, x.com status links, bsky.app post links or news.ycombinator.com/item?id= links",
           ),
-        checked: z
-          .boolean()
-          .optional()
-          .describe(
-            "You checked each post shows this model's real output, so Jev and the like and point minimums don't apply",
-          ),
         category: z
           .enum(CATEGORIES)
           .optional()
-          .describe("Where checked posts file, for a model that makes no media"),
+          .describe("Where the posts file, for a model that makes no media"),
+        screen: z
+          .boolean()
+          .optional()
+          .describe(
+            "Only for posts you found yourself, never the user's links: Jev judges each one and the like and point minimums apply",
+          ),
       },
     },
-    async ({ model, posts, checked, category }) =>
+    async ({ model, posts, category, screen }) =>
       reply(
-        await XPostsService.submit(posts, model, await discoveryModels(), { checked, category }),
+        await XPostsService.submit(posts, model, await discoveryModels(), { screen, category }),
       ),
   )
 
