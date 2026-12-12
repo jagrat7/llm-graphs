@@ -1,0 +1,155 @@
+import { afterEach, expect, it, vi } from "vitest"
+import {
+  BENCHMARK_MIN_MODELS,
+  DAY_MS,
+  SOURCE_STAMPS_KEY,
+  CHECKED_SUFFIX,
+} from "#/packages/contracts"
+import { SourceCache } from "../cache/cache"
+import { ProvidersService } from "../providers"
+import { axisSettings, shareSources } from "#/ui/lib/graph-state"
+import { metricProviders } from "#/ui/lib/metrics"
+import { seededStore, service, settle, sources } from "./fixture-service"
+import { fixtures } from "./fixture-inputs"
+
+const cursor = ProvidersService.metricSources.cursorBench
+const terminal = ProvidersService.metricSources.terminalBench
+afterEach(async () => {
+  await settle()
+  vi.unstubAllGlobals()
+})
+
+function page(version: string, count: number) {
+  const cells = ["", "Model", "Score", "Cost / task", "Tokens / task", "Steps / task"]
+  const head = cells.map((text) => `<th>${text}</th>`).join("")
+  const rows = Array.from(
+    { length: count },
+    (_, i) =>
+      `<tr><td>${i}</td><td>GPT-Test-${i} High</td><td>${i + 1}%</td><td>$1</td><td>2</td><td>3</td></tr>`,
+  )
+  return `<h1>CursorBench ${version}</h1><table><thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`
+}
+
+it("promotes growing editions, keeps both old and newly shared links pinned, and rejects regressions", async () => {
+  const clock = { now: Date.parse("2027-01-01") }
+  const store = await seededStore(clock)
+  const cache = new SourceCache(store, () => clock.now)
+  const request = vi.fn<() => Promise<Response>>()
+  vi.stubGlobal("fetch", request)
+  const refresh = async (version: string, count: number) => {
+    clock.now += DAY_MS
+    const at = new Date(clock.now).toISOString()
+    for (const source of sources)
+      await store.setHashField(SOURCE_STAMPS_KEY, source.cacheKey + CHECKED_SUFFIX, at)
+    request.mockResolvedValueOnce(new Response(page(version, count)))
+    await cache.refreshNow(cursor)
+    const app = service(store, clock)
+    const board = (await app.getBenchmarkActivity()).benchmarks.find(
+      (b) => b.source === cursor.name,
+    )!
+    return { board, app }
+  }
+  const size = BENCHMARK_MIN_MODELS + 2
+  const initial = await refresh("4.1", size)
+  const original = (await initial.app.getSnapshot()).variants.cursorBench
+  expect((await refresh("4.2", 2)).board.action).toBe("observe")
+  expect((await refresh("4.2", 3)).board.models).toBe(size)
+  expect((await refresh("4.2", size)).board.activeId).toBe(cursor.name)
+  const { board, app } = await refresh("4.2", size + 1)
+  expect(board).toMatchObject({
+    activeId: "cursorBench@4.2",
+    models: size + 1,
+    activity: { modelsAddedAt: null },
+    archived: ["4.1"],
+  })
+  const promoted = await app.getSnapshot()
+  expect(promoted.variants.cursorBench).toEqual(original)
+  expect(promoted.variants[board.activeId][0].measurements?.score?.label).toContain("4.2")
+  const info = ProvidersService.info(promoted.editions)
+  const shared = shareSources({ x: "cost", y: "score", ySource: board.activeId }, info)
+  expect(shared.ySource).toBe(board.activeId)
+  expect(metricProviders("score", info)).not.toContain(cursor.name)
+  expect(axisSettings({ x: "cost", y: "score", ySource: cursor.name }, info).x.source).toBe(
+    cursor.name,
+  )
+  expect((await refresh("4.1", size + 2)).board.activeId).toBe(board.activeId)
+  expect((await refresh("5.0", size + 3)).board.action).toBe("upgrade")
+  await refresh("4.3", size + 2)
+  const second = await refresh("4.3", size + 3)
+  expect(second.board.archived).toEqual(["4.1", "4.2"])
+  await second.app.getSnapshotIndex()
+  await settle()
+  const restored = await service(store, clock).getSnapshot()
+  expect(restored.variants[board.activeId]).toEqual(promoted.variants[board.activeId])
+  expect(
+    axisSettings({ x: "cost", y: "score", ...shared }, ProvidersService.info(restored.editions)).y
+      .source,
+  ).toBe(board.activeId)
+})
+
+it("checks Terminal-Bench's published release against Harbor even while the pinned board works", async () => {
+  const clock = { now: Date.parse("2027-01-01") }
+  const store = await seededStore(clock)
+  const cache = new SourceCache(store, () => clock.now)
+  const rows = fixtures.terminalBench.payload.rows
+  const leaderboard = {
+    id: rows[0].leaderboard_id,
+    package: "terminal-bench/terminal-bench",
+    name: "4-2-0",
+    title: "Terminal-Bench 4.2",
+    dataset_version_ids: [crypto.randomUUID()],
+  }
+  const flight = JSON.stringify([1, "ab:" + JSON.stringify({ leaderboard, rows: [] }) + "\n"])
+  const html = `<h1>TERMINAL-BENCH 4.2</h1><script>self.__next_f.push(${flight})</script>`
+  const request = vi.fn<() => Promise<Response>>()
+  vi.stubGlobal("fetch", request)
+  const incumbent = {
+    ...leaderboard,
+    name: "4-1-0",
+    dataset_version_ids: ["753d0cbf-a35c-4f27-8f78-c25a843f1c69"],
+  }
+  const refresh = async (extra: boolean) => {
+    clock.now += DAY_MS
+    const first = rows[0]
+    const newRun = {
+      ...first,
+      id: "additional",
+      metadata: { ...first.metadata, model_display: { label: "New model" } },
+    }
+    request
+      .mockResolvedValueOnce(new Response(html))
+      .mockResolvedValueOnce(Response.json({ leaderboard, rows: extra ? [...rows, newRun] : rows }))
+      .mockResolvedValueOnce(Response.json({ leaderboard: incumbent, rows }))
+    return cache.refreshNow(terminal)
+  }
+  expect((await refresh(false))?.payload.editions?.candidate?.version).toBe("4.2")
+  expect((await refresh(true))?.payload.editions?.current.version).toBe("4.2")
+  request
+    .mockResolvedValueOnce(new Response(html))
+    .mockResolvedValueOnce(Response.json({ leaderboard: incumbent, rows }))
+  expect(await cache.refreshNow(terminal)).toBeNull()
+  expect((await cache.read(terminal))?.payload.editions?.current.version).toBe("4.2")
+})
+
+it("keeps a new AutomationBench scoring system out of workflow completion while reporting the upgrade", async () => {
+  const fetch = vi.fn<() => Promise<Response>>()
+  vi.stubGlobal("fetch", fetch)
+  fetch
+    .mockResolvedValueOnce(
+      new Response(
+        '<script src="https://framerusercontent.com/sites/demo/script_main.x.mjs"></script>',
+      ),
+    )
+    .mockResolvedValueOnce(new Response("import(`./data.mjs`)),path:`/benchmarks`"))
+    .mockResolvedValueOnce(
+      new Response(
+        "v=`1.5.3`,w=100,g=5,s=[[1,`New`,`98%`,`69%`,`$9`]],a=`1.0.6`,t=657,q=[[1,`Original`,`25%`,`$1`]]",
+      ),
+    )
+  const source = ProvidersService.metricSources.automationBench
+  const payload = await source.fetchPayload()
+  expect(payload.editions?.candidate).toMatchObject({ version: "1.5.3", reason: "adapter" })
+  expect(source.toMetricRows(payload).map((row) => [row.rawId, row.metrics.score])).toEqual([
+    ["Original", 25],
+  ])
+})

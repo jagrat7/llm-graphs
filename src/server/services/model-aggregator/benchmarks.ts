@@ -1,4 +1,10 @@
-import { BENCHMARK_OVERDUE_WINDOWS, BENCHMARK_REVIEW_MS } from "#/packages/contracts"
+import { retiredBenchmarks } from "../providers/retired"
+import { editionId } from "../providers/editions"
+import {
+  BENCHMARK_REMOVAL_MS,
+  BENCHMARK_OVERDUE_WINDOWS,
+  BENCHMARK_REVIEW_MS,
+} from "#/packages/contracts"
 import { ProvidersService, type BenchmarkActivity } from "../providers"
 import { baseline, hasResult } from "../providers/benchmark-activity"
 import type { AggregatorInputs, ModelSnapshot } from "./model-aggregator.types"
@@ -25,13 +31,32 @@ function status(
   return "observing"
 }
 
+function maintenanceAction(
+  state: ReturnType<typeof status> | "retired",
+  candidate: "watch" | "adapter" | undefined,
+  since: string | undefined,
+  now: number,
+) {
+  if (state === "retired") return "probe"
+  if (state === "overdue" || state === "unavailable") return "repair"
+  if (candidate === "adapter") return "upgrade"
+  if (since && Date.parse(since) <= now - BENCHMARK_REMOVAL_MS) return "removal-review"
+  if (state === "inactive" || state === "no-new-models" || state === "old-coverage")
+    return "investigate"
+  return candidate ? "observe" : null
+}
+
 export function benchmarkReport(inputs: AggregatorInputs, snapshot: ModelSnapshot, now: number) {
   const entries = new Map(snapshot.entries.map((entry) => [entry.id, entry]))
   const benchmarks = inputs.metricSources.flatMap((input) => {
     const source = ProvidersService.metricSources[input.name]
     if (!source.metrics.score && !source.metrics.conversationalDynamics) return []
 
-    const variants = snapshot.variants[input.name].filter((row) => hasResult(row.metrics))
+    const editions = input.editions
+    const key = editions
+      ? editionId(input.name, editions.original, editions.current.version)
+      : input.name
+    const variants = snapshot.variants[key].filter((row) => hasResult(row.metrics))
     const models = new Set(variants.map((row) => row.entryId))
     const dated = [...models]
       .flatMap((id) => {
@@ -48,14 +73,33 @@ export function benchmarkReport(inputs: AggregatorInputs, snapshot: ModelSnapsho
     const activity = input.activity ?? (input.version ? baseline(input.version) : null)
     // Sparse catalog matches (especially for media) cannot date the whole board.
     const coverage = dated.length > models.size / 2 ? newest.date : null
-    const state = status(activity, input.fetchedAt, source.refreshWindowMs, coverage, now)
+    const retired = retiredBenchmarks.includes(input.name)
+    const state = retired
+      ? "retired"
+      : status(activity, input.fetchedAt, source.refreshWindowMs, coverage, now)
+    const candidate = editions?.candidate
+    const quietSince = activity?.modelsAddedAt ?? activity?.trackingSince
+    const action = maintenanceAction(state, candidate?.reason, quietSince, now)
     return [
       {
         source: input.name,
-        name: source.displayName,
+        activeId: key,
+        edition: editions?.current.version,
+        action,
+        candidate: candidate
+          ? {
+              version: candidate.version,
+              models: candidate.models?.length ?? null,
+              reason: candidate.reason,
+            }
+          : null,
+        archived: editions?.archives.map((archive) => archive.version) ?? [],
+        name: editions
+          ? source.displayName.replace(editions.original, editions.current.version)
+          : source.displayName,
         href: source.href,
         status: state,
-        needsReview: state !== "observing" && state !== "active",
+        needsReview: action != null && action !== "observe" && action !== "probe",
         checkedAt: input.fetchedAt,
         publisherUpdatedAt: publisherDates.toSorted().at(-1) ?? null,
         activity,

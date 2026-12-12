@@ -24,9 +24,17 @@ export function axisSettings(search: GraphSearch, info: ProvidersInfo): AxisStat
   // A link with a retired benchmark still needs a score source that can supply its duration.
   const needsDuration =
     search.x === "duration" || search.y === "duration" || search.z === "duration"
+  const taskAxis = (["x", "y", "z"] as const).find(
+    (axis) =>
+      (search[axis] === "cost" || search[axis] === "duration") &&
+      search[AXIS_SOURCE_KEY[axis]] != null,
+  )
+  const linkedTaskSource = taskAxis && search[AXIS_SOURCE_KEY[taskAxis]]
   const scoreSource =
     scoreAxis == null
-      ? null
+      ? (info.metricProviders.costPerTask.find(
+          (id) => id === linkedTaskSource && info.metricProviders.durationSeconds.includes(id),
+        ) ?? null)
       : resolveSource(
           "score",
           search[AXIS_SOURCE_KEY[scoreAxis]],
@@ -57,16 +65,16 @@ export function upgradeLegacySearch<T extends GraphSearch>(search: T): T {
 
 /**
  * Each axis's resolved source, for a link that should keep its benchmarks when the
- * defaults change. Task cost and duration are left out: they always read the score
- * axis's benchmark, which is pinned already, and an explicit source on cost would
- * read as an old token-price link.
+ * defaults change. Cost and duration follow a pinned score. Without a score axis
+ * pin their shared benchmark directly.
  */
 export function shareSources(search: GraphSearch, info: ProvidersInfo) {
   const axes = axisSettings(search, info)
   const pinned = (axis: "x" | "y" | "z") => {
     const metric = axes[axis].metric
 
-    return metric == null || metric === "cost" || metric === "duration"
+    return metric == null ||
+      (scoreSourceOf(axes) != null && (metric === "cost" || metric === "duration"))
       ? undefined
       : (axes[axis].source ?? undefined)
   }

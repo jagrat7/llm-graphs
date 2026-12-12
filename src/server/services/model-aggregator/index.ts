@@ -12,6 +12,8 @@ import {
 
 import { runInBackground } from "../background"
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
+import { baseline } from "../providers/benchmark-activity"
+import { retiredBoards, retiredBenchmarks } from "../providers/retired"
 import { ProvidersService } from "../providers"
 import { benchmarkReport } from "./benchmarks"
 import { aggregateModels, type Derivation } from "./derive"
@@ -28,7 +30,9 @@ import {
 
 /** Listed in metadata order, the catalog last: the order `inputsVersion` joins stamps in. */
 const SOURCES: ReadonlyArray<SourceDefinition<unknown>> = [
-  ...Object.values(ProvidersService.metricSources),
+  ...Object.values(ProvidersService.metricSources).filter(
+    (source) => !retiredBenchmarks.includes(source.name),
+  ),
   ProvidersService.catalog,
 ]
 
@@ -88,7 +92,7 @@ async function gunzip(base64: string) {
 export class ModelAggregatorService {
   /** Every source the snapshot is built from, by name. */
   static readonly sourceNames: ReadonlyArray<SourceName> = [
-    ...ProvidersService.names,
+    ...ProvidersService.names.filter((name) => !retiredBenchmarks.includes(name)),
     ProvidersService.catalog.name,
   ]
 
@@ -204,6 +208,21 @@ export class ModelAggregatorService {
     return this.reportFor(hasDerivation(current) ? current : await this.rebuild())
   }
 
+  /** Only the public measurements needed to keep an old graph working after a removal. */
+  async getBenchmarkArchive(name: string) {
+    const source = Object.values(ProvidersService.metricSources).find((item) => item.name === name)
+    if (!source || (!source.metrics.score && !source.metrics.conversationalDynamics)) return null
+    const input =
+      retiredBoards.find((board) => board.name === name) ?? (await this.readMetricSource(source))
+    if (!input.rows.length) return null
+    return {
+      ...input,
+      activity: input.activity ?? (input.version ? baseline(input.version) : undefined),
+      dropped: [],
+      editions: input.editions && { ...input.editions, candidate: undefined },
+    }
+  }
+
   /** Re-read check times even when the snapshot's content and ETag haven't changed. */
   async getBenchmarkActivity() {
     const inputs = await this.readInputs()
@@ -218,8 +237,10 @@ export class ModelAggregatorService {
     // Listed in metadata order: the first source listing a model names it.
     return {
       metricSources: await Promise.all(
-        Object.values(ProvidersService.metricSources).map((source) =>
-          this.readMetricSource(source),
+        Object.values(ProvidersService.metricSources).map(
+          async (source) =>
+            retiredBoards.find((board) => board.name === source.name) ??
+            this.readMetricSource(source),
         ),
       ),
       catalog: catalogInput(await this.cache.read(ProvidersService.catalog)),

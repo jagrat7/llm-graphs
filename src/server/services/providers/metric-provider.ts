@@ -24,7 +24,13 @@ export abstract class MetricProvider<TRow> {
     } | null,
   ) {
     if (!this.metrics.score && !this.metrics.conversationalDynamics) return undefined
-    if (!previous) return baseline(at)
+    if (
+      !previous ||
+      (payload.editions &&
+        payload.editions.current.version !==
+          (previous.payload.editions?.current.version ?? payload.editions.original))
+    )
+      return baseline(at)
     return compareResults(
       previous.activity ?? baseline(previous.fetchedAt),
       this.toMetricRows(previous.payload),

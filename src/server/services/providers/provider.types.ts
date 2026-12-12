@@ -30,7 +30,9 @@ export type SourceDefinition<TPayload> = {
   readonly refreshWindowMs: number
   /** A fetch too slow for a request to wait on: with no copy yet, it runs after the response. */
   readonly fillsInBackground?: true
-  fetchPayload(): Promise<TPayload>
+  fetchPayload(previous?: TPayload): Promise<TPayload>
+  /** Edition-aware adapters need the previous accepted board while checking the publisher. */
+  readonly tracksEditions?: true
   /** Reject semantically empty refreshes before replacing a last good snapshot. */
   validatePayload?(payload: TPayload, previous?: TPayload): void
   /** Compare accepted copies only, before the old payload is replaced. */
@@ -67,6 +69,8 @@ export type ProvidersInfo = {
   sources: Record<
     ProviderName,
     {
+      archived?: boolean
+      retired?: boolean
       href: string
       abbreviation: string
       publisher: string
@@ -90,7 +94,22 @@ export type DroppedRow = {
   reason: string
 }
 
+export type Edition = { version: string; dataset?: string }
+export type EditionState = {
+  original: string
+  current: Edition
+  archives: Array<{ version: string; rows: Array<MetricRow> }>
+  candidate?: Edition & { models?: Array<string>; reason: "watch" | "adapter" }
+}
+export type EditionListing = {
+  family: ProviderName
+  original: string
+  current: string
+  previous: Array<string>
+}
+
 export type SourcePayload<TRow> = {
+  editions?: EditionState
   rows: Array<TRow>
   dropped: Array<DroppedRow>
 }

@@ -1,3 +1,4 @@
+import { selectEdition } from "../editions"
 import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, isKnownLevel, normalizeLevel, parseRows } from "../utils"
@@ -66,12 +67,12 @@ type ReactBenchRow = z.infer<typeof rowSchema>
 type ReactBenchPayload = SourcePayload<ReactBenchRow>
 
 /** The flight data's own object holding the pinned version, wherever the page nests it. */
-function findVersion(node: unknown): unknown {
+function findVersion(node: unknown, wanted: string): unknown {
   if (node == null || typeof node !== "object") return undefined
-  const version = Reflect.get(node, `v${VERSION}`)
+  const version = Reflect.get(node, `v${wanted}`)
   if (version != null && typeof version === "object" && "leaderboard" in version) return version
   for (const child of Object.values(node)) {
-    const found = findVersion(child)
+    const found = findVersion(child, wanted)
     if (found !== undefined) return found
   }
   return undefined
@@ -81,7 +82,7 @@ function findVersion(node: unknown): unknown {
  * Read the leaderboard the page server-renders into its React flight data, without running the
  * site's JavaScript. Versions are keyed, so a new revision cannot replace the pinned one.
  */
-export function parseReactBenchPage(html: string): ReactBenchPayload {
+function flightData(html: string) {
   // Each chunk is read from within its own script element, so a malformed one cannot reach
   // into the next. An unreadable chunk elsewhere must not hide an intact leaderboard; one
   // inside it leaves a line that fails to parse, so the leaderboard is never read partially.
@@ -99,18 +100,24 @@ export function parseReactBenchPage(html: string): ReactBenchPayload {
       }
     })
     .join("")
+  return flight
+}
+export function parseReactBenchPage(html: string): ReactBenchPayload {
+  return parseVersion(flightData(html), VERSION)
+}
+function parseVersion(flight: string, wanted: string): ReactBenchPayload {
   let found: unknown
   for (const line of flight.split("\n")) {
     const json = /^[\da-f]+:(\[.*)$/.exec(line)?.[1]
-    if (!json?.includes(`"v${VERSION}"`)) continue
+    if (!json?.includes(`"v${wanted}"`)) continue
     try {
-      found = findVersion(JSON.parse(json))
+      found = findVersion(JSON.parse(json), wanted)
     } catch {
       continue
     }
     if (found !== undefined) break
   }
-  if (found === undefined) throw new Error(`ReactBench v${VERSION} leaderboard missing`)
+  if (found === undefined) throw new Error(`ReactBench v${wanted} leaderboard missing`)
   const { source, leaderboard } = versionSchema.parse(found)
   // Rows without an id are left for parseRows to drop; only a repeated real id is a conflict.
   const ids = leaderboard
@@ -218,9 +225,20 @@ export class ReactBenchProvider
       }
     })
   }
-  async fetchPayload(): Promise<ReactBenchPayload> {
-    return parseReactBenchPage(
+  readonly tracksEditions = true
+  async fetchPayload(previous?: ReactBenchPayload): Promise<ReactBenchPayload> {
+    const flight = flightData(
       await (await fetchOk(this.displayName, PAGE, { timeoutMs: 20_000 })).text(),
     )
+    const versions = [...flight.matchAll(/"v(\d+\.\d+)":\{/g)].map((match) => match[1])
+    const version =
+      versions.toSorted((a, b) => b.localeCompare(a, "en", { numeric: true }))[0] ?? VERSION
+    const current = previous?.editions?.current.version ?? VERSION
+    const latest = parseVersion(flight, version)
+    if (version !== VERSION && latest.rows.some((row) => row.trials !== 5 * row.tasks))
+      throw new Error("ReactBench trial count changed")
+    const active =
+      version !== current && versions.includes(current) ? parseVersion(flight, current) : undefined
+    return selectEdition(this, { version: VERSION }, previous, { version }, latest, active)
   }
 }

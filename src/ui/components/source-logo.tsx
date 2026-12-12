@@ -141,7 +141,8 @@ export function SourceLogo({
   /** Inherit contrasting text on surfaces such as tooltips; colored brands keep their colors. */
   monochromeColor?: "brand" | "inherit"
 }) {
-  const mark = MARKS[source]
+  const mark =
+    MARKS[source] ?? Object.entries(MARKS).find(([name]) => source.startsWith(name + "@"))?.[1]
 
   if (mark == null) return null
 

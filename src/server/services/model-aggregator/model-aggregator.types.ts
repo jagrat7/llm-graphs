@@ -1,5 +1,7 @@
 import type {
   BenchmarkActivity,
+  EditionState,
+  EditionListing,
   DroppedRow,
   MetricRow,
   MetricValues,
@@ -15,6 +17,7 @@ import type {
 export type MetricSourceInput = {
   name: ProviderName
   activity?: BenchmarkActivity
+  editions?: EditionState
   /** When the source last confirmed these rows, which is what readers see as the data's age. */
   fetchedAt: string | null
   /** Names the rows' content: it stays the same through refreshes that find nothing new. */
@@ -57,6 +60,7 @@ export type ModelVariant = {
 }
 
 export type ModelSnapshot = {
+  editions?: Array<EditionListing>
   entries: Array<ModelEntry>
   /** Vendor slug → lab logo SVG. A vendor with only models.dev's generic mark is absent. */
   logos: Record<string, string>

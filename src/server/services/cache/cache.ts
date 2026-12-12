@@ -731,9 +731,18 @@ export class SourceCache {
   private async fetchAndStore<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
     const startedAt = this.now()
     let payload: T
-
+    let prior = this.keptCopy(source)
     try {
-      payload = await source.fetchPayload()
+      if (
+        source.tracksEditions &&
+        (!prior || prior.fetchedAt !== this.stamped?.fields[source.cacheKey])
+      ) {
+        prior = await this.stored(source).catch((error: unknown) => {
+          unlessUnreachable(error)
+          return this.keptCopy(source)
+        })
+      }
+      payload = await source.fetchPayload(source.tracksEditions ? prior?.payload : undefined)
     } catch (error) {
       console.warn(`[source-cache] ${source.name} refresh failed:`, error)
       return null
@@ -758,6 +767,7 @@ export class SourceCache {
     }
 
     if (stored && Date.parse(stored.fetchedAt) > startedAt) return stored
+    if (source.tracksEditions && stored && stored.fetchedAt !== prior?.fetchedAt) return stored
 
     const checkedAt = new Date(this.now()).toISOString()
     const current = reachable ? stored : kept

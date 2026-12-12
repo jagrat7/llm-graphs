@@ -31,6 +31,7 @@ import {
   pickSourceName,
   slugify,
 } from "./metadata"
+import { editionId } from "../providers/editions"
 import { ProvidersService } from "../providers"
 
 /** One model as one source lists it, before it joins other sources. */
@@ -346,6 +347,7 @@ function resolveMetadata(
   cluster: Cluster,
   catalog: CatalogIndex,
   vendorByCreator: Map<string, { vendor: string; rule: VendorRule }>,
+  metadataOrder: ReadonlyArray<ProviderName>,
 ): ResolvedMetadata {
   const catalogModel = cluster.members.find((member) => member.catalog)?.catalog
 
@@ -360,7 +362,7 @@ function resolveMetadata(
     }
   }
 
-  for (const source of ProvidersService.names) {
+  for (const source of metadataOrder) {
     const metadata = cluster.members
       .filter((member) => member.source === source)
       .flatMap((member) => member.rows.map((row) => row.metadata))
@@ -446,8 +448,43 @@ export function aggregateModels(inputs: AggregatorInputs): Derivation {
     catalogModels.map((model) => model.id),
   )
   const catalog = new CatalogIndex(catalogModels)
+  const editions = inputs.metricSources.flatMap(({ name, editions: state }) =>
+    state?.archives.length
+      ? [
+          {
+            family: name,
+            original: state.original,
+            current: state.current.version,
+            previous: state.archives.map((archive) => archive.version),
+          },
+        ]
+      : [],
+  )
+  const boards = inputs.metricSources.flatMap((input) => {
+    const state = input.editions
+    if (!state?.archives.length) return [input]
+    const name = (version: string) => editionId(input.name, state.original, version)
+    return [
+      { ...input, name: name(state.current.version) },
+      ...state.archives.map((archive) => ({
+        ...input,
+        name: name(archive.version),
+        rows: archive.rows,
+      })),
+    ]
+  })
+  const metadataOrder = editions.length
+    ? ProvidersService.names.flatMap((family) => {
+        const listing = editions.find((item) => item.family === family)
+        return listing
+          ? [listing.current, ...listing.previous].map((version) =>
+              editionId(family, listing.original, version),
+            )
+          : [family]
+      })
+    : ProvidersService.names
   const models = [
-    ...inputs.metricSources.flatMap((input) => metricSourceModels(input, context)),
+    ...boards.flatMap((input) => metricSourceModels(input, context)),
     ...catalogModels.map((model) => sourceModel("modelsDev", model.id, context, [], model)),
   ]
   const { joinable, isolated, clashes } = splitClashes(models)
@@ -497,11 +534,12 @@ export function aggregateModels(inputs: AggregatorInputs): Derivation {
   const entries: Array<ModelEntry> = []
   const provenance: Array<EntryProvenance> = []
   const variants = emptyVariants()
+  for (const board of boards) variants[board.name] = []
   const vendors = new Set<string>()
   const attachedRows = new Set<MetricRow>()
 
   for (const { id, cluster } of clusters) {
-    const metadata = resolveMetadata(id, cluster, catalog, vendorByCreator)
+    const metadata = resolveMetadata(id, cluster, catalog, vendorByCreator, metadataOrder)
     if (metadata.vendor) vendors.add(metadata.vendor)
 
     entries.push({
@@ -566,11 +604,13 @@ export function aggregateModels(inputs: AggregatorInputs): Derivation {
     modelsDev: inputs.catalog.fetchedAt,
   }
 
+  for (const rows of Object.values(variants)) rows.sort(compareVariants)
   return {
     snapshot: {
+      ...(editions.length ? { editions } : {}),
       entries,
       logos,
-      variants: ProvidersService.record((name) => variants[name].toSorted(compareVariants)),
+      variants,
       fetchedAt,
     },
     provenance,

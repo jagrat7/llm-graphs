@@ -1,3 +1,5 @@
+import { editionId } from "./editions"
+import { retiredBenchmarks } from "./retired"
 import { ArtificialAnalysisProvider } from "./artificial-analysis/artificial-analysis"
 import { METRProvider } from "./metr/metr"
 import { ArenaProvider } from "./arena/arena"
@@ -36,6 +38,7 @@ import { ModelsDevProvider } from "./models-dev/models-dev"
 import { ModelsDevListingProvider } from "./models-dev/listing"
 import {
   METRIC_KEYS,
+  type EditionListing,
   type MetricKey,
   type ProviderName,
   type ProvidersInfo,
@@ -115,8 +118,8 @@ export const ProvidersService = {
         .toSorted((a, b) => defaultRank(a) - defaultRank(b))
     )
   },
-  info(): ProvidersInfo {
-    return {
+  info(editions: Array<EditionListing> = []): ProvidersInfo {
+    const info: ProvidersInfo = {
       displayNames: record((name) => metricSources[name].displayName),
       sources: record((name) => ({
         href: metricSources[name].href,
@@ -147,6 +150,37 @@ export const ProvidersService = {
         ),
       ),
     }
+    for (const { family, original, current, previous } of editions) {
+      const id = (version: string) => editionId(family, original, version)
+      const active = id(current)
+      for (const version of [...previous, current]) {
+        const key = id(version)
+        info.displayNames[key] = metricSources[family].displayName.replace(original, version)
+        info.sources[key] = { ...info.sources[family], archived: key !== active }
+        info.scopes[key] = info.scopes[family]
+        info.presentation[key] = info.presentation[family]
+        info.notes[key] = Object.fromEntries(
+          Object.entries(info.notes[family]).map(([metric, note]) => [
+            metric,
+            note.replace(original, version),
+          ]),
+        )
+      }
+      for (const providers of Object.values(info.metricProviders)) {
+        const position = providers.indexOf(family)
+        if (position !== -1) providers.splice(position, 1, active, ...previous.map(id))
+      }
+    }
+    for (const family of retiredBenchmarks) {
+      const versions = editions.find((item) => item.family === family)
+      const ids = versions
+        ? [...versions.previous, versions.current].map((v) =>
+            editionId(family, versions.original, v),
+          )
+        : [family]
+      for (const id of ids) info.sources[id].retired = true
+    }
+    return info
   },
 }
 

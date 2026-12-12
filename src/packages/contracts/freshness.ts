@@ -40,8 +40,11 @@ export const PINS_RESTORE_RETRY_MS = MINUTE_MS
 /** How long a failed load of the examples from Neon, or a failed catch-up, waits before trying again. */
 export const EXAMPLES_VIEW_RETRY_MS = MINUTE_MS
 
-/** Flag a full quarter without a new scored model for editorial review. */
-export const BENCHMARK_REVIEW_MS = 90 * DAY_MS
+export const BENCHMARK_REVIEW_MS = 30 * DAY_MS
+export const BENCHMARK_REMOVAL_MS = 60 * DAY_MS
+export const BENCHMARK_MIN_MODELS = 5
+export const BENCHMARK_MIN_COVERAGE = 0.5
 /** Allow one missed refresh before treating a feed as overdue. */
 export const BENCHMARK_OVERDUE_WINDOWS = 2
+export const BENCHMARK_ARCHIVE_PARAM = "archive"
 export const BENCHMARK_ACTIVITY_PATH = "/api/models/benchmarks"

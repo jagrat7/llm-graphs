@@ -25,8 +25,20 @@ async function fetchActivity(): Promise<BenchmarkReport> {
   return response.json()
 }
 
-function activityLabel({ status, activity, newestRelease, publisherUpdatedAt }: Benchmark) {
+function activityLabel({
+  status,
+  activity,
+  newestRelease,
+  publisherUpdatedAt,
+  candidate,
+  action,
+}: Benchmark) {
   const days = BENCHMARK_REVIEW_MS / DAY_MS
+  if (action === "removal-review") return "Awaiting removal review"
+  if (candidate)
+    return candidate.reason === "adapter"
+      ? `Edition ${candidate.version} needs an adapter update`
+      : `Watching ${candidate.version} · ${candidate.models} models`
   if (status === "unavailable") return "No data available"
   if (status === "overdue") return "Check overdue · showing saved results"
   if (status === "inactive") return `No result changes in ${days} days`
@@ -62,11 +74,15 @@ export function DataAge() {
     info.displayNames,
     report ? Date.parse(report.asOf) : now,
   )
-  const known = ages.flatMap((source) => (source.ageMs === null ? [] : [source.ageMs]))
+  const known = ages
+    .filter((source) => !info.sources[source.logo]?.retired)
+    .flatMap((source) => (source.ageMs === null ? [] : [source.ageMs]))
   const range = known.length ? ageRange(Math.min(...known), Math.max(...known)) : null
   const boards = new Map<string, Benchmark>(report?.benchmarks.map((item) => [item.source, item]))
   const priority = (key: string) => (boards.get(key)?.needsReview ? 1 : 0)
-  const rows = ages.toSorted((a, b) => priority(b.key) - priority(a.key))
+  const rows = ages
+    .filter((source) => !info.sources[source.logo]?.retired)
+    .toSorted((a, b) => priority(b.key) - priority(a.key))
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -110,7 +126,7 @@ export function DataAge() {
               <li key={source.key} className="flex items-baseline gap-2 px-2 py-1.5">
                 <SourceLogo source={source.logo} className="size-3 shrink-0" />
                 <div className="flex-1">
-                  <span>{source.name}</span>
+                  <span>{benchmark?.name ?? source.name}</span>
                   {benchmark && (
                     <p className="text-muted-foreground text-xs">{activityLabel(benchmark)}</p>
                   )}

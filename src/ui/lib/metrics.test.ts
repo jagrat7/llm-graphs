@@ -50,7 +50,8 @@ describe("resolveSource", () => {
     (chosen, source, scoreSource, answered) => {
       const resolved = resolveSource(chosen, source, answered, scoreSource)
       const offered = metricProviders(chosen, answered)
-      const reports = (each: string | null | undefined) => offered.some((item) => item === each)
+      const reports = (each: string | null | undefined) =>
+        answered.metricProviders[METRIC_CONFIG[chosen].dataKey].some((item) => item === each)
 
       expect(isSource(resolved, answered)).toBe(true)
       if (chosen === "cost" || chosen === "duration") return

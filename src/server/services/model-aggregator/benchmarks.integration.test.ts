@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import {
   BENCHMARK_OVERDUE_WINDOWS,
   BENCHMARK_REVIEW_MS,
+  BENCHMARK_REMOVAL_MS,
   CHECKED_SUFFIX,
   DAY_MS,
   SOURCE_STAMPS_KEY,
@@ -66,6 +67,7 @@ it("keeps the baseline and model additions across instances, unchanged checks, s
   const inactive = await refresh(feed(initial.toReversed(), 0.25, 2))
   expect(inactive).toMatchObject({
     status: "inactive",
+    action: "investigate",
     checkedAt: stamp(),
     activity: first.activity,
   })
@@ -77,18 +79,26 @@ it("keeps the baseline and model additions across instances, unchanged checks, s
     activity: { modelsAddedAt: added, resultsChangedAt: stamp() },
   })
 
+  clock.now += BENCHMARK_REMOVAL_MS - BENCHMARK_REVIEW_MS - DAY_MS
+  const stale = await refresh(feed(initial, 0.5))
+  expect(stale.action).toBe("removal-review")
+  const archive = await service(store, clock).getBenchmarkArchive(frontier.name)
+  expect(archive?.rows.map((row) => row.sourceModelId)).toEqual(["model-x", "model-y"])
+  expect(await service(store, clock).getBenchmarkArchive("modelsDevListing")).toBeNull()
   clock.now += frontier.refreshWindowMs * BENCHMARK_OVERDUE_WINDOWS + 1
   fetch.mockImplementation(async () => new Response(null, { status: 503 }))
   expect(await check()).toMatchObject({
     status: "overdue",
+    action: "repair",
     activity: revised.activity,
-    checkedAt: revised.checkedAt,
+    checkedAt: stale.checkedAt,
   })
 
   clock.now += DAY_MS
   const resumed = await refresh(feed(["Model Y", "Model Z"], 0.5))
   expect(resumed).toMatchObject({
     status: "active",
+    action: null,
     activity: { modelsAddedAt: stamp(), resultsChangedAt: stamp(), addedModels: ["model-z"] },
   })
 })

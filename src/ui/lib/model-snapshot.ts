@@ -114,7 +114,13 @@ export function assembleSnapshot(
     Object.entries(index.variants).map(([source, hash]) => [source, parts.get(hash) ?? []]),
   ) as ModelSnapshot["variants"]
 
-  return { entries, logos, variants, fetchedAt: index.fetchedAt }
+  return {
+    entries,
+    logos,
+    variants,
+    fetchedAt: index.fetchedAt,
+    ...(index.editions && { editions: index.editions }),
+  }
 }
 
 type PartsState = {

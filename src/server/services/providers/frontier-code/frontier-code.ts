@@ -1,3 +1,4 @@
+import { selectEdition } from "../editions"
 import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, isKnownLevel, parseRows, reasoningFromEffort } from "../utils"
@@ -7,7 +8,12 @@ import { sourceCacheKey } from "#/packages/contracts"
 const VERSION = "2.0"
 const DATASET = "main"
 const PAGE = "https://cognition.com/frontiercode"
-const DATA_URL = `https://cognition.com/data/frontier-code-${VERSION}/data.json`
+async function readEdition(version: string) {
+  const url = `https://cognition.com/data/frontier-code-${version}/data.json`
+  return parseFrontierCodeFeed(
+    await (await fetchOk("FrontierCode", url, { timeoutMs: 20_000 })).json(),
+  )
+}
 /** The leaderboard's own labels for its harness ids. */
 const HARNESSES: Record<string, string> = {
   devin: "Devin CLI",
@@ -169,9 +175,28 @@ export class FrontierCodeProvider
       }
     })
   }
-  async fetchPayload(): Promise<FrontierCodePayload> {
-    return parseFrontierCodeFeed(
-      await (await fetchOk(this.displayName, DATA_URL, { timeoutMs: 20_000 })).json(),
+  readonly tracksEditions = true
+  async fetchPayload(previous?: FrontierCodePayload): Promise<FrontierCodePayload> {
+    const current = previous?.editions?.current.version ?? VERSION
+    const [active, published] = await Promise.all([
+      readEdition(current).catch(() => null),
+      fetchOk(this.displayName, PAGE, { timeoutMs: 20_000 })
+        .then(
+          async (response) =>
+            /"name":"FrontierCode (\d+\.\d+) Leaderboard"/.exec(await response.text())?.[1],
+        )
+        .catch(() => undefined),
+    ])
+    const version = published ?? current
+    const latest = version === current ? active : await readEdition(version)
+    if (!latest) throw new Error("FrontierCode feed unavailable")
+    return selectEdition(
+      this,
+      { version: VERSION },
+      previous,
+      { version },
+      latest,
+      active ?? undefined,
     )
   }
 }
