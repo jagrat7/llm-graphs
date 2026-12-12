@@ -4,7 +4,7 @@ Production is <https://aiempirically.fyi>, served by Railway: one project, `llm-
 
 What the server keeps in memory, in Redis and in Neon, and what each read and write costs, is in [architecture.md](architecture.md).
 
-A push to `main` that touches a watched path deploys. Railpack runs `bun install --frozen-lockfile` and `bun run build`, which produces a Nitro `node-server` in `.output/`. The container starts `bun run start` on `PORT`, and Railway moves traffic over once `GET /api/health` answers 200. `.dockerignore` keeps the agent folders out of the build: their skill symlinks break Railpack's copy step.
+A push to `main` that touches a watched path deploys. Railpack runs `bun install --frozen-lockfile` and `bun run build`, which produces a Nitro `node-server` in `.output/`. The container starts `bun run start` on `PORT`, and Railway moves traffic over once `GET /api/health` answers 200. `.dockerignore` keeps local agent folders out of the build: symlinked skills there break Railpack's copy step.
 
 ## Settings
 
