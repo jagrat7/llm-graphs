@@ -11,9 +11,9 @@ const FOLLOWS_SCORE = new Set(["cost", "duration"])
 /** Charts the guide links to as a starting point. */
 export const EXAMPLES: Array<{ title: string; purpose: string; search: GraphSearch }> = [
   {
-    title: "Score against task cost on SWE-bench Verified",
+    title: "Score against task cost on FrontierCode",
     purpose: "which coding models give the most for their cost",
-    search: { x: "cost", y: "score", ySource: "sweBench" },
+    search: { x: "cost", y: "score", ySource: "frontierCode" },
   },
   {
     title: "Arena preference rating against token price",
@@ -21,9 +21,9 @@ export const EXAMPLES: Array<{ title: string; purpose: string; search: GraphSear
     search: { x: "price", y: "score", ySource: "arena" },
   },
   {
-    title: "DeepSWE score, task cost and task duration in 3D",
+    title: "Terminal-Bench score, task cost and task duration in 3D",
     purpose: "the tradeoff between quality, cost and speed on agentic coding tasks",
-    search: { x: "cost", y: "score", z: "duration", ySource: "deepswe" },
+    search: { x: "cost", y: "score", z: "duration", ySource: "terminalBench" },
   },
 ]
 

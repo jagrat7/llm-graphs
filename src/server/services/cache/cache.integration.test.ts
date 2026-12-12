@@ -15,7 +15,7 @@ import { CountingStore } from "./counting-store"
 const HOUR = 60 * 60 * 1000
 
 function source(fetchPayload: () => Promise<string>): SourceDefinition<string> {
-  return { name: "deepswe", cacheKey: "test:source", refreshWindowMs: HOUR, fetchPayload }
+  return { name: "terminalBench", cacheKey: "test:source", refreshWindowMs: HOUR, fetchPayload }
 }
 
 /** A fetch the test finishes by hand, to hold a request open. */

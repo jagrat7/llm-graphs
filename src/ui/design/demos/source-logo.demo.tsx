@@ -14,13 +14,12 @@ export default function SourceLogoDemo() {
       <Row label="drawn">
         <SourceLogo source="artificialAnalysis" />
         <SourceLogo source="arena" />
-        <SourceLogo source="deepswe" />
         <SourceLogo source="cursorBench" />
         <SourceLogo source="frontierCode" />
       </Row>
       <Row label="image">
         <SourceLogo source="metr" />
-        <SourceLogo source="sweBench" />
+        <SourceLogo source="terminalBench" />
         <SourceLogo source="modelsDevListing" />
       </Row>
       <Row label="inherit">

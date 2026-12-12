@@ -39,8 +39,8 @@ function renderCard(updated: Dates, examples?: number) {
     costPerTask: 6,
     sources: {
       ...metricRecord<Model["sources"]["score"]>(() => null),
-      score: "deepswe",
-      costPerTask: "deepswe",
+      score: "terminalBench",
+      costPerTask: "terminalBench",
     },
     measurements: {
       score: { label: "Pass rate", updatedAt: updated.score && `${updated.score}T00:00:00Z` },

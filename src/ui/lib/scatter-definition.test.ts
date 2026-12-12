@@ -44,7 +44,7 @@ function render(
       highlight,
       info,
       logoClass,
-      sources: { x: "deepswe", y: "deepswe" },
+      sources: { x: "terminalBench", y: "terminalBench" },
       frontier,
     }),
     SIZE,
@@ -115,8 +115,8 @@ describe("scatter definition", () => {
       const data = buildPlotData(list, XY, {}, { x: scale })
       const svg = renderChartSvg(render(data), { ariaLabel: "Comparison" })
 
-      expect(svg).toContain(metricAxisLabel("cost", "deepswe", info, data.scales.x))
-      expect(svg).toContain(metricAxisLabel("score", "deepswe", info))
+      expect(svg).toContain(metricAxisLabel("cost", "terminalBench", info, data.scales.x))
+      expect(svg).toContain(metricAxisLabel("score", "terminalBench", info))
     },
   )
 

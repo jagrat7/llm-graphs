@@ -3,7 +3,7 @@ import { describe, expect } from "vitest"
 
 import { selectFixtureSources } from "./refresh-model-fixtures"
 
-const NAMES = ["arena", "artificialAnalysis", "modelsDev", "metr", "sweBench"]
+const NAMES = ["arena", "artificialAnalysis", "modelsDev", "metr", "terminalBench"]
 
 /** A registry of some of the sources, in any order. */
 const registry = fc

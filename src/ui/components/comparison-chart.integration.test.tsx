@@ -65,8 +65,8 @@ function makeModel({
     configuration,
     sources: {
       ...metricRecord<Model["sources"]["score"]>(() => null),
-      score: "deepswe",
-      costPerTask: "deepswe",
+      score: "terminalBench",
+      costPerTask: "terminalBench",
     },
   }
 }
@@ -113,7 +113,7 @@ function renderChart(
     <QueryClientProvider client={client}>
       <ChartWithView
         models={chartModels}
-        sources={{ x: priced ? "artificialAnalysis" : "deepswe", y: "deepswe" }}
+        sources={{ x: priced ? "artificialAnalysis" : "terminalBench", y: "terminalBench" }}
         xMetric={priced ? "price" : "cost"}
         yMetric="score"
         highlight={highlight}

@@ -67,7 +67,7 @@ const inputsArb = fc
   .record({
     names: fc.uniqueArray(
       fc.constantFrom<MetricSourceInput["name"]>(
-        "deepswe",
+        "terminalBench",
         "arena",
         "designArena",
         "artificialAnalysisImage",
@@ -267,7 +267,7 @@ describe("regressions on the real payloads", () => {
 /** The entry `sourceModelId` lands on when one source lists `ids`. */
 function entryFor(ids: Array<string>, sourceModelId: string) {
   return aggregateModels({
-    metricSources: [namedSource("deepswe", ids)],
+    metricSources: [namedSource("terminalBench", ids)],
     catalog: { fetchedAt: null, version: null, payload: null },
   }).provenance.find((from) => from.members.some((member) => member.id === sourceModelId))?.id
 }
