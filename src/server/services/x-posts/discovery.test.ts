@@ -1,6 +1,14 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
+import {
+  MIN_P_CATEGORY,
+  MIN_P_CREDITED,
+  MIN_P_OUTPUT,
+  MIN_P_SUITABLE,
+  SWITCH_MARGIN,
+} from "#/packages/contracts"
+
 import { useDatabase } from "../db/client"
 
 import {
@@ -197,8 +205,8 @@ type Screened = { verdict: string; pOutput: number; pSuitable: number }
 const assured = <Screen extends Screened>(screen: Screen) => ({
   ...screen,
   verdict: "output",
-  pOutput: Math.max(screen.pOutput, 0.7),
-  pSuitable: Math.max(screen.pSuitable, 0.5),
+  pOutput: Math.max(screen.pOutput, MIN_P_OUTPUT),
+  pSuitable: Math.max(screen.pSuitable, MIN_P_SUITABLE),
 })
 
 const creditOf = (screen: { credited: Record<string, number> }, credited: DiscoveryModel) =>
@@ -213,47 +221,52 @@ it.prop([screened])(
 
     const credit = (credited: DiscoveryModel) => creditOf(screen, credited)
     expect([searched, ...versions]).toContain(verdict.model)
-    expect(credit(verdict.model)).toBeGreaterThanOrEqual(0.1)
+    expect(credit(verdict.model)).toBeGreaterThanOrEqual(MIN_P_CREDITED)
     if (verdict.model === searched) {
-      for (const version of versions) expect(credit(version)).toBeLessThan(credit(searched) + 0.1)
+      for (const version of versions)
+        expect(credit(version)).toBeLessThan(credit(searched) + SWITCH_MARGIN)
     } else {
       expect(versions.every((version) => credit(version) <= credit(verdict.model))).toBe(true)
-      expect(credit(verdict.model) >= credit(searched) + 0.1 || credit(searched) < 0.1).toBe(true)
+      expect(
+        credit(verdict.model) >= credit(searched) + SWITCH_MARGIN ||
+          credit(searched) < MIN_P_CREDITED,
+      ).toBe(true)
     }
 
-    if (verdict.model.makes) expect(verdict.category).toBe(verdict.model.makes)
-    else {
-      const scores = screen.categories
-      expect(TEXT_CATEGORIES).toContain(verdict.category)
-      for (const category of TEXT_CATEGORIES) {
-        expect(scores[verdict.category]).toBeGreaterThanOrEqual(scores[category] ?? 0)
-      }
+    const score = screen.categories[verdict.category]
+    expect(score).toBeGreaterThanOrEqual(MIN_P_CATEGORY)
+    for (const [key, probability] of Object.entries(screen.categories)) {
+      if (key !== verdict.category) expect(score).toBeGreaterThan(probability)
     }
+    if (verdict.model.makes) expect(verdict.category).toBe(verdict.model.makes)
+    else expect(TEXT_CATEGORIES).toContain(verdict.category)
   },
 )
 
 const unsureBy = fc.oneof(
   fc.constantFrom("pointer", "roundup", "announcement", "news").map((verdict) => ({ verdict })),
-  fc.double({ min: 0, max: 0.7, maxExcluded: true, noNaN: true }).map((pOutput) => ({ pOutput })),
   fc
-    .double({ min: 0, max: 0.5, maxExcluded: true, noNaN: true })
+    .double({ min: 0, max: MIN_P_OUTPUT, maxExcluded: true, noNaN: true })
+    .map((pOutput) => ({ pOutput })),
+  fc
+    .double({ min: 0, max: MIN_P_SUITABLE, maxExcluded: true, noNaN: true })
     .map((pSuitable) => ({ pSuitable })),
 )
 
 it.prop([screened, unsureBy])(
   "keeps a sure output under the searched model when it credits it and no version clearly more, and drops it once it's unsure",
   ({ screen, searched, versions }, unsure) => {
-    const own = Math.max(creditOf(screen, searched), 0.1)
+    const own = Math.max(creditOf(screen, searched), MIN_P_CREDITED)
     const credited = Object.fromEntries([
       [searched.id, own],
       ...versions.map((version) => {
         const credit = creditOf(screen, version)
-        return [version.id, credit < own + 0.1 ? credit : own]
+        return [version.id, credit < own + SWITCH_MARGIN ? credit : own]
       }),
     ])
     const sureOutput = {
       ...assured(screen),
-      categories: { coding: 0, ...screen.categories },
+      categories: { [searched.makes ?? "coding"]: 1 },
       credited,
     }
 
@@ -266,20 +279,43 @@ const sure = {
   verdict: "output",
   pOutput: 0.97,
   pSuitable: 0.9,
-  categories: { image: 0.6, coding: 0.3, agents: 0.1 },
+  categories: { coding: 1 },
   credited: {},
 }
+
+it.prop([fc.constantFrom(...MEDIA), fc.constantFrom(...TEXT_CATEGORIES), chance])(
+  "never substitutes a weaker category when the winning medium is incompatible",
+  (medium, category, score) => {
+    const screen = {
+      ...sure,
+      credited: { [astra.id]: 1 },
+      categories: { [medium]: 1, [category]: score },
+    }
+    expect(judge(screen, astra, [])).toBeNull()
+    expect(
+      judge(screen, { ...astra, makes: medium === "image" ? "video" : "image" }, []),
+    ).toBeNull()
+  },
+)
 
 // Regression: 034e60b, a Star Wars film clip was filed under MAGI-2 without crediting it.
 it("drops a post that doesn't credit the model it was found for", () => {
   const magi = model("magi-2", "MAGI-2", "2026-11-28", { makes: "video" })
-  const filmClip = { ...sure, pOutput: 0.78, credited: { "magi-2": 0.02 } }
+  const filmClip = {
+    ...sure,
+    categories: { video: 1 },
+    pOutput: 0.78,
+    credited: { "magi-2": 0.02 },
+  }
   expect(judge(filmClip, magi, [])).toBeNull()
 })
 
 // Regression: 93a14e0, a post only a sibling cleared the cutoff for was dropped.
 it("moves a post to the only version it credits, however narrow the lead", () => {
-  const onlyOlder = { ...sure, credited: { "gpt-6-2-astra": 0.05, "gpt-6-astra": 0.12 } }
+  const onlyOlder = {
+    ...sure,
+    credited: { [astra.id]: MIN_P_CREDITED - SWITCH_MARGIN / 2, [oldAstra.id]: MIN_P_CREDITED },
+  }
   expect(judge(onlyOlder, astra, [oldAstra])?.model.id).toBe("gpt-6-astra")
 })
 
