@@ -347,7 +347,9 @@ export function XPostCard({
                 className="size-full object-cover object-top"
               />
             ) : (
-              <span className="text-field line-clamp-6 p-3">{post.text}</span>
+              <span className="text-field line-clamp-6 p-3 text-left wrap-anywhere whitespace-pre-wrap">
+                {post.text}
+              </span>
             )}
             <span className="absolute bottom-1.5 left-1.5 flex gap-1">
               {cover ? <PlayBadge media={cover} /> : null}
@@ -360,8 +362,12 @@ export function XPostCard({
             </span>
           </span>
         </DialogTrigger>
-        <DialogContent className={POST_DIALOG_CLASS}>
-          <DialogHeader className="p-4 lg:col-start-2">
+        <DialogContent
+          className={
+            cover ? POST_DIALOG_CLASS : "max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-xl"
+          }
+        >
+          <DialogHeader className={cn("p-4", cover && "lg:col-start-2")}>
             <DialogTitle render={<h2 />} className="text-field">
               <PostModels models={models} />
             </DialogTitle>
@@ -377,8 +383,8 @@ export function XPostCard({
               ))}
             </div>
           ) : null}
-          <div className={POST_DIALOG_BODY_CLASS}>
-            <DialogDescription className="text-field text-foreground wrap-anywhere whitespace-pre-line">
+          <div className={cover ? POST_DIALOG_BODY_CLASS : "flex min-w-0 flex-col gap-4 p-4 pt-0"}>
+            <DialogDescription className="text-field text-foreground wrap-anywhere whitespace-pre-wrap">
               {post.text}
             </DialogDescription>
             {quote ? <PreviewQuote quote={quote} showMedia={!quoteLeads} /> : null}

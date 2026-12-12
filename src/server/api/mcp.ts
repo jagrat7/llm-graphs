@@ -5,7 +5,13 @@ import { z } from "zod"
 
 import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
 import { categoryGraphModels } from "#/ui/lib/graph-state"
-import { DAY_MS } from "#/packages/contracts"
+import {
+  DAY_MS,
+  MIN_TEXT_LIKES,
+  MIN_TEXT_CHARACTERS,
+  MIN_POINTS,
+  MIN_LIKES,
+} from "#/packages/contracts"
 
 import type { ModelSnapshot } from "./index"
 
@@ -102,8 +108,7 @@ function examplesServer() {
   server.registerTool(
     "submit_posts",
     {
-      description:
-        "Keeps X or Bluesky posts and Hacker News stories for one model on the Examples page. The links come from the user, who already checked them, so by default every post with media or a site preview image that isn't kept or blocked already is kept as it is: no Jev, no like or point minimum, including ones Jev turned down before. Give `category` for a model that makes no media. Only for posts you found yourself, pass `screen` to have Jev judge each one and to skip posts under 5 likes or stories under 10 points. Takes about a minute for 100 posts.",
+      description: `Keeps X or Bluesky posts and Hacker News stories for one model. Give a category for a model that makes no media. User-provided media and site previews skip Jev and engagement minimums by default. Pass screen for links you found yourself to require Jev and at least ${MIN_LIKES} likes or ${MIN_POINTS} points. Text-only social posts always require Jev, ${MIN_TEXT_LIKES} likes and ${MIN_TEXT_CHARACTERS} characters of original post text with directly attributed writing, reasoning or code.`,
       inputSchema: {
         model: z.string().describe("Model id from list_models"),
         posts: z

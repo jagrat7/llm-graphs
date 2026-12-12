@@ -3,6 +3,10 @@ import { PNG } from "pngjs"
 import { beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
 
+import { MIN_TEXT_CONFIDENCE, MIN_TEXT_LIKES } from "#/packages/contracts"
+import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
+import { XPostsService } from "./index"
+import { forgetView } from "./view"
 import { useTestDatabase } from "../db/test-database"
 import { submit } from "./discovery"
 import { imageSize } from "./hn-posts"
@@ -47,6 +51,8 @@ const SITE = "https://stillwet.art/"
 
 beforeEach(async () => {
   await useTestDatabase()
+  useSourceCache(new SourceCache(new MemoryStore()))
+  forgetView()
   network.reset()
   vi.stubGlobal("fetch", fetch)
   network.bluesky.set(
@@ -139,4 +145,76 @@ it("shows Jev each post's cover refitted to its limits, from the resize the site
     expect(report, what).toMatchObject({ screened: 1, accepted: [], errors: [] })
     expect(network.requested, what).toContain(from)
   }
+})
+
+const writer = { ...magi, id: "writer", name: "Writer", makes: null }
+const passage =
+  "Writer wrote this:\n“The ferry left at six. She watched it round the headland, then unfolded the timetable and drew a line through Tuesday.”"
+
+function textAnswers() {
+  return {
+    verdict: { choice: "output", probabilities: { output: MIN_TEXT_CONFIDENCE } },
+    category: { choice: "chat", probabilities: { chat: MIN_TEXT_CONFIDENCE } },
+    suitable: { noul: MIN_TEXT_CONFIDENCE },
+    sample: { noul: MIN_TEXT_CONFIDENCE },
+    "credited:writer": { noul: MIN_TEXT_CONFIDENCE },
+  }
+}
+
+it("admits a text sample after it gains likes and publishes the original X and Bluesky text", async () => {
+  const id = "2059000000000000012"
+  const embed = xEmbed(id, { text: passage, likes: MIN_TEXT_LIKES - 1 })
+  network.x.set(id, { ...embed, mediaDetails: [] })
+  network.jev = () => ({ answers: textAnswers() })
+  const submitX = () => submit([id], writer.id, [writer], { screen: true })
+  expect(await submitX()).toMatchObject({ screened: 0, accepted: [] })
+  network.x.set(id, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES })
+  expect(await submitX()).toMatchObject({ screened: 1, accepted: [{ category: "chat" }] })
+
+  const key = "3n3lxewjoa22y"
+  const view = blueskyView(DID, "artist.bsky.social", key)
+  network.bluesky.set(`${DID}/${key}`, {
+    ...view,
+    embed: undefined,
+    likeCount: MIN_TEXT_LIKES,
+    record: { ...view.record, text: passage },
+  })
+  await submit([`https://bsky.app/profile/${DID}/post/${key}`], writer.id, [writer], {
+    category: "chat",
+  })
+  const gallery = await XPostsService.examples()
+  expect(gallery?.posts).toHaveLength(2)
+  expect(gallery?.posts).toEqual(
+    expect.arrayContaining(
+      ["x", "bluesky"].map((source) =>
+        expect.objectContaining({ source, text: passage, media: [] }),
+      ),
+    ),
+  )
+})
+
+it("requires strong independent evidence for text even on directly submitted links", async () => {
+  const id = "2059000000000000013"
+  const direct = () => submit([id], writer.id, [writer], { category: "chat" })
+  const embed = xEmbed(id, { text: passage, likes: MIN_TEXT_LIKES })
+  network.x.set(id, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES - 1 })
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
+  network.x.set(id, { ...embed, mediaDetails: [], text: "A short reaction" })
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
+  network.x.set(id, { ...embed, mediaDetails: [] })
+  const weak = MIN_TEXT_CONFIDENCE - 0.01
+  for (const change of [
+    { sample: { noul: weak } },
+    { suitable: { noul: weak } },
+    { "credited:writer": { noul: weak } },
+    { verdict: { choice: "output", probabilities: { output: weak } } },
+    { category: { choice: "chat", probabilities: { chat: weak } } },
+    { category: { choice: "reasoning", probabilities: { reasoning: 1 } } },
+  ]) {
+    network.jev = () => ({ answers: { ...textAnswers(), ...change } })
+    expect(await direct()).toMatchObject({ screened: 1, accepted: [], errors: [] })
+  }
+  network.jev = () => ({ answers: { ...textAnswers(), sample: undefined } })
+  expect(await direct()).toMatchObject({ accepted: [], errors: [expect.any(String)] })
+  expect((await XPostsService.list({})).total).toBe(0)
 })
