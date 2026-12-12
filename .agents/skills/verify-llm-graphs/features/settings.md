@@ -21,7 +21,7 @@ The Settings dialog changes how this browser's chart opens and looks: how many m
 
 Preconditions:
 
-- Doctor passes and `deepswe` has data.
+- Doctor passes and `frontierCode` has data.
 - Capture `llmg page '/' --name settings-baseline` first, with no cookie, as the comparison point.
 
 - **Opening count.** Load as a reader who chose 6. Run `llmg page '/' --name settings-opening-6 --cookie 'settings={"openingModels":6}'`. `models.count` is 6, and the chips are a subset of `settings-baseline`'s 9.

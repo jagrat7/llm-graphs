@@ -15,7 +15,7 @@
 <a href="https://aiempirically.fyi/?x=cost&y=score">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="images/chart-dark.png" />
-    <img src="images/chart-light.png" alt="DeepSWE score plotted against task cost for nine frontier models, with the Pareto frontier drawn as a dashed line" />
+    <img src="images/chart-light.png" alt="Coding score plotted against task cost for nine frontier models, with the Pareto frontier drawn as a dashed line" />
   </picture>
 </a>
 
@@ -75,10 +75,10 @@ So AI Empirically pulls those sources into one place and plots them against each
 <table>
   <tr>
     <td valign="top">
-      <a href="https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=deepswe">
-        <img src="images/chart-3d.png" width="620" alt="3D chart of DeepSWE score, task cost and task duration" />
+      <a href="https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=terminalBench">
+        <img src="images/chart-3d.png" width="620" alt="3D chart of score, task cost and task duration" />
       </a>
-      <p align="center"><sub>Score, cost and duration on DeepSWE, in 3D</sub></p>
+      <p align="center"><sub>Score, cost and duration in 3D</sub></p>
     </td>
     <td valign="top">
       <a href="https://aiempirically.fyi/?x=cost&y=score">
@@ -93,9 +93,9 @@ So AI Empirically pulls those sources into one place and plots them against each
 
 | Question                                                         | Chart                                                                                             |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Which coding model gives the most for its cost?                  | [Score vs task cost on SWE-bench Verified](https://aiempirically.fyi/?x=cost&y=score&ySource=sweBench) |
+| Which coding model gives the most for its cost?                  | [Score vs task cost on FrontierCode](https://aiempirically.fyi/?x=cost&y=score&ySource=frontierCode) |
 | Do people prefer the expensive models?                           | [Arena rating vs token price](https://aiempirically.fyi/?x=price&y=score&ySource=arena)          |
-| What's the tradeoff between quality, cost and speed on agent work? | [DeepSWE score, cost and duration in 3D](https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=deepswe) |
+| What's the tradeoff between quality, cost and speed on agent work? | [Terminal-Bench score, cost and duration in 3D](https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=terminalBench) |
 | How long a task can a model handle?                              | [METR task horizon vs token price](https://aiempirically.fyi/?x=price&y=score&ySource=metr)            |
 
 <a href="https://aiempirically.fyi/?x=price&y=score&ySource=arena">
@@ -107,12 +107,9 @@ So AI Empirically pulls those sources into one place and plots them against each
 | Source                                                                                                                                          | What it adds                                              |
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [Artificial Analysis](https://artificialanalysis.ai/)                                                                                           | Intelligence Index, task cost, token prices, output speed |
-| [DeepSWE](https://deepswe.datacurve.ai/)                                                                                                        | Agentic coding scores, task cost, task duration           |
-| [SWE-bench Verified](https://www.swebench.com/)                                                                                                 | Coding scores, task cost                                  |
-| [Terminal-Bench 4.0](https://www.tbench.ai/leaderboard/terminal-bench/4.0) and [Terminal-Bench Science](https://www.terminal-bench-science.ai/) | Terminal task scores, task cost, task duration            |
+| [Terminal-Bench 4.1](https://www.tbench.ai/) and [Terminal-Bench Science](https://www.terminal-bench-science.ai/) | Terminal task scores, task cost, task duration            |
 | [CursorBench](https://cursor.com/evals)                                                                                                         | Coding scores in Cursor, task cost                        |
 | [FrontierCode](https://cognition.com/frontiercode)                                                                                              | Coding scores, task cost                                  |
-| [LiveCodeBench](https://livecodebench.github.io/leaderboard.html)                                                                               | Competitive programming scores                            |
 | [METR](https://metr.org/time-horizons/)                                                                                                         | Task horizon, average task score                          |
 | [ARC Prize · ARC-AGI-2](https://arcprize.org/leaderboard)                                                                                       | Reasoning scores, task cost                               |
 | [AutomationBench](https://zapier.com/benchmarks)                                                                                                | Workflow automation scores, task cost                     |

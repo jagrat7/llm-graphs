@@ -20,10 +20,10 @@ A reader shares the comparison on screen as a link that keeps showing the same m
 
 Preconditions:
 
-- Doctor passes and `deepswe` has data.
+- Doctor passes and `frontierCode` has data.
 - Read two entry ids from the snapshot, as in [model picks](./model-picks.md).
 
-- **Open a shared link.** Shared links pin every source except cost and duration, and carry `models` as a JSON array. Run `llmg page '/?x=cost&y=score&ySource=deepswe&models=%5B%22<idA>%22%2C%22<idB>%22%5D' --name share-open`. `models.chips` are exactly A and B, and `axes.y.source` is `deepswe`.
+- **Open a shared link.** Shared links pin every source except cost and duration, and carry `models` as a JSON array. Run `llmg page '/?x=cost&y=score&ySource=frontierCode&models=%5B%22<idA>%22%2C%22<idB>%22%5D' --name share-open`. `models.chips` are exactly A and B, and `axes.y.source` is `frontierCode`.
 - **Link beats the recipient's picks.** Run the same path with `--name share-open-other --cookie 'picked-models=["<idC>"]'`. The chips are still A and B.
 - **Copy link (browser).** Pick two models, open `Share`, and choose `Copy link`. The button reads `Link copied`. The clipboard text is the page URL plus `ySource` and a `models` array. Feed that path to `llmg page` and compare it with `share-open`.
 - **Download image and data (browser).** Choose `Download image`, then `Download data`. The button reads `Image saved` and then `CSV saved`. Files named `ai-empirically-…-vs-….png` and `.csv` land in the download directory. The CSV starts with a UTF-8 byte-order mark and has one row per plotted point. Copy both into the run's evidence directory.
