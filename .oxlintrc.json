@@ -52,19 +52,23 @@
         "case": "kebabCase",
         "ignore": ["^routeTree\\.gen\\.ts$"]
       }
-    ]
+    ],
+    "local/no-redis-key-literals": "error"
   },
   "overrides": [
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
-        "local/no-unit-test-mocks": "error"
+        "local/no-unit-test-mocks": "error",
+        "local/test-kind": "error"
       }
     },
     {
       "files": ["**/*.integration.test.ts", "**/*.integration.test.tsx"],
       "rules": {
-        "local/no-unit-test-mocks": "off"
+        "local/no-unit-test-mocks": "off",
+        "local/test-kind": "off",
+        "local/no-repo-mocks": "error"
       }
     },
     {
@@ -97,6 +101,45 @@
       "files": ["src/**/*.test.{ts,tsx}"],
       "rules": {
         "local/no-server-deep-imports": "off"
+      }
+    },
+    {
+      "files": ["src/packages/contracts/**", "dev/oxlint/rules/no-redis-key-literals.mjs"],
+      "rules": {
+        "local/no-redis-key-literals": "off"
+      }
+    },
+    {
+      "files": ["src/ui/design/sources.ts"],
+      "rules": {
+        "local/ui-components-have-demos": "error"
+      }
+    },
+    {
+      "files": ["src/ui/routes/*.tsx"],
+      "rules": {
+        "local/pages-in-redis-check": [
+          "error",
+          {
+            "skip": ["design"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ui/**/*.tsx"],
+      "rules": {
+        "local/use-show-more": "error"
+      }
+    },
+    {
+      "files": [
+        "src/ui/components/show-more.tsx",
+        "src/ui/design/demos/show-more.demo.tsx",
+        "src/**/*.test.tsx"
+      ],
+      "rules": {
+        "local/use-show-more": "off"
       }
     }
   ]

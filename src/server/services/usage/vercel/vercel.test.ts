@@ -134,16 +134,23 @@ it.prop([
   }
 })
 
-it("fills text, image and video boards from their own modality", () => {
-  const rows: Array<VercelRow> = [{ date: date(0), name: "Alpha 1", share: 60 }]
-  const boards = MODALITIES.map((which) => {
+it.prop([
+  fc.array(
+    fc.record({
+      date: fc.constantFrom(date(0), date(1)),
+      name: fc.constantFrom(...NAMES.filter((name) => name !== "Other")),
+      share: fc.double({ min: 0, max: 100, noNaN: true }),
+    }),
+    { minLength: 1 },
+  ),
+  modality,
+])(
+  "fills a board for its own modality: text in tokens, image and video in generations",
+  (rows, which) => {
     const board = vercelBoard(rows, which)
-    return [which, board?.category, board?.unit, board?.source, board?.kind, board?.cadence]
-  })
 
-  expect(boards).toEqual([
-    ["text", null, "tokenShare", "vercel", "api", "day"],
-    ["image", "image", "generationShare", "vercel", "api", "day"],
-    ["video", "video", "generationShare", "vercel", "api", "day"],
-  ])
-})
+    expect([board?.source, board?.kind, board?.cadence]).toEqual(["vercel", "api", "day"])
+    expect(board?.category).toBe(which === "text" ? null : which)
+    expect(board?.unit).toBe(which === "text" ? "tokenShare" : "generationShare")
+  },
+)
