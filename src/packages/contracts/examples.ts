@@ -30,6 +30,10 @@ export const HN_SEARCH_GAP_MS = SECOND_MS
 /** The fewest likes or points a found post needs. */
 export const MIN_LIKES = 5
 export const MIN_POINTS = 10
+/** Without media, require a widely liked, substantial sample and high confidence on every check. */
+export const MIN_TEXT_LIKES = 100
+export const MIN_TEXT_CHARACTERS = 120
+export const MIN_TEXT_CONFIDENCE = 0.9
 /** How sure the screen must be that a post shows a model's output and suits the page. */
 export const MIN_P_OUTPUT = 0.7
 export const MIN_P_SUITABLE = 0.5
@@ -42,7 +46,7 @@ export const SWITCH_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-export const FILTERS_VERSION = 6
+export const FILTERS_VERSION = 7
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
 export const MAX_SEEN = 20_000

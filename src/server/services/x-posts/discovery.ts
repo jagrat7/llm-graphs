@@ -15,6 +15,9 @@ import {
   MAX_SEEN,
   MIN_LIKES,
   MIN_POINTS,
+  MIN_TEXT_CHARACTERS,
+  MIN_TEXT_CONFIDENCE,
+  MIN_TEXT_LIKES,
   MIN_P_CATEGORY,
   MIN_P_CREDITED,
   MIN_P_OUTPUT,
@@ -91,7 +94,7 @@ export type DiscoveryReport = {
   errors: Array<string>
 }
 
-const PHRASES = ["one-shot", '("built with" OR "made with")', "prompt"]
+const PHRASES = ['(one-shot OR "wrote" OR "answered")', '("built with" OR "made with")', "prompt"]
 /** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
 const BLUESKY_SEARCHES = 20
 
@@ -102,7 +105,7 @@ const JEV_MIN_SIDE = 280
 const JEV_MAX_SIDE = 1568
 
 const CATEGORIES: Record<ExampleCategory, string> = {
-  coding: "Apps, games, sites, 3D or visuals written as code.",
+  coding: "Source code, apps, games, sites, 3D or visuals written as code.",
   agents:
     "Demonstrated autonomous steps, tool use or device control. A finished app alone is coding. A workflow diagram or proposed plan is insufficient.",
   reasoning:
@@ -138,6 +141,13 @@ const VERDICTS = {
   news: "A news recap, rumour, leak or infographic about a model.",
   other:
     "Opinion, guide, article link, tutorial, complaint, meme, photos of people, events or swag, or anything else.",
+}
+
+const TEXT_VERDICTS = {
+  ...VERDICTS,
+  output:
+    "The author reproduces a substantial, clearly attributed model response verbatim in this post.",
+  pointer: "The output is only described, linked, quoted from another post or promised in a reply.",
 }
 
 /** Newest models daily, the next two months weekly, older ones not at all; newest first. */
@@ -209,6 +219,7 @@ const jevSchema = z.object({
 })
 
 type Screen = {
+  pSample?: number
   pOutput: number
   pSuitable: number
   verdict: string
@@ -230,22 +241,36 @@ export function judge(
     return null
   }
 
+  const { pSample } = screen
+  const textOnly = pSample != null
+  if (textOnly && Math.min(pSample, screen.pOutput, screen.pSuitable) < MIN_TEXT_CONFIDENCE)
+    return null
+  const minimumCredit = textOnly ? MIN_TEXT_CONFIDENCE : MIN_P_CREDITED
   const credit = (model: DiscoveryModel) => screen.credited[model.id] ?? 0
   const rival = family.reduce<DiscoveryModel | null>(
     (best, candidate) => (best == null || credit(candidate) > credit(best) ? candidate : best),
     null,
   )
   const model =
-    rival &&
-    (credit(rival) >= credit(searched) + SWITCH_MARGIN || credit(searched) < MIN_P_CREDITED)
+    rival && (credit(rival) >= credit(searched) + SWITCH_MARGIN || credit(searched) < minimumCredit)
       ? rival
       : searched
-  if (credit(model) < MIN_P_CREDITED) return null
+  if (credit(model) < minimumCredit) return null
+  if (
+    textOnly &&
+    [searched, ...family].some((other) => other !== model && credit(other) >= minimumCredit)
+  )
+    return null
   const [winner, runnerUp] = Object.entries(screen.categories).toSorted((a, b) => b[1] - a[1])
   if (!winner || winner[1] < MIN_P_CATEGORY || winner[1] === runnerUp?.[1]) return null
   const [category] = winner
   if (!isCategory(category)) return null
   if (model.makes ? category !== model.makes : MEDIA.includes(category)) return null
+  if (
+    textOnly &&
+    (winner[1] < MIN_TEXT_CONFIDENCE || !["chat", "reasoning", "coding"].includes(category))
+  )
+    return null
   return { model, category }
 }
 
@@ -351,8 +376,7 @@ type Candidate = {
   authors: Array<string>
   postedAt: string
   standing: Standing
-  /** Whether it shows the output itself: media on X, the linked site's preview image on Hacker News. */
-  showsOutput: boolean
+  textOnly: boolean
   alt: string | null
   /** Everything it says in words: its text, a quoted post's and its media's alt text. */
   text: string
@@ -364,17 +388,18 @@ type Candidate = {
 
 function xCandidate(post: XPost): Candidate {
   const { quote } = post
+  const [cover] = leadMedia(post)
   return {
     url: post.url,
     authors: [post.author.handle.toLowerCase(), linkAuthor(post.url)],
     postedAt: post.postedAt,
     standing: { likes: post.likes },
-    showsOutput: leadMedia(post).length > 0,
-    alt: leadMedia(post)[0]?.alt ?? null,
+    textOnly: !cover,
+    alt: cover?.alt ?? null,
     text: [post, ...(quote ? [quote] : [])]
       .flatMap((body) => [body.text, ...body.media.map((item) => item.alt ?? "")])
       .join("\n"),
-    description: describeX(post),
+    description: describeX(cover ? post : { ...post, quote: null }),
     covers: [
       { label: "cover image", load: () => loadXImage(post) },
       ...(quote ? [{ label: "quoted post's cover image", load: () => loadXImage(quote) }] : []),
@@ -389,7 +414,7 @@ function hnCandidate(post: HnStory): Candidate {
     authors: [hnKey(post.author.toLowerCase())],
     postedAt: post.postedAt,
     standing: { source: "hn", author: post.author, points: post.points },
-    showsOutput: post.cover != null,
+    textOnly: false,
     alt: post.cover?.alt ?? null,
     text: [post.title, post.text, post.cover?.alt ?? ""].join("\n"),
     description: [
@@ -432,7 +457,11 @@ async function screenPost(
     )
   ).flat()
   const questions: Record<string, unknown> = {
-    verdict: { type: "choice", instructions: "What is this post?", criteria: VERDICTS },
+    verdict: {
+      type: "choice",
+      instructions: "What is this post?",
+      criteria: post.textOnly ? TEXT_VERDICTS : VERDICTS,
+    },
     category: {
       type: "choice",
       instructions: "If this post shows a model's output, which kind of output is it?",
@@ -444,6 +473,13 @@ async function screenPost(
         "The post is fine to show on a public gallery: not sexualised, graphic, hateful, a scam or engagement bait.",
     },
   }
+  if (post.textOnly) {
+    questions.sample = {
+      type: "noul",
+      instructions:
+        "Readers can evaluate a complete, self-contained passage, worked solution or code sample produced by the named model directly in the author's text. Reject prompts alone, reactions, summaries, ads, routing tests, benchmark claims, truncated excerpts and unattributed writing.",
+    }
+  }
   for (const model of [searched, ...family]) {
     questions[`credited:${model.id}`] = {
       type: "noul",
@@ -451,6 +487,7 @@ async function screenPost(
     }
   }
 
+  if (!env.TYPESAFE_API_KEY) throw new Error("TYPESAFE_API_KEY is needed to screen posts")
   const request: Record<string, unknown> = {
     model: "jev-latest",
     state: [
@@ -488,6 +525,7 @@ async function screenPost(
   }
 
   return {
+    pSample: post.textOnly ? noulSchema.parse(answers.sample).noul : undefined,
     verdict: answers.verdict.choice,
     pOutput: answers.verdict.probabilities.output ?? 0,
     pSuitable: answers.suitable.noul,
@@ -606,7 +644,7 @@ function limited(limit: number) {
 
 /**
  * Loads, filters and screens each post it hasn't seen, then saves the sure outputs. A `checked`
- * run keeps posts an agent already judged as `checked.category` without asking Jev or counting
+ * run keeps media posts an agent already judged as `checked.category` without asking Jev or counting
  * likes, including ones Jev turned down before.
  */
 async function screening(source: RunSource, now: number, checked?: { category: ExampleCategory }) {
@@ -633,7 +671,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     ...keptIds.map(({ id }) => id),
     ...blocked.posts,
   ])
-  const fresh: Array<string> = []
+  const fresh = new Set<string>()
   const accepted: Array<Accepted> = []
   const pool = limited(SCREENS_AT_ONCE)
   const report: DiscoveryReport = {
@@ -657,10 +695,21 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       report.errors.push(`${url}: unavailable`)
       return
     }
-    const minimum = "source" in post.standing ? MIN_POINTS : MIN_LIKES
+    if (post.textOnly) {
+      if (model.makes || post.content.source === "hn") return
+      if (post.content.likes < MIN_TEXT_LIKES) {
+        // Give a growing post another chance on the next search.
+        fresh.delete(idOf(url))
+        return
+      }
+      const sample = post.content.text.replace(/https?:\/\/\S+/gu, "").trim()
+      if (Array.from(sample).length < MIN_TEXT_CHARACTERS) return
+    } else {
+      if (post.content.source === "hn" && !post.content.cover) return
+      const minimum = "source" in post.standing ? MIN_POINTS : MIN_LIKES
+      if (!checked && scoreOf(post.standing) < minimum) return
+    }
     if (
-      !post.showsOutput ||
-      (!checked && scoreOf(post.standing) < minimum) ||
       Date.parse(post.postedAt) < Date.parse(model.releaseDate ?? "") - DAY_MS ||
       post.authors.some(blocked.hasAuthor) ||
       BLOCKED_TEXT.some((pattern) => pattern.test(post.text))
@@ -673,7 +722,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       report.accepted.push(found)
       accepted.push({ post: found, content: post.content })
     }
-    if (checked) {
+    if (checked && !post.textOnly) {
       accept({
         url: post.url,
         alt: post.alt ?? `Output from ${model.name}`,
@@ -690,6 +739,8 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       const screened = await screenPost(post, model, family)
       const verdict = judge(screened, model, family)
       if (!verdict) return
+      if (checked && (verdict.category !== checked.category || verdict.model.id !== model.id))
+        return
       if (
         verdict.category === "video" &&
         post.content.source !== "hn" &&
@@ -707,6 +758,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
         foundAt: new Date(now).toISOString(),
       })
     } catch (error) {
+      fresh.delete(idOf(url))
       report.errors.push(`${url}: ${String(error)}`)
     }
   }
@@ -726,7 +778,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
         const id = idOf(typeof candidate === "string" ? candidate : candidate.url)
         if (known.has(id)) continue
         known.add(id)
-        fresh.push(id)
+        fresh.add(id)
         report.candidates++
         pool.run(() => consider(candidate, model, family))
       }
@@ -748,11 +800,11 @@ async function screening(source: RunSource, now: number, checked?: { category: E
           errors: report.errors.length,
         }),
         ...(rows.length > 0 ? [db.insert(postsTable).values(rows).onConflictDoNothing()] : []),
-        ...(fresh.length > 0
+        ...(fresh.size > 0
           ? [
               db
                 .insert(seenPosts)
-                .values(fresh.map((id) => ({ id, filters: FILTERS_VERSION, seenAt: at })))
+                .values([...fresh].map((id) => ({ id, filters: FILTERS_VERSION, seenAt: at })))
                 .onConflictDoUpdate({
                   target: seenPosts.id,
                   set: { filters: FILTERS_VERSION, seenAt: at },
@@ -836,7 +888,9 @@ export async function discover(
         const found = await searchBluesky(query, since)
         run.report.searches++
         // Only likely keepers count as seen, so a post that gains likes later gets its look.
-        const likely = found.filter((post) => post.likes >= MIN_LIKES && leadMedia(post).length > 0)
+        const likely = found.filter(
+          (post) => post.likes >= (leadMedia(post).length ? MIN_LIKES : MIN_TEXT_LIKES),
+        )
         run.offer(likely, model, siblings(model, models))
       } catch (error) {
         run.report.errors.push(`Bluesky ${query}: ${String(error)}`)
@@ -883,8 +937,8 @@ export type SubmitOptions = {
 }
 
 /**
- * Keeps posts someone already checked for `modelId`, without Jev or the like minimum. With
- * `screen`, judges them like a search would instead.
+ * Keeps media posts someone already checked for `modelId`, without Jev or the like minimum. With
+ * `screen`, judges them like a search would instead. Text-only posts always require screening.
  */
 export async function submit(
   posts: ReadonlyArray<string>,
@@ -1024,6 +1078,7 @@ export async function discoveryStats() {
       perModelAndCategory: KEEP_PER_MODEL,
       perAuthor: KEEP_PER_AUTHOR,
       minLikes: MIN_LIKES,
+      minTextLikes: MIN_TEXT_LIKES,
       minPoints: MIN_POINTS,
     },
     models: [...perModel.values()].toSorted((left, right) => right.kept - left.kept),
