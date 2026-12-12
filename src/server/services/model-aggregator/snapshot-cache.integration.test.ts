@@ -2,6 +2,7 @@ import { fc, it } from "@fast-check/vitest"
 import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
 import {
+  CHECKED_SUFFIX,
   SNAPSHOT_INDEX_FIELD,
   SOURCE_STAMPS_KEY,
   STAMPS_CHECK_INTERVAL_MS,
@@ -460,18 +461,30 @@ describe("a day of refreshes that find nothing new", () => {
     },
   )
 
+  // Refresh every source during the simulated day, regardless of when its fixture was captured.
+  const dayStart = Math.max(...payloads.map(({ value }) => Date.parse(value.fetchedAt)))
+
   it("moves a few kilobytes an hour, not megabytes: no payload, no rebuild, the same tag", async () => {
-    const clock = { now: start }
+    const clock = { now: dayStart }
     const store = await seededStore(clock)
     const upstreams = upstreamsUnchanged()
     const aggregator = service(store, clock)
     const first = await aggregator.getTaggedSnapshot()
     await settle()
-    const storedBytes = payloads.reduce((sum, { value }) => sum + JSON.stringify(value).length, 0)
 
+    // Two snapshot requests per hour, plus one shared stamp read before saving the refreshes.
+    const stampReadsPerHour = 3
+    const stamps = Object.fromEntries(
+      payloads.flatMap(({ key, value }) => [
+        [key, value.fetchedAt],
+        [key + CHECKED_SUFFIX, value.fetchedAt],
+      ]),
+    )
+    const hours = 24
+    for (const upstream of upstreams) upstream.mockClear()
     store.reset()
-    for (let hour = 1; hour <= 24; hour++) {
-      clock.now = start + hour * (HOUR + 60_000)
+    for (let hour = 1; hour <= hours; hour++) {
+      clock.now = dayStart + hour * (HOUR + 60_000)
       await aggregator.getSnapshot()
       await settle()
       clock.now += STAMPS_CHECK_INTERVAL_MS
@@ -480,25 +493,28 @@ describe("a day of refreshes that find nothing new", () => {
     }
 
     const refreshes = upstreams.reduce((sum, upstream) => sum + upstream.mock.calls.length, 0)
-    expect(refreshes).toBeGreaterThan(24 * 5)
+    expect(refreshes).toBeGreaterThan(hours * 5)
+    for (const upstream of upstreams) expect(upstream).toHaveBeenCalled()
     expect(store.valueReads).toEqual([])
     expect(store.valueWrites).toEqual([])
     expect(store.bytesWritten).toBeLessThan(refreshes * 100)
-    expect(store.bytesRead + store.bytesWritten).toBeLessThan(storedBytes / 4)
+    expect(store.bytesRead).toBeLessThanOrEqual(
+      hours * stampReadsPerHour * JSON.stringify(stamps).length,
+    )
     const last = await aggregator.getTaggedSnapshot()
     expect(last.tag).toBe(first.tag)
     expect(last.snapshot.entries).toBe(first.snapshot.entries)
   })
 
   it("still shows readers when each source was last checked", async () => {
-    const clock = { now: start }
+    const clock = { now: dayStart }
     const store = await seededStore(clock)
     upstreamsUnchanged()
     const aggregator = service(store, clock)
     await aggregator.getSnapshot()
     await settle()
 
-    clock.now = start + 25 * HOUR
+    clock.now = dayStart + 25 * HOUR
     await aggregator.getSnapshot()
     await settle()
     const checkedAt = new Date(clock.now).toISOString()
@@ -507,7 +523,7 @@ describe("a day of refreshes that find nothing new", () => {
     await aggregator.getSnapshot()
     await settle()
 
-    expect((await aggregator.getSnapshot()).fetchedAt.deepswe).toBe(checkedAt)
+    expect((await aggregator.getSnapshot()).fetchedAt.terminalBench).toBe(checkedAt)
   })
 })
 
