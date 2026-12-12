@@ -24,15 +24,10 @@ const mediaSchema = z.object({
 
 type VideoVariants = NonNullable<z.infer<typeof mediaSchema>["video_info"]>["variants"]
 
-const MAX_720P_BITRATE = 2_500_000
-
+/** The sharpest mp4 X offers: the video only plays in the viewer, which shows it full size. */
 function videoUrl(variants: VideoVariants = []) {
-  const files = variants
-    .filter((variant) => variant.content_type === "video/mp4")
-    .toSorted((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))
-  const fitting = files.find((variant) => (variant.bitrate ?? 0) <= MAX_720P_BITRATE)
-
-  return (fitting ?? files.at(-1))?.url ?? null
+  const files = variants.filter((variant) => variant.content_type === "video/mp4")
+  return files.toSorted((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))[0]?.url ?? null
 }
 
 const postSchema = z.object({
