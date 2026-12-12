@@ -21,8 +21,18 @@ export const AXIS_SOURCE_KEY = { x: "xSource", y: "ySource", z: "zSource" } as c
 
 export function axisSettings(search: GraphSearch, info: ProvidersInfo): AxisState {
   const scoreAxis = (["x", "y", "z"] as const).find((axis) => search[axis] === "score")
+  // A link with a retired benchmark still needs a score source that can supply its duration.
+  const needsDuration =
+    search.x === "duration" || search.y === "duration" || search.z === "duration"
   const scoreSource =
-    scoreAxis == null ? null : resolveSource("score", search[AXIS_SOURCE_KEY[scoreAxis]], info)
+    scoreAxis == null
+      ? null
+      : resolveSource(
+          "score",
+          search[AXIS_SOURCE_KEY[scoreAxis]],
+          info,
+          needsDuration ? resolveSource("duration", undefined, info) : null,
+        )
   const setting = (metric: Metric | null, source?: string) => ({
     metric,
     source: metric == null ? null : resolveSource(metric, source, info, scoreSource),
