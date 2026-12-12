@@ -1,11 +1,11 @@
 // A Bluesky video plays its sharpest stream in the preview from the first seconds, rather than
 // the 360p stream hls.js would start on. Needs Bluesky video posts on the page: run `up` with
-// X_POSTS_FIXTURE=dev/bombadil/x-posts.json. VIDEO names the post's link; MIN_HEIGHT the shortest
+// X_POSTS_FIXTURE=dev/bombadil/x-posts.json. VIDEO names the post's link; MIN_SIDE the shortest
 // side the playing frames must reach (720 for Bluesky's top stream). BEFORE=1 only records what
 // plays, for a revision without the fix.
 
 const videoPost = process.env.VIDEO ?? "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a"
-const minSide = Number(process.env.MIN_HEIGHT ?? 720)
+const minSide = Number(process.env.MIN_SIDE ?? 720)
 const before = process.env.BEFORE === "1"
 const postLink = (url) => `a[href^="https://bsky.app/profile/"][href$="/post/${url.split("/").at(-1)}"]`
 

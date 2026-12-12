@@ -26,8 +26,10 @@ type VideoVariants = NonNullable<z.infer<typeof mediaSchema>["video_info"]>["var
 
 /** The sharpest mp4 X offers: the video only plays in the viewer, which shows it full size. */
 function videoUrl(variants: VideoVariants = []) {
-  const files = variants.filter((variant) => variant.content_type === "video/mp4")
-  return files.toSorted((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))[0]?.url ?? null
+  const [sharpest] = variants
+    .filter((variant) => variant.content_type === "video/mp4")
+    .toSorted((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))
+  return sharpest?.url ?? null
 }
 
 const postSchema = z.object({
