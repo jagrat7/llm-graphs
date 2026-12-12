@@ -13,5 +13,6 @@
     "menuAccent": "subtle",
     "menuColor": "default"
   },
-  "fallbacks": ["theme", "chartColor", "radius", "menuAccent", "menuColor"]
+  "fallbacks": ["theme", "chartColor", "radius", "menuAccent", "menuColor"],
+  "inputs": "8e34f9b948e8ea4f"
 }

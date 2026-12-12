@@ -26,7 +26,8 @@
     "fmt:check": "oxfmt --check .",
     "fixtures:models": "bun dev/refresh-model-fixtures.ts",
     "test:mcp": "vitest run --config dev/mcp-stream-check/vitest.config.ts",
-    "test:bombadil": "dev/bombadil/run.sh"
+    "test:bombadil": "dev/bombadil/run.sh",
+    "check": "bun run generate-routes && bun run typecheck && bun run lint && bun run fmt:check && bun scripts/design-preset.ts --check && bun dev/doc-refs/check.ts && bun run test"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
