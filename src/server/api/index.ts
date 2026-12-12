@@ -25,6 +25,7 @@ export const api = {
   },
 }
 
+export type BenchmarkReport = Awaited<ReturnType<typeof models.benchmarkActivity>>
 export type ModelSnapshot = Awaited<ReturnType<typeof api.models.snapshot>>
 export type SnapshotIndex = Awaited<ReturnType<typeof api.models.snapshotIndex>>
 export type ProvidersInfo = Awaited<ReturnType<typeof api.providers.info>>

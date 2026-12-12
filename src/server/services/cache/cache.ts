@@ -16,7 +16,7 @@ import {
   STAMPS_CHECK_INTERVAL_MS,
 } from "#/packages/contracts"
 
-import type { SourceDefinition } from "../providers"
+import type { BenchmarkActivity, SourceDefinition } from "../providers"
 
 /** Deletes the lock only while it still holds the caller's token. */
 const RELEASE_LOCK_SCRIPT =
@@ -39,9 +39,10 @@ export type CachedPayload<T> = {
   fetchedAt: string
   /** When the source last confirmed this content. Absent from copies made before it was kept. */
   checkedAt?: string
+  activity?: BenchmarkActivity
 }
 
-type StoredPayload<T> = { payload: T; fetchedAt: string }
+type StoredPayload<T> = Omit<CachedPayload<T>, "checkedAt">
 type KeptPayload<T> = StoredPayload<T> & { checkedAt: string }
 
 /** Every method rejects with `StoreUnreachableError` when the store can't answer. */
@@ -639,8 +640,7 @@ export class SourceCache {
     }
 
     return this.keep(source, {
-      payload: cached.payload,
-      fetchedAt: cached.fetchedAt,
+      ...cached,
       checkedAt: cached.fetchedAt === stamp ? later(cached.fetchedAt, checked) : cached.fetchedAt,
     })
   }
@@ -766,7 +766,8 @@ export class SourceCache {
       return this.keep(source, { ...current, checkedAt })
     }
 
-    const entry = { payload, fetchedAt: checkedAt }
+    const activity = source.trackActivity?.(payload, checkedAt, current)
+    const entry = { payload, fetchedAt: checkedAt, ...(activity && { activity }) }
     if (reachable) await this.save(source, entry)
     return this.keep(source, { ...entry, checkedAt })
   }

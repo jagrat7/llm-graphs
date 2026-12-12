@@ -17,6 +17,13 @@ export type SourceCategory =
   | "speech-to-speech"
   | "speech-to-text"
 
+export type BenchmarkActivity = {
+  trackingSince: string
+  resultsChangedAt: string | null
+  modelsAddedAt: string | null
+  addedModels: Array<string>
+}
+
 export type SourceDefinition<TPayload> = {
   readonly name: SourceName | "xPosts" | UsageSourceName
   readonly cacheKey: string
@@ -26,6 +33,12 @@ export type SourceDefinition<TPayload> = {
   fetchPayload(): Promise<TPayload>
   /** Reject semantically empty refreshes before replacing a last good snapshot. */
   validatePayload?(payload: TPayload, previous?: TPayload): void
+  /** Compare accepted copies only, before the old payload is replaced. */
+  trackActivity?(
+    payload: TPayload,
+    at: string,
+    previous: { payload: TPayload; fetchedAt: string; activity?: BenchmarkActivity } | null,
+  ): BenchmarkActivity | undefined
 }
 
 /** A source that publishes metrics, and says how each one is calculated from its rows. */
