@@ -41,8 +41,7 @@ function logNote(data: PlotData, axis: "x" | "y") {
 
 /**
  * The full axis titles, provider notes included, for the chart's accessible
- * description. The visible captions are trimmed to name and unit, so this is where
- * "Score · % (DeepSWE v1.1 pass rate)" still lives.
+ * description. The visible captions only show the name and unit.
  */
 export function axisDescription(
   data: PlotData,

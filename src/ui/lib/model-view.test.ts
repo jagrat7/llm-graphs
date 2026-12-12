@@ -18,23 +18,23 @@ const info = ProvidersService.info()
 const { snapshot } = aggregateModels(fixtureInputs())
 
 const COST_BY_SCORE: Array<MetricBinding> = [
-  { metric: "costPerTask", source: "deepswe" },
-  { metric: "score", source: "deepswe" },
+  { metric: "costPerTask", source: "terminalBench" },
+  { metric: "score", source: "terminalBench" },
 ]
 const SPEED_BY_SCORE: Array<MetricBinding> = [
   { metric: "tokensPerSecond", source: "artificialAnalysis" },
-  { metric: "score", source: "deepswe" },
+  { metric: "score", source: "terminalBench" },
 ]
 
 describe("offeredVariants", () => {
   // Regression: aacb7cb, two harnesses of one model collapsed into one variant.
   it("keeps each harness's measurements and effort curve separate", () => {
-    const variant = snapshot.variants.deepswe[0]
+    const variant = snapshot.variants.terminalBench[0]
     const input = {
       ...snapshot,
       variants: {
         ...snapshot.variants,
-        deepswe: [
+        terminalBench: [
           { ...variant, configuration: "agent A", metrics: { score: 20, costPerTask: 1 } },
           { ...variant, configuration: "agent B", metrics: { score: 30, costPerTask: 2 } },
         ],
@@ -53,38 +53,38 @@ describe("offeredVariants", () => {
 
   // Regression: 8880777, a variant missing a required measurement was still offered.
   it("excludes missing required measurements but leaves optional measurements unavailable", () => {
-    const variant = snapshot.variants.deepswe[0]
+    const variant = snapshot.variants.terminalBench[0]
     const missing = {
       ...snapshot,
       variants: {
         ...snapshot.variants,
-        deepswe: [{ ...variant, metrics: { ...variant.metrics, costPerTask: null } }],
+        terminalBench: [{ ...variant, metrics: { ...variant.metrics, costPerTask: null } }],
       },
     }
     expect(offeredVariants(missing, COST_BY_SCORE)).toEqual([])
     expect(
       offeredVariants(missing, [
-        { metric: "score", source: "deepswe" },
-        { metric: "costPerTask", source: "deepswe", required: false },
+        { metric: "score", source: "terminalBench" },
+        { metric: "costPerTask", source: "terminalBench", required: false },
       ]),
     ).toHaveLength(1)
   })
 
   // Regression: 8880777, an optional source lent a refused row's measurement to a variant.
   it("never lends a conflicting optional source's measurement to a benchmark result", () => {
-    const variant = snapshot.variants.deepswe[0]
+    const variant = snapshot.variants.terminalBench[0]
     const conflicting = {
       ...snapshot,
       variants: {
         ...snapshot.variants,
-        deepswe: [variant],
+        terminalBench: [variant],
         artificialAnalysis: [
           { ...variant, refused: true as const, metrics: { tokensPerSecond: 120 } },
         ],
       },
     }
     const [model] = offeredVariants(conflicting, [
-      { metric: "score", source: "deepswe" },
+      { metric: "score", source: "terminalBench" },
       { metric: "tokensPerSecond", source: "artificialAnalysis", required: false },
     ])
     expect(model?.tokensPerSecond).toBeNull()
@@ -334,7 +334,7 @@ const catalogue = fc
       logos: {},
       variants: {
         ...ProvidersService.record(() => []),
-        deepswe: rows.map(({ id, score }) => ({
+        terminalBench: rows.map(({ id, score }) => ({
           entryId: id,
           mode: "unknown" as const,
           level: "unknown",
@@ -391,11 +391,11 @@ function expectWithinLimits(
 }
 
 describe("defaultPicks over generated catalogues", () => {
-  it.prop([catalogue, limits, fc.constantFrom("deepswe" as const, null)])(
+  it.prop([catalogue, limits, fc.constantFrom("terminalBench" as const, null)])(
     "opens on the strongest scored models, skipping one only when its vendor is full",
     (input, pickLimits, scoreSource) => {
       const { snapshot: generated, offered, scores } = input
-      // With Score off the chart, strength is the average percentile, here deepswe's alone.
+      // With Score off the chart, strength is the average percentile, here terminalBench's alone.
       const picks = defaultPicks(generated, offered, scoreSource, info, [], pickLimits)
       const vendorOf = vendorKey(offered)
       const strength = (id: string) => scores.get(id)!
@@ -430,7 +430,7 @@ describe("defaultPicks over generated catalogues", () => {
       const picks = defaultPicks(
         input.snapshot,
         input.offered,
-        "deepswe",
+        "terminalBench",
         info,
         [],
         pickLimits,
@@ -447,7 +447,7 @@ describe("defaultPicks over generated catalogues", () => {
       if (roomy) expect(picks).toEqual(expect.arrayContaining(scoredPins))
       // A pin the axes don't offer is skipped quietly.
       expect(
-        defaultPicks(input.snapshot, input.offered, "deepswe", info, [], pickLimits, [
+        defaultPicks(input.snapshot, input.offered, "terminalBench", info, [], pickLimits, [
           "no-such-model",
           ...pinned,
         ]),
@@ -461,7 +461,7 @@ describe("defaultPicks over generated catalogues", () => {
       const pinned = defaultPicks(
         input.snapshot,
         input.offered,
-        "deepswe",
+        "terminalBench",
         info,
         [],
         pickLimits,
@@ -469,7 +469,7 @@ describe("defaultPicks over generated catalogues", () => {
       const picks = defaultPicks(
         input.snapshot,
         input.offered,
-        "deepswe",
+        "terminalBench",
         info,
         metrics,
         pickLimits,
@@ -486,7 +486,7 @@ describe("defaultPicks", () => {
   // Regression: 44c0aa4, widening a flat axis appended a pick past the count.
   it("widens a flat default axis by trading the weakest pick for a real measurement", () => {
     const offered = offeredVariants(snapshot, COST_BY_SCORE)
-    const original = defaultPicks(snapshot, offered, "deepswe", info)
+    const original = defaultPicks(snapshot, offered, "terminalBench", info)
     const kept = original.slice(0, -1)
     const vendorOf = new Map(offered.map((model) => [model.model, model.vendor]))
     const extra = offered.find(
@@ -499,7 +499,7 @@ describe("defaultPicks", () => {
       ...model,
       costPerTask: model.model === extra.model ? 2 : 1,
     }))
-    const picks = defaultPicks(snapshot, flat, "deepswe", info, ["costPerTask", "score"])
+    const picks = defaultPicks(snapshot, flat, "terminalBench", info, ["costPerTask", "score"])
 
     expect(picks).toEqual([...kept, extra.model])
     expect(
@@ -511,7 +511,7 @@ describe("defaultPicks", () => {
   // Regression: 44c0aa4, widening took a pick from a vendor already at its cap.
   it("leaves a flat default axis alone when only a full vendor could widen it", () => {
     const offered = offeredVariants(snapshot, COST_BY_SCORE)
-    const original = defaultPicks(snapshot, offered, "deepswe", info)
+    const original = defaultPicks(snapshot, offered, "terminalBench", info)
     const vendorOf = new Map(offered.map((model) => [model.model, model.vendor]))
     const full = [...new Set(original.map((id) => vendorOf.get(id)))].find(
       (vendor) =>
@@ -525,13 +525,13 @@ describe("defaultPicks", () => {
       costPerTask: model.model === extra.model ? 2 : 1,
     }))
 
-    expect(defaultPicks(snapshot, flat, "deepswe", info, ["costPerTask"])).toEqual(original)
+    expect(defaultPicks(snapshot, flat, "terminalBench", info, ["costPerTask"])).toEqual(original)
   })
 
   // Regression: 21ac025, widening one flat axis flattened another.
   it("never flattens one axis while widening another", () => {
     const offered = offeredVariants(snapshot, COST_BY_SCORE)
-    const original = defaultPicks(snapshot, offered, "deepswe", info)
+    const original = defaultPicks(snapshot, offered, "terminalBench", info)
     const [varied, traded] = [original.at(-1)!, original.at(-2)!]
     const kept = original.filter((id) => id !== traded)
     const vendorOf = new Map(offered.map((model) => [model.model, model.vendor]))
@@ -547,7 +547,7 @@ describe("defaultPicks", () => {
       costPerTask: model.model === varied ? 2 : 1,
       score: model.model === extra.model ? 2 : 1,
     }))
-    const picks = defaultPicks(snapshot, flat, "deepswe", info, ["costPerTask", "score"])
+    const picks = defaultPicks(snapshot, flat, "terminalBench", info, ["costPerTask", "score"])
 
     expect(picks).toEqual([...kept, extra.model])
     for (const metric of ["costPerTask", "score"] as const) {

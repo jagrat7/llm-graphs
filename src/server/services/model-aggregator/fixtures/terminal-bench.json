@@ -1,13 +1,363 @@
 {
-  "fetchedAt": "2026-10-01T00:28:03.796Z",
+  "fetchedAt": "2026-12-12T06:41:03.634Z",
   "payload": {
     "rows": [
       {
-        "id": "5c537be4-7fc3-449b-8bfc-ceb9061c2535",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "9ab09ca7-525a-4724-8d34-ba3510f13591",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-10T21:58:00.001022+00:00",
+        "updated_at": "2026-11-17T17:27:40.25888+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Copilot Fusion"
+          },
+          "model_org": {
+            "label": "GitHub"
+          },
+          "agent_display": {
+            "label": "GitHub Copilot"
+          },
+          "agent_org": {
+            "label": "GitHub"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-11-17",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 71.21,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1987.33,
+          "avg_trial_duration_sec": 4233.6,
+          "accuracy_ci95_half_width": 2.88,
+          "accuracy_stderr": null,
+          "display_cost": "$2.0k",
+          "display_total_cost_usd": "$1,987.33"
+        }
+      },
+      {
+        "id": "4dea6dbd-2b7a-4805-844d-819d0b86187e",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-12-12T05:30:27.410125+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6.3 Astra"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-12-11",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 68.18,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1653.02,
+          "avg_trial_duration_sec": 1516.2,
+          "accuracy_ci95_half_width": 2.1,
+          "accuracy_stderr": null,
+          "display_cost": "$1.7k",
+          "display_total_cost_usd": "$1,653.02"
+        }
+      },
+      {
+        "id": "24f711aa-b0cc-4f09-8627-b5f70a27b73b",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:01:23.6311+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Opus 5.5"
+          },
+          "model_org": {
+            "label": "Anthropic"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-09-22",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 65.76,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 4718.65,
+          "avg_trial_duration_sec": 4790.4,
+          "accuracy_ci95_half_width": 3.11,
+          "accuracy_stderr": null,
+          "display_cost": "$4.7k",
+          "display_total_cost_usd": "$4,718.65"
+        }
+      },
+      {
+        "id": "a8c62ada-1715-4553-bd4b-87cbf2527290",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:22:52.478025+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Fable 5.2"
+          },
+          "model_org": {
+            "label": "Anthropic"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-11-09",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 65.76,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 16492.76,
+          "avg_trial_duration_sec": 7333,
+          "accuracy_ci95_half_width": 2.85,
+          "accuracy_stderr": null,
+          "display_cost": "$16.5k",
+          "display_total_cost_usd": "$16,492.76"
+        }
+      },
+      {
+        "id": "11495d14-273c-40d1-a450-d735939f9d17",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-14T06:10:26.015148+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Gemini 4 Carbon"
+          },
+          "model_org": {
+            "label": "Google"
+          },
+          "agent_display": {
+            "label": "Antigravity CLI"
+          },
+          "agent_org": {
+            "label": "Google"
+          },
+          "reasoning_effort": "high",
+          "date": "2026-10-28",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 64.55,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1358.25,
+          "avg_trial_duration_sec": 3495.8,
+          "accuracy_ci95_half_width": 3.23,
+          "accuracy_stderr": null,
+          "display_cost": "$1.4k",
+          "display_total_cost_usd": "$1,358.25"
+        }
+      },
+      {
+        "id": "cf669033-4634-484b-ba50-b6b09963231e",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:05:17.513503+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Sonnet 5.5"
+          },
+          "model_org": {
+            "label": "Anthropic"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-09-28",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 63.94,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 7333.64,
+          "avg_trial_duration_sec": 7431.6,
+          "accuracy_ci95_half_width": 3,
+          "accuracy_stderr": null,
+          "display_cost": "$7.3k",
+          "display_total_cost_usd": "$7,333.64"
+        }
+      },
+      {
+        "id": "2ee86a5a-01da-47d9-8d54-4e2a6829915a",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-18T02:01:04.392897+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6.2 Astra"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-11-17",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 62.12,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1409.14,
+          "avg_trial_duration_sec": 1349.5,
+          "accuracy_ci95_half_width": 2.3,
+          "accuracy_stderr": null,
+          "display_cost": "$1.4k",
+          "display_total_cost_usd": "$1,409.14"
+        }
+      },
+      {
+        "id": "ecdbb97b-0d45-46b9-846c-59abf8d902a5",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-18T02:00:46.444836+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6.2 Sol"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-11-17",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 61.52,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 349.16,
+          "avg_trial_duration_sec": 1214.3,
+          "accuracy_ci95_half_width": 2.75,
+          "accuracy_stderr": null,
+          "display_cost": "$349.16",
+          "display_total_cost_usd": "$349.16"
+        }
+      },
+      {
+        "id": "aff443fe-fb44-41d0-845b-430be5f7a51e",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-20T16:07:10.159846+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Gemini 4 Neon"
+          },
+          "model_org": {
+            "label": "Google"
+          },
+          "agent_display": {
+            "label": "Antigravity CLI"
+          },
+          "agent_org": {
+            "label": "Google"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-11-18",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 61.21,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1922.24,
+          "avg_trial_duration_sec": 4920.6,
+          "accuracy_ci95_half_width": 2.85,
+          "accuracy_stderr": null,
+          "display_cost": "$1.9k",
+          "display_total_cost_usd": "$1,922.24"
+        }
+      },
+      {
+        "id": "bc484c38-72d1-4b66-b85f-f7353d0d374c",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:58.126207+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6.1 Sol"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-09-29",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 60.91,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 634.24,
+          "avg_trial_duration_sec": 3176.7,
+          "accuracy_ci95_half_width": 2.97,
+          "accuracy_stderr": null,
+          "display_cost": "$634.24",
+          "display_total_cost_usd": "$634.24"
+        }
+      },
+      {
+        "id": "ccf54544-f2e7-4959-bea6-b006044bb06c",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:05:11.264381+00:00",
         "metadata": {
           "model_display": {
             "label": "GPT-6 Astra"
@@ -26,23 +376,163 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 58.18,
+          "accuracy": 60.3,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 3267.18,
           "avg_trial_duration_sec": 2796.3,
-          "accuracy_ci95_half_width": 2.79,
+          "accuracy_ci95_half_width": 2.82,
           "accuracy_stderr": null,
           "display_cost": "$3.3k",
           "display_total_cost_usd": "$3,267.18"
         }
       },
       {
-        "id": "c741608e-c94e-417d-b7a8-e67111a0c887",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "13dc04dd-b37b-4644-b365-c529edb5477f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T02:56:08.149542+00:00",
+        "updated_at": "2026-11-09T08:02:26.515671+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6 Astra"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "high",
+          "date": "2026-09-03",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 60,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 2269.42,
+          "avg_trial_duration_sec": 2113.7,
+          "accuracy_ci95_half_width": 2.79,
+          "accuracy_stderr": null,
+          "display_cost": "$2.3k",
+          "display_total_cost_usd": "$2,269.42"
+        }
+      },
+      {
+        "id": "c861c9b2-3a22-41c9-ac74-80dc0ae968cf",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:05:04.882874+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6 Astra"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-09-03",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 59.7,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 2350.51,
+          "avg_trial_duration_sec": 2208.5,
+          "accuracy_ci95_half_width": 2.69,
+          "accuracy_stderr": null,
+          "display_cost": "$2.4k",
+          "display_total_cost_usd": "$2,350.51"
+        }
+      },
+      {
+        "id": "15509703-7b48-4d53-be5d-4974ee61ad14",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:26:49.717669+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Kimi K3.1 Pro"
+          },
+          "model_org": {
+            "label": "Moonshot AI"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-10-24",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 59.7,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1086.66,
+          "avg_trial_duration_sec": 123.2,
+          "accuracy_ci95_half_width": 4.18,
+          "accuracy_stderr": null,
+          "display_cost": "$1.1k",
+          "display_total_cost_usd": "$1,086.66"
+        }
+      },
+      {
+        "id": "e12583a8-3d9b-454d-8821-9415b5db0d59",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:05:50.556037+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Fable 5.1"
+          },
+          "model_org": {
+            "label": "Anthropic"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-09-01",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 57.58,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 4872.04,
+          "avg_trial_duration_sec": 3202.1,
+          "accuracy_ci95_half_width": 3.31,
+          "accuracy_stderr": null,
+          "display_cost": "$4.9k",
+          "display_total_cost_usd": "$4,872.04"
+        }
+      },
+      {
+        "id": "7b059ed7-88dd-456a-9eda-50ee194458bd",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:03:51.469337+00:00",
         "metadata": {
           "model_display": {
             "label": "Fable 5.1"
@@ -61,163 +551,93 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 57.88,
+          "accuracy": 57.27,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 6243.5,
           "avg_trial_duration_sec": 3893.5,
-          "accuracy_ci95_half_width": 3.76,
+          "accuracy_ci95_half_width": 3.83,
           "accuracy_stderr": null,
           "display_cost": "$6.2k",
           "display_total_cost_usd": "$6,243.50"
         }
       },
       {
-        "id": "16db8ad5-84aa-4588-b660-1ce68c0d45e2",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "5492a962-55e8-43fa-925a-2aa93a682547",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-10T21:57:57.437008+00:00",
+        "updated_at": "2026-11-13T20:52:04.742372+00:00",
         "metadata": {
           "model_display": {
-            "label": "GPT-6 Astra"
+            "label": "Gemini 4 Hydrogen"
           },
           "model_org": {
-            "label": "OpenAI"
+            "label": "Google"
           },
           "agent_display": {
-            "label": "Codex"
+            "label": "Antigravity CLI"
           },
           "agent_org": {
-            "label": "OpenAI"
-          },
-          "reasoning_effort": "xhigh",
-          "date": "2026-09-03",
-          "model_release_date": null
-        },
-        "metrics": {
-          "accuracy": 57.88,
-          "n_trials": 330,
-          "tasks": null,
-          "total_cost_usd": 2350.51,
-          "avg_trial_duration_sec": 2208.5,
-          "accuracy_ci95_half_width": 2.72,
-          "accuracy_stderr": null,
-          "display_cost": "$2.4k",
-          "display_total_cost_usd": "$2,350.51"
-        }
-      },
-      {
-        "id": "3475050c-bf5e-4261-a3f6-0af5350af13f",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
-        "status": "display",
-        "n_trials": 330,
-        "updated_at": "2026-09-10T21:57:54.867871+00:00",
-        "metadata": {
-          "model_display": {
-            "label": "GPT-6 Astra"
-          },
-          "model_org": {
-            "label": "OpenAI"
-          },
-          "agent_display": {
-            "label": "Codex"
-          },
-          "agent_org": {
-            "label": "OpenAI"
+            "label": "Google"
           },
           "reasoning_effort": "high",
-          "date": "2026-09-03",
+          "date": "2026-11-12",
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 57.88,
+          "accuracy": 56.36,
           "n_trials": 330,
           "tasks": null,
-          "total_cost_usd": 2269.42,
-          "avg_trial_duration_sec": 2113.7,
+          "total_cost_usd": 784.24,
+          "avg_trial_duration_sec": 1926.2,
           "accuracy_ci95_half_width": 2.97,
           "accuracy_stderr": null,
-          "display_cost": "$2.3k",
-          "display_total_cost_usd": "$2,269.42"
+          "display_cost": "$784.24",
+          "display_total_cost_usd": "$784.24"
         }
       },
       {
-        "id": "9e1c5e11-748f-4f2e-911a-070a396d5bf8",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "ef95fa32-7bb5-410e-96ac-e4a2620ce3d2",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-11-14T00:18:38.738135+00:00",
         "metadata": {
           "model_display": {
-            "label": "Fable 5.1"
+            "label": "Gemini 4 Argon"
           },
           "model_org": {
-            "label": "Anthropic"
+            "label": "Google"
           },
           "agent_display": {
-            "label": "Claude Code"
+            "label": "Antigravity CLI"
           },
           "agent_org": {
-            "label": "Anthropic"
-          },
-          "reasoning_effort": "xhigh",
-          "date": "2026-09-01",
-          "model_release_date": null
-        },
-        "metrics": {
-          "accuracy": 57.88,
-          "n_trials": 330,
-          "tasks": null,
-          "total_cost_usd": 4872.04,
-          "avg_trial_duration_sec": 3202.1,
-          "accuracy_ci95_half_width": 3.36,
-          "accuracy_stderr": null,
-          "display_cost": "$4.9k",
-          "display_total_cost_usd": "$4,872.04"
-        }
-      },
-      {
-        "id": "4643b23c-53e8-47ae-a3bd-9abc900e9588",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
-        "status": "display",
-        "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
-        "metadata": {
-          "model_display": {
-            "label": "Fable 5.1"
-          },
-          "model_org": {
-            "label": "Anthropic"
-          },
-          "agent_display": {
-            "label": "Claude Code"
-          },
-          "agent_org": {
-            "label": "Anthropic"
+            "label": "Google"
           },
           "reasoning_effort": "high",
-          "date": "2026-09-01",
+          "date": "2026-09-30",
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 54.55,
+          "accuracy": 55.45,
           "n_trials": 330,
           "tasks": null,
-          "total_cost_usd": 3985.38,
-          "avg_trial_duration_sec": 3017.7,
-          "accuracy_ci95_half_width": 3.44,
+          "total_cost_usd": 1108.98,
+          "avg_trial_duration_sec": 125.2,
+          "accuracy_ci95_half_width": 2.85,
           "accuracy_stderr": null,
-          "display_cost": "$4.0k",
-          "display_total_cost_usd": "$3,985.38"
+          "display_cost": "$1.1k",
+          "display_total_cost_usd": "$1,108.98"
         }
       },
       {
-        "id": "f3c3d5a6-6424-4acb-bfcc-615c3f79f6dd",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "4ce600ad-74ed-4aad-ae55-efe92aea2019",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-10T21:57:52.562258+00:00",
+        "updated_at": "2026-11-09T08:03:16.659203+00:00",
         "metadata": {
           "model_display": {
             "label": "GPT-6 Astra"
@@ -236,7 +656,7 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 54.24,
+          "accuracy": 55.15,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 1914.8,
@@ -248,11 +668,46 @@
         }
       },
       {
-        "id": "83e6bf7e-aeb4-4116-9f30-ca8de96603fb",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "e82ce7b8-afb2-4e72-8289-65d86a20c6e1",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-11-09T08:05:57.347518+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Fable 5.1"
+          },
+          "model_org": {
+            "label": "Anthropic"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "high",
+          "date": "2026-09-01",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 54.85,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 3985.38,
+          "avg_trial_duration_sec": 3017.7,
+          "accuracy_ci95_half_width": 3.41,
+          "accuracy_stderr": null,
+          "display_cost": "$4.0k",
+          "display_total_cost_usd": "$3,985.38"
+        }
+      },
+      {
+        "id": "96805882-7ab1-481e-83a5-ca5dc3ef100a",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:11.603253+00:00",
         "metadata": {
           "model_display": {
             "label": "Fable 5.1"
@@ -283,11 +738,11 @@
         }
       },
       {
-        "id": "f7844abc-3109-4d5f-91ad-481df7b9fac2",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "1c041db9-d380-4147-99c3-a34c6f92debe",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-11-09T08:02:33.843264+00:00",
         "metadata": {
           "model_display": {
             "label": "Opus 5"
@@ -306,23 +761,58 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 53.94,
+          "accuracy": 53.33,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 6086.22,
           "avg_trial_duration_sec": 4514.7,
-          "accuracy_ci95_half_width": 3.17,
+          "accuracy_ci95_half_width": 3.09,
           "accuracy_stderr": null,
           "display_cost": "$6.1k",
           "display_total_cost_usd": "$6,086.22"
         }
       },
       {
-        "id": "d71ac3d0-da36-49cb-89d9-323136e77111",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:44.281605+00:00",
+        "updated_at": "2026-11-13T01:23:25.185537+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6.1 Terra"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-10-26",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 53.33,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 874.44,
+          "avg_trial_duration_sec": 123.1,
+          "accuracy_ci95_half_width": 3.09,
+          "accuracy_stderr": null,
+          "display_cost": "$874.44",
+          "display_total_cost_usd": "$874.44"
+        }
+      },
+      {
+        "id": "78a3e222-165d-4659-8716-a40d13054782",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:03:37.862848+00:00",
         "metadata": {
           "model_display": {
             "label": "Opus 5"
@@ -341,7 +831,7 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 51.82,
+          "accuracy": 52.12,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 5969.11,
@@ -353,11 +843,11 @@
         }
       },
       {
-        "id": "b3ad58f3-b311-4d4d-875b-3158cf0309d6",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "0acedb0b-6705-4752-8145-c613628d02b1",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-10T21:57:49.894535+00:00",
+        "updated_at": "2026-11-09T08:02:18.797184+00:00",
         "metadata": {
           "model_display": {
             "label": "GPT-6 Astra"
@@ -376,23 +866,58 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 50.61,
+          "accuracy": 50.91,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 1557.3,
           "avg_trial_duration_sec": 1683.7,
-          "accuracy_ci95_half_width": 2.75,
+          "accuracy_ci95_half_width": 2.79,
           "accuracy_stderr": null,
           "display_cost": "$1.6k",
           "display_total_cost_usd": "$1,557.30"
         }
       },
       {
-        "id": "0b2908ee-3035-447c-9876-e68fecb3f413",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "700e8017-1e3d-48f4-8af8-882c007a3a16",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-11-09T08:03:30.577065+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6 Sol"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-09-22",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 50.3,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1451.32,
+          "avg_trial_duration_sec": 2662.2,
+          "accuracy_ci95_half_width": 3.23,
+          "accuracy_stderr": null,
+          "display_cost": "$1.5k",
+          "display_total_cost_usd": "$1,451.32"
+        }
+      },
+      {
+        "id": "23f2ffb6-81fc-4913-a418-87e414212aa1",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:02:41.050005+00:00",
         "metadata": {
           "model_display": {
             "label": "Opus 5"
@@ -411,23 +936,93 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 50.3,
+          "accuracy": 49.7,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 4662.27,
           "avg_trial_duration_sec": 3822.2,
-          "accuracy_ci95_half_width": 3.73,
+          "accuracy_ci95_half_width": 3.69,
           "accuracy_stderr": null,
           "display_cost": "$4.7k",
           "display_total_cost_usd": "$4,662.27"
         }
       },
       {
-        "id": "8c102a88-0789-4ce7-b503-bd39e84e157b",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "59900b4c-7011-4d43-850f-8f7ca4aaed8d",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-12-09T22:17:54.115543+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Muse Ember 1.1"
+          },
+          "model_org": {
+            "label": "Meta"
+          },
+          "agent_display": {
+            "label": "Muse Code"
+          },
+          "agent_org": {
+            "label": "Meta"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-12-07",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 47.27,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 33.55,
+          "avg_trial_duration_sec": 4205.3,
+          "accuracy_ci95_half_width": 3.64,
+          "accuracy_stderr": null,
+          "display_cost": "$33.55",
+          "display_total_cost_usd": "$33.55"
+        }
+      },
+      {
+        "id": "a3b41a3f-e450-4c47-8625-653808b4ca3a",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-14T01:39:58.160569+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Muse Wonder"
+          },
+          "model_org": {
+            "label": "Meta"
+          },
+          "agent_display": {
+            "label": "Muse Code"
+          },
+          "agent_org": {
+            "label": "Meta"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-10-12",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 46.97,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 2452.31,
+          "avg_trial_duration_sec": 2827.5,
+          "accuracy_ci95_half_width": 3.78,
+          "accuracy_stderr": null,
+          "display_cost": "$2.5k",
+          "display_total_cost_usd": "$2,452.31"
+        }
+      },
+      {
+        "id": "b590a607-4e81-4ffb-9c0e-be047f08573c",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:45.122498+00:00",
         "metadata": {
           "model_display": {
             "label": "Opus 5"
@@ -446,23 +1041,58 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 44.85,
+          "accuracy": 45.15,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 3191.59,
           "avg_trial_duration_sec": 3292.9,
-          "accuracy_ci95_half_width": 3.83,
+          "accuracy_ci95_half_width": 3.85,
           "accuracy_stderr": null,
           "display_cost": "$3.2k",
           "display_total_cost_usd": "$3,191.59"
         }
       },
       {
-        "id": "36c077e0-4879-4444-b315-8532d66401d6",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "e65ec2e5-52a8-4cbf-bc91-c5a56ddfa5a2",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:00.046808+00:00",
+        "updated_at": "2026-12-01T23:53:23.771115+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Qwen4 Max"
+          },
+          "model_org": {
+            "label": "Alibaba"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-11-16",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 45.15,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1286.52,
+          "avg_trial_duration_sec": 4320.2,
+          "accuracy_ci95_half_width": 3.54,
+          "accuracy_stderr": null,
+          "display_cost": "$1.3k",
+          "display_total_cost_usd": "$1,286.52"
+        }
+      },
+      {
+        "id": "fdf6c2a1-4647-4354-9496-0edb32e24e29",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:06:04.151519+00:00",
         "metadata": {
           "model_display": {
             "label": "Fable 5"
@@ -481,23 +1111,58 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 44.55,
+          "accuracy": 44.85,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 7265.01,
           "avg_trial_duration_sec": 4202.8,
-          "accuracy_ci95_half_width": 3.85,
+          "accuracy_ci95_half_width": 3.83,
           "accuracy_stderr": null,
           "display_cost": "$7.3k",
           "display_total_cost_usd": "$7,265.01"
         }
       },
       {
-        "id": "e18d02ab-0973-4d86-872f-a353c8a7f344",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "c2e034ec-c1c4-4914-a3dc-c3b43bb85048",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-12-03T22:02:44.054902+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GLM 5.4"
+          },
+          "model_org": {
+            "label": "Z.ai"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-12-02",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 44.24,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1517.82,
+          "avg_trial_duration_sec": 4872.1,
+          "accuracy_ci95_half_width": 3.36,
+          "accuracy_stderr": null,
+          "display_cost": "$1.5k",
+          "display_total_cost_usd": "$1,517.82"
+        }
+      },
+      {
+        "id": "2fc45531-6276-404f-8239-cf0d96473666",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:02:55.581944+00:00",
         "metadata": {
           "model_display": {
             "label": "Fable 5.1"
@@ -528,11 +1193,11 @@
         }
       },
       {
-        "id": "d72e8775-f4f1-4313-99e7-35b1cb499f24",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "85e1c69d-5eb1-4db5-b47c-0460fc9b316a",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:08:03.780431+00:00",
+        "updated_at": "2026-11-09T08:03:58.075994+00:00",
         "metadata": {
           "model_display": {
             "label": "GLM-5.3"
@@ -551,23 +1216,58 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 41.82,
+          "accuracy": 41.21,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 2727.63,
           "avg_trial_duration_sec": 5831,
-          "accuracy_ci95_half_width": 3.23,
+          "accuracy_ci95_half_width": 3.28,
           "accuracy_stderr": null,
           "display_cost": "$2.7k",
           "display_total_cost_usd": "$2,727.63"
         }
       },
       {
-        "id": "84b39f56-fe3c-46c3-919f-3b67b73f9b49",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "968da0aa-608d-4cc2-87f3-d33607641b27",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-21T21:28:10.802412+00:00",
+        "updated_at": "2026-11-13T01:23:45.107919+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Haiku 5.5"
+          },
+          "model_org": {
+            "label": "Anthropic"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-10-07",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 40,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 952.47,
+          "avg_trial_duration_sec": 140.5,
+          "accuracy_ci95_half_width": 3.61,
+          "accuracy_stderr": null,
+          "display_cost": "$952.47",
+          "display_total_cost_usd": "$952.47"
+        }
+      },
+      {
+        "id": "9abda9c8-a980-4850-99d8-3acec5001beb",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:25.048033+00:00",
         "metadata": {
           "model_display": {
             "label": "Grok 4.7"
@@ -586,23 +1286,23 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 37.58,
+          "accuracy": 38.79,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 3683.287146,
           "avg_trial_duration_sec": 5700.9,
-          "accuracy_ci95_half_width": 3.54,
+          "accuracy_ci95_half_width": 3.59,
           "accuracy_stderr": null,
-          "display_cost": "$3.68k (partial: 324/330)",
+          "display_cost": "$3.68k",
           "display_total_cost_usd": "$3,683.29 (partial: 324/330 trials)"
         }
       },
       {
-        "id": "0e349bde-b264-494d-a853-fada9c696192",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "486aaf37-9109-4456-ad3a-eb22f31a7a4f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:13.502808+00:00",
+        "updated_at": "2026-11-09T08:03:09.481336+00:00",
         "metadata": {
           "model_display": {
             "label": "GPT-5.6 Sol"
@@ -621,23 +1321,163 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 37.27,
+          "accuracy": 38.48,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 2541.7,
           "avg_trial_duration_sec": 2388.4,
-          "accuracy_ci95_half_width": 3.78,
+          "accuracy_ci95_half_width": 3.83,
           "accuracy_stderr": null,
           "display_cost": "$2.5k",
           "display_total_cost_usd": "$2,541.70"
         }
       },
       {
-        "id": "03fe4f10-b683-427b-a820-61e38145d28b",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "f6f90aa8-f706-49b8-b9fe-f9fecbf4b7fe",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-17T23:52:40.302826+00:00",
+        "updated_at": "2026-11-13T01:27:32.867836+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "DeepSeek V4.1 Flash 1017"
+          },
+          "model_org": {
+            "label": "DeepSeek"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-10-17",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 38.48,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 184.89,
+          "avg_trial_duration_sec": 148.4,
+          "accuracy_ci95_half_width": 3.76,
+          "accuracy_stderr": null,
+          "display_cost": "$184.89",
+          "display_total_cost_usd": "$184.89"
+        }
+      },
+      {
+        "id": "cacb3e48-509c-481b-a580-516552d090d5",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:27:08.119773+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Hy4"
+          },
+          "model_org": {
+            "label": "Tencent"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-11-04",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 37.88,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 347.6,
+          "avg_trial_duration_sec": 126.2,
+          "accuracy_ci95_half_width": 3.51,
+          "accuracy_stderr": null,
+          "display_cost": "$347.60",
+          "display_total_cost_usd": "$347.60"
+        }
+      },
+      {
+        "id": "dbda4021-812a-4b7a-b8be-2b21710e5f0f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:25:48.049017+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GLM-5.3-Flash"
+          },
+          "model_org": {
+            "label": "Z.ai"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-08-26",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 36.97,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 374.72,
+          "avg_trial_duration_sec": 120.4,
+          "accuracy_ci95_half_width": 3.64,
+          "accuracy_stderr": null,
+          "display_cost": "$374.72",
+          "display_total_cost_usd": "$374.72"
+        }
+      },
+      {
+        "id": "a03924be-99f2-4fc6-bda3-a4c449d12e36",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:31.553155+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GLM-5.3-Flash"
+          },
+          "model_org": {
+            "label": "Z.ai"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-08-26",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 35.45,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 118.73752448,
+          "avg_trial_duration_sec": 6209.8,
+          "accuracy_ci95_half_width": 3.56,
+          "accuracy_stderr": null,
+          "display_cost": "$118.74",
+          "display_total_cost_usd": "$118.74"
+        }
+      },
+      {
+        "id": "d21c7f46-99de-4d65-97f0-66025597fd35",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:05:23.737634+00:00",
         "metadata": {
           "model_display": {
             "label": "Opus 5"
@@ -661,18 +1501,193 @@
           "tasks": null,
           "total_cost_usd": 2393.88,
           "avg_trial_duration_sec": 2947.3,
-          "accuracy_ci95_half_width": 3.94,
+          "accuracy_ci95_half_width": 3.92,
           "accuracy_stderr": null,
           "display_cost": "$2.4k",
           "display_total_cost_usd": "$2,393.88"
         }
       },
       {
-        "id": "952b4217-421f-4d14-849b-9968fcb2063b",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "bed2be4d-1ba5-4490-bf2d-a94d0ae6dbad",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:38.524394+00:00",
+        "updated_at": "2026-12-05T00:15:14.436836+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Amazon Ergo 1.0"
+          },
+          "model_org": {
+            "label": "Amazon"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-12-01",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 33.94,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1708.88,
+          "avg_trial_duration_sec": 5525.1,
+          "accuracy_ci95_half_width": 3.8,
+          "accuracy_stderr": null,
+          "display_cost": "$1.7k",
+          "display_total_cost_usd": "$1,708.88"
+        }
+      },
+      {
+        "id": "78cc2243-74ba-4b06-b8f1-170687d9d316",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T06:38:11.170193+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Muse Ember"
+          },
+          "model_org": {
+            "label": "Meta"
+          },
+          "agent_display": {
+            "label": "Muse Code"
+          },
+          "agent_org": {
+            "label": "Meta"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-11-09",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 30.61,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 157.18,
+          "avg_trial_duration_sec": 2288.4,
+          "accuracy_ci95_half_width": 3.8,
+          "accuracy_stderr": null,
+          "display_cost": "$157.18",
+          "display_total_cost_usd": "$157.18"
+        }
+      },
+      {
+        "id": "4593e653-2d67-4e7f-8edc-952994781c4f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:27:42.293003+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Mistral Large 4"
+          },
+          "model_org": {
+            "label": "Mistral AI"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-10-06",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 27.58,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 718.4,
+          "avg_trial_duration_sec": 142.7,
+          "accuracy_ci95_half_width": 3.87,
+          "accuracy_stderr": null,
+          "display_cost": "$718.40",
+          "display_total_cost_usd": "$718.40"
+        }
+      },
+      {
+        "id": "2d781330-2b24-445d-92c7-8519db736c6f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:02:48.313055+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Qwen3.8-Max-0902"
+          },
+          "model_org": {
+            "label": "Alibaba"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-09-02",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 26.97,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 4635.67,
+          "avg_trial_duration_sec": 9953,
+          "accuracy_ci95_half_width": 3.87,
+          "accuracy_stderr": null,
+          "display_cost": "$4.6k",
+          "display_total_cost_usd": "$4,635.67"
+        }
+      },
+      {
+        "id": "fa8518e4-9409-437e-a3e4-60daec5c6f9e",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:27:10.342257+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "MiMo V2.6 Pro"
+          },
+          "model_org": {
+            "label": "Xiaomi"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-09-22",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 26.97,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 282.32,
+          "avg_trial_duration_sec": 168.2,
+          "accuracy_ci95_half_width": 3.61,
+          "accuracy_stderr": null,
+          "display_cost": "$282.32",
+          "display_total_cost_usd": "$282.32"
+        }
+      },
+      {
+        "id": "931e0784-a0cf-48f9-9399-cac3c472fe42",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:04.693118+00:00",
         "metadata": {
           "model_display": {
             "label": "Opus 4.8"
@@ -696,18 +1711,88 @@
           "tasks": null,
           "total_cost_usd": 6481.26,
           "avg_trial_duration_sec": 5163,
-          "accuracy_ci95_half_width": 3.56,
+          "accuracy_ci95_half_width": 3.59,
           "accuracy_stderr": null,
           "display_cost": "$6.5k",
           "display_total_cost_usd": "$6,481.26"
         }
       },
       {
-        "id": "e53da412-5e92-408c-b369-c767924c7c1c",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "ddbbe860-9491-4129-b16d-83d2fb2f7266",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:20.912429+00:00",
+        "updated_at": "2026-11-13T01:24:24.075475+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Kimi K3"
+          },
+          "model_org": {
+            "label": "Moonshot AI"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-07-16",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 23.03,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1919.83,
+          "avg_trial_duration_sec": 141.9,
+          "accuracy_ci95_half_width": 3.73,
+          "accuracy_stderr": null,
+          "display_cost": "$1.9k",
+          "display_total_cost_usd": "$1,919.83"
+        }
+      },
+      {
+        "id": "b5ad018e-a9df-4306-8a01-3ea91b3ef5dd",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-16T22:34:46.446776+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Ember-1"
+          },
+          "model_org": {
+            "label": "Fireworks"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-09-24",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 21.82,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 4718.49,
+          "avg_trial_duration_sec": 4959.5,
+          "accuracy_ci95_half_width": 3.46,
+          "accuracy_stderr": null,
+          "display_cost": "$4.7k",
+          "display_total_cost_usd": "$4,718.49"
+        }
+      },
+      {
+        "id": "46bd5665-24ec-4b9b-917f-2b362174f4f7",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:03:02.414859+00:00",
         "metadata": {
           "model_display": {
             "label": "GPT-5.6 Terra"
@@ -738,11 +1823,11 @@
         }
       },
       {
-        "id": "26354542-edc0-40cd-8f8d-9fe6fbe92ac3",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "d4bf5c29-4240-45da-bc34-0c402c230532",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:32.707079+00:00",
+        "updated_at": "2026-11-09T08:05:30.543443+00:00",
         "metadata": {
           "model_display": {
             "label": "Grok 4.6"
@@ -761,7 +1846,7 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 20.3,
+          "accuracy": 19.7,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 3591.58,
@@ -773,11 +1858,46 @@
         }
       },
       {
-        "id": "06850434-507d-4dbd-b74a-09d52519ee35",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "ec8b091e-87b3-4ae4-8dc4-03576978579a",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T18:03:18.272136+00:00",
+        "updated_at": "2026-11-16T22:04:48.128572+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Hy4 Preview"
+          },
+          "model_org": {
+            "label": "Tencent"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-08-28",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 19.09,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 658.09,
+          "avg_trial_duration_sec": 6967,
+          "accuracy_ci95_half_width": 3.09,
+          "accuracy_stderr": null,
+          "display_cost": "$658.09",
+          "display_total_cost_usd": "$658.09"
+        }
+      },
+      {
+        "id": "619db320-c510-4efb-aa37-8bea87b5298d",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:03:23.709953+00:00",
         "metadata": {
           "model_display": {
             "label": "Gemini 3.8 Flash"
@@ -796,7 +1916,7 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 19.09,
+          "accuracy": 18.18,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 1828.77,
@@ -808,11 +1928,11 @@
         }
       },
       {
-        "id": "51c6d76e-5baa-48c1-97b3-88656c620eef",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "79fc5260-30ee-40db-b48d-2b6f7c8b3c33",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:06.717559+00:00",
+        "updated_at": "2026-11-09T08:03:44.809623+00:00",
         "metadata": {
           "model_display": {
             "label": "GPT-5.6 Luna"
@@ -831,23 +1951,198 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 17.27,
+          "accuracy": 17.58,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 346.67,
           "avg_trial_duration_sec": 4088.3,
-          "accuracy_ci95_half_width": 2.85,
+          "accuracy_ci95_half_width": 2.91,
           "accuracy_stderr": null,
           "display_cost": "$346.67",
           "display_total_cost_usd": "$346.67"
         }
       },
       {
-        "id": "0eed5a0d-96b6-491b-aeb7-cd5e4700c2d7",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "d0ba9000-2251-45dc-8b7e-7503b7eb81e5",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:26.760784+00:00",
+        "updated_at": "2026-11-13T06:10:28.182465+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "MiMo V2.6 Flash"
+          },
+          "model_org": {
+            "label": "Xiaomi"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-09-22",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 16.06,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 194.6,
+          "avg_trial_duration_sec": 160.8,
+          "accuracy_ci95_half_width": 3.36,
+          "accuracy_stderr": null,
+          "display_cost": "$194.60",
+          "display_total_cost_usd": "$194.60"
+        }
+      },
+      {
+        "id": "d717d657-6675-44a3-bda8-13e0bae434d2",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-11T02:51:25.977111+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-6 Luna"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-09-22",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 15.15,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 72.14,
+          "avg_trial_duration_sec": 2284.1,
+          "accuracy_ci95_half_width": 2.66,
+          "accuracy_stderr": null,
+          "display_cost": "$72.14",
+          "display_total_cost_usd": "$72.14"
+        }
+      },
+      {
+        "id": "ac65d0af-9fd7-411a-8781-168f88c3e372",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-26T08:11:48.111338+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Muse Spark 1.3"
+          },
+          "model_org": {
+            "label": "Meta"
+          },
+          "agent_display": {
+            "label": "Muse Code"
+          },
+          "agent_org": {
+            "label": "Meta"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-09-02",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 14.85,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 0,
+          "avg_trial_duration_sec": 4341.7,
+          "accuracy_ci95_half_width": 3,
+          "accuracy_stderr": null,
+          "display_cost": "$0.00",
+          "display_total_cost_usd": "$0.00"
+        }
+      },
+      {
+        "id": "9e86002f-0585-4be4-acfe-d23f3fa9d240",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:28:19.748416+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Inkling Small 2"
+          },
+          "model_org": {
+            "label": "Thinking Machines Lab"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-11-05",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 13.03,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 963.65,
+          "avg_trial_duration_sec": 7272.7,
+          "accuracy_ci95_half_width": 2.85,
+          "accuracy_stderr": null,
+          "display_cost": "$963.65",
+          "display_total_cost_usd": "$963.65"
+        }
+      },
+      {
+        "id": "9826f231-f924-444b-92e5-b02a7cc43945",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:04:18.493249+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Gemini 3.7 Flash"
+          },
+          "model_org": {
+            "label": "Google"
+          },
+          "agent_display": {
+            "label": "mini-SWE-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "high",
+          "date": "2026-08-13",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 12.42,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1261.87,
+          "avg_trial_duration_sec": 1688.9,
+          "accuracy_ci95_half_width": 2.52,
+          "accuracy_stderr": null,
+          "display_cost": "$1.3k",
+          "display_total_cost_usd": "$1,261.87"
+        }
+      },
+      {
+        "id": "d6eec12d-3fee-4999-9a36-486529d40e33",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-09T08:05:37.12674+00:00",
         "metadata": {
           "model_display": {
             "label": "Grok 4.5"
@@ -878,11 +2173,11 @@
         }
       },
       {
-        "id": "8180b9e4-4990-43d0-b906-cd8b43adaaa2",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "b86efe05-1761-44fe-a744-6e8836b14b97",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T00:09:50.318045+00:00",
+        "updated_at": "2026-11-09T08:04:51.778043+00:00",
         "metadata": {
           "model_display": {
             "label": "Sonnet 5"
@@ -901,50 +2196,330 @@
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 12.42,
+          "accuracy": 12.12,
           "n_trials": 330,
           "tasks": null,
           "total_cost_usd": 9603.86,
           "avg_trial_duration_sec": 6510.3,
-          "accuracy_ci95_half_width": 3.06,
+          "accuracy_ci95_half_width": 3,
           "accuracy_stderr": null,
           "display_cost": "$9.6k",
           "display_total_cost_usd": "$9,603.86"
         }
       },
       {
-        "id": "14f4da14-b86a-4dca-92d7-11178d4fe064",
-        "leaderboard_id": "9f966760-00f1-424e-90f5-c964fb6f6091",
+        "id": "b6dc23fd-3293-4965-8561-b2b94f773426",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
         "status": "display",
         "n_trials": 330,
-        "updated_at": "2026-09-03T02:56:10.037161+00:00",
+        "updated_at": "2026-11-20T00:57:53.314015+00:00",
         "metadata": {
           "model_display": {
-            "label": "Gemini 3.7 Flash"
+            "label": "Hy4 Flash"
+          },
+          "model_org": {
+            "label": "Tencent"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-11-16",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 11.82,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 15.47,
+          "avg_trial_duration_sec": 1837.1,
+          "accuracy_ci95_half_width": 2.85,
+          "accuracy_stderr": null,
+          "display_cost": "$15.47",
+          "display_total_cost_usd": "$15.47"
+        }
+      },
+      {
+        "id": "4e9f19d8-7a9e-4031-b58f-62e39abfae8f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:24:06.829056+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "MiniMax M3"
+          },
+          "model_org": {
+            "label": "MiniMax"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-06-01",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 7.58,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1149.33,
+          "avg_trial_duration_sec": 204,
+          "accuracy_ci95_half_width": 2.75,
+          "accuracy_stderr": null,
+          "display_cost": "$1.1k",
+          "display_total_cost_usd": "$1,149.33"
+        }
+      },
+      {
+        "id": "e8a73064-6f82-45d1-b745-53de7cccbf98",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:27:32.002196+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "DeepSeek V4 Pro 0813"
+          },
+          "model_org": {
+            "label": "DeepSeek"
+          },
+          "agent_display": {
+            "label": "Claude Code"
+          },
+          "agent_org": {
+            "label": "Anthropic"
+          },
+          "reasoning_effort": "max",
+          "date": "2026-08-13",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 6.67,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 727.02,
+          "avg_trial_duration_sec": 138.2,
+          "accuracy_ci95_half_width": 2.52,
+          "accuracy_stderr": null,
+          "display_cost": "$727.02",
+          "display_total_cost_usd": "$727.02"
+        }
+      },
+      {
+        "id": "16940b2e-b480-48b5-ba73-22f80fd2f8e3",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:25:16.468816+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Beam 1.0"
+          },
+          "model_org": {
+            "label": "Reflection"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-10-16",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 6.36,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 220.96,
+          "avg_trial_duration_sec": 178.6,
+          "accuracy_ci95_half_width": 1.68,
+          "accuracy_stderr": null,
+          "display_cost": "$220.96",
+          "display_total_cost_usd": "$220.96"
+        }
+      },
+      {
+        "id": "ac317001-3cc5-4105-90b0-0437b3893ce1",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-16T22:34:58.86248+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Gemini 3.1 Pro"
           },
           "model_org": {
             "label": "Google"
           },
           "agent_display": {
-            "label": "mini-SWE-agent"
+            "label": "Antigravity CLI"
+          },
+          "agent_org": {
+            "label": "Google"
+          },
+          "reasoning_effort": "high",
+          "date": "2026-02-19",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 2.73,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 3651.15,
+          "avg_trial_duration_sec": 4583.2,
+          "accuracy_ci95_half_width": 1.68,
+          "accuracy_stderr": null,
+          "display_cost": "$3.7k",
+          "display_total_cost_usd": "$3,651.15"
+        }
+      },
+      {
+        "id": "3d8b8508-178d-4904-b255-4555a43ee16f",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:28:00.50112+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "GPT-5.4 Mini"
+          },
+          "model_org": {
+            "label": "OpenAI"
+          },
+          "agent_display": {
+            "label": "Codex"
+          },
+          "agent_org": {
+            "label": "OpenAI"
+          },
+          "reasoning_effort": "xhigh",
+          "date": "2026-03-17",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 1.82,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 671.57,
+          "avg_trial_duration_sec": 141.5,
+          "accuracy_ci95_half_width": 1.26,
+          "accuracy_stderr": null,
+          "display_cost": "$671.57",
+          "display_total_cost_usd": "$671.57"
+        }
+      },
+      {
+        "id": "d94a980c-463d-41e9-bb80-64aabb55c681",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:24:57.803726+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Inkling Small"
+          },
+          "model_org": {
+            "label": "Thinking Machines Lab"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
           },
           "agent_org": {
             "label": "SWE-agent"
           },
-          "reasoning_effort": "high",
-          "date": "2026-08-13",
+          "reasoning_effort": "none",
+          "date": "2026-07-30",
           "model_release_date": null
         },
         "metrics": {
-          "accuracy": 11.21,
+          "accuracy": 0.91,
           "n_trials": 330,
           "tasks": null,
-          "total_cost_usd": 1261.87,
-          "avg_trial_duration_sec": 1688.9,
-          "accuracy_ci95_half_width": 2.45,
+          "total_cost_usd": 49.55,
+          "avg_trial_duration_sec": 141.3,
+          "accuracy_ci95_half_width": 0.94,
           "accuracy_stderr": null,
-          "display_cost": "$1.3k",
-          "display_total_cost_usd": "$1,261.87"
+          "display_cost": "$49.55",
+          "display_total_cost_usd": "$49.55"
+        }
+      },
+      {
+        "id": "98a2a87e-e347-4dab-80ba-66724e8201eb",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:24:39.761023+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Nemotron 3.5 Super VL"
+          },
+          "model_org": {
+            "label": "NVIDIA"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-10-15",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 0.3,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 167.29,
+          "avg_trial_duration_sec": 135.8,
+          "accuracy_ci95_half_width": 0.59,
+          "accuracy_stderr": null,
+          "display_cost": "$167.29",
+          "display_total_cost_usd": "$167.29"
+        }
+      },
+      {
+        "id": "8b4119f6-5db3-4380-ac0e-0402766bc4ec",
+        "leaderboard_id": "947c0b13-1d0f-43e0-bd7b-7e5d8c16187a",
+        "status": "display",
+        "n_trials": 330,
+        "updated_at": "2026-11-13T01:28:06.187441+00:00",
+        "metadata": {
+          "model_display": {
+            "label": "Inkling"
+          },
+          "model_org": {
+            "label": "Thinking Machines Lab"
+          },
+          "agent_display": {
+            "label": "mini-swe-agent"
+          },
+          "agent_org": {
+            "label": "SWE-agent"
+          },
+          "reasoning_effort": "none",
+          "date": "2026-07-17",
+          "model_release_date": null
+        },
+        "metrics": {
+          "accuracy": 0,
+          "n_trials": 330,
+          "tasks": null,
+          "total_cost_usd": 1011.52,
+          "avg_trial_duration_sec": 174.1,
+          "accuracy_ci95_half_width": 0,
+          "accuracy_stderr": null,
+          "display_cost": "$1.0k",
+          "display_total_cost_usd": "$1,011.52"
         }
       }
     ],

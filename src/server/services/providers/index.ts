@@ -1,5 +1,4 @@
 import { ArtificialAnalysisProvider } from "./artificial-analysis/artificial-analysis"
-import { DeepSWEProvider } from "./deep-swe/deep-swe"
 import { METRProvider } from "./metr/metr"
 import { ArenaProvider } from "./arena/arena"
 import { AutomationBenchProvider } from "./automation-bench/automation-bench"
@@ -7,8 +6,6 @@ import { ARCPrizeProvider } from "./arc-prize/arc-prize"
 import { CursorBenchProvider } from "./cursor-bench/cursor-bench"
 import { FrontierCodeProvider } from "./frontier-code/frontier-code"
 import { ReactBenchProvider } from "./react-bench/react-bench"
-import { SWEBenchProvider } from "./swe-bench/swe-bench"
-import { LiveCodeBenchProvider } from "./live-code-bench/live-code-bench"
 import {
   DESIGN_ARENA_TTS,
   DESIGN_ARENA_VIDEO,
@@ -46,7 +43,7 @@ import {
 import { metricNotes } from "./utils"
 
 /** Benchmarks offered first for the metrics they publish, most preferred first. */
-const DEFAULT_SOURCES: Array<string> = ["frontierCode", "deepswe"]
+const DEFAULT_SOURCES: Array<string> = ["frontierCode", "terminalBench"]
 
 function defaultRank(name: string) {
   const rank = DEFAULT_SOURCES.indexOf(name)
@@ -57,7 +54,6 @@ function defaultRank(name: string) {
 /** Register a provider once here; downloading, metadata, diagnostics and UI discovery follow. */
 const metricSources = {
   artificialAnalysis: new ArtificialAnalysisProvider(),
-  deepswe: new DeepSWEProvider(),
   metr: new METRProvider(),
   arena: new ArenaProvider(),
   automationBench: new AutomationBenchProvider(),
@@ -67,8 +63,6 @@ const metricSources = {
   cursorBench: new CursorBenchProvider(),
   frontierCode: new FrontierCodeProvider(),
   reactBench: new ReactBenchProvider(),
-  sweBench: new SWEBenchProvider(),
-  liveCodeBench: new LiveCodeBenchProvider(),
   designArena: new DesignArenaProvider(),
   designArenaVideo: new DesignArenaProvider(DESIGN_ARENA_VIDEO),
   designArenaTts: new DesignArenaProvider(DESIGN_ARENA_TTS),
@@ -158,7 +152,6 @@ export const ProvidersService = {
 
 export type * from "./provider.types"
 export type * from "./artificial-analysis/artificial-analysis.types"
-export type * from "./deep-swe/deep-swe.types"
 export type * from "./models-dev/models-dev.types"
 export type * from "./metr/metr.types"
 export type * from "./arena/arena.types"

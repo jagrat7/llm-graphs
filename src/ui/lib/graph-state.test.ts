@@ -33,6 +33,21 @@ const searchArbitrary = graphSearchArbitrary(info).map((search) =>
 )
 
 describe("shared link sources", () => {
+  it.prop([
+    fc.shuffledSubarray(["score", "cost", "duration"] as const, { minLength: 3 }),
+    fc.string().map((name) => `retired-${name}`),
+  ])(
+    "keeps score, cost and duration together when the linked source is gone",
+    ([x, y, z], source) => {
+      const search = { x, y, z, xSource: source, ySource: source, zSource: source }
+      const axes = axisSettings(search, info)
+      const bindings = axisBindings(axes, info)
+
+      expect(new Set(bindings.map((binding) => binding.source)).size).toBe(1)
+      expect(hasMeaningfulComparison(search, info, snapshot)).toBe(true)
+    },
+  )
+
   it.prop([searchArbitrary])(
     "opens a shared link on the same axes and sources the sharer saw",
     (search) => {

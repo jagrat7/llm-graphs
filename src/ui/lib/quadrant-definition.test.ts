@@ -16,7 +16,7 @@ const options = {
   highlight: null,
   info,
   logoClass: new Map<string, string>(),
-  sources: { x: "deepswe", y: "deepswe" } as const,
+  sources: { x: "terminalBench", y: "terminalBench" } as const,
 }
 
 /** Score, a cost that is better low, and two metrics with no better end. */
@@ -121,7 +121,7 @@ describe("quadrantDefinition", () => {
       for (const name of texts("model-labels-2:"))
         expect(data.series.map((series) => series.label)).toContain(name)
       for (const axis of ["x", "y"] as const)
-        expect(svg).not.toContain(metricAxisLabel(data.metrics[axis]!, "deepswe", info))
+        expect(svg).not.toContain(metricAxisLabel(data.metrics[axis]!, "terminalBench", info))
       expect(nodes.some((node) => node.key.startsWith("model-runs-1:line"))).toBe(false)
     },
   )

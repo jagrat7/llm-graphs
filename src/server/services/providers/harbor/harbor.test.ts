@@ -3,7 +3,7 @@ import { expect } from "vitest"
 import terminalFixture from "../../model-aggregator/fixtures/terminal-bench.json"
 import { TerminalBenchProvider } from "../terminal-bench/terminal-bench"
 
-const DATASET = "1922072f-a433-429a-8929-350d5e1bcf02"
+const DATASET = "753d0cbf-a35c-4f27-8f78-c25a843f1c69"
 const row = terminalFixture.payload.rows[0]
 
 // Regression: c3ede38, Grok 4.7's costs cover 324 of 330 trials though both counts say 330.
@@ -11,7 +11,7 @@ it("keeps the known incomplete Terminal-Bench run's cost unavailable without cov
   const terminal = new TerminalBenchProvider()
   const relabeled = {
     ...row,
-    id: "84b39f56-fe3c-46c3-919f-3b67b73f9b49",
+    id: "9abda9c8-a980-4850-99d8-3acec5001beb",
     metrics: { ...row.metrics, display_cost: "$3k", display_total_cost_usd: "$3,267.18" },
   }
 
@@ -66,7 +66,7 @@ it.prop({
 const leaderboard = {
   id: row.leaderboard_id,
   package: "terminal-bench/terminal-bench",
-  name: "4-0-0",
+  name: "4-1-0",
   dataset_version_ids: [DATASET],
 }
 
@@ -89,7 +89,7 @@ it.prop([
 
 it.prop([
   fc.oneof(
-    fc.record({ name: fc.string().filter((name) => name !== "4-0-0") }),
+    fc.record({ name: fc.string().filter((name) => name !== "4-1-0") }),
     fc.record({ package: fc.string().filter((name) => name !== leaderboard.package) }),
     fc.record({
       dataset_version_ids: fc

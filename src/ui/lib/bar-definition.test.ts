@@ -53,8 +53,8 @@ function barScene(
     logoClass: new Map(),
     sources:
       flat === "x"
-        ? { x: "artificialAnalysis", y: "deepswe" }
-        : { x: "deepswe", y: "artificialAnalysis" },
+        ? { x: "artificialAnalysis", y: "terminalBench" }
+        : { x: "terminalBench", y: "artificialAnalysis" },
   })
 
   return createChartRuntime<PlotPoint>().render(definition, SIZE)
@@ -160,7 +160,7 @@ describe("bar definition", () => {
         const letter = label(chartScene, `${point.id}:effort`)
         const rounded = Number(point.values[spread].toPrecision(3))
 
-        if (value) expect(value.text).toBe(formatMetric(rounded, "score", "deepswe", info))
+        if (value) expect(value.text).toBe(formatMetric(rounded, "score", "terminalBench", info))
         if (letter) expect(letter.text).toBe(effortLetter(point.model.effort))
         if (effortLetter(point.model.effort) == null) expect(letter).toBeUndefined()
       }

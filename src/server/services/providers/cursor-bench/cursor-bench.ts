@@ -3,7 +3,7 @@ import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, parseRows, reasoningFromEffort } from "../utils"
 import type { MetricReaders, MetricRow, MetricSource, SourcePayload } from "../provider.types"
 
-const VERSION = "4.0"
+const VERSION = "4.1"
 const PAGE = "https://cursor.com/evals"
 const HARNESS = `Cursor agent · CursorBench ${VERSION}`
 const rowSchema = z.object({

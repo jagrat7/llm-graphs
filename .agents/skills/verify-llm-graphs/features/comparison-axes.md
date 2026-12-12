@@ -28,12 +28,12 @@ A reader chooses which metric each axis plots and which benchmark supplies it. T
 
 Preconditions:
 
-- Doctor passes. `deepswe` and `artificialAnalysis` have data.
+- Doctor passes. `frontierCode` and `artificialAnalysis` have data.
 
-- **Default axes.** Open the bare page. Run `llmg page '/' --name axes-default`. `url` is `/?x=cost&y=score`, `axes.x.metric` is `cost` with `via` `DeepSWE`, `axes.y` is `score` with `source` `deepswe`, `axes.z` is null, `axes.zAddable` is true, and `chartAnnouncement` is `2D chart, two axes`.
+- **Default axes.** Open the bare page. Run `llmg page '/' --name axes-default`. `url` is `/?x=cost&y=score`, `axes.x.metric` is `cost` with `via` `FrontierCode 2.0`, `axes.y` is `score` with `source` `frontierCode`, `axes.z` is null, `axes.zAddable` is true, and `chartAnnouncement` is `2D chart, two axes`.
 - **Change metric and source.** Run `llmg page '/?x=price&y=score&ySource=artificialAnalysis' --name axes-source`. `axes.x.metric` is `price`, `axes.y.source` is `artificialAnalysis`, both `via` read `Artificial Analysis`, and `models.chips` differ from `axes-default`, because the picks follow the benchmark.
 - **Add Z.** Run `llmg page '/?x=cost&y=score&z=duration' --name axes-z`. `axes.z.metric` is `duration` and `chartAnnouncement` is `3D chart, depth axis Task duration`.
-- **Swapped link.** Run `llmg page '/?x=score&y=cost' --name axes-swap`. `axes.x.metric` is `score` with `source` `deepswe`, `axes.y.metric` is `cost`, and `models.count` is above 0.
+- **Swapped link.** Run `llmg page '/?x=score&y=cost' --name axes-swap`. `axes.x.metric` is `score` with `source` `frontierCode`, `axes.y.metric` is `cost`, and `models.count` is above 0.
 - **Legacy link.** Run `llmg page '/?x=cost&xSource=artificialAnalysis&y=score' --name axes-legacy`. `url` has `x=price`, and `axes.x.metric` is `price` with source `artificialAnalysis`.
 - **Unavailable metric.** Run `llmg page '/?x=duration&y=score&ySource=artificialAnalysis' --name axes-unavailable`. `emptyState` is `Task duration unavailable for this score benchmark`, `emptyActions` is `["Compare token price"]`, and `models.count` is 0.
 - **Unknown metric.** Run `llmg page '/?x=bogus&y=score' --name axes-invalid`. `axes.x.metric` is `cost`, the default.

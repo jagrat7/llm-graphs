@@ -1,12 +1,11 @@
 import type { CachedPayload } from "../cache/cache"
-import type { ArtificialAnalysisPayload, DeepSWEPayload, ModelsDevPayload } from "../providers"
+import type { ArtificialAnalysisPayload, ModelsDevPayload } from "../providers"
 import type { AggregatorInputs } from "./model-aggregator.types"
 
 import { ProvidersService } from "../providers"
 import artificialAnalysisFixture from "./fixtures/artificial-analysis.json"
 import metrFixture from "./fixtures/metr.json"
 import arenaFixture from "./fixtures/arena.json"
-import deepsweFixture from "./fixtures/deepswe.json"
 import automationBenchFixture from "./fixtures/automation-bench.json"
 import terminalBenchFixture from "./fixtures/terminal-bench.json"
 import terminalBenchScienceFixture from "./fixtures/terminal-bench-science.json"
@@ -16,8 +15,6 @@ import arcPrizeFixture from "./fixtures/arc-prize.json"
 import cursorBenchFixture from "./fixtures/cursor-bench.json"
 import frontierCodeFixture from "./fixtures/frontier-code.json"
 import reactBenchFixture from "./fixtures/react-bench.json"
-import sweBenchFixture from "./fixtures/swe-bench.json"
-import liveCodeBenchFixture from "./fixtures/live-code-bench.json"
 import designArenaFixture from "./fixtures/design-arena.json"
 import designArenaVideoFixture from "./fixtures/design-arena-video.json"
 import designArenaTtsFixture from "./fixtures/design-arena-tts.json"
@@ -33,8 +30,6 @@ import artificialAnalysisSpeechToSpeechFixture from "./fixtures/artificial-analy
 import { catalogInput, metricSourceInput } from "./inputs"
 
 export const fixtures = {
-  sweBench: sweBenchFixture,
-  liveCodeBench: liveCodeBenchFixture,
   designArena: designArenaFixture,
   designArenaVideo: designArenaVideoFixture,
   designArenaTts: designArenaTtsFixture,
@@ -58,7 +53,6 @@ export const fixtures = {
   terminalBenchScience: terminalBenchScienceFixture,
   metr: metrFixture,
   arena: arenaFixture,
-  deepswe: deepsweFixture satisfies CachedPayload<DeepSWEPayload>,
   artificialAnalysis: artificialAnalysisFixture satisfies CachedPayload<ArtificialAnalysisPayload>,
   modelsDev: modelsDevFixture satisfies CachedPayload<ModelsDevPayload>,
   modelsDevListing: modelsDevListingFixture,
@@ -71,7 +65,7 @@ export function fixtureInputs(
   return {
     metricSources: [
       metricSourceInput(ProvidersService.metricSources.artificialAnalysis, artificialAnalysis),
-      metricSourceInput(ProvidersService.metricSources.deepswe, fixtures.deepswe),
+      metricSourceInput(ProvidersService.metricSources.terminalBench, fixtures.terminalBench),
     ],
     catalog: catalogInput(fixtures.modelsDev),
   }
@@ -80,8 +74,6 @@ export function fixtureInputs(
 export function allFixtureInputs(): AggregatorInputs {
   const inputs = fixtureInputs()
   inputs.metricSources.push(
-    metricSourceInput(ProvidersService.metricSources.sweBench, fixtures.sweBench),
-    metricSourceInput(ProvidersService.metricSources.liveCodeBench, fixtures.liveCodeBench),
     metricSourceInput(ProvidersService.metricSources.designArena, fixtures.designArena),
     metricSourceInput(ProvidersService.metricSources.designArenaVideo, fixtures.designArenaVideo),
     metricSourceInput(ProvidersService.metricSources.designArenaTts, fixtures.designArenaTts),
@@ -124,7 +116,6 @@ export function allFixtureInputs(): AggregatorInputs {
     metricSourceInput(ProvidersService.metricSources.metr, fixtures.metr),
     metricSourceInput(ProvidersService.metricSources.arena, fixtures.arena),
     metricSourceInput(ProvidersService.metricSources.automationBench, fixtures.automationBench),
-    metricSourceInput(ProvidersService.metricSources.terminalBench, fixtures.terminalBench),
     metricSourceInput(
       ProvidersService.metricSources.terminalBenchScience,
       fixtures.terminalBenchScience,

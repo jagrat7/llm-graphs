@@ -33,7 +33,7 @@ function row(columns: Array<string>) {
   return `<tr>${["1", ...columns].map((value) => `<td>${value}</td>`).join("")}</tr>`
 }
 
-function page(rows: string, { title = "CursorBench 4.0", headers = HEADERS } = {}) {
+function page(rows: string, { title = "CursorBench 4.1", headers = HEADERS } = {}) {
   const head = headers.map((value) => `<th><span>${value}</span></th>`).join("")
   return `<h1>${title}</h1><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`
 }
@@ -113,7 +113,7 @@ describe("CursorBench page", () => {
           rawId: label(kept[index]),
           mode: effort?.[1] ?? "unknown",
           level: effort?.[2] ?? "unknown",
-          harness: "Cursor agent · CursorBench 4.0",
+          harness: "Cursor agent · CursorBench 4.1",
           metrics: { score: kept[index].hundredths / 100 },
           metadata: { creator: model[2] },
         })
@@ -138,7 +138,7 @@ describe("CursorBench page", () => {
 
   it.prop([
     runs,
-    fc.stringMatching(/^CursorBench \d\.\d$/).filter((title) => title !== "CursorBench 4.0"),
+    fc.stringMatching(/^CursorBench \d\.\d$/).filter((title) => title !== "CursorBench 4.1"),
   ])("refuses another revision of the benchmark", (published, title) => {
     const rows = published.map((entry) => row(cells(entry))).join("")
 

@@ -27,7 +27,7 @@ A reader starts on a default set of models for the current benchmark, can pick t
 
 Preconditions:
 
-- Doctor passes and lists `deepswe` among sources with data (the default Y axis is DeepSWE score).
+- Doctor passes and lists `frontierCode` among sources with data (the default Y axis is FrontierCode 2.0 score).
 - Pick two ids from the defaults: run the default step first and map chip names to ids with `jq -r '.entries[] | "\(.id)\t\(.name)"' <evidence>/snap.body` after `llmg api /api/models/snapshot --name snap`.
 
 - **Default picks.** Open the bare page. Run `llmg page '/' --name picks-default`. `url` is `/?x=cost&y=score`, `models.count` is 9, `models.chips` has 9 names, and `alerts` and `emptyState` are empty.
