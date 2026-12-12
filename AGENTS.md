@@ -1,4 +1,4 @@
-`bun run check` runs what CI's Checks workflow runs: types, lint (with this repo's rules in `dev/oxlint/`), format, the design preset, the files and symbols docs name, and tests. Run it before handing work back. The rest is what no check catches.
+Run `bun run check:quick` before handing work back: types, lint (with this repo's rules in `dev/oxlint/`), format, the design preset, the files and symbols docs name, and the tests your changes since `origin/main` touch. CI runs the full suite. The rest is what no check catches.
 
 - Values the server, the browser and storage must agree on (timings, TTLs, retries, Redis keys, cookie and storage names, cache headers, caps, routes the browser fetches, schedules) live in `src/packages/contracts`; import them from `#/packages/contracts`. Styling, chart sizes, parser tables and a provider's own URLs and timeouts stay beside the code that uses them.
 - Prefer a property (`it.prop`) to hand-picked examples. An integration test (`*.integration.test.ts`) goes in through a public entry point and fakes only the network, clock or browser. Don't write tests that check a fixture's own values, constants or their own mocks.
