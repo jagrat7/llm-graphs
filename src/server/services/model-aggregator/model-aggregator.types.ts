@@ -1,4 +1,5 @@
 import type {
+  BenchmarkActivity,
   DroppedRow,
   MetricRow,
   MetricValues,
@@ -13,6 +14,7 @@ import type {
 
 export type MetricSourceInput = {
   name: ProviderName
+  activity?: BenchmarkActivity
   /** When the source last confirmed these rows, which is what readers see as the data's age. */
   fetchedAt: string | null
   /** Names the rows' content: it stays the same through refreshes that find nothing new. */

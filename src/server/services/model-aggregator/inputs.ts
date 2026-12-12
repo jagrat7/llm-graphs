@@ -9,6 +9,7 @@ export function metricSourceInput<TPayload extends SourcePayload<unknown>>(
 ): MetricSourceInput {
   return {
     name: source.name,
+    activity: cached?.activity,
     fetchedAt: cached?.checkedAt ?? cached?.fetchedAt ?? null,
     version: cached?.fetchedAt ?? null,
     rows: cached ? source.toMetricRows(cached.payload) : [],
