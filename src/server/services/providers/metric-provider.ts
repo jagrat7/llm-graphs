@@ -1,10 +1,38 @@
-import { METRIC_KEYS, type MetricReaders, type SourcePayload } from "./provider.types"
+import { baseline, compareResults } from "./benchmark-activity"
+import {
+  METRIC_KEYS,
+  type BenchmarkActivity,
+  type MetricRow,
+  type MetricReaders,
+  type SourcePayload,
+} from "./provider.types"
 import { readMetrics } from "./utils"
 
 /** Common metric validation: a new adapter only declares readers and its source-specific parser. */
 export abstract class MetricProvider<TRow> {
   abstract readonly displayName: string
   abstract readonly metrics: MetricReaders<TRow>
+  abstract toMetricRows(payload: SourcePayload<TRow>): Array<MetricRow>
+
+  trackActivity(
+    payload: SourcePayload<TRow>,
+    at: string,
+    previous: {
+      payload: SourcePayload<TRow>
+      fetchedAt: string
+      activity?: BenchmarkActivity
+    } | null,
+  ) {
+    if (!this.metrics.score && !this.metrics.conversationalDynamics) return undefined
+    if (!previous) return baseline(at)
+    return compareResults(
+      previous.activity ?? baseline(previous.fetchedAt),
+      this.toMetricRows(previous.payload),
+      this.toMetricRows(payload),
+      at,
+    )
+  }
+
   readMetrics(row: TRow) {
     return readMetrics(this.metrics, row)
   }
