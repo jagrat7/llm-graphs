@@ -1,18 +1,12 @@
 import type { CSSProperties, ReactNode } from "react"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 
 import type { RankedBoard, RankedRow, UsageSourceInfo, UsageSourceName } from "#/server/api"
 
 import { ModelLogo } from "#/ui/components/model-logo"
 import { ShowMore, ShowMoreRest } from "#/ui/components/show-more"
 import { SourceLogo } from "#/ui/components/source-logo"
-import {
-  createHoverCardHandle,
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "#/ui/components/ui/hover-card"
 import { SeriesChart, Sparkline } from "#/ui/components/usage-chart"
 import { seriesLabelColor } from "#/ui/lib/plot-labels"
 import {
@@ -39,8 +33,6 @@ const GRID_CLASS =
 const FLAT_GRID_CLASS =
   "grid items-center gap-x-3.5 md:grid-cols-[1.5rem_1.5rem_minmax(0,18rem)_minmax(0,1fr)] max-md:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)] max-md:gap-x-2.5"
 
-const CARD_CHART_WIDTH = 334
-
 /** The rows above the cut. The rest come in once the browser is idle, under "Show more". */
 const FIRST_ROWS = 15
 
@@ -61,7 +53,7 @@ function rowLabel(row: RankedRow) {
   return row.version == null ? row.name : `${row.name} ${row.version}`
 }
 
-/** The facts a row's card and its open row list beside the chart. */
+/** The facts an open row lists beside its chart. */
 function facts(
   board: RankedBoard,
   row: RankedRow,
@@ -221,8 +213,7 @@ function MakerMark({ look, name }: { look: RowLook; name: string }) {
 
 /**
  * One usage board as a ranked list: each model's share or count as a bar, and with a series its
- * sparkline and change. A pointer that can hover gets a card with the row's facts and chart; a
- * tap or click opens the same under the row.
+ * sparkline and change. A tap or click opens the row's facts and chart under it.
  */
 export function UsageBoard({
   board,
@@ -240,7 +231,6 @@ export function UsageBoard({
   empty: ReactNode
 }) {
   const [open, setOpen] = useState<number | null>(null)
-  const card = useMemo(() => createHoverCardHandle<RankedRow>(), [])
   const bySource = new Map(sources.map((source) => [source.name, source]))
   const flat = board.cadence == null
   const grid = flat ? FLAT_GRID_CLASS : GRID_CLASS
@@ -259,12 +249,8 @@ export function UsageBoard({
         style={colorVar(look.color)}
         className="border-border/55 group/row border-b"
       >
-        <HoverCardTrigger
-          handle={card}
-          payload={row}
-          delay={150}
-          closeDelay={60}
-          render={<button type="button" />}
+        <button
+          type="button"
           aria-expanded={isOpen}
           aria-label={[
             `${row.rank}. ${rowLabel(row)}`,
@@ -335,7 +321,7 @@ export function UsageBoard({
               </span>
             </>
           )}
-        </HoverCardTrigger>
+        </button>
         {isOpen ? <OpenDetail board={board} row={row} sources={bySource} /> : null}
       </li>
     )
@@ -369,30 +355,6 @@ export function UsageBoard({
           </ol>
         </ShowMore>
       )}
-      {open == null ? (
-        <HoverCard handle={card}>
-          {({ payload }) =>
-            payload == null ? null : (
-              <HoverCardContent
-                side="bottom"
-                align="start"
-                sideOffset={2}
-                className="pointer-events-none flex w-90 flex-col gap-1.5 pointer-coarse:hidden"
-                style={colorVar(looks(payload).color)}
-              >
-                <p className="text-field flex justify-between gap-3 font-semibold">
-                  <span className="truncate">{rowLabel(payload)}</span>
-                  <span className="text-2xs shrink-0 font-mono">
-                    {formatUsage(payload.value, board.unit)}
-                  </span>
-                </p>
-                <Facts>{facts(board, payload, bySource)}</Facts>
-                <RowChart board={board} row={payload} width={CARD_CHART_WIDTH} />
-              </HoverCardContent>
-            )
-          }
-        </HoverCard>
-      ) : null}
     </section>
   )
 }
