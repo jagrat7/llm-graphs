@@ -1,6 +1,6 @@
 // A reader hovers a point, moves the mouse onto its card and clicks the examples row, the way
 // anyone would. Needs posts for MODEL (default gpt-6-2-astra): a fresh run keeps them in memory,
-// so first send them to the run's own MCP (`submit_posts` with `checked` and `category`).
+// so first send them to the run's own MCP (`submit_posts` with `from: "user"` and `category`).
 
 const MODEL = process.env.MODEL ?? "gpt-6-2-astra"
 const OTHER = process.env.OTHER ?? "claude-fable-5-2"

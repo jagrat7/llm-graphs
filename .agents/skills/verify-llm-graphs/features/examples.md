@@ -25,12 +25,12 @@ The Examples page (`/examples`) shows real outputs people posted on X and Bluesk
 
 Preconditions:
 
-- `llmg up` runs with an in-memory store, so the page starts with no posts. Send post links for a model to the run's own MCP until a section overflows: `curl -X POST <url>/api/mcp -H "Authorization: Bearer $MCP_SECRET" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_posts","arguments":{"model":"<id>","posts":["<x.com status link or bsky.app post link>", ...]}}}'`. Or start with `X_POSTS_FIXTURE=dev/bombadil/x-posts.json llmg up`, which shows the fixture's X and Bluesky posts with no MCP or Jev. Each call screens the posts with Jev and takes about a minute for 100.
+- `llmg up` runs with an in-memory store, so the page starts with no posts. Send post links for a model to the run's own MCP until a section overflows: `curl -X POST <url>/api/mcp -H "Authorization: Bearer $MCP_SECRET" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"submit_posts","arguments":{"model":"<id>","from":"user","posts":["<x.com status link or bsky.app post link>", ...]}}}'`. Or start with `X_POSTS_FIXTURE=dev/bombadil/x-posts.json llmg up`, which shows the fixture's X and Bluesky posts with no MCP or Jev. `from` is required: `"user"` keeps links the user sent without Jev or the like minimum (add `"category"` for a model that makes no media), and `"agent"` has Jev screen posts you found yourself and skips those under the like minimum. A call takes about a minute for 100 posts.
 
 - **Everything above (browser).** Run `llmg browse examples-show-more.mjs`, `llmg browse examples-sort.mjs` (fixture only), `llmg browse examples-post-cursor.mjs` and, after submitting a quote post, `llmg browse examples-quote-post.mjs`. `llmg browse examples-preview-centered.mjs` (fixture; `POST=` a many-photo post checks the overflow) and `llmg browse examples-bluesky.mjs` need the fixture or submitted Bluesky posts. Every step checks its own result; `result.json` records pass or fail.
 
 ## Gotchas
 
-- `MCP_SECRET` and `TYPESAFE_API_KEY` come from `.env`; without them `submit_posts` returns 401 or fails to screen.
+- `MCP_SECRET` and `TYPESAFE_API_KEY` come from `.env`. Without `MCP_SECRET`, `submit_posts` returns 401; without `TYPESAFE_API_KEY`, a `from: "agent"` call fails to screen.
 - The browser's Find bar can't be driven, and headless `window.find` selects without scrolling, so the journey reproduces Find's scroll with `scrollIntoView` on a caption below the cap.
 - The filter-and-resize step needs a model whose posts in one section are taller than 240 px but fit under the 704 px cap. With few posts it fails with "no model's posts fit between the two caps".

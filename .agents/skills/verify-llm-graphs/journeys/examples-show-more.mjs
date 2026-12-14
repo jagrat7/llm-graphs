@@ -1,6 +1,6 @@
 // The Examples page caps each section with Show more. Needs posts: a fresh run keeps them in
-// memory, so first send a model's post links to the run's own MCP (`submit_posts` on
-// <url>/api/mcp with `Authorization: Bearer $MCP_SECRET`) until at least one section overflows.
+// memory, so first send a model's post links to the run's own MCP (`submit_posts` with `from`
+// on <url>/api/mcp with `Authorization: Bearer $MCP_SECRET`) until at least one section overflows.
 
 const sectionWithToggle = async (page) => {
   for (const section of await page.locator("section[aria-labelledby^=examples-]").all()) {
