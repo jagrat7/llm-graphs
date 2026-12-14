@@ -80,6 +80,23 @@ describe("examples MCP", () => {
   })
 })
 
+describe("submit_posts", () => {
+  it("asks who found the links and turns down a call that doesn't say", async () => {
+    const client = await connect()
+    const { tools } = await client.listTools()
+    const unsaid = await client.callTool({
+      name: "submit_posts",
+      arguments: { model: "veo-3-1", posts: ["https://x.com/i/status/2059000000000000001"] },
+    })
+    await client.close()
+
+    const submitPosts = tools.find((tool) => tool.name === "submit_posts")
+    expect(submitPosts?.inputSchema.properties?.from).toMatchObject({ enum: ["user", "agent"] })
+    expect(unsaid.isError).toBe(true)
+    expect(text(unsaid)).toContain("Say who found the links")
+  })
+})
+
 describe("refresh_sources", () => {
   it("refreshes the named sources and refuses a name no source has", async () => {
     const client = await connect()

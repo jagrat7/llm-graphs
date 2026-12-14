@@ -139,7 +139,7 @@ it("shows Jev each post's cover refitted to its limits, from the resize the site
       }
     }
 
-    const report = await submit([link], magi.id, [magi], { screen: true })
+    const report = await submit([link], magi.id, [magi], { from: "agent" })
 
     expect(sent, what).toEqual([{ width, height, format: "jpeg" }])
     expect(report, what).toMatchObject({ screened: 1, accepted: [], errors: [] })
@@ -180,6 +180,7 @@ it("admits a text sample after it gains likes and publishes the original X and B
     record: { ...view.record, text: passage },
   })
   await submit([`https://bsky.app/profile/${DID}/post/${key}`], writer.id, [writer], {
+    from: "user",
     category: "chat",
   })
   const gallery = await XPostsService.examples()
@@ -195,7 +196,7 @@ it("admits a text sample after it gains likes and publishes the original X and B
 
 it("requires strong independent evidence for text even on directly submitted links", async () => {
   const id = "2059000000000000013"
-  const direct = () => submit([id], writer.id, [writer], { category: "chat" })
+  const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
   const embed = xEmbed(id, { text: passage, likes: MIN_TEXT_LIKES })
   network.x.set(id, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES - 1 })
   expect(await direct()).toMatchObject({ screened: 0, accepted: [] })

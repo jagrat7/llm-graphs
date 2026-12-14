@@ -136,13 +136,13 @@ it.prop([fc.array(submitted, { maxLength: 12 })], { numRuns: 15 })(
     const ids = new Set(entries.flatMap((entry) => entry.id ?? []))
     const invalid = entries.filter((entry) => entry.id == null).length
 
-    const first = await submit(inputs, veo.id, [veo])
+    const first = await submit(inputs, veo.id, [veo], { from: "user" })
     expect(first).toMatchObject({ candidates: ids.size, invalid })
     // A post linked both by handle and by DID is one new post, not one new and one seen.
     expect(first.alreadySeen).toBe(0)
     expect(new Set(first.accepted.map((post) => idOf(post.url)))).toEqual(ids)
 
-    const again = await submit(inputs, veo.id, [veo])
+    const again = await submit(inputs, veo.id, [veo], { from: "user" })
     expect(again).toMatchObject({ candidates: 0, alreadySeen: ids.size, invalid, accepted: [] })
   },
 )
@@ -157,7 +157,7 @@ it("keeps a post's DID link over a handle its author no longer uses, in either o
     [byOldHandle, byDid],
   ]) {
     await freshStores()
-    const report = await submit(links, veo.id, [veo])
+    const report = await submit(links, veo.id, [veo], { from: "user" })
     expect(report.accepted.map((post) => idOf(post.url))).toEqual([rkey])
   }
 })
@@ -215,7 +215,7 @@ describe("with the examples database", () => {
     await db.insert(seenPosts).values({ id, filters: 5 })
 
     // No TYPESAFE_API_KEY here, so asking Jev would throw.
-    const report = await submit([id], veo.id, [veo])
+    const report = await submit([id], veo.id, [veo], { from: "user" })
     expect(report).toMatchObject({ alreadySeen: 0, screened: 1 })
     expect(report.accepted).toMatchObject([
       {
@@ -227,7 +227,24 @@ describe("with the examples database", () => {
       },
     ])
 
-    await expect(submit([id], opus.id, [opus])).rejects.toThrow("Give a category")
+    await expect(submit([id], opus.id, [opus], { from: "user" })).rejects.toThrow("Give a category")
+  })
+
+  it("screens an agent's finds with Jev, keeps the user's without, and turns down a call that doesn't say", async () => {
+    const [id] = X_IDS
+    const before = await db.$count(posts)
+
+    // No TYPESAFE_API_KEY here, so only a call that asks Jev throws for it.
+    for (const options of [{ from: "agent" }, { screen: true }] as const) {
+      await expect(submit([id], veo.id, [veo], options)).rejects.toThrow("TYPESAFE_API_KEY")
+    }
+    for (const options of [{}, { from: "user", screen: true }] as const) {
+      await expect(submit([id], veo.id, [veo], options)).rejects.toThrow(/Say who found|disagree/)
+    }
+    expect(await db.$count(posts)).toBe(before)
+
+    const legacy = await submit([id], veo.id, [veo], { screen: false })
+    expect(legacy.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${id}`])
   })
 
   it("skips Bluesky bots that repost X", async () => {
@@ -250,6 +267,7 @@ describe("with the examples database", () => {
       ],
       veo.id,
       [veo],
+      { from: "user" },
     )
     expect(report.accepted.map((post) => post.url)).toEqual([
       `https://bsky.app/profile/did:plc:person/post/${person}`,
@@ -280,7 +298,7 @@ describe("with the examples database", () => {
     network.sites.set(cover, { contentType: "image/png", body: png(1200, 630) })
     const link = "https://news.ycombinator.com/item?id=50137820"
 
-    const report = await submit([link], opus.id, [opus], { category: "coding" })
+    const report = await submit([link], opus.id, [opus], { from: "user", category: "coding" })
     expect(report.accepted).toEqual([
       expect.objectContaining({ url: link, source: "hn", author: "tkgally", points: 75 }),
     ])
@@ -318,6 +336,7 @@ describe("with the examples database", () => {
     network.sites.set(`https://stillwet.art/${id}/`, page(`<title>No card</title>`))
 
     const report = await submit([`https://news.ycombinator.com/item?id=${id}`], opus.id, [opus], {
+      from: "user",
       category: "coding",
     })
     expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
@@ -331,7 +350,7 @@ describe("with the examples database", () => {
       xEmbed(fetish, { text: "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI" }),
     )
 
-    const report = await submit([fetish, fine], magi.id, [magi])
+    const report = await submit([fetish, fine], magi.id, [magi], { from: "user" })
     expect(report.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${fine}`])
   })
 

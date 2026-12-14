@@ -18,7 +18,7 @@ import type { ModelSnapshot } from "./index"
 import { GraphPinsService, type GraphPins } from "../services/graph-pins"
 import { ModelAggregatorService } from "../services/model-aggregator"
 import { ProvidersService } from "../services/providers"
-import { XPostsService } from "../services/x-posts"
+import { XPostsService, type SubmittedBy } from "../services/x-posts"
 import { refreshSources, snapshot } from "./models"
 import { discoveryModels } from "./x-posts"
 
@@ -108,7 +108,7 @@ function examplesServer() {
   server.registerTool(
     "submit_posts",
     {
-      description: `Keeps X or Bluesky posts and Hacker News stories for one model. Give a category for a model that makes no media. User-provided media and site previews skip Jev and engagement minimums by default. Pass screen for links you found yourself to require Jev and at least ${MIN_LIKES} likes or ${MIN_POINTS} points. Text-only social posts always require Jev, ${MIN_TEXT_LIKES} likes and ${MIN_TEXT_CHARACTERS} characters of original post text with directly attributed writing, reasoning or code.`,
+      description: `Keeps X or Bluesky posts and Hacker News stories for one model. Always say who found the links with from; a call without it is turned down. from "user" is for links the user sent, already checked: media posts and site previews skip Jev and engagement minimums, so give a category for a model that makes no media. from "agent" is for posts you found yourself: Jev judges each one and they need at least ${MIN_LIKES} likes or ${MIN_POINTS} points. Text-only social posts always require Jev, ${MIN_TEXT_LIKES} likes and ${MIN_TEXT_CHARACTERS} characters of original post text with directly attributed writing, reasoning or code.`,
       inputSchema: {
         model: z.string().describe("Model id from list_models"),
         posts: z
@@ -118,21 +118,28 @@ function examplesServer() {
           .describe(
             "X post ids, x.com status links, bsky.app post links or news.ycombinator.com/item?id= links",
           ),
+        from: (z.enum(["user", "agent"]) satisfies z.ZodType<SubmittedBy>)
+          .optional()
+          .describe(
+            "Required. user: links the user sent, kept without Jev. agent: posts you found yourself, which Jev screens",
+          ),
         category: z
           .enum(CATEGORIES)
           .optional()
-          .describe("Where the posts file, for a model that makes no media"),
+          .describe("Where a user's posts file, for a model that makes no media"),
         screen: z
           .boolean()
           .optional()
-          .describe(
-            "Only for posts you found yourself, never the user's links: Jev judges each one and the like and point minimums apply",
-          ),
+          .describe("Deprecated: use from. true means agent, false means user"),
       },
     },
-    async ({ model, posts, category, screen }) =>
+    async ({ model, posts, from, category, screen }) =>
       reply(
-        await XPostsService.submit(posts, model, await discoveryModels(), { screen, category }),
+        await XPostsService.submit(posts, model, await discoveryModels(), {
+          from,
+          screen,
+          category,
+        }),
       ),
   )
 
