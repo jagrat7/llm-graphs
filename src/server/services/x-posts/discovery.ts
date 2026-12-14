@@ -929,27 +929,51 @@ export function toPostLink(input: string) {
   return id ? `https://x.com/i/status/${id}` : null
 }
 
+/** Who found the links: the user, who already checked them, or an agent, whose finds Jev screens. */
+export type SubmittedBy = "user" | "agent"
+
 export type SubmitOptions = {
-  /** Ask Jev and count likes, as a search would, for posts nobody has looked at yet. */
+  /** Required. `user` keeps the links as they are; `agent` has Jev judge them like a search. */
+  from?: SubmittedBy
+  /** Older name for `from`: `true` is `agent`, `false` is `user`. */
   screen?: boolean
-  /** Where an unscreened post files when the model makes no media. */
+  /** Where a user's post files when the model makes no media. */
   category?: ExampleCategory
 }
 
 /**
- * Keeps media posts someone already checked for `modelId`, without Jev or the like minimum. With
- * `screen`, judges them like a search would instead. Text-only posts always require screening.
+ * Who found the links, from `from` or the older `screen`. Throws when neither says, so an agent's
+ * own finds never skip Jev by leaving it out.
+ */
+export function submittedBy({ from, screen }: Pick<SubmitOptions, "from" | "screen">): SubmittedBy {
+  const legacy = screen == null ? undefined : screen ? "agent" : "user"
+  if (from != null && legacy != null && from !== legacy) {
+    throw new Error(`from "${from}" and screen ${screen} disagree; give only from`)
+  }
+  const by = from ?? legacy
+  if (by == null) {
+    throw new Error(
+      'Say who found the links: from "user" for links the user sent, or from "agent" for posts you found, which Jev screens',
+    )
+  }
+  return by
+}
+
+/**
+ * Keeps posts for `modelId`. A user's media posts skip Jev and the like minimum; an agent's are
+ * judged like a search would judge them. Text-only posts always require screening.
  */
 export async function submit(
   posts: ReadonlyArray<string>,
   modelId: string,
   models: ReadonlyArray<DiscoveryModel>,
-  { screen = false, category }: SubmitOptions = {},
+  options: SubmitOptions,
   now = Date.now(),
 ) {
+  const screen = submittedBy(options) === "agent"
   const model = models.find((candidate) => candidate.id === modelId)
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
-  const filed = model.makes ?? category
+  const filed = model.makes ?? options.category
   if (!screen && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
   const links = posts.map(toPostLink)
   // A Bluesky post linked by handle and by DID is one post, so it's screened and counted once,

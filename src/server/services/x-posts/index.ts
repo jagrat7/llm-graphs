@@ -33,12 +33,12 @@ export const XPostsService = {
   /** Finds new example posts on X, Bluesky and Hacker News; the examples show them straight away. */
   discover: (models: ReadonlyArray<DiscoveryModel>) => discover(models),
 
-  /** Screens posts found elsewhere for one model, keeping the sure outputs. */
+  /** Keeps a user's links for one model, or screens an agent's finds and keeps the sure outputs. */
   submit: (
     posts: ReadonlyArray<string>,
     modelId: string,
     models: ReadonlyArray<DiscoveryModel>,
-    options?: SubmitOptions,
+    options: SubmitOptions,
   ) => submit(posts, modelId, models, options),
 
   setBlocked: (target: BlockTarget, blocked: boolean) => setBlocked(target, blocked),
@@ -63,5 +63,11 @@ export const XPostsService = {
 }
 
 export type { XPost, XPostsPayload } from "./x-posts"
-export type { BlockTarget, DiscoveryModel, DiscoveryReport, PostFilter } from "./discovery"
+export type {
+  BlockTarget,
+  DiscoveryModel,
+  DiscoveryReport,
+  PostFilter,
+  SubmittedBy,
+} from "./discovery"
 export type { RefreshReport, RefreshScope } from "./refresh"
