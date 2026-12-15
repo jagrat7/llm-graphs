@@ -1,16 +1,15 @@
 import { fc, it } from "@fast-check/vitest"
 import { describe, expect } from "vitest"
 
+import { ProvidersService } from "#/server/services/providers"
+import { axisSettings, type GraphSearch } from "#/ui/lib/graph-state"
 import { METRICS } from "#/ui/lib/metrics"
 import { Route } from "#/ui/routes/index"
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the route's own search parser
-const parseSearch = Route.options.validateSearch as (search: Record<string, unknown>) => {
-  x: string
-  y: string
-  log?: Array<string>
-  linear?: Array<string>
-}
+const parseSearch = Route.options.validateSearch as (
+  search: Record<string, unknown>,
+) => GraphSearch & { log?: Array<string>; linear?: Array<string> }
 
 const known = new Set<unknown>(METRICS)
 const entry = fc.oneof(
@@ -52,6 +51,44 @@ describe("compare page link", () => {
       const parsed = parseSearch({ x: "price", y: "speed", log, linear })
 
       expect([parsed.x, parsed.y]).toEqual(["price", "speed"])
+    },
+  )
+})
+
+const info = ProvidersService.info()
+/** A benchmark and the metrics only it reported, all since removed, that old links still name. */
+const REMOVED_SOURCES = ["metr"]
+const REMOVED_METRICS = ["horizon80", "taskScore"]
+const UNKNOWN = "no-such-thing"
+const AXES = ["x", "y", "z", "xSource", "ySource", "zSource"] as const
+
+/** An old link: any axis may name a current metric or source, a removed one, or nothing. */
+const oldLink = fc.record(
+  {
+    x: fc.constantFrom(...METRICS, ...REMOVED_METRICS),
+    y: fc.constantFrom(...METRICS, ...REMOVED_METRICS),
+    z: fc.constantFrom(...METRICS, ...REMOVED_METRICS),
+    xSource: fc.constantFrom(...ProvidersService.names, ...REMOVED_SOURCES),
+    ySource: fc.constantFrom(...ProvidersService.names, ...REMOVED_SOURCES),
+    zSource: fc.constantFrom(...ProvidersService.names, ...REMOVED_SOURCES),
+  },
+  { requiredKeys: [] },
+)
+
+describe("a link to a removed benchmark", () => {
+  it.prop([oldLink])(
+    "opens exactly as a link naming an unknown metric or source in its place",
+    (link) => {
+      const removed = new Set<string>([...REMOVED_METRICS, ...REMOVED_SOURCES])
+      const unknown = Object.fromEntries(
+        AXES.flatMap((key) =>
+          link[key] == null ? [] : [[key, removed.has(link[key]) ? UNKNOWN : link[key]]],
+        ),
+      )
+      const [parsed, fallback] = [parseSearch(link), parseSearch(unknown)]
+
+      expect([parsed.x, parsed.y, parsed.z]).toEqual([fallback.x, fallback.y, fallback.z])
+      expect(axisSettings(parsed, info)).toEqual(axisSettings(fallback, info))
     },
   )
 })

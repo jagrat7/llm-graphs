@@ -21,10 +21,6 @@ The model, reasoning settings, agent harness and fallback policy used for a benc
 **Reasoning level**:
 A model configuration's stated reasoning effort, such as low, high, or max.
 
-**Task horizon**:
-The human-expert duration of a task that a model and its scaffold can complete at a stated success rate. It measures task difficulty, not the model's elapsed runtime.
-_Avoid_: Runtime, duration
-
 **Preference rating**:
 A rating derived from blind human comparisons of model responses under a stated category and adjustment. Rating points are not a percentage of correct answers.
 _Avoid_: Pass rate, accuracy percentage
@@ -37,6 +33,3 @@ The provider's listed maximum token window. This is model metadata, not an evalu
 
 **Vote count**:
 The number of human comparisons supporting an Arena configuration's preference rating. It describes evidence volume, not model quality.
-
-**Average task score**:
-METR's published average score across its benchmark tasks. It is separate from the 50% or 80% success threshold used to estimate task horizon.

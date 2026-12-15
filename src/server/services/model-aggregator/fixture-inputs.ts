@@ -4,7 +4,6 @@ import type { AggregatorInputs } from "./model-aggregator.types"
 
 import { ProvidersService } from "../providers"
 import artificialAnalysisFixture from "./fixtures/artificial-analysis.json"
-import metrFixture from "./fixtures/metr.json"
 import arenaFixture from "./fixtures/arena.json"
 import automationBenchFixture from "./fixtures/automation-bench.json"
 import terminalBenchFixture from "./fixtures/terminal-bench.json"
@@ -51,7 +50,6 @@ export const fixtures = {
   automationBench: automationBenchFixture,
   terminalBench: terminalBenchFixture,
   terminalBenchScience: terminalBenchScienceFixture,
-  metr: metrFixture,
   arena: arenaFixture,
   artificialAnalysis: artificialAnalysisFixture satisfies CachedPayload<ArtificialAnalysisPayload>,
   modelsDev: modelsDevFixture satisfies CachedPayload<ModelsDevPayload>,
@@ -113,7 +111,6 @@ export function allFixtureInputs(): AggregatorInputs {
     metricSourceInput(ProvidersService.metricSources.frontierCode, fixtures.frontierCode),
     metricSourceInput(ProvidersService.metricSources.reactBench, fixtures.reactBench),
     metricSourceInput(ProvidersService.metricSources.arcPrize, fixtures.arcPrize),
-    metricSourceInput(ProvidersService.metricSources.metr, fixtures.metr),
     metricSourceInput(ProvidersService.metricSources.arena, fixtures.arena),
     metricSourceInput(ProvidersService.metricSources.automationBench, fixtures.automationBench),
     metricSourceInput(

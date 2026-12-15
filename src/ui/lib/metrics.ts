@@ -11,8 +11,6 @@ export const METRICS = [
   "outputPrice",
   "context",
   "votes",
-  "horizon80",
-  "taskScore",
   "dynamics",
 ] as const
 
@@ -132,25 +130,6 @@ export const METRIC_CONFIG: Record<
     ratio: true,
     format: "integer",
     ends: { low: "Fewer votes", high: "More votes" },
-  },
-  horizon80: {
-    label: "Task horizon (80%)",
-    shortLabel: "80% horizon h",
-    unit: "h",
-    dataKey: "horizon80Hours",
-    ratio: true,
-    format: "hours",
-    ideal: "higher",
-    ends: { low: "Shorter tasks", high: "Longer tasks" },
-  },
-  taskScore: {
-    label: "Average task score",
-    shortLabel: "METR task score",
-    unit: "%",
-    dataKey: "averageTaskScore",
-    format: "percent",
-    ideal: "higher",
-    ends: { low: "Lower task score", high: "Higher task score" },
   },
   dynamics: {
     label: "Conversational dynamics",

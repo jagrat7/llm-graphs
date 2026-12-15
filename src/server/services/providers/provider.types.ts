@@ -123,8 +123,6 @@ export const METRIC_KEYS = [
   "outputPricePerMTokens",
   "contextTokens",
   "votes",
-  "horizon80Hours",
-  "averageTaskScore",
   "conversationalDynamics",
 ] as const
 
