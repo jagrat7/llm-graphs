@@ -94,6 +94,28 @@ function layoutFaults(document: Document, window: Window) {
   return { squeezed: squeezed.slice(0, 5), spilling: spilling.slice(0, 5) }
 }
 
+const POPUPS = [
+  "popover-content",
+  "combobox-content",
+  "select-content",
+  "dropdown-menu-content",
+  "dropdown-menu-sub-content",
+  "hover-card-content",
+  "tooltip-content",
+]
+  .map((slot) => `[data-slot="${slot}"][data-open]`)
+  .join(", ")
+
+/** Open popups that reach past either side of the window, and by how far. */
+function offscreenPopups(document: Document, window: Window) {
+  return Array.from(document.querySelectorAll(POPUPS)).flatMap((popup) => {
+    const { left, right } = popup.getBoundingClientRect()
+    const past = Math.max(right - window.innerWidth, -left)
+
+    return past > 1 ? [`${popup.getAttribute("data-slot")} ${Math.round(past)}px off screen`] : []
+  })
+}
+
 const page = extract((state) => {
   const { document, window } = state
   const url = new URL(window.location.href)
@@ -168,6 +190,7 @@ const page = extract((state) => {
     width: window.innerWidth,
     pageWidth: document.documentElement.scrollWidth,
     layout: layoutFaults(document, window),
+    offscreenPopups: offscreenPopups(document, window),
     frameDrawn: frame != null,
     is3D: url.searchParams.has("z"),
     chartLabel: frame?.querySelector("svg.ts-chart")?.getAttribute("aria-label") ?? null,
@@ -306,6 +329,16 @@ const fitsWidth = () => page.current.pageWidth <= page.current.width + 1
  */
 export const noSidewaysPageScroll = always(
   now(() => !fitsWidth()).implies(eventually(fitsWidth).within(1, "seconds")),
+)
+
+const popupsOnScreen = () => page.current.offscreenPopups.length === 0
+
+/**
+ * Every open popover, list and menu sits inside the window once a resize settles. A popup is
+ * fixed to the window, so one placed wrong never widens the page for the check above to see.
+ */
+export const popupsStayOnScreen = always(
+  now(() => !popupsOnScreen()).implies(eventually(popupsOnScreen).within(1, "seconds")),
 )
 
 const labelsReadable = () => page.current.layout.squeezed.length === 0
