@@ -48,7 +48,6 @@ const DESIGN_ARENA_MARK: SourceMark = {
  */
 const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   artificialAnalysis: ARTIFICIAL_ANALYSIS_MARK,
-  metr: { src: "/benchmarks/metr.png" },
   arena: {
     viewBox: "0 -21.5 167 167",
     brand: { light: "#242422", dark: "#FFFFFF" },

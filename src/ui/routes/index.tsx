@@ -189,7 +189,24 @@ const compareSearchSchema = z.object({
 })
 
 function parseCompareSearch(search: Record<string, unknown>) {
-  return upgradeLegacySearch(compareSearchSchema.parse(search))
+  const parsed = upgradeLegacySearch(compareSearchSchema.parse(search))
+  // A metric the link names keeps its axis. An axis that fell back to a default, or repeats an
+  // earlier axis, takes the first metric no other axis shows; a repeated depth axis is dropped.
+  const used = new Set<Metric>()
+  const open: Array<"x" | "y"> = []
+  for (const axis of ["x", "y", "z"] as const) {
+    const metric = parsed[axis]
+    if (metric == null) continue
+    if (metricSchema.safeParse(search[axis]).success && !used.has(metric)) used.add(metric)
+    else if (axis === "z") delete parsed.z
+    else open.push(axis)
+  }
+  for (const axis of open) {
+    const metric = [parsed[axis], ...METRICS].find((each) => !used.has(each)) ?? parsed[axis]
+    parsed[axis] = metric
+    used.add(metric)
+  }
+  return parsed
 }
 
 export const Route = createFileRoute("/")({

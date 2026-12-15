@@ -34,29 +34,29 @@ const indexUploads = (store: CountingStore) =>
   store.fieldWrites.filter((field) => field === `${SHARED_KEY} ${SNAPSHOT_INDEX_FIELD}`).length
 
 /** Saves a changed copy of one source, as another instance's refresh does. */
-async function refreshMetr(store: CountingStore, refreshedAt: string) {
-  const { cacheKey } = ProvidersService.metricSources.metr
+async function refreshBoard(store: CountingStore, refreshedAt: string) {
+  const { cacheKey } = ProvidersService.metricSources.arcPrize
   await store.setWithHashField(
     cacheKey,
-    { ...fixtures.metr, fetchedAt: refreshedAt },
+    { ...fixtures.arcPrize, fetchedAt: refreshedAt },
     SOURCE_STAMPS_KEY,
     cacheKey,
     refreshedAt,
   )
 }
 
-/** The METR payload with its last row gone, a change to that source's rows alone. */
-function shorterMetr(payload: typeof fixtures.metr.payload) {
+/** The ARC Prize payload with its last row gone, a change to that source's rows alone. */
+function shorterBoard(payload: typeof fixtures.arcPrize.payload) {
   return { rows: payload.rows.slice(0, -1) }
 }
 
-/** Saves a copy of METR whose rows changed, as another instance's refresh does. */
-async function shortenMetr(store: CountingStore, refreshedAt: string) {
-  const { cacheKey } = ProvidersService.metricSources.metr
+/** Saves a copy of ARC Prize whose rows changed, as another instance's refresh does. */
+async function shortenBoard(store: CountingStore, refreshedAt: string) {
+  const { cacheKey } = ProvidersService.metricSources.arcPrize
   await store.setWithHashField(
     cacheKey,
     {
-      payload: { ...fixtures.metr.payload, ...shorterMetr(fixtures.metr.payload) },
+      payload: { ...fixtures.arcPrize.payload, ...shorterBoard(fixtures.arcPrize.payload) },
       fetchedAt: refreshedAt,
     },
     SOURCE_STAMPS_KEY,
@@ -149,7 +149,7 @@ describe("snapshot caching", () => {
     await settle()
 
     const refreshedAt = new Date(start + 1).toISOString()
-    await refreshMetr(store, refreshedAt)
+    await refreshBoard(store, refreshedAt)
     store.reset()
     clock.now += STAMPS_CHECK_INTERVAL_MS
     const release = holdPayloadReads(store)
@@ -160,7 +160,7 @@ describe("snapshot caching", () => {
 
     const second = await aggregator.getSnapshot()
     expect(second).not.toBe(first)
-    expect(second.fetchedAt.metr).toBe(refreshedAt)
+    expect(second.fetchedAt.arcPrize).toBe(refreshedAt)
     expect(payloadReads(store)).toBe(1)
     expect(partDownloads(store)).toBe(0)
     // Only the age moved, which the index carries: every part is the one already shared.
@@ -176,14 +176,14 @@ describe("snapshot caching", () => {
     await settle()
     const sharedBefore = await store.getHashFieldNames(SHARED_KEY)
 
-    await shortenMetr(store, new Date(start + 1).toISOString())
+    await shortenBoard(store, new Date(start + 1).toISOString())
     store.reset()
     clock.now += STAMPS_CHECK_INTERVAL_MS
     await aggregator.getSnapshot()
     await settle()
     const after = await aggregator.getSnapshotIndex()
 
-    expect(after.index.variants.metr).not.toBe(before.index.variants.metr)
+    expect(after.index.variants.arcPrize).not.toBe(before.index.variants.arcPrize)
     expect(after.index.logos).toBe(before.index.logos)
     const changed = new Set(
       [after.index.entries, ...Object.values(after.index.variants)].filter(
@@ -193,8 +193,8 @@ describe("snapshot caching", () => {
     expect(partUploads(store)).toBe(changed.size)
     expect(changed.size).toBeLessThanOrEqual(2)
     const sharedAfter = await store.getHashFieldNames(SHARED_KEY)
-    expect(sharedAfter).not.toContain(before.index.variants.metr)
-    expect(sharedAfter).toContain(after.index.variants.metr)
+    expect(sharedAfter).not.toContain(before.index.variants.arcPrize)
+    expect(sharedAfter).toContain(after.index.variants.arcPrize)
   })
 
   it("lets a warm instance take the snapshot another instance built of the same version", async () => {
@@ -208,7 +208,7 @@ describe("snapshot caching", () => {
     await settle()
 
     const refreshedAt = new Date(start + 1).toISOString()
-    await refreshMetr(store, refreshedAt)
+    await refreshBoard(store, refreshedAt)
     clock.now += STAMPS_CHECK_INTERVAL_MS
     await first.getSnapshot()
     await settle()
@@ -217,7 +217,7 @@ describe("snapshot caching", () => {
     clock.now += STAMPS_CHECK_INTERVAL_MS
     expect(await second.getSnapshot()).toBe(before)
     await settle()
-    expect((await second.getSnapshot()).fetchedAt.metr).toBe(refreshedAt)
+    expect((await second.getSnapshot()).fetchedAt.arcPrize).toBe(refreshedAt)
     expect(payloadReads(store)).toBe(0)
     expect(partDownloads(store)).toBeGreaterThan(0)
   })
@@ -229,11 +229,11 @@ describe("snapshot caching", () => {
     await settle()
 
     const refreshedAt = new Date(start + 1).toISOString()
-    await refreshMetr(store, refreshedAt)
+    await refreshBoard(store, refreshedAt)
     store.reset()
     const cold = service(store, clock)
 
-    expect((await cold.getSnapshot()).fetchedAt.metr).toBe(refreshedAt)
+    expect((await cold.getSnapshot()).fetchedAt.arcPrize).toBe(refreshedAt)
     expect(partDownloads(store)).toBe(0)
     expect(payloadReads(store)).toBe(payloads.length)
   })
@@ -304,7 +304,7 @@ describe("snapshot caching", () => {
     expect((await aggregator.getTaggedSnapshot()).tag).toBe(tag)
     expect((await service(store, clock, "build-2").getTaggedSnapshot()).tag).not.toBe(tag)
 
-    await refreshMetr(store, new Date(start + 1).toISOString())
+    await refreshBoard(store, new Date(start + 1).toISOString())
     clock.now += STAMPS_CHECK_INTERVAL_MS
     // The older snapshot is still what this answer carries, so its tag still names it.
     expect((await aggregator.getTaggedSnapshot()).tag).toBe(tag)
@@ -316,8 +316,8 @@ describe("snapshot caching", () => {
     const clock = { now: start }
     const store = new CountingStore(() => clock.now)
     for (const { key, value } of payloads) await store.set(key, value)
-    const { cacheKey } = ProvidersService.metricSources.metr
-    const refreshedAt = new Date(Date.parse(fixtures.metr.fetchedAt) + 1).toISOString()
+    const { cacheKey } = ProvidersService.metricSources.arcPrize
+    const refreshedAt = new Date(Date.parse(fixtures.arcPrize.fetchedAt) + 1).toISOString()
 
     // A refresh saves a newer copy right after the build read the older one.
     const get = store.get.bind(store)
@@ -328,7 +328,7 @@ describe("snapshot caching", () => {
         refreshed = true
         await store.setWithHashField(
           cacheKey,
-          { ...fixtures.metr, fetchedAt: refreshedAt },
+          { ...fixtures.arcPrize, fetchedAt: refreshedAt },
           SOURCE_STAMPS_KEY,
           cacheKey,
           refreshedAt,
@@ -380,13 +380,15 @@ describe("the snapshot in parts", () => {
     const before = (await aggregator.getSnapshotIndex()).index
     await settle()
 
-    await shortenMetr(store, new Date(start + 1).toISOString())
+    await shortenBoard(store, new Date(start + 1).toISOString())
     clock.now += STAMPS_CHECK_INTERVAL_MS
     await aggregator.getSnapshot()
     await settle()
 
-    expect((await aggregator.getSnapshotIndex()).index.variants.metr).not.toBe(before.variants.metr)
-    expect(await aggregator.getSnapshotPart(before.variants.metr)).not.toBeNull()
+    expect((await aggregator.getSnapshotIndex()).index.variants.arcPrize).not.toBe(
+      before.variants.arcPrize,
+    )
+    expect(await aggregator.getSnapshotPart(before.variants.arcPrize)).not.toBeNull()
     expect(await aggregator.getSnapshotPart("0".repeat(32))).toBeNull()
   })
 })
@@ -518,7 +520,7 @@ describe("a day of refreshes that find nothing new", () => {
     await aggregator.getSnapshot()
     await settle()
     const checkedAt = new Date(clock.now).toISOString()
-    await refreshMetr(store, new Date(clock.now + 1).toISOString())
+    await refreshBoard(store, new Date(clock.now + 1).toISOString())
     clock.now += STAMPS_CHECK_INTERVAL_MS
     await aggregator.getSnapshot()
     await settle()
@@ -532,10 +534,10 @@ describe("a source that has no copy and can't be fetched", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     const clock = { now: start }
     const store = await seededStore(clock)
-    const { metr } = ProvidersService.metricSources
-    await store.set(metr.cacheKey, null)
-    await store.setHashField(SOURCE_STAMPS_KEY, metr.cacheKey, null)
-    const upstream = vi.spyOn(metr, "fetchPayload").mockRejectedValue(new Error("down"))
+    const { arcPrize: board } = ProvidersService.metricSources
+    await store.set(board.cacheKey, null)
+    await store.setHashField(SOURCE_STAMPS_KEY, board.cacheKey, null)
+    const upstream = vi.spyOn(board, "fetchPayload").mockRejectedValue(new Error("down"))
     const aggregator = service(store, clock)
     await aggregator.getSnapshot()
     await settle()
@@ -549,7 +551,7 @@ describe("a source that has no copy and can't be fetched", () => {
     }
 
     expect(upstream.mock.calls.length).toBeLessThanOrEqual(10)
-    expect(store.valueReads.filter((key) => key !== metr.cacheKey)).toEqual([])
+    expect(store.valueReads.filter((key) => key !== board.cacheKey)).toEqual([])
   })
 })
 

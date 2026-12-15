@@ -50,4 +50,4 @@ To add a benchmark, see [Adding a score provider](adding-a-score-provider.md).
 ## Further reading
 
 - [PRODUCT.md](PRODUCT.md): who it's for and the design principles
-- [CONTEXT.md](../CONTEXT.md): domain terms such as score, task cost, and task horizon
+- [CONTEXT.md](../CONTEXT.md): domain terms such as score, task cost, and token price

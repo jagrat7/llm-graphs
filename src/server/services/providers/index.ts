@@ -1,6 +1,5 @@
 import { editionId } from "./editions"
 import { ArtificialAnalysisProvider } from "./artificial-analysis/artificial-analysis"
-import { METRProvider } from "./metr/metr"
 import { ArenaProvider } from "./arena/arena"
 import { AutomationBenchProvider } from "./automation-bench/automation-bench"
 import { ARCPrizeProvider } from "./arc-prize/arc-prize"
@@ -56,7 +55,6 @@ function defaultRank(name: string) {
 /** Register a provider once here; downloading, metadata, diagnostics and UI discovery follow. */
 const metricSources = {
   artificialAnalysis: new ArtificialAnalysisProvider(),
-  metr: new METRProvider(),
   arena: new ArenaProvider(),
   automationBench: new AutomationBenchProvider(),
   terminalBench: new TerminalBenchProvider(),
@@ -177,5 +175,4 @@ export const ProvidersService = {
 export type * from "./provider.types"
 export type * from "./artificial-analysis/artificial-analysis.types"
 export type * from "./models-dev/models-dev.types"
-export type * from "./metr/metr.types"
 export type * from "./arena/arena.types"

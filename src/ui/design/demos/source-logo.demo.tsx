@@ -18,7 +18,7 @@ export default function SourceLogoDemo() {
         <SourceLogo source="frontierCode" />
       </Row>
       <Row label="image">
-        <SourceLogo source="metr" />
+        <SourceLogo source="arcPrize" />
         <SourceLogo source="terminalBench" />
         <SourceLogo source="modelsDevListing" />
       </Row>

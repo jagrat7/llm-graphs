@@ -147,8 +147,12 @@ it("draws every registered benchmark and metric set from the snapshot the servic
     expect(scoreSourceOf(axisSettings(compatible, info))).toBe(source)
   }
   expect(
-    compatibleComparison({ x: "cost", y: "score", z: "speed", ySource: "metr" }, info, snapshot),
-  ).toEqual({ x: "price", y: "score", ySource: "metr" })
+    compatibleComparison(
+      { x: "cost", y: "score", z: "speed", ySource: "higgsfieldArenaText" },
+      info,
+      snapshot,
+    ),
+  ).toEqual({ x: "price", y: "score", ySource: "higgsfieldArenaText" })
   expect(
     compatibleComparison({ x: "cost", y: "score", ySource: "bigBenchAudio" }, info, snapshot),
   ).toEqual({ x: "dynamics", y: "score", ySource: "bigBenchAudio" })

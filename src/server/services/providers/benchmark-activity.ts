@@ -24,8 +24,6 @@ function results(rows: Array<MetricRow>) {
         configuration,
         metrics.score,
         metrics.conversationalDynamics,
-        metrics.horizon80Hours,
-        metrics.averageTaskScore,
       ]),
     )
   }

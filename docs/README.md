@@ -96,7 +96,6 @@ So AI Empirically pulls those sources into one place and plots them against each
 | Which coding model gives the most for its cost?                  | [Score vs task cost on FrontierCode](https://aiempirically.fyi/?x=cost&y=score&ySource=frontierCode) |
 | Do people prefer the expensive models?                           | [Arena rating vs token price](https://aiempirically.fyi/?x=price&y=score&ySource=arena)          |
 | What's the tradeoff between quality, cost and speed on agent work? | [Terminal-Bench score, cost and duration in 3D](https://aiempirically.fyi/?x=cost&y=score&z=duration&ySource=terminalBench) |
-| How long a task can a model handle?                              | [METR task horizon vs token price](https://aiempirically.fyi/?x=price&y=score&ySource=metr)            |
 
 <a href="https://aiempirically.fyi/?x=price&y=score&ySource=arena">
   <img src="images/chart-arena.png" alt="Arena Text preference rating plotted against blended token price" />
@@ -110,7 +109,6 @@ So AI Empirically pulls those sources into one place and plots them against each
 | [Terminal-Bench 4.1](https://www.tbench.ai/) and [Terminal-Bench Science](https://www.terminal-bench-science.ai/) | Terminal task scores, task cost, task duration            |
 | [CursorBench](https://cursor.com/evals)                                                                                                         | Coding scores in Cursor, task cost                        |
 | [FrontierCode](https://cognition.com/frontiercode)                                                                                              | Coding scores, task cost                                  |
-| [METR](https://metr.org/time-horizons/)                                                                                                         | Task horizon, average task score                          |
 | [ARC Prize · ARC-AGI-2](https://arcprize.org/leaderboard)                                                                                       | Reasoning scores, task cost                               |
 | [AutomationBench](https://zapier.com/benchmarks)                                                                                                | Workflow automation scores, task cost                     |
 | [Arena Text](https://arena.ai/leaderboard/text)                                                                                                 | Human preference ratings, vote counts                     |
@@ -124,7 +122,7 @@ Data refreshes automatically from each source.
 - **No guessing.** Task cost is what the benchmark reported, never derived from token prices. An unknown reasoning setting stays unknown.
 - **No hidden context.** Every number links back to where it came from.
 
-The exact meaning of terms like _score_, _task cost_ and _task horizon_ is in [CONTEXT.md](../CONTEXT.md).
+The exact meaning of terms like _score_, _task cost_ and _token price_ is in [CONTEXT.md](../CONTEXT.md).
 
 ## For AI agents
 
