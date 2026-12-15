@@ -1,3 +1,4 @@
+import { selectEdition } from "../editions"
 import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, parseRows, reasoningFromEffort } from "../utils"
@@ -35,11 +36,11 @@ function numberCell(text: string, pattern: RegExp) {
 }
 
 /** Read the published SSR table without running the site's JavaScript or mixing revisions. */
-export function parseCursorBenchPage(html: string): CursorBenchPayload {
+export function parseCursorBenchPage(html: string, version = VERSION): CursorBenchPayload {
   const headings = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((match) =>
     cellText(match[1]),
   )
-  if (!headings.length || headings.some((title) => title !== `CursorBench ${VERSION}`))
+  if (!headings.length || headings.some((title) => title !== `CursorBench ${version}`))
     throw new Error("CursorBench version changed; refusing to mix benchmark revisions")
   const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)]
   const table = tables.find((match) => {
@@ -156,9 +157,17 @@ export class CursorBenchProvider
       }
     })
   }
-  async fetchPayload(): Promise<CursorBenchPayload> {
-    return parseCursorBenchPage(
-      await (await fetchOk(this.displayName, PAGE, { timeoutMs: 20_000 })).text(),
-    )
+  readonly tracksEditions = true
+  async fetchPayload(previous?: CursorBenchPayload) {
+    const html = await (await fetchOk(this.displayName, PAGE, { timeoutMs: 20_000 })).text()
+    const title = cellText(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "")
+    const version = /^CursorBench (\d+\.\d+)$/.exec(title)?.[1]
+    if (!version) throw new Error("CursorBench edition missing")
+    const latest = parseCursorBenchPage(html, version)
+    const baseline =
+      !previous && version !== VERSION
+        ? (await import("../../model-aggregator/fixtures/cursor-bench.json")).default.payload
+        : previous
+    return selectEdition(this, { version: VERSION }, baseline, { version }, latest)
   }
 }

@@ -50,7 +50,7 @@ function configuration(label: string) {
 /** Parse only the leaderboard's literal tuples; never execute first-party page JavaScript. */
 export function parseAutomationModule(script: string): AutomationBenchPayload {
   const table =
-    /=`(\d+\.\d+\.\d+)`,\w+=\[(\[\d+,`[^`]+`,`[^`]+`,`[^`]+`\](?:,\[\d+,`[^`]+`,`[^`]+`,`[^`]+`\])*)\]/.exec(
+    /=`(\d+\.\d+\.\d+)`,(?:\w+=\d+,)?\w+=\[(\[\d+,`[^`]+`,`[^`]+`,`[^`]+`\](?:,\[\d+,`[^`]+`,`[^`]+`,`[^`]+`\])*)\]/.exec(
       script,
     )
   if (table?.[1] !== VERSION)
@@ -83,7 +83,20 @@ export function parseAutomationModule(script: string): AutomationBenchPayload {
       }
     },
   )
-  return parseRows("AutomationBench", rows, rowSchema, "label")
+  const archive = parseRows("AutomationBench", rows, rowSchema, "label")
+  // The 1.5 table measures reliability and mastery. Keep reading the 1.0 archive separately.
+  const successor = /=`(\d+\.\d+\.\d+)`,\w+=100,\w+=5,/.exec(script)?.[1]
+  return successor && successor !== VERSION
+    ? {
+        ...archive,
+        editions: {
+          original: VERSION,
+          current: { version: VERSION },
+          archives: [],
+          candidate: { version: successor, reason: "adapter" },
+        },
+      }
+    : archive
 }
 
 export class AutomationBenchProvider

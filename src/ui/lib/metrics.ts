@@ -254,7 +254,9 @@ export function metricAxisLabel(
 
 /** The providers the chart offers for a metric. The first one is the default. */
 export function metricProviders(metric: Metric, info: ProvidersInfo) {
-  return info.metricProviders[METRIC_CONFIG[metric].dataKey]
+  return info.metricProviders[METRIC_CONFIG[metric].dataKey].filter(
+    (id) => !info.sources[id].archived,
+  )
 }
 
 /**
@@ -270,7 +272,8 @@ export function resolveSource(
   if (metric === "cost" || metric === "duration") {
     if (scoreSource != null) {
       const borrowed = info.sources[scoreSource].taskCostsFrom
-      return borrowed != null && !metricProviders(metric, info).includes(scoreSource)
+      return borrowed != null &&
+        !info.metricProviders[METRIC_CONFIG[metric].dataKey].includes(scoreSource)
         ? borrowed
         : scoreSource
     }
@@ -284,11 +287,12 @@ export function resolveSource(
     )
   }
 
-  const sources = metricProviders(metric, info)
-
+  const known = info.metricProviders[METRIC_CONFIG[metric].dataKey]
   return (
-    sources.find((candidate) => candidate === source) ??
-    (scoreSource != null && sources.includes(scoreSource) ? scoreSource : sources[0])
+    known.find((candidate) => candidate === source) ??
+    (scoreSource != null && known.includes(scoreSource)
+      ? scoreSource
+      : metricProviders(metric, info)[0])
   )
 }
 

@@ -103,7 +103,7 @@ export class HarborProvider
   readonly refreshWindowMs = 60 * 60 * 1000
   readonly metrics: MetricReaders<HarborRow>
 
-  constructor(private readonly leaderboard: Leaderboard) {
+  constructor(protected readonly leaderboard: Leaderboard) {
     super()
     this.name = leaderboard.name
     this.displayName = leaderboard.displayName

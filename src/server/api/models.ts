@@ -39,3 +39,5 @@ export const diagnostics = createServerFn({ method: "GET" }).handler(() =>
 export const refreshSources = createServerOnlyFn((names: ReadonlyArray<SourceName>) =>
   aggregator().refreshSources(names),
 )
+
+export const benchmarkActivity = createServerOnlyFn(() => aggregator().getBenchmarkActivity())

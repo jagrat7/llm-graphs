@@ -1,4 +1,4 @@
-import { MINUTE_MS, SECOND_MS } from "./time"
+import { DAY_MS, MINUTE_MS, SECOND_MS } from "./time"
 
 /**
  * The longest a server answers from memory before it reads Redis's stamps hash to see whether
@@ -39,3 +39,11 @@ export const UNREACHED_VERSION_RETRY_MS = MINUTE_MS
 export const PINS_RESTORE_RETRY_MS = MINUTE_MS
 /** How long a failed load of the examples from Neon, or a failed catch-up, waits before trying again. */
 export const EXAMPLES_VIEW_RETRY_MS = MINUTE_MS
+
+export const BENCHMARK_REVIEW_MS = 15 * DAY_MS
+export const BENCHMARK_REMOVAL_MS = 45 * DAY_MS
+export const BENCHMARK_MIN_MODELS = 5
+export const BENCHMARK_MIN_COVERAGE = 0.5
+/** Allow one missed refresh before treating a feed as overdue. */
+export const BENCHMARK_OVERDUE_WINDOWS = 2
+export const BENCHMARK_ACTIVITY_PATH = "/api/models/benchmarks"

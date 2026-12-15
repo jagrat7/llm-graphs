@@ -1,3 +1,4 @@
+import { editionRows } from "../providers/editions"
 import type { CachedPayload } from "../cache/cache"
 import type { MetricSource, ModelsDevPayload, SourcePayload } from "../providers"
 import type { AggregatorInputs, MetricSourceInput } from "./model-aggregator.types"
@@ -9,9 +10,17 @@ export function metricSourceInput<TPayload extends SourcePayload<unknown>>(
 ): MetricSourceInput {
   return {
     name: source.name,
+    activity: cached?.activity,
     fetchedAt: cached?.checkedAt ?? cached?.fetchedAt ?? null,
     version: cached?.fetchedAt ?? null,
-    rows: cached ? source.toMetricRows(cached.payload) : [],
+    editions: cached?.payload.editions,
+    rows: cached
+      ? editionRows(
+          source.toMetricRows(cached.payload),
+          source.displayName,
+          cached.payload.editions,
+        )
+      : [],
     dropped: cached?.payload.dropped ?? [],
   }
 }

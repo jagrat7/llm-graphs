@@ -16,7 +16,7 @@ import {
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
 import { graphSearchArbitrary } from "#/ui/lib/graph-arbitraries"
-import { METRIC_CONFIG, metricProviders } from "#/ui/lib/metrics"
+import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
@@ -56,7 +56,7 @@ describe("shared link sources", () => {
   )
 
   it.prop([searchArbitrary])(
-    "pins each axis to one of its metric's sources, but never task cost or duration, and sharing again changes nothing",
+    "pins task axes directly only without a score and sharing again changes nothing",
     (search) => {
       const sources = shareSources(search, info)
 
@@ -64,9 +64,13 @@ describe("shared link sources", () => {
         const metric = search[axis]
         const source = sources[`${axis}Source`]
 
-        if (metric == null || metric === "cost" || metric === "duration")
+        if (
+          metric == null ||
+          ([search.x, search.y, search.z].includes("score") &&
+            (metric === "cost" || metric === "duration"))
+        )
           expect(source).toBeUndefined()
-        else expect(metricProviders(metric, info)).toContain(source)
+        else expect(info.metricProviders[METRIC_CONFIG[metric].dataKey]).toContain(source)
       }
       expect(shareSources(openShared(search), info)).toEqual(sources)
     },

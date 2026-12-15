@@ -8,6 +8,7 @@ import { PART_HASH_BYTES } from "#/packages/contracts"
  * content, and the sources' ages, which are too small to be a part of their own.
  */
 export type SnapshotIndex = {
+  editions?: ModelSnapshot["editions"]
   entries: string
   logos: string
   variants: Record<ProviderName, string>
@@ -52,6 +53,7 @@ export async function splitSnapshot(snapshot: ModelSnapshot): Promise<SnapshotPa
 
   return {
     index: {
+      ...(snapshot.editions && { editions: snapshot.editions }),
       entries,
       logos,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot's own keys
@@ -77,6 +79,7 @@ export function joinSnapshot(
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parts this module wrote
   return {
+    ...(index.editions && { editions: index.editions }),
     entries: read(index.entries),
     logos: read(index.logos),
     variants: Object.fromEntries(

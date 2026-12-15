@@ -13,6 +13,7 @@ import {
 import { runInBackground } from "../background"
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { ProvidersService } from "../providers"
+import { benchmarkReport } from "./benchmarks"
 import { aggregateModels, type Derivation } from "./derive"
 import { buildDiagnostics, diagnosticsLogLine, type DiagnosticsReport } from "./diagnostics"
 import { catalogInput, inputsVersion, metricSourceInput } from "./inputs"
@@ -203,6 +204,28 @@ export class ModelAggregatorService {
     return this.reportFor(hasDerivation(current) ? current : await this.rebuild())
   }
 
+  /** Re-read check times even when the snapshot's content and ETag haven't changed. */
+  async getBenchmarkActivity() {
+    const inputs = await this.readInputs()
+    const snapshot =
+      this.latest?.version === inputsVersion(inputs)
+        ? this.latest.snapshot
+        : aggregateModels(inputs).snapshot
+    return benchmarkReport(inputs, snapshot, this.now())
+  }
+
+  private async readInputs(): Promise<AggregatorInputs> {
+    // Listed in metadata order: the first source listing a model names it.
+    return {
+      metricSources: await Promise.all(
+        Object.values(ProvidersService.metricSources).map((source) =>
+          this.readMetricSource(source),
+        ),
+      ),
+      catalog: catalogInput(await this.cache.read(ProvidersService.catalog)),
+    }
+  }
+
   private current() {
     if (this.latest && this.now() - this.checkedAt < STAMPS_CHECK_INTERVAL_MS) {
       return Promise.resolve(this.latest)
@@ -280,15 +303,7 @@ export class ModelAggregatorService {
   /** Reads every source's payload and builds the snapshot, as each request used to. */
   private async build(): Promise<FullAggregation> {
     const startedAt = performance.now()
-    // Listed in metadata order: the first source listing a model names it.
-    const inputs: AggregatorInputs = {
-      metricSources: await Promise.all(
-        Object.values(ProvidersService.metricSources).map((source) =>
-          this.readMetricSource(source),
-        ),
-      ),
-      catalog: catalogInput(await this.cache.read(ProvidersService.catalog)),
-    }
+    const inputs = await this.readInputs()
     const derivation = aggregateModels(inputs)
     const rebuilt: FullAggregation = {
       version: inputsVersion(inputs),

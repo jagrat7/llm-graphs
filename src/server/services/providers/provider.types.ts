@@ -17,15 +17,30 @@ export type SourceCategory =
   | "speech-to-speech"
   | "speech-to-text"
 
+export type BenchmarkActivity = {
+  trackingSince: string
+  resultsChangedAt: string | null
+  modelsAddedAt: string | null
+  addedModels: Array<string>
+}
+
 export type SourceDefinition<TPayload> = {
   readonly name: SourceName | "xPosts" | UsageSourceName
   readonly cacheKey: string
   readonly refreshWindowMs: number
   /** A fetch too slow for a request to wait on: with no copy yet, it runs after the response. */
   readonly fillsInBackground?: true
-  fetchPayload(): Promise<TPayload>
+  fetchPayload(previous?: TPayload): Promise<TPayload>
+  /** Edition-aware adapters need the previous accepted board while checking the publisher. */
+  readonly tracksEditions?: true
   /** Reject semantically empty refreshes before replacing a last good snapshot. */
   validatePayload?(payload: TPayload, previous?: TPayload): void
+  /** Compare accepted copies only, before the old payload is replaced. */
+  trackActivity?(
+    payload: TPayload,
+    at: string,
+    previous: { payload: TPayload; fetchedAt: string; activity?: BenchmarkActivity } | null,
+  ): BenchmarkActivity | undefined
 }
 
 /** A source that publishes metrics, and says how each one is calculated from its rows. */
@@ -54,6 +69,7 @@ export type ProvidersInfo = {
   sources: Record<
     ProviderName,
     {
+      archived?: boolean
       href: string
       abbreviation: string
       publisher: string
@@ -77,7 +93,22 @@ export type DroppedRow = {
   reason: string
 }
 
+export type Edition = { version: string; dataset?: string }
+export type EditionState = {
+  original: string
+  current: Edition
+  archives: Array<{ version: string; rows: Array<MetricRow> }>
+  candidate?: Edition & { models?: Array<string>; reason: "watch" | "adapter" }
+}
+export type EditionListing = {
+  family: ProviderName
+  original: string
+  current: string
+  previous: Array<string>
+}
+
 export type SourcePayload<TRow> = {
+  editions?: EditionState
   rows: Array<TRow>
   dropped: Array<DroppedRow>
 }

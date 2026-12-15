@@ -16,7 +16,7 @@ import {
   STAMPS_CHECK_INTERVAL_MS,
 } from "#/packages/contracts"
 
-import type { SourceDefinition } from "../providers"
+import type { BenchmarkActivity, SourceDefinition } from "../providers"
 
 /** Deletes the lock only while it still holds the caller's token. */
 const RELEASE_LOCK_SCRIPT =
@@ -39,9 +39,10 @@ export type CachedPayload<T> = {
   fetchedAt: string
   /** When the source last confirmed this content. Absent from copies made before it was kept. */
   checkedAt?: string
+  activity?: BenchmarkActivity
 }
 
-type StoredPayload<T> = { payload: T; fetchedAt: string }
+type StoredPayload<T> = Omit<CachedPayload<T>, "checkedAt">
 type KeptPayload<T> = StoredPayload<T> & { checkedAt: string }
 
 /** Every method rejects with `StoreUnreachableError` when the store can't answer. */
@@ -639,8 +640,7 @@ export class SourceCache {
     }
 
     return this.keep(source, {
-      payload: cached.payload,
-      fetchedAt: cached.fetchedAt,
+      ...cached,
       checkedAt: cached.fetchedAt === stamp ? later(cached.fetchedAt, checked) : cached.fetchedAt,
     })
   }
@@ -731,9 +731,18 @@ export class SourceCache {
   private async fetchAndStore<T>(source: SourceDefinition<T>): Promise<CachedPayload<T> | null> {
     const startedAt = this.now()
     let payload: T
-
+    let prior = this.keptCopy(source)
     try {
-      payload = await source.fetchPayload()
+      if (
+        source.tracksEditions &&
+        (!prior || prior.fetchedAt !== this.stamped?.fields[source.cacheKey])
+      ) {
+        prior = await this.stored(source).catch((error: unknown) => {
+          unlessUnreachable(error)
+          return this.keptCopy(source)
+        })
+      }
+      payload = await source.fetchPayload(source.tracksEditions ? prior?.payload : undefined)
     } catch (error) {
       console.warn(`[source-cache] ${source.name} refresh failed:`, error)
       return null
@@ -758,6 +767,7 @@ export class SourceCache {
     }
 
     if (stored && Date.parse(stored.fetchedAt) > startedAt) return stored
+    if (source.tracksEditions && stored && stored.fetchedAt !== prior?.fetchedAt) return stored
 
     const checkedAt = new Date(this.now()).toISOString()
     const current = reachable ? stored : kept
@@ -766,7 +776,8 @@ export class SourceCache {
       return this.keep(source, { ...current, checkedAt })
     }
 
-    const entry = { payload, fetchedAt: checkedAt }
+    const activity = source.trackActivity?.(payload, checkedAt, current)
+    const entry = { payload, fetchedAt: checkedAt, ...(activity && { activity }) }
     if (reachable) await this.save(source, entry)
     return this.keep(source, { ...entry, checkedAt })
   }

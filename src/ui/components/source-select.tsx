@@ -9,11 +9,12 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "#/ui/components/ui/select"
 import { tabSources } from "#/ui/lib/category-graphs"
-import { metricProviders } from "#/ui/lib/metrics"
+import { METRIC_CONFIG, metricProviders } from "#/ui/lib/metrics"
 import { isSource, sourceLabel } from "#/ui/lib/sources"
 import { cn } from "#/ui/lib/utils"
 
@@ -49,7 +50,16 @@ export function SourceSelect({
   const info = useProvidersInfo()
   const sources = tabSources(metricProviders(metric, info), graph, info)
 
-  if (metric === "cost" || metric === "duration" || sources.length < 2) {
+  const previous = tabSources(
+    info.metricProviders[METRIC_CONFIG[metric].dataKey],
+    graph,
+    info,
+  ).filter((id) => info.sources[id].archived)
+  if (
+    metric === "cost" ||
+    metric === "duration" ||
+    (sources.length + previous.length < 2 && sources.includes(value))
+  ) {
     return (
       <p className={cn(VIA_ROW_CLASS, className)}>
         <span aria-hidden="true">via</span>
@@ -97,20 +107,26 @@ export function SourceSelect({
         >
           {/* A menu that reads louder than the trigger that opened it inverts the
               hierarchy, so the items ride the same annotation step. */}
-          <SelectGroup>
-            {sources.map((source) => (
-              <SelectItem
-                key={source}
-                value={source}
-                data-axis={axis}
-                data-source-category={info.sources[source].category}
-                className="pr-7"
-              >
-                <SourceLogo source={source} className="size-3" />
-                {sourceLabel(source, info)}
-              </SelectItem>
-            ))}
-          </SelectGroup>
+          {[sources, previous].map(
+            (items, index) =>
+              items.length > 0 && (
+                <SelectGroup key={index === 0 ? "current" : "previous"}>
+                  {index === 1 && <SelectLabel>Previous versions</SelectLabel>}
+                  {items.map((source) => (
+                    <SelectItem
+                      key={source}
+                      value={source}
+                      data-axis={axis}
+                      data-source-category={info.sources[source].category}
+                      className="pr-7"
+                    >
+                      <SourceLogo source={source} className="size-3" />
+                      {sourceLabel(source, info)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ),
+          )}
         </SelectContent>
       </Select>
     </p>

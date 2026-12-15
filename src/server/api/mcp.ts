@@ -258,7 +258,11 @@ function examplesServer() {
     async ({ tab, models }) => {
       const graph: CategoryGraph = CATEGORY_GRAPHS.find((each) => each.key === tab)!
       const modelSnapshot = await snapshot()
-      const offered = categoryGraphModels(graph, ProvidersService.info(), modelSnapshot)
+      const offered = categoryGraphModels(
+        graph,
+        ProvidersService.info(modelSnapshot.editions),
+        modelSnapshot,
+      )
       const missing = (models ?? []).filter((id) => !offered.has(id))
       if (missing.length > 0) {
         throw new Error(`The ${graph.label} tab doesn't draw ${missing.join(", ")}`)

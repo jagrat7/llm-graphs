@@ -6,9 +6,13 @@ import { ProvidersService, type SourceDefinition } from "../providers"
 import { fixtures } from "./fixture-inputs"
 import { ModelAggregatorService } from "."
 
-/** Every source's committed fixture, under the key the cache stores it at. */
+const active = Object.values(ProvidersService.metricSources).filter((source) =>
+  ModelAggregatorService.sourceNames.includes(source.name),
+)
+
+/** Every live source's committed fixture, under the key the cache stores it at. */
 export const payloads = [
-  ...Object.values(ProvidersService.metricSources).map((source) => ({
+  ...active.map((source) => ({
     key: source.cacheKey,
     value: fixtures[source.name],
   })),
@@ -16,7 +20,7 @@ export const payloads = [
 ]
 
 export const sources: ReadonlyArray<SourceDefinition<unknown>> = [
-  ...Object.values(ProvidersService.metricSources),
+  ...active,
   ProvidersService.catalog,
 ]
 
