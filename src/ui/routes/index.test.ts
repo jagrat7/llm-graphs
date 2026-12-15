@@ -88,6 +88,8 @@ describe("a link to a removed benchmark", () => {
       const [parsed, fallback] = [parseSearch(link), parseSearch(unknown)]
 
       expect([parsed.x, parsed.y, parsed.z]).toEqual([fallback.x, fallback.y, fallback.z])
+      const shown = [parsed.x, parsed.y, parsed.z].filter((metric) => metric != null)
+      expect(new Set(shown).size).toBe(shown.length)
       expect(axisSettings(parsed, info)).toEqual(axisSettings(fallback, info))
     },
   )

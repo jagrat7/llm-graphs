@@ -189,7 +189,11 @@ const compareSearchSchema = z.object({
 })
 
 function parseCompareSearch(search: Record<string, unknown>) {
-  return upgradeLegacySearch(compareSearchSchema.parse(search))
+  const parsed = upgradeLegacySearch(compareSearchSchema.parse(search))
+  // An axis whose metric this build dropped falls back to a default another axis may show.
+  if (parsed.y === parsed.x) parsed.y = parsed.x === "score" ? "cost" : "score"
+  if (parsed.z === parsed.x || parsed.z === parsed.y) delete parsed.z
+  return parsed
 }
 
 export const Route = createFileRoute("/")({
