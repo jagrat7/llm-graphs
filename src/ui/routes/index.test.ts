@@ -90,6 +90,14 @@ describe("a link to a removed benchmark", () => {
       expect([parsed.x, parsed.y, parsed.z]).toEqual([fallback.x, fallback.y, fallback.z])
       const shown = [parsed.x, parsed.y, parsed.z].filter((metric) => metric != null)
       expect(new Set(shown).size).toBe(shown.length)
+      // A current metric the link names first keeps its axis, wherever another axis fell back.
+      const named: Array<string> = []
+      for (const axis of ["x", "y", "z"] as const) {
+        const metric = link[axis]
+        if (metric == null || removed.has(metric)) continue
+        if (!named.includes(metric) && metric !== "cost") expect(parsed[axis]).toBe(metric)
+        named.push(metric)
+      }
       expect(axisSettings(parsed, info)).toEqual(axisSettings(fallback, info))
     },
   )
