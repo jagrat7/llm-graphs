@@ -6,6 +6,7 @@ import {
   sources,
 } from "../src/server/services/model-aggregator/fixture-service"
 import { ProvidersService } from "../src/server/services/providers"
+import { METRICS, metricProviders } from "../src/ui/lib/metrics"
 import { maintenancePlan, removalBlockers } from "./benchmark-maintenance"
 
 async function planAfterQuietPeriod() {
@@ -42,9 +43,15 @@ it("clears a due removal only when nothing else still reads the board", async ()
     )
   }
 
-  // METR is the only source of the task horizon, so its removal must take the metric with it.
-  const metr = plan.find((item) => item.source === "metr")!
-  expect(removalBlockers({ ...metr, action: "removal-review" }, info).join()).toContain(
-    "Remove metrics left without a source: horizon80",
-  )
+  // A metric with one source must go with it.
+  for (const metric of METRICS) {
+    const [only, ...others] = metricProviders(metric, info)
+    const board = plan.find((item) => item.activeId === only)
+    if (!board || others.length) continue
+    const orphaned = removalBlockers({ ...board, action: "removal-review" }, info)
+      .find((line) => line.startsWith("Remove metrics left without a source: "))
+      ?.split(": ")[1]
+      ?.split(", ")
+    expect(orphaned).toContain(metric)
+  }
 })

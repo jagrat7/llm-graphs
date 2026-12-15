@@ -34,6 +34,26 @@ function scored(rows: Array<MetricRow>) {
   return new Set(rows.filter((row) => hasResult(row.metrics)).map((row) => row.sourceModelId))
 }
 
+/**
+ * Discovery must never stop the served edition from refreshing. When the successor can't be read
+ * or accepted, refresh the served edition alone and keep the edition state as it was.
+ */
+export async function refreshServed<T>(
+  provider: MetricProvider<T>,
+  previous: SourcePayload<T> | undefined,
+  discover: () => Promise<SourcePayload<T>>,
+  served: () => Promise<SourcePayload<T> | null | undefined>,
+): Promise<SourcePayload<T>> {
+  try {
+    return await discover()
+  } catch (error) {
+    const payload = await served().catch(() => null)
+    if (!payload) throw error
+    provider.validatePayload(payload)
+    return previous?.editions ? { ...payload, editions: previous.editions } : payload
+  }
+}
+
 /** An edition is a new series. Never infer a migration from a changed timestamp or effort. */
 export function selectEdition<T>(
   provider: MetricProvider<T>,

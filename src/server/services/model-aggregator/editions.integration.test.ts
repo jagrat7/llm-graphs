@@ -131,6 +131,43 @@ it("checks Terminal-Bench's published release against Harbor even while the pinn
   expect((await cache.read(terminal))?.payload.editions?.current.version).toBe("4.2")
 })
 
+it("keeps refreshing the served Terminal-Bench edition when the publisher's listing can't be accepted", async () => {
+  const clock = { now: Date.parse("2027-01-01") }
+  const store = await seededStore(clock)
+  const cache = new SourceCache(store, () => clock.now)
+  const rows = fixtures.terminalBench.payload.rows
+  const served = {
+    id: rows[0].leaderboard_id,
+    package: "terminal-bench/terminal-bench",
+    name: "4-1-0",
+    title: "Terminal-Bench 4.1",
+    dataset_version_ids: ["753d0cbf-a35c-4f27-8f78-c25a843f1c69"],
+  }
+  // The page lists the same release under a dataset the pinned board doesn't use.
+  const listed = { ...served, dataset_version_ids: [crypto.randomUUID()] }
+  const flight = JSON.stringify([
+    1,
+    "ab:" + JSON.stringify({ leaderboard: listed, rows: [] }) + "\n",
+  ])
+  const html = `<h1>TERMINAL-BENCH 4.1</h1><script>self.__next_f.push(${flight})</script>`
+  const first = rows[0]
+  const newRun = {
+    ...first,
+    id: "additional",
+    metadata: { ...first.metadata, model_display: { label: "New model" } },
+  }
+  const request = vi.fn<() => Promise<Response>>()
+  vi.stubGlobal("fetch", request)
+  request
+    .mockResolvedValueOnce(new Response(html))
+    .mockResolvedValueOnce(Response.json({ leaderboard: listed, rows }))
+    .mockResolvedValueOnce(Response.json({ leaderboard: served, rows: [...rows, newRun] }))
+  clock.now += DAY_MS
+  const refreshed = await cache.refreshNow(terminal)
+  expect(refreshed?.payload.rows).toHaveLength(rows.length + 1)
+  expect(refreshed?.payload.editions?.candidate).toBeUndefined()
+})
+
 it("keeps a new AutomationBench scoring system out of workflow completion while reporting the upgrade", async () => {
   const fetch = vi.fn<() => Promise<Response>>()
   vi.stubGlobal("fetch", fetch)

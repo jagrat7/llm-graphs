@@ -1,4 +1,4 @@
-import { selectEdition } from "../editions"
+import { refreshServed, selectEdition } from "../editions"
 import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, isKnownLevel, normalizeLevel, parseRows } from "../utils"
@@ -234,11 +234,14 @@ export class ReactBenchProvider
     const version =
       versions.toSorted((a, b) => b.localeCompare(a, "en", { numeric: true }))[0] ?? VERSION
     const current = previous?.editions?.current.version ?? VERSION
-    const latest = parseVersion(flight, version)
-    if (version !== VERSION && latest.rows.some((row) => row.trials !== 5 * row.tasks))
-      throw new Error("ReactBench trial count changed")
-    const active =
-      version !== current && versions.includes(current) ? parseVersion(flight, current) : undefined
-    return selectEdition(this, { version: VERSION }, previous, { version }, latest, active)
+    const served = async () => (versions.includes(current) ? parseVersion(flight, current) : null)
+    const discovered = async () => {
+      const latest = parseVersion(flight, version)
+      if (version !== VERSION && latest.rows.some((row) => row.trials !== 5 * row.tasks))
+        throw new Error("ReactBench trial count changed")
+      const active = version !== current ? ((await served()) ?? undefined) : undefined
+      return selectEdition(this, { version: VERSION }, previous, { version }, latest, active)
+    }
+    return refreshServed(this, previous, discovered, served)
   }
 }

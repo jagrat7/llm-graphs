@@ -1,6 +1,6 @@
 import { HarborProvider, type HarborPayload } from "../harbor/harbor"
 import { fetchOk } from "../utils"
-import { selectEdition } from "../editions"
+import { refreshServed, selectEdition } from "../editions"
 import { z } from "zod"
 
 const publishedBoard = z.object({
@@ -44,10 +44,15 @@ export class TerminalBenchProvider extends HarborProvider {
     const published = await fetchOk(this.displayName, this.href, { timeoutMs: 20_000 })
       .then(async (response) => discover(await response.text()))
       .catch(() => current)
-    const latest = await read(published)
-    const incumbent =
-      published.version !== current.version ? await read(current).catch(() => previous) : undefined
-    return selectEdition(this, initial, previous, published, latest, incumbent)
+    const discovered = async () => {
+      const latest = await read(published)
+      const incumbent =
+        published.version !== current.version
+          ? await read(current).catch(() => previous)
+          : undefined
+      return selectEdition(this, initial, previous, published, latest, incumbent)
+    }
+    return refreshServed(this, previous, discovered, () => read(current))
   }
 
   constructor() {

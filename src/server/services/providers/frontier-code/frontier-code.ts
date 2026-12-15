@@ -1,4 +1,4 @@
-import { selectEdition } from "../editions"
+import { refreshServed, selectEdition } from "../editions"
 import { z } from "zod"
 import { MetricProvider } from "../metric-provider"
 import { describeMetrics, fetchOk, isKnownLevel, parseRows, reasoningFromEffort } from "../utils"
@@ -188,15 +188,18 @@ export class FrontierCodeProvider
         .catch(() => undefined),
     ])
     const version = published ?? current
-    const latest = version === current ? active : await readEdition(version)
-    if (!latest) throw new Error("FrontierCode feed unavailable")
-    return selectEdition(
-      this,
-      { version: VERSION },
-      previous,
-      { version },
-      latest,
-      active ?? undefined,
-    )
+    const discovered = async () => {
+      const latest = version === current ? active : await readEdition(version)
+      if (!latest) throw new Error("FrontierCode feed unavailable")
+      return selectEdition(
+        this,
+        { version: VERSION },
+        previous,
+        { version },
+        latest,
+        active ?? undefined,
+      )
+    }
+    return refreshServed(this, previous, discovered, async () => active)
   }
 }
