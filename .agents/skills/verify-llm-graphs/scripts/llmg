@@ -8,7 +8,7 @@
 #                                      HTML + facts JSON to evidence and prints the facts
 #   llmg api <path> [--name N] [--header 'K: V']...
 #                                      fetch an API route; saves headers + body to evidence
-#   llmg browse <journey.mjs> [--name N] [--headed]
+#   llmg browse <journey.mjs> [--name N] [--headed] [--phone]
 #                                      run a Playwright journey (see ../journeys/) in Chromium;
 #                                      saves per-step screenshots, ARIA snapshots, and cookies
 #   llmg log [lines]                   tail this run's server log (upstream fetch failures land here)

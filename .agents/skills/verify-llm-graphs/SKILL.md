@@ -100,10 +100,10 @@ Use browser automation when the HTTP drive cannot test the change or leaves gaps
 
 ```bash
 LLMG_RUN=<id> $V browse source-chart.mjs       # a file in journeys/, or a path to your own
-LLMG_RUN=<id> $V browse ./my-journey.mjs --name settings-dialog [--headed]
+LLMG_RUN=<id> $V browse ./my-journey.mjs --name settings-dialog [--headed] [--phone]
 ```
 
-`browse` runs a journey under Node with this machine's Playwright (found from `playwright` on PATH, or `PLAYWRIGHT_ROOT`) and the system Chromium at `/usr/bin/chromium` (override with `CHROMIUM`). Each journey gets a fresh browser context with no cookies, a 1440×900 viewport, `baseURL` set to the run's `url`, clipboard permissions, and downloads enabled. It exits non-zero on the first failed check.
+`browse` runs a journey under Node with this machine's Playwright (found from `playwright` on PATH, or `PLAYWRIGHT_ROOT`) and the system Chromium at `/usr/bin/chromium` (override with `CHROMIUM`). Each journey gets a fresh browser context with no cookies, a 1440×900 viewport (with `--phone`, a 390×844 touch phone that lays the page out and zooms the way a phone does), `baseURL` set to the run's `url`, clipboard permissions, and downloads enabled. It exits non-zero on the first failed check.
 
 A journey is an ES module whose default export receives `{ page, context, base, step, check, cookies, saveDownload }`:
 
@@ -121,6 +121,8 @@ Evidence goes to `<evidence>/<journey-name>/`. A rerun in the same run gets `<jo
 [`journeys/bar-view.mjs`](journeys/bar-view.mjs) checks the bar view that a metric fixed per model (token price) opens on: it counts the bars, hovers one for its tooltip, flips the theme, goes to the scatter and back, downloads the share image, and loads the link on a phone, where the bars scroll sideways inside the chart while the page itself does not. Bars are `[data-ts-key^="effort-bars-0:"]` paths; their labels, logos, captions and axis title share that prefix, with `:value`, `:effort`, `:logo`, `:name:N`, `:fixed` and `:title` suffixes. Pick the metric pair with `X` and `Y`, e.g. `X=price Y=score $V browse bar-view.mjs`.
 
 [`journeys/quadrant-view.mjs`](journeys/quadrant-view.mjs) checks the quadrant view: a `view=quadrant` link opens one point per model with the cross's words at the tips and no axis titles or ticks. It goes to the scatter and back through `Chart view`, checking the link follows, flips the theme, downloads the share image, and loads the link on a phone. Override the chart with `QUERY`. The cross is `[data-ts-key^="quadrant-0:"]`: two rules, four arrowheads and the four words, over gridlines keyed `quadrant-0:grid:`.
+
+[`journeys/picker-fits-screen.mjs`](journeys/picker-fits-screen.mjs) checks the models popover through a resize: it opens the full list at 700px, narrows the window to 390px and widens it back with the list open, and at each size checks the page is as wide as the window, unzoomed, with the popover inside it (#201). Run it twice, plain and with `--phone`, since only a phone zooms out to fit a page that grows wider than it.
 
 [`journeys/optimal-corner-3d.mjs`](journeys/optimal-corner-3d.mjs) checks the 3D chart's optimal corner, a faint `--success` wash with no outline or label. It lives in WebGL, so the screenshots from the Perspective and Front views, in light and dark, and the share image are the proof; the checks cover the cube being drawn, `--success` resolving in both themes, and no word on the corner. Override the cube with `QUERY` (token price needs Artificial Analysis; `x=cost&y=score&z=context` does not). `BEFORE=1` only takes the pictures, for a revision without the corner.
 

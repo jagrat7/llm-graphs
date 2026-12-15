@@ -21,6 +21,7 @@ const { values, positionals } = parseArgs({
     evidence: { type: "string" },
     name: { type: "string" },
     headed: { type: "boolean", default: false },
+    phone: { type: "boolean", default: false },
   },
 })
 const journeyPath = positionals[0]
@@ -45,7 +46,9 @@ const browser = await chromium.launch({
 })
 const context = await browser.newContext({
   baseURL: values.base,
-  viewport: { width: 1440, height: 900 },
+  viewport: values.phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  isMobile: values.phone,
+  hasTouch: values.phone,
   acceptDownloads: true,
 })
 await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: values.base })
