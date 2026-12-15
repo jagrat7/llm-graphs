@@ -54,7 +54,7 @@ export function SourceSelect({
     info.metricProviders[METRIC_CONFIG[metric].dataKey],
     graph,
     info,
-  ).filter((id) => info.sources[id].archived && !info.sources[id].retired)
+  ).filter((id) => info.sources[id].archived)
   if (
     metric === "cost" ||
     metric === "duration" ||

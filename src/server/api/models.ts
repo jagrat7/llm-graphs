@@ -40,8 +40,4 @@ export const refreshSources = createServerOnlyFn((names: ReadonlyArray<SourceNam
   aggregator().refreshSources(names),
 )
 
-export const benchmarkArchive = createServerOnlyFn((name: string) =>
-  aggregator().getBenchmarkArchive(name),
-)
-
 export const benchmarkActivity = createServerOnlyFn(() => aggregator().getBenchmarkActivity())

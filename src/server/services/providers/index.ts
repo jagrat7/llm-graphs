@@ -1,5 +1,4 @@
 import { editionId } from "./editions"
-import { retiredBenchmarks } from "./retired"
 import { ArtificialAnalysisProvider } from "./artificial-analysis/artificial-analysis"
 import { METRProvider } from "./metr/metr"
 import { ArenaProvider } from "./arena/arena"
@@ -170,15 +169,6 @@ export const ProvidersService = {
         const position = providers.indexOf(family)
         if (position !== -1) providers.splice(position, 1, active, ...previous.map(id))
       }
-    }
-    for (const family of retiredBenchmarks) {
-      const versions = editions.find((item) => item.family === family)
-      const ids = versions
-        ? [...versions.previous, versions.current].map((v) =>
-            editionId(family, versions.original, v),
-          )
-        : [family]
-      for (const id of ids) info.sources[id].retired = true
     }
     return info
   },

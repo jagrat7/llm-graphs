@@ -1,4 +1,3 @@
-import { retiredBenchmarks } from "../providers/retired"
 import { editionRows } from "../providers/editions"
 import type { CachedPayload } from "../cache/cache"
 import type { MetricSource, ModelsDevPayload, SourcePayload } from "../providers"
@@ -36,10 +35,5 @@ export function catalogInput(cached: CachedPayload<ModelsDevPayload> | null) {
 
 /** The inputs' content stamps, which is all that can change the result between deploys. */
 export function inputsVersion(inputs: AggregatorInputs) {
-  return [
-    ...inputs.metricSources.filter((input) => !retiredBenchmarks.includes(input.name)),
-    inputs.catalog,
-  ]
-    .map((input) => input.version ?? "none")
-    .join("|")
+  return [...inputs.metricSources, inputs.catalog].map((input) => input.version ?? "none").join("|")
 }

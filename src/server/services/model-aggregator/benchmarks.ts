@@ -1,4 +1,3 @@
-import { retiredBenchmarks } from "../providers/retired"
 import { editionId } from "../providers/editions"
 import {
   BENCHMARK_REMOVAL_MS,
@@ -32,12 +31,11 @@ function status(
 }
 
 function maintenanceAction(
-  state: ReturnType<typeof status> | "retired",
+  state: ReturnType<typeof status>,
   candidate: "watch" | "adapter" | undefined,
   since: string | undefined,
   now: number,
 ) {
-  if (state === "retired") return "probe"
   if (state === "overdue" || state === "unavailable") return "repair"
   if (candidate === "adapter") return "upgrade"
   if (since && Date.parse(since) <= now - BENCHMARK_REMOVAL_MS) return "removal-review"
@@ -73,10 +71,7 @@ export function benchmarkReport(inputs: AggregatorInputs, snapshot: ModelSnapsho
     const activity = input.activity ?? (input.version ? baseline(input.version) : null)
     // Sparse catalog matches (especially for media) cannot date the whole board.
     const coverage = dated.length > models.size / 2 ? newest.date : null
-    const retired = retiredBenchmarks.includes(input.name)
-    const state = retired
-      ? "retired"
-      : status(activity, input.fetchedAt, source.refreshWindowMs, coverage, now)
+    const state = status(activity, input.fetchedAt, source.refreshWindowMs, coverage, now)
     const candidate = editions?.candidate
     const quietSince = activity?.modelsAddedAt ?? activity?.trackingSince
     const action = maintenanceAction(state, candidate?.reason, quietSince, now)
@@ -99,7 +94,7 @@ export function benchmarkReport(inputs: AggregatorInputs, snapshot: ModelSnapsho
           : source.displayName,
         href: source.href,
         status: state,
-        needsReview: action != null && action !== "observe" && action !== "probe",
+        needsReview: action != null && action !== "observe",
         checkedAt: input.fetchedAt,
         publisherUpdatedAt: publisherDates.toSorted().at(-1) ?? null,
         activity,

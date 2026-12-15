@@ -74,15 +74,11 @@ export function DataAge() {
     info.displayNames,
     report ? Date.parse(report.asOf) : now,
   )
-  const known = ages
-    .filter((source) => !info.sources[source.logo]?.retired)
-    .flatMap((source) => (source.ageMs === null ? [] : [source.ageMs]))
+  const known = ages.flatMap((source) => (source.ageMs === null ? [] : [source.ageMs]))
   const range = known.length ? ageRange(Math.min(...known), Math.max(...known)) : null
   const boards = new Map<string, Benchmark>(report?.benchmarks.map((item) => [item.source, item]))
   const priority = (key: string) => (boards.get(key)?.needsReview ? 1 : 0)
-  const rows = ages
-    .filter((source) => !info.sources[source.logo]?.retired)
-    .toSorted((a, b) => priority(b.key) - priority(a.key))
+  const rows = ages.toSorted((a, b) => priority(b.key) - priority(a.key))
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

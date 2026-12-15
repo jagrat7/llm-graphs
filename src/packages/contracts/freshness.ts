@@ -46,5 +46,4 @@ export const BENCHMARK_MIN_MODELS = 5
 export const BENCHMARK_MIN_COVERAGE = 0.5
 /** Allow one missed refresh before treating a feed as overdue. */
 export const BENCHMARK_OVERDUE_WINDOWS = 2
-export const BENCHMARK_ARCHIVE_PARAM = "archive"
 export const BENCHMARK_ACTIVITY_PATH = "/api/models/benchmarks"

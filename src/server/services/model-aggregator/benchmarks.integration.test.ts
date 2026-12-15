@@ -82,9 +82,6 @@ it("keeps the baseline and model additions across instances, unchanged checks, s
   clock.now += BENCHMARK_REMOVAL_MS - BENCHMARK_REVIEW_MS - DAY_MS
   const stale = await refresh(feed(initial, 0.5))
   expect(stale.action).toBe("removal-review")
-  const archive = await service(store, clock).getBenchmarkArchive(frontier.name)
-  expect(archive?.rows.map((row) => row.sourceModelId)).toEqual(["model-x", "model-y"])
-  expect(await service(store, clock).getBenchmarkArchive("modelsDevListing")).toBeNull()
   clock.now += frontier.refreshWindowMs * BENCHMARK_OVERDUE_WINDOWS + 1
   fetch.mockImplementation(async () => new Response(null, { status: 503 }))
   expect(await check()).toMatchObject({

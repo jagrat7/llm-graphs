@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest"
+import { expect, it } from "vitest"
 import { BENCHMARK_REMOVAL_MS, CHECKED_SUFFIX, SOURCE_STAMPS_KEY } from "#/packages/contracts"
 import {
   seededStore,
@@ -6,11 +6,9 @@ import {
   sources,
 } from "../src/server/services/model-aggregator/fixture-service"
 import { ProvidersService } from "../src/server/services/providers"
-import { maintenancePlan, retirement, revival } from "./benchmark-maintenance"
+import { maintenancePlan, removalBlockers } from "./benchmark-maintenance"
 
-afterEach(() => vi.unstubAllGlobals())
-
-it("guards a removal against intervening additions and probes the frozen results for genuinely new models", async () => {
+async function planAfterQuietPeriod() {
   const clock = { now: Date.parse("2027-01-01") + BENCHMARK_REMOVAL_MS }
   const store = await seededStore(clock)
   for (const source of sources)
@@ -19,35 +17,34 @@ it("guards a removal against intervening additions and probes the frozen results
       source.cacheKey + CHECKED_SUFFIX,
       new Date(clock.now).toISOString(),
     )
-  const app = service(store, clock)
-  const cursor = ProvidersService.metricSources.cursorBench
-  const plan = maintenancePlan(await app.getBenchmarkActivity())
-  const board = plan.find((item) => item.source === cursor.name)!
-  const archive = await app.getBenchmarkArchive(cursor.name)
-  if (!archive) throw new Error("No archive")
-  const frozen = retirement(board, archive)
-  expect(() => retirement({ ...board, action: "repair" }, archive)).toThrow()
-  expect(() =>
-    retirement(board, {
-      ...archive,
-      activity: { ...archive.activity!, modelsAddedAt: new Date(clock.now).toISOString() },
-    }),
-  ).toThrow()
-  const known = frozen.rows[0].rawId
-  const http = vi.fn<() => Promise<Response>>()
-  vi.stubGlobal("fetch", http)
-  for (const names of [[known], [known, "GPT-Next High"]]) {
-    const rows = names.map(
-      (name) => `<tr><td>1</td><td>${name}</td><td>44%</td><td>$1</td><td>100</td><td>10</td></tr>`,
+  return maintenancePlan(await service(store, clock).getBenchmarkActivity())
+}
+
+it("clears a due removal only when nothing else still reads the board", async () => {
+  const plan = await planAfterQuietPeriod()
+  const info = ProvidersService.info()
+  const cursor = plan.find((item) => item.source === "cursorBench")!
+  expect(cursor.branch).toBe("maintenance/benchmark-cursorBench")
+  expect(removalBlockers({ ...cursor, action: "removal-review" }, info)).toEqual([])
+  expect(removalBlockers({ ...cursor, action: "investigate" }, info)).toEqual([
+    "No removal review due",
+  ])
+  expect(
+    removalBlockers({ ...cursor, action: "investigate" }, info, "https://example.com/notice"),
+  ).toEqual([])
+
+  // DesignArena supplies another board's task costs, so removing it would break that chart.
+  const borrowed = ProvidersService.names.flatMap((id) => ProvidersService.taskCostsFrom(id) ?? [])
+  for (const source of new Set(borrowed)) {
+    const board = plan.find((item) => item.source === source)!
+    expect(removalBlockers({ ...board, action: "removal-review" }, info).join()).toContain(
+      "Migrate dependent cost and duration sources first",
     )
-    const header = ["", "Model", "Score", "Cost / task", "Tokens / task", "Steps / task"].map(
-      (cell) => `<th>${cell}</th>`,
-    )
-    http.mockResolvedValueOnce(
-      new Response(
-        `<h1>CursorBench 4.1</h1><table><thead>${header.join("")}</thead><tbody>${rows.join("")}</tbody></table>`,
-      ),
-    )
-    expect(await revival(frozen)).toEqual(names.length === 1 ? [] : ["gpt-next"])
   }
+
+  // METR is the only source of the task horizon, so its removal must take the metric with it.
+  const metr = plan.find((item) => item.source === "metr")!
+  expect(removalBlockers({ ...metr, action: "removal-review" }, info).join()).toContain(
+    "Remove metrics left without a source: horizon80",
+  )
 })

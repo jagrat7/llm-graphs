@@ -255,7 +255,7 @@ export function metricAxisLabel(
 /** The providers the chart offers for a metric. The first one is the default. */
 export function metricProviders(metric: Metric, info: ProvidersInfo) {
   return info.metricProviders[METRIC_CONFIG[metric].dataKey].filter(
-    (id) => !info.sources[id].archived && !info.sources[id].retired,
+    (id) => !info.sources[id].archived,
   )
 }
 

@@ -70,7 +70,6 @@ export type ProvidersInfo = {
     ProviderName,
     {
       archived?: boolean
-      retired?: boolean
       href: string
       abbreviation: string
       publisher: string
