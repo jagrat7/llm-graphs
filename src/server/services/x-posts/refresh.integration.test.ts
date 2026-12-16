@@ -9,6 +9,7 @@ import { database, useDatabase, type Database } from "../db/client"
 import { blocks, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { XPostsService } from "./index"
+import { xEmbed } from "./test-network"
 import { forgetView } from "./view"
 import type { XPost } from "./x-posts"
 
@@ -69,7 +70,7 @@ function answerX(url: string) {
       screen_name: post.author.handle,
       profile_image_url_https: post.author.avatarUrl,
     },
-    mediaDetails: [],
+    mediaDetails: xEmbed(id).mediaDetails,
   })
 }
 

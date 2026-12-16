@@ -320,9 +320,11 @@ function PreviewQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }
 export function XPostCard({
   post,
   models,
+  excerpt,
   className,
 }: {
   post: XPost
+  excerpt?: string
   models: ReadonlyArray<PostModel>
   className?: string
 }) {
@@ -330,7 +332,7 @@ export function XPostCard({
   const media = post.media.length > 0 ? post.media : (quote?.media ?? [])
   const quoteLeads = media !== post.media
   const [cover, ...more] = media
-  const style: RatioStyle = { "--ratio": plateRatio(cover) }
+  const style: RatioStyle = { "--ratio": plateRatio(excerpt ? null : cover) }
   const credit = `@${post.author.handle}`
   const site = siteOf(post)
 
@@ -338,8 +340,15 @@ export function XPostCard({
     <figure style={style} className={cn(POST_CARD_CLASS, className)}>
       <Dialog>
         <DialogTrigger render={<button type="button" className={PLATE_TRIGGER_CLASS} />}>
-          <span className={PLATE_CLASS}>
-            {cover ? (
+          <span
+            className={cn(
+              PLATE_CLASS,
+              (excerpt || !cover) && "flex aspect-auto min-h-(--row) items-center p-4",
+            )}
+          >
+            {excerpt ? (
+              <span className="text-field/relaxed wrap-anywhere">“{excerpt}”</span>
+            ) : cover ? (
               <img
                 {...plateImage(cover)}
                 alt={cover.alt ?? ""}
@@ -347,11 +356,11 @@ export function XPostCard({
                 className="size-full object-cover object-top"
               />
             ) : (
-              <span className="text-field line-clamp-6 p-3 text-left wrap-anywhere whitespace-pre-wrap">
+              <span className="text-field/relaxed line-clamp-8 wrap-anywhere whitespace-pre-wrap">
                 {post.text}
               </span>
             )}
-            <span className="absolute bottom-1.5 left-1.5 flex gap-1">
+            <span className={cn("absolute bottom-1.5 left-1.5 flex gap-1", excerpt && "hidden")}>
               {cover ? <PlayBadge media={cover} /> : null}
               {more.length > 0 ? (
                 <span className={BADGE_CLASS}>

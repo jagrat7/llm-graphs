@@ -219,3 +219,143 @@ it("requires strong independent evidence for text even on directly submitted lin
   expect(await direct()).toMatchObject({ accepted: [], errors: [expect.any(String)] })
   expect((await XPostsService.list({})).total).toBe(0)
 })
+
+function offerMedia(id: string, type: "photo" | "video") {
+  const embed = xEmbed(id, { likes: 20, preview: TALL })
+  network.x.set(id, {
+    ...embed,
+    mediaDetails: embed.mediaDetails.map((item) => ({ ...item, type })),
+  })
+  return submit([id], writer.id, [writer], { from: "agent" })
+}
+
+it("requires readable writing on a screenshot and visible actions for automation", async () => {
+  const answers = { ...textAnswers(), writing: { noul: 1 }, automation: { noul: 1 } }
+  const rejected = { screened: 1, accepted: [], errors: [] }
+  network.jev = () => ({ answers })
+  expect(await offerMedia("2059000000000000014", "video")).toMatchObject(rejected)
+  network.jev = () => ({ answers: { ...answers, writing: { noul: 0.1 } } })
+  expect(await offerMedia("2059000000000000015", "photo")).toMatchObject(rejected)
+
+  const run = { ...answers, category: { choice: "agents", probabilities: { agents: 1 } } }
+  network.jev = () => ({ answers: { ...run, automation: { noul: 0.2 } } })
+  expect(await offerMedia("2059000000000000016", "video")).toMatchObject(rejected)
+  network.jev = () => ({ answers: run })
+  expect(await offerMedia("2059000000000000017", "video")).toMatchObject({
+    accepted: [{ category: "agents" }],
+    errors: [],
+  })
+  network.jev = () => ({ answers })
+  expect(await offerMedia("2059000000000000018", "photo")).toMatchObject({
+    accepted: [{ category: "chat" }],
+    errors: [],
+  })
+})
+
+it("screens intentional ellipses but skips padded or explicitly truncated samples", async () => {
+  const id = "2059000000000000019"
+  const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
+  const post = (text: string) => ({
+    ...xEmbed(id, { text, likes: MIN_TEXT_LIKES }),
+    mediaDetails: [],
+  })
+  network.jev = () => ({ answers: textAnswers() })
+  network.x.set(
+    id,
+    post(`Writer ${" ".repeat(150)} wrote this https://example.org/${"a".repeat(150)}`),
+  )
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
+  network.x.set(id, { ...post(passage), truncated: true })
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
+  network.x.set(id, post(`${passage} Perhaps the sea remembered…`))
+  expect(await direct()).toMatchObject({
+    screened: 1,
+    accepted: [{ category: "chat" }],
+    errors: [],
+  })
+})
+
+it("screens the credited language sibling even when the searched media model came out later", async () => {
+  const image = {
+    ...writer,
+    id: "writer-image",
+    name: "Writer Image",
+    makes: "image" as const,
+    releaseDate: "2026-11-25",
+  }
+  const id = "2059000000000000022"
+  const embed = xEmbed(id, { likes: 20, preview: TALL })
+  network.x.set(id, {
+    ...embed,
+    mediaDetails: embed.mediaDetails.map((item) => ({ ...item, type: "photo" })),
+  })
+  network.jev = () => ({
+    answers: {
+      ...textAnswers(),
+      "credited:writer-image": { noul: 0 },
+      writing: { noul: 1 },
+      automation: { noul: 0 },
+    },
+  })
+  const report = await submit([id], image.id, [image, writer], { from: "agent" })
+  expect(report).toMatchObject({ accepted: [{ model: writer.id, category: "chat" }], errors: [] })
+})
+
+it("can credit automation shown in a later screenshot after a video title card", async () => {
+  const id = "2059000000000000023"
+  const embed = xEmbed(id, { likes: 20, preview: TALL })
+  const screenshot = png(640, 480)
+  const preview = "https://pbs.twimg.com/media/run.png"
+  network.sites.set(preview, { contentType: "image/png", body: screenshot })
+  network.x.set(id, {
+    ...embed,
+    mediaDetails: [
+      ...embed.mediaDetails,
+      { type: "photo", media_url_https: preview, original_info: { width: 640, height: 480 } },
+    ],
+  })
+  network.jev = (request) => {
+    const images = Object.values(requestSchema.parse(request).assets ?? {})
+    const visible = images.some((image) => image.data_base64 === screenshot.toString("base64"))
+    return {
+      answers: {
+        ...textAnswers(),
+        category: { choice: "agents", probabilities: { agents: 1 } },
+        writing: { noul: 0 },
+        automation: { noul: visible ? 1 : 0 },
+      },
+    }
+  }
+  const report = await submit([id], writer.id, [writer], { from: "agent" })
+  expect(report).toMatchObject({ accepted: [{ category: "agents" }], errors: [] })
+  expect((await XPostsService.examples())?.posts).toMatchObject([
+    { id, media: [{ kind: "video" }, { kind: "photo", previewUrl: preview }] },
+  ])
+})
+
+it("refreshes counts without replacing a screened sample with an unchecked caption or edit", async () => {
+  const shot = "2059000000000000020"
+  const text = "2059000000000000021"
+  const embed = xEmbed(text, { text: passage, likes: MIN_TEXT_LIKES })
+  network.jev = () => ({
+    answers: { ...textAnswers(), writing: { noul: 1 }, automation: { noul: 0 } },
+  })
+  await offerMedia(shot, "photo")
+  network.x.set(text, { ...embed, mediaDetails: [] })
+  await submit([text], writer.id, [writer], { from: "agent" })
+
+  network.x.set(shot, { ...xEmbed(shot), mediaDetails: [] })
+  network.x.set(text, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES + 1 })
+  expect(await XPostsService.refresh("all")).toMatchObject({ failed: 1, updated: 1 })
+  network.x.set(text, {
+    ...xEmbed(text, { text: "New caption", likes: MIN_TEXT_LIKES }),
+    mediaDetails: [],
+  })
+  expect(await XPostsService.refresh("all")).toMatchObject({ failed: 2, updated: 0 })
+
+  const gallery = await XPostsService.examples()
+  expect(gallery?.posts).toMatchObject([
+    { id: text, text: passage, likes: MIN_TEXT_LIKES + 1 },
+    { id: shot, media: [{ kind: "photo" }] },
+  ])
+})
