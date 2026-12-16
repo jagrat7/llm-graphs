@@ -67,6 +67,37 @@ export default async function categoryChips({ page, step, check }) {
     `and only theirs: ${menu.categories}`,
   )
 
+  const switched = await step("pick a coding benchmark from the Y menu", async () => {
+    await page.getByRole("combobox", { name: "Y-axis data source" }).click()
+    await page.waitForTimeout(400)
+    await page.locator('[data-axis="Y"][data-source-category="coding"]').first().click()
+    await settle()
+    return {
+      url: page.url(),
+      models: new URL(page.url()).searchParams.get("models"),
+      open: await open(graphs),
+      shown: await shown(),
+      marks: await page.locator(".ts-chart__marks [data-ts-key]").count(),
+    }
+  })
+  check(switched.shown === "coding", `the chart moved to coding: ${switched.shown}`)
+  check(switched.open.sort().join() === "coding,image", `both stay open: ${switched.open}`)
+  check(switched.models == null || switched.marks > 0, "coding draws models, not image's")
+
+  const swapped = await step("swap the axes", async () => {
+    await page.getByRole("button", { name: "Swap the X and Y axes" }).click()
+    await settle()
+    return { url: page.url(), open: await open(graphs), shown: await shown() }
+  })
+  check(swapped.open.sort().join() === "coding,image", `chips stay open: ${swapped.open}`)
+  check(swapped.shown == null, `no chip is the chart's: ${swapped.shown}`)
+
+  await step("swap back", async () => {
+    await page.getByRole("button", { name: "Swap the X and Y axes" }).click()
+    await settle()
+    return { open: await open(graphs), shown: await shown() }
+  })
+
   const closed = await step("close image with its X", async () => {
     await graphs.locator('[data-category="image"]').click()
     await settle()
@@ -90,8 +121,11 @@ export default async function categoryChips({ page, step, check }) {
     }
     const status = page.locator('[role="status"]').filter({ hasText: "Shift" })
     await status.waitFor({ timeout: 2000 })
-    return { text: await status.textContent(), open: await open(graphs) }
+    const text = await status.textContent()
+    await page.waitForTimeout(4600)
+    return { text, open: await open(graphs), left: await status.count() }
   })
+  check(hint.left === 0, "the hint went away after its time")
   check(hint.text.includes("Shift"), "the Shift hint shows")
   check(hint.open.length === 1, `each plain pick replaced the last: ${hint.open}`)
 
