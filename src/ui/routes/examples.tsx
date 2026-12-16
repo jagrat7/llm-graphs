@@ -332,7 +332,7 @@ function CategoryExamples({
             {metricAxisLabel(graph.y, source, info)}
           </p>
         ) : null}
-        <ul className="-mx-1.5 mt-1 grid gap-x-6 max-sm:hidden sm:max-lg:grid-cols-2">
+        <ul className="-mx-1.5 mt-1 grid grid-cols-[minmax(0,1fr)] gap-x-6 max-sm:hidden sm:max-lg:grid-cols-2">
           {ranked
             .toSorted((left, right) => (reading(right) ?? -Infinity) - (reading(left) ?? -Infinity))
             .map((model) => (
