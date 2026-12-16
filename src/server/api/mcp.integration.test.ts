@@ -135,7 +135,9 @@ const listed = async (client: Client, tab: string) =>
 const drawn = new Map<string, Set<string>>()
 async function drawnBy(graph: CategoryGraph) {
   if (!drawn.has(graph.key)) {
-    drawn.set(graph.key, categoryGraphModels(graph, ProvidersService.info(), await snapshot()))
+    const models = await snapshot()
+    // The tool reads the editions the snapshot serves, so a tab draws its current edition.
+    drawn.set(graph.key, categoryGraphModels(graph, ProvidersService.info(models.editions), models))
   }
   return drawn.get(graph.key) ?? new Set()
 }

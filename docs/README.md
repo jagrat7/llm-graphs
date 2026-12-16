@@ -110,7 +110,7 @@ So AI Empirically pulls those sources into one place and plots them against each
 | [CursorBench](https://cursor.com/evals)                                                                                                         | Coding scores in Cursor, task cost                        |
 | [FrontierCode](https://cognition.com/frontiercode)                                                                                              | Coding scores, task cost                                  |
 | [ARC Prize · ARC-AGI-2](https://arcprize.org/leaderboard)                                                                                       | Reasoning scores, task cost                               |
-| [AutomationBench](https://zapier.com/benchmarks)                                                                                                | Workflow automation scores, task cost                     |
+| [AutomationBench](https://zapier.com/benchmarks)                                                                                                | Workflow reliability (pass^5), task cost                  |
 | [Arena Text](https://arena.ai/leaderboard/text)                                                                                                 | Human preference ratings, vote counts                     |
 | [models.dev](https://models.dev/)                                                                                                               | Model catalog, context length, the lab's own token prices |
 

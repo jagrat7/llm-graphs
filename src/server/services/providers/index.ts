@@ -38,6 +38,7 @@ import {
   METRIC_KEYS,
   type EditionListing,
   type MetricKey,
+  type MetricPresentation,
   type ProviderName,
   type ProvidersInfo,
 } from "./provider.types"
@@ -93,6 +94,15 @@ function taskCosts(name: ProviderName) {
   return board ? { taskCostsFrom: board } : {}
 }
 
+function presentations(readers: Partial<Record<MetricKey, { presentation?: MetricPresentation }>>) {
+  return Object.fromEntries(
+    METRIC_KEYS.flatMap((key) => {
+      const presentation = readers[key]?.presentation
+      return presentation ? [[key, presentation]] : []
+    }),
+  )
+}
+
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the registry defines this union
 const names = Object.keys(metricSources) as Array<ProviderName>
 
@@ -138,30 +148,29 @@ export const ProvidersService = {
           ),
         ),
       ),
-      presentation: record((name) =>
-        Object.fromEntries(
-          METRIC_KEYS.flatMap((key) => {
-            const presentation = metricSources[name].metrics[key]?.presentation
-            return presentation ? [[key, presentation]] : []
-          }),
-        ),
-      ),
+      presentation: record((name) => presentations(metricSources[name].metrics)),
     }
     for (const { family, original, current, previous } of editions) {
       const id = (version: string) => editionId(family, original, version)
       const active = id(current)
+      // The family's own key is one of the editions, so read what they share before it changes.
+      const presentation = info.presentation[family]
+      const notes = info.notes[family]
       for (const version of [...previous, current]) {
         const key = id(version)
+        const own = metricSources[family].editionMetrics?.[version]
         info.displayNames[key] = metricSources[family].displayName.replace(original, version)
         info.sources[key] = { ...info.sources[family], archived: key !== active }
         info.scopes[key] = info.scopes[family]
-        info.presentation[key] = info.presentation[family]
-        info.notes[key] = Object.fromEntries(
-          Object.entries(info.notes[family]).map(([metric, note]) => [
-            metric,
-            note.replace(original, version),
-          ]),
-        )
+        info.presentation[key] = own ? presentations(own) : presentation
+        info.notes[key] = own
+          ? metricNotes(own)
+          : Object.fromEntries(
+              Object.entries(notes).map(([metric, note]) => [
+                metric,
+                note.replace(original, version),
+              ]),
+            )
       }
       for (const providers of Object.values(info.metricProviders)) {
         const position = providers.indexOf(family)

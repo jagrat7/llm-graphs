@@ -12,6 +12,8 @@ import { readMetrics } from "./utils"
 export abstract class MetricProvider<TRow> {
   abstract readonly displayName: string
   abstract readonly metrics: MetricReaders<TRow>
+  /** Labels and notes for an edition that measured something else, by version. */
+  readonly editionMetrics?: Partial<Record<string, MetricReaders<TRow>>>
   abstract toMetricRows(payload: SourcePayload<TRow>): Array<MetricRow>
 
   trackActivity(
