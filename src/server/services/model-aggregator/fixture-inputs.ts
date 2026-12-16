@@ -1,6 +1,7 @@
 import type { CachedPayload } from "../cache/cache"
 import type { ArtificialAnalysisPayload, ModelsDevPayload } from "../providers"
 import type { AggregatorInputs } from "./model-aggregator.types"
+import type { AutomationBenchPayload } from "../providers/automation-bench/automation-bench"
 
 import { ProvidersService } from "../providers"
 import artificialAnalysisFixture from "./fixtures/artificial-analysis.json"
@@ -47,7 +48,8 @@ export const fixtures = {
   frontierCode: frontierCodeFixture,
   reactBench: reactBenchFixture,
   arcPrize: arcPrizeFixture,
-  automationBench: automationBenchFixture,
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON widens reasoning modes to string; editions.integration.test.ts checks it against a fresh read
+  automationBench: automationBenchFixture as CachedPayload<AutomationBenchPayload>,
   terminalBench: terminalBenchFixture,
   terminalBenchScience: terminalBenchScienceFixture,
   arena: arenaFixture,

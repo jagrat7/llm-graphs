@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { afterEach, expect, it, vi } from "vitest"
 import {
   BENCHMARK_MIN_MODELS,
@@ -201,25 +202,58 @@ it("keeps refreshing Terminal-Bench 4.1 once its board also ranks a patched data
   expect(refreshed?.payload.editions?.current.version ?? "4.1").toBe("4.1")
 })
 
-it("keeps a new AutomationBench scoring system out of workflow completion while reporting the upgrade", async () => {
-  const fetch = vi.fn<() => Promise<Response>>()
-  vi.stubGlobal("fetch", fetch)
-  fetch
-    .mockResolvedValueOnce(
-      new Response(
-        '<script src="https://framerusercontent.com/sites/demo/script_main.x.mjs"></script>',
-      ),
-    )
-    .mockResolvedValueOnce(new Response("import(`./data.mjs`)),path:`/benchmarks`"))
-    .mockResolvedValueOnce(
-      new Response(
-        "v=`1.5.3`,w=100,g=5,s=[[1,`New`,`98%`,`69%`,`$9`]],a=`1.0.6`,t=657,q=[[1,`Original`,`25%`,`$1`]]",
-      ),
-    )
+it("serves AutomationBench 1.5.3 on pass^5 beside the 1.0.6 archive that old links name", async () => {
+  const clock = { now: Date.parse(fixtures.automationBench.fetchedAt) }
+  const store = await seededStore(clock)
+  const cache = new SourceCache(store, () => clock.now)
+  const route = await readFile(
+    new URL("../providers/automation-bench/fixtures/route-module.txt", import.meta.url),
+    "utf8",
+  )
+  const main = "https://framerusercontent.com/sites/demo/script_main.x.mjs"
+  const upstream = vi.fn(async (url: string) =>
+    url === "https://zapier.com/benchmarks"
+      ? new Response(`<script type="module" src="${main}"></script>`)
+      : url === main
+        ? new Response("import(`./route.mjs`)),path:`/benchmarks`")
+        : url === "https://framerusercontent.com/sites/demo/route.mjs"
+          ? new Response(route)
+          : Response.error(),
+  )
+  vi.stubGlobal("fetch", upstream)
   const source = ProvidersService.metricSources.automationBench
-  const payload = await source.fetchPayload()
-  expect(payload.editions?.candidate).toMatchObject({ version: "1.5.3", reason: "adapter" })
-  expect(source.toMetricRows(payload).map((row) => [row.rawId, row.metrics.score])).toEqual([
-    ["Original", 25],
-  ])
+
+  clock.now += DAY_MS
+  const stored = await cache.refreshNow(source)
+  expect(stored?.payload).toEqual(fixtures.automationBench.payload)
+
+  const app = service(store, clock)
+  const board = (await app.getBenchmarkActivity()).benchmarks.find(
+    (benchmark) => benchmark.source === source.name,
+  )!
+  expect(board).toMatchObject({
+    activeId: "automationBench@1.5.3",
+    archived: ["1.0.6"],
+    candidate: null,
+  })
+  expect(board.action).not.toBe("upgrade")
+
+  const { variants, editions } = await app.getSnapshot()
+  const neon = (id: typeof board.activeId) =>
+    variants[id]?.find((run) => run.entryId === "gemini-4-neon" && run.level === "xhigh")
+  expect(neon(board.activeId)?.metrics.score).toBe(71)
+  expect(neon(board.activeId)?.measurements?.score?.label).toBe("AutomationBench 1.5.3")
+  expect(neon(source.name)?.metrics.score).toBe(56.32)
+  expect(neon(source.name)?.measurements?.score?.label).toBe("AutomationBench 1.0.6")
+
+  const info = ProvidersService.info(editions)
+  expect(info.presentation[board.activeId].score?.label).toBe("pass^5 reliability")
+  expect(info.notes[board.activeId].score).toMatch(/^AutomationBench 1\.5\.3; pass\^5/)
+  expect(info.presentation[source.name].score?.label).toBe("Workflow completion")
+  expect(info.notes[source.name].score).toMatch(/^AutomationBench 1\.0\.6; strict workflow/)
+  expect(metricProviders("score", info)).toContain(board.activeId)
+  expect(metricProviders("score", info)).not.toContain(source.name)
+  expect(axisSettings({ x: "cost", y: "score", ySource: source.name }, info).y.source).toBe(
+    source.name,
+  )
 })

@@ -364,6 +364,7 @@ describe("the snapshot in parts", () => {
 
     expect(tag).toBe((await aggregator.getTaggedSnapshot()).tag)
     expect({
+      ...(index.editions && { editions: index.editions }),
       entries: read(index.entries),
       logos: read(index.logos),
       variants: Object.fromEntries(
