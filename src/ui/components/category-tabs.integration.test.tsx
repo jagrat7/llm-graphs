@@ -9,7 +9,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, beforeAll, describe, expect } from "vitest"
+import { afterEach, beforeAll, describe, expect, vi } from "vitest"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
@@ -50,6 +50,7 @@ function renderTabs(
   path: string,
   open: (search: Record<string, unknown>) => ReadonlyArray<CategoryKey>,
   only?: ReadonlyArray<CategoryKey>,
+  current?: CategoryKey | null,
 ) {
   const client = new QueryClient()
   client.setQueryData(providersInfoQueryOptions.queryKey, info)
@@ -58,7 +59,9 @@ function renderTabs(
     getParentRoute: () => root,
     path: target === "graph" ? "/" : "/examples",
     component: function Page() {
-      return <CategoryTabs target={target} open={open(page.useSearch())} only={only} />
+      return (
+        <CategoryTabs target={target} open={open(page.useSearch())} current={current} only={only} />
+      )
     },
   })
   const router = createRouter({
@@ -154,6 +157,29 @@ describe("category tabs on the examples page", () => {
     ).toEqual([picks.at(-1)])
     expect(screen.getByRole("status").textContent).toContain("Shift")
   })
+
+  it("lets the hint go by itself while the row stays", async () => {
+    renderTabs("examples", "/examples", examplesOpen)
+    await screen.findAllByRole("link")
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      for (const key of ["coding", "image"] as const) {
+        const chip = document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
+        await act(async () => {
+          fireEvent.click(chip)
+        })
+      }
+      expect(screen.getByRole("status").textContent).toContain("Shift")
+
+      await act(async () => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(screen.getByRole("status").textContent).toBe("")
+      expect(screen.getAllByRole("link").length).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 const DRAWN = CATEGORY_GRAPHS.filter((graph) => categoryGraphSearch(graph, info) != null).map(
@@ -184,6 +210,46 @@ describe("category tabs on the graphs page", () => {
           moved ? categoryGraphSearch(graph, info)!.y : null,
         )
       }
+    },
+  )
+
+  it.prop(
+    [fc.uniqueArray(fc.constantFrom(...DRAWN), { minLength: 2 }), fc.constantFrom(...DRAWN)],
+    {
+      numRuns: 10,
+    },
+  )(
+    "keeps the listed chips open on a chart no chip describes, and Shift adds to them",
+    async (listed, extra) => {
+      cleanup()
+      const router = renderTabs(
+        "graph",
+        `/?x=score&y=cost&category=${listParam(listed)}`,
+        (search) => parseCategoryList(search.category) ?? [],
+        undefined,
+        null,
+      )
+      await screen.findAllByRole("link")
+
+      expect(document.querySelector('[aria-current="page"]')).toBeNull()
+      expect(
+        Array.from(document.querySelectorAll("[data-open]"), (chip) =>
+          chip.getAttribute("data-category"),
+        ),
+      ).toEqual(CATEGORY_GRAPHS.map((graph) => graph.key).filter((key) => listed.includes(key)))
+
+      const chip = document.querySelector<HTMLElement>(`[data-category="${extra}"]`)!
+      await act(async () => {
+        fireEvent.click(chip, { shiftKey: true })
+      })
+      const after = parseCategoryList(
+        (router.state.location.search as Record<string, unknown>).category,
+      )
+      const next = listed.includes(extra)
+        ? listed.filter((key) => key !== extra)
+        : [...listed, extra]
+      // One chip left is the chart's own, which the link names by its axes alone.
+      expect(after).toEqual(next.length === 1 ? undefined : next)
     },
   )
 })

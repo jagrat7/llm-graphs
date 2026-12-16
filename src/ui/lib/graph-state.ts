@@ -4,7 +4,13 @@ import type { MetricBinding } from "./model-view"
 
 import { DEFAULT_PICK_LIMITS } from "#/packages/contracts"
 
-import { categoryGraphSearch, pinnedModels, type CategoryGraph } from "./category-graphs"
+import {
+  activeCategoryGraph,
+  categoryGraphSearch,
+  pinnedModels,
+  type CategoryGraph,
+  type CategoryKey,
+} from "./category-graphs"
 import { defaultPicks, offeredVariants } from "./model-view"
 import { buildPlotData, plotQuality } from "./comparison-plot-data"
 import { METRICS, METRIC_CONFIG, resolveSource, metricProviders, type Metric } from "./metrics"
@@ -224,4 +230,26 @@ export function graphCases(info: ProvidersInfo, { allOrders = true, allSources =
         }),
       ),
   )
+}
+
+/**
+ * A Y benchmark from another open chip moves the chart to that chip, so it opens the way a click
+ * on the chip would: on the reader's own picks and the chip's saved view and log axes, rather
+ * than the last chip's models.
+ */
+export function switchedGraph<
+  Search extends GraphSearch & {
+    models?: unknown
+    view?: unknown
+    log?: unknown
+    linear?: unknown
+  },
+>(next: Search, from: CategoryKey | null, info: ProvidersInfo): { search: Search; moved: boolean } {
+  const to = activeCategoryGraph(axisSettings(next, info), info)
+  if (from == null || to == null || to === from) return { search: next, moved: false }
+
+  return {
+    search: { ...next, models: undefined, view: undefined, log: undefined, linear: undefined },
+    moved: true,
+  }
 }

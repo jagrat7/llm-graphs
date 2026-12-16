@@ -105,12 +105,16 @@ it.prop([
   fc.option(fc.constantFrom(...TABS), { nil: null }),
   fc.option(fc.uniqueArray(fc.constantFrom(...TABS)), { nil: undefined }),
 ])(
-  "opens the chart's own chip last, alone without a list, and none once the list is emptied",
+  "opens the chart's own chip last, alone without a list, none once the list is emptied, and the list off a chip",
   (active, listed) => {
     const open = openGraphs(active, listed)
 
     expect(new Set(open).size).toBe(open.length)
-    if (active == null || listed?.length === 0) {
+    if (active == null) {
+      expect(open).toEqual(listed ?? [])
+      return
+    }
+    if (listed?.length === 0) {
       expect(open).toEqual([])
       return
     }

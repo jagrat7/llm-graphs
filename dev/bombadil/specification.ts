@@ -420,10 +420,10 @@ export const examplesFilterMatchesTheLink = always(
   ),
 )
 
-// With chips open, every Y benchmark on offer belongs to one of them.
+// With the chart on an open chip, every Y benchmark on offer belongs to an open chip.
 const ySourcesStayOnTheTab = () => {
-  const { graphChips, ySourceCategories } = page.current
-  if (graphChips.length === 0) return true
+  const { activeGraph, graphChips, ySourceCategories } = page.current
+  if (activeGraph == null || graphChips.length === 0) return true
   const open = new Set(graphChips.map((chip) => chip.benchmarks))
 
   return ySourceCategories.every((category) => open.has(category))

@@ -43,6 +43,7 @@ import {
   hasMeaningfulComparison,
   scoreSourceOf,
   shareSources,
+  switchedGraph,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
 import {
@@ -366,13 +367,25 @@ function ComparePage() {
     // arriving in the background.
     const whole = fullSnapshot ?? (await fetchWholeSnapshot(queryClient).catch(() => undefined))
     const compatible = whole ? compatibleComparison(next, info, whole, pins) : next
+    const { search: switched, moved } = switchedGraph(
+      {
+        ...search,
+        ...compatible,
+        z: compatible.z,
+        xSource: compatible.xSource,
+        ySource: compatible.ySource,
+        zSource: compatible.zSource,
+      },
+      category,
+      info,
+    )
     setMorphPhase("instant")
-    updateSearch({
-      ...compatible,
-      z: compatible.z,
-      xSource: compatible.xSource,
-      ySource: compatible.ySource,
-      zSource: compatible.zSource,
+    // A move to another open chip promises its chart, as a click on the chip does.
+    void navigate({
+      search: switched,
+      state: { graphShortcut: moved },
+      replace: true,
+      resetScroll: false,
     })
   }
 
@@ -660,6 +673,7 @@ function ComparePage() {
       <div className="contents min-[56rem]:mx-auto min-[56rem]:block min-[56rem]:w-fit min-[56rem]:max-w-full min-[56rem]:shrink-0">
         <CategoryTabs
           open={open}
+          current={category}
           unavailable={unavailableCategories}
           className="min-[56rem]:w-0 min-[56rem]:min-w-full"
         />
@@ -669,7 +683,7 @@ function ComparePage() {
           onSwapAxes={handleSwapAxes}
           disabled={controlsDisabled}
           unavailableMetrics={unavailableChoices}
-          graphs={open}
+          graphs={category == null ? [] : open}
         >
           {picker}
         </AxisControls>

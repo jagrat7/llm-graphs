@@ -91,13 +91,19 @@ function listed(next: ReadonlyArray<CategoryKey>) {
  */
 export function CategoryTabs({
   open,
+  current = open.at(-1) ?? null,
   unavailable = [],
   target = "graph",
   only,
   className,
 }: {
-  /** The open chips in the order they were picked; on the Graphs page the last is on screen. */
+  /** The open chips in the order they were picked. */
   open: ReadonlyArray<CategoryKey>
+  /**
+   * The chip whose chart is on screen, open or not: by default the last open one. On the Graphs
+   * page it is the chart's own, or null for a chart no chip describes.
+   */
+  current?: CategoryKey | null
   /** Keys whose graph has nothing to draw right now, as when a benchmark is unreachable. */
   unavailable?: ReadonlyArray<CategoryKey>
   /** Where a chip leads: that subject's graph, or its examples or usage. */
@@ -113,7 +119,6 @@ export function CategoryTabs({
   const [hint, setHint] = useState(false)
   const lastPick = useRef<number | null>(null)
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const current = open.at(-1) ?? null
 
   function measure(nav: HTMLElement) {
     const before = nav.scrollLeft > 1
@@ -130,9 +135,9 @@ export function CategoryTabs({
     observer.observe(nav)
     for (const chip of nav.children) observer.observe(chip)
     return () => {
+      // The hint's timer outlives this: the ref is new each render, so its cleanup runs then too.
       observer.disconnect()
       row.current = null
-      clearTimeout(hintTimer.current)
     }
   }
 

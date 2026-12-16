@@ -153,13 +153,14 @@ export function toggleCategory(
 
 /**
  * The Graphs page's open chips, the one whose chart is on screen last. A link without a list
- * opens just the chart's own; an empty list, left by closing the last chip, opens none.
+ * opens just the chart's own; an empty list, left by closing the last chip, opens none. A chart
+ * no chip describes, as after swapping the axes, keeps the listed chips open.
  */
 export function openGraphs(
   active: CategoryKey | null,
   listed: ReadonlyArray<CategoryKey> | undefined,
 ): Array<CategoryKey> {
-  if (active == null) return []
+  if (active == null) return [...(listed ?? [])]
   if (listed == null) return [active]
   if (listed.length === 0) return []
 
