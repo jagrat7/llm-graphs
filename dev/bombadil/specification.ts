@@ -116,15 +116,30 @@ function offscreenPopups(document: Document, window: Window) {
   })
 }
 
+/** The chips a link opens: a list, or a lone key from an older link. */
+function chipsInLink(url: URL): Array<string> | null {
+  const raw = url.searchParams.get("category")
+  if (raw == null) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (Array.isArray(parsed)) return parsed.filter((each) => typeof each === "string")
+  } catch {
+    // A bare key isn't JSON.
+  }
+  return [raw]
+}
+
 const page = extract((state) => {
   const { document, window } = state
   const url = new URL(window.location.href)
   const frame = document.querySelector('[data-chart-frame="loaded"]')
   const viewSwitch = document.querySelector('[role="group"][aria-label="Chart view"]')
   const toolbar = viewSwitch?.parentElement?.parentElement ?? null
-  const category = url.searchParams.get("category")
-  const section = category == null ? null : document.getElementById(category)
-  const examplesSection = section?.tagName === "SECTION" ? section : null
+  const categories = chipsInLink(url)
+  const examplesSections = (categories ?? []).flatMap((key) => {
+    const section = document.getElementById(key)
+    return section?.tagName === "SECTION" ? [section] : []
+  })
   const sortMenu = document.querySelector('[data-slot="select-trigger"][aria-label="Sort posts"]')
   const plotText = Array.from(
     document.querySelectorAll("svg.ts-chart text"),
@@ -135,6 +150,13 @@ const page = extract((state) => {
     document
       .querySelector('nav[aria-label="Graphs by category"] [aria-current="page"]')
       ?.getAttribute("data-category") ?? null
+  const graphChips = Array.from(
+    document.querySelectorAll('nav[aria-label="Graphs by category"] [data-open]'),
+    (chip) => ({
+      key: chip.getAttribute("data-category") ?? "",
+      benchmarks: chip.getAttribute("data-benchmarks") ?? "",
+    }),
+  )
   // What the reader saved for the graph tab on screen. A page with an opaque origin, such as a
   // sandboxed one, throws on any read of its cookies.
   let saved: { view?: unknown; log?: unknown; pareto?: unknown } = {}
@@ -172,6 +194,9 @@ const page = extract((state) => {
     })),
     frontierPressed: frontierToggle ? frontierToggle.getAttribute("aria-pressed") === "true" : null,
     activeGraph,
+    // The open graph chips, in the row's order, and the category of each one's benchmarks.
+    graphChips,
+    graphsInLink: url.pathname === "/" ? categories : null,
     // The categories of the Y benchmarks on offer, while that menu is open.
     ySourceCategories: Array.from(
       document.querySelectorAll('[data-axis="Y"][data-source-category]'),
@@ -212,13 +237,25 @@ const page = extract((state) => {
           ?.getAttribute("aria-label") ?? null,
       clear: document.querySelector('[aria-label="Clear filter"]') != null,
       tabs: box(document.querySelector('nav[aria-label="Examples by category"]')),
-      category,
-      // The tab's own models, as its section lists them; null while the section isn't shown.
-      categoryModels: examplesSection
-        ? Array.from(examplesSection.querySelectorAll("a[data-model]"), (link) =>
-            link.getAttribute("data-model"),
-          )
-        : null,
+      categories,
+      // The open chips' own models, as their sections list them; null while none is shown.
+      categoryModels:
+        examplesSections.length > 0
+          ? examplesSections.flatMap((section) =>
+              Array.from(section.querySelectorAll("a[data-model]"), (link) =>
+                link.getAttribute("data-model"),
+              ),
+            )
+          : null,
+      // The subjects whose sections are on the page.
+      sections: Array.from(
+        document.querySelectorAll("section[aria-labelledby^='examples-']"),
+        (section) => section.id,
+      ),
+      openChips: Array.from(
+        document.querySelectorAll('nav[aria-label="Examples by category"] [data-open]'),
+        (chip) => chip.getAttribute("data-category") ?? "",
+      ),
       offered: Array.from(
         document.querySelectorAll('[data-slot="combobox-item"][data-model]'),
         (option) => ({
@@ -383,24 +420,69 @@ export const examplesFilterMatchesTheLink = always(
   ),
 )
 
-// The current benchmark is one of the tab's, so on a tab every one offered shares its category.
+// With chips open, every Y benchmark on offer belongs to one of them.
 const ySourcesStayOnTheTab = () => {
-  const { activeGraph, ySourceCategories } = page.current
+  const { graphChips, ySourceCategories } = page.current
+  if (graphChips.length === 0) return true
+  const open = new Set(graphChips.map((chip) => chip.benchmarks))
 
-  return activeGraph == null || new Set(ySourceCategories).size <= 1
+  return ySourceCategories.every((category) => open.has(category))
 }
 
 /**
- * On a graph tab, the Y axis offers only that tab's benchmarks, so picking one never moves the
- * chart to another tab. The menu redraws a moment after the link changes.
+ * With graph chips open, the Y axis offers only their benchmarks, so picking one never moves the
+ * chart off them. The menu redraws a moment after the link changes.
  */
 export const yBenchmarksStayOnTheTab = always(
   now(() => !ySourcesStayOnTheTab()).implies(eventually(ySourcesStayOnTheTab).within(1, "seconds")),
 )
 
+// The chart on screen is the open chip's, and the chips are the ones the link lists.
+const graphChipsMatchTheLink = () => {
+  const { path, activeGraph, graphChips, graphsInLink } = page.current
+  if (path !== "/") return true
+  if (activeGraph != null && !graphChips.some((chip) => chip.key === activeGraph)) return false
+  const listed = new Set(graphsInLink ?? [])
+
+  return graphChips.every((chip) => chip.key === activeGraph || listed.has(chip.key))
+}
+
+/**
+ * On the Graphs page the chip marked as the chart's is open, and any other open chip is one the
+ * link lists. The row redraws a moment after the link changes.
+ */
+export const graphChipsAgreeWithTheLink = always(
+  now(() => !graphChipsMatchTheLink()).implies(
+    eventually(graphChipsMatchTheLink).within(1, "seconds"),
+  ),
+)
+
+// The examples page shows a section only for an open chip, and every chip open is one the link
+// lists.
+const examplesSectionsMatchChips = () => {
+  const { path, examples } = page.current
+  if (path !== "/examples" || examples.categories == null) return true
+  const listed = new Set(examples.categories)
+
+  return (
+    examples.sections.every((key) => listed.has(key)) &&
+    examples.openChips.every((key) => listed.has(key))
+  )
+}
+
+/**
+ * The examples page's sections and open chips follow the link's chips. The page redraws a
+ * moment after the link changes.
+ */
+export const examplesSectionsFollowTheChips = always(
+  now(() => !examplesSectionsMatchChips()).implies(
+    eventually(examplesSectionsMatchChips).within(1, "seconds"),
+  ),
+)
+
 const examplesFilterMatchesTab = () => {
   const { path, examples } = page.current
-  if (path !== "/examples" || examples.category == null || examples.categoryModels == null) {
+  if (path !== "/examples" || examples.categories == null || examples.categoryModels == null) {
     return true
   }
   const inTab = new Set(examples.categoryModels)
@@ -409,8 +491,8 @@ const examplesFilterMatchesTab = () => {
 }
 
 /**
- * On a category tab, the examples filter offers only that tab's models, and the ones already
- * picked so they can be removed. The page redraws a moment after the link changes.
+ * With chips open, the examples filter offers only their models, and the ones already picked
+ * so they can be removed. The page redraws a moment after the link changes.
  */
 export const examplesFilterOffersTheTabsModels = always(
   now(() => !examplesFilterMatchesTab()).implies(
@@ -495,6 +577,10 @@ const LINKS = PAIRS.flatMap(([x, y], index) => {
     "/examples?category=video",
     "/examples?sort=liked",
     "/examples?category=coding&sort=liked",
+    `/examples?category=${encodeURIComponent(JSON.stringify(["coding", "video"]))}`,
+    `/?category=${encodeURIComponent(JSON.stringify(["image", "coding"]))}`,
+    `/?category=${encodeURIComponent(JSON.stringify([]))}`,
+    `/usage?category=${encodeURIComponent(JSON.stringify(["coding", "image"]))}`,
     "/examples?sort=oldest",
     `/examples?category=image&models=${encodeURIComponent(JSON.stringify(["claude-opus-5-5"]))}`,
     `/examples?models=${encodeURIComponent(JSON.stringify(["claude-fable-5-2", "gpt-6-2-sol"]))}`,
