@@ -6,6 +6,7 @@ import {
   MIN_P_CREDITED,
   MIN_P_OUTPUT,
   MIN_P_SUITABLE,
+  MIN_VISIBLE_EVIDENCE,
   SWITCH_MARGIN,
 } from "#/packages/contracts"
 
@@ -255,14 +256,14 @@ const unsureBy = fc.oneof(
 )
 
 it.prop([screened, unsureBy])(
-  "keeps a sure output under the searched model when it credits it and no version clearly more, and drops it once it's unsure",
+  "keeps an unambiguous output under the searched model and drops it once it's unsure",
   ({ screen, searched, versions }, unsure) => {
     const own = Math.max(creditOf(screen, searched), MIN_P_CREDITED)
     const credited = Object.fromEntries([
       [searched.id, own],
       ...versions.map((version) => {
         const credit = creditOf(screen, version)
-        return [version.id, credit < own + SWITCH_MARGIN ? credit : own]
+        return [version.id, credit < MIN_P_CREDITED || own >= credit + SWITCH_MARGIN ? credit : 0]
       }),
     ])
     const sureOutput = {
@@ -283,6 +284,31 @@ const sure = {
   categories: { coding: 1 },
   credited: {},
 }
+
+it.prop([fc.constantFrom("chat", "agents"), chance, chance])(
+  "requires evidence of the winning category in the media even when the model credit is certain",
+  (category, evidence, confidence) => {
+    const screen = {
+      ...sure,
+      categories: { [category]: confidence },
+      credited: { [astra.id]: 1 },
+      pWriting: category === "chat" ? evidence : 1,
+      pAutomation: category === "agents" ? evidence : 1,
+    }
+    const qualifies = Math.min(evidence, confidence) >= MIN_VISIBLE_EVIDENCE
+    expect(judge(screen, astra, [])?.category).toBe(qualifies ? category : undefined)
+    expect(judge({ ...screen, pWriting: undefined, pAutomation: undefined }, astra, [])).toBeNull()
+  },
+)
+
+it.prop([fc.double({ min: MIN_P_CREDITED, max: 1, noNaN: true })])(
+  "never resolves ambiguous Astra versions by whichever was searched first",
+  (probability) => {
+    const credited = { [astra.id]: probability, [oldAstra.id]: probability }
+    expect(judge({ ...sure, credited }, astra, [oldAstra])).toBeNull()
+    expect(judge({ ...sure, credited }, oldAstra, [astra])).toBeNull()
+  },
+)
 
 it.prop([fc.constantFrom(...MEDIA), fc.constantFrom(...TEXT_CATEGORIES), chance])(
   "never substitutes a weaker category when the winning medium is incompatible",

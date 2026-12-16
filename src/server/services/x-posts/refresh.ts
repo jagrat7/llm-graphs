@@ -27,7 +27,14 @@ import { hnItemId, loadHnPost, readHit, searchHnAnswers, type HnPost } from "./h
 import { blocklist } from "./shown"
 import { readBlockRows, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
-import { loadPost, PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import {
+  leadMedia,
+  loadPost,
+  PostGoneError,
+  withLeadAlt,
+  type XPost,
+  type XPostBody,
+} from "./x-posts"
 
 /** Every post, or only those posted in the last week plus any that may be gone. */
 export type RefreshScope = "all" | "recent"
@@ -230,6 +237,21 @@ function distrustMassGone(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcom
   }
 }
 
+/** A refresh can update counts, but cannot qualify a new text-only sample. */
+function checkedUpdate(stored: PostContent | null, outcome: Outcome): Outcome {
+  if (outcome.kind !== "loaded" || outcome.content.source === "hn") return outcome
+  if (leadMedia(outcome.content).length > 0) return outcome
+  if (
+    !stored ||
+    stored.source === "hn" ||
+    leadMedia(stored).length > 0 ||
+    stored.text !== outcome.content.text
+  ) {
+    return { kind: "failed", error: "This text-only post has no matching screened sample" }
+  }
+  return outcome
+}
+
 /** Postgres keeps jsonb keys in its own order, and drops the ones left undefined. */
 const sameContent = (loaded: PostContent, stored: PostContent | null) =>
   isDeepStrictEqual(JSON.parse(JSON.stringify(loaded)), stored)
@@ -316,8 +338,9 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
   const writes = []
   const unchanged: Array<string> = []
   for (const row of rows) {
-    const outcome = outcomes.get(row.id)
-    if (!outcome) continue
+    const result = outcomes.get(row.id)
+    if (!result) continue
+    const outcome = checkedUpdate(row.content, result)
     if (outcome.kind === "loaded") {
       if (sameContent(outcome.content, row.content) && row.score === scoreOf(outcome.content)) {
         report.unchanged++
