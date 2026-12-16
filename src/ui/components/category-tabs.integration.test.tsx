@@ -8,14 +8,14 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router"
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect } from "vitest"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
 import { ProvidersService } from "#/server/services/providers"
 import { CategoryTabs } from "#/ui/components/category-tabs"
-import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
+import { CATEGORY_GRAPHS, categoryGraphSearch, parseCategoryList } from "#/ui/lib/category-graphs"
 import { providersInfoQueryOptions } from "#/ui/lib/use-providers-info"
 
 beforeAll(() => {
@@ -28,44 +28,69 @@ beforeAll(() => {
 
 afterEach(cleanup)
 
-function renderExamplesTabs(only: ReadonlyArray<CategoryKey>, active: CategoryKey | null) {
+const info = ProvidersService.info()
+
+function listParam(list: ReadonlyArray<CategoryKey>) {
+  return encodeURIComponent(JSON.stringify(list))
+}
+
+/** The chips a URL names, as the pages read them. */
+function chipsIn(url: URL) {
+  const raw = url.searchParams.get("category")
+  if (raw == null) return undefined
+  try {
+    return parseCategoryList(JSON.parse(raw))
+  } catch {
+    return parseCategoryList(raw)
+  }
+}
+
+function renderTabs(
+  target: "graph" | "examples",
+  path: string,
+  open: (search: Record<string, unknown>) => ReadonlyArray<CategoryKey>,
+  only?: ReadonlyArray<CategoryKey>,
+) {
   const client = new QueryClient()
-  client.setQueryData(providersInfoQueryOptions.queryKey, ProvidersService.info())
+  client.setQueryData(providersInfoQueryOptions.queryKey, info)
   const root = createRootRoute()
-  const examples = createRoute({
+  const page = createRoute({
     getParentRoute: () => root,
-    path: "/examples",
-    component: () => <CategoryTabs target="examples" active={active} only={only} />,
+    path: target === "graph" ? "/" : "/examples",
+    component: function Page() {
+      return <CategoryTabs target={target} open={open(page.useSearch())} only={only} />
+    },
   })
   const router = createRouter({
-    routeTree: root.addChildren([examples]),
-    history: createMemoryHistory({
-      initialEntries: [`/examples?sort=new${active == null ? "" : `&category=${active}`}`],
-    }),
+    routeTree: root.addChildren([page]),
+    history: createMemoryHistory({ initialEntries: [path] }),
   })
-
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+
+  return router
 }
 
 const KEYS = CATEGORY_GRAPHS.map((graph) => graph.key)
+const examplesOpen = (search: Record<string, unknown>) => parseCategoryList(search.category) ?? []
 
 describe("category tabs on the examples page", () => {
   it.prop(
     [
       fc
         .subarray(KEYS, { minLength: 1 })
-        .chain((only) => fc.tuple(fc.constant(only), fc.option(fc.constantFrom(...only)))),
+        .chain((only) => fc.tuple(fc.constant(only), fc.uniqueArray(fc.constantFrom(...only)))),
     ],
     { numRuns: 15 },
   )(
-    "offers just the given subjects, each filtering the page, and the open one lifting its filter",
-    async ([only, active]) => {
+    "offers just the given subjects, a click opening one alone and closing an open one",
+    async ([only, open]) => {
       cleanup()
-      renderExamplesTabs(only, active)
+      const query = open.length === 0 ? "" : `&category=${listParam(open)}`
+      renderTabs("examples", `/examples?sort=new${query}`, examplesOpen, only)
 
       const chips = await screen.findAllByRole("link")
       const graphs = CATEGORY_GRAPHS.filter((graph) => only.includes(graph.key))
@@ -76,14 +101,88 @@ describe("category tabs on the examples page", () => {
       for (const [index, chip] of chips.entries()) {
         const key = graphs[index].key
         const target = new URL(chip.getAttribute("href")!, "http://localhost")
-        const isOpen = key === active
+        const isOpen = open.includes(key)
+        const rest = open.filter((each) => each !== key)
 
         expect(target.pathname).toBe("/examples")
         expect(target.searchParams.get("sort")).toBe("new")
-        expect(target.searchParams.get("category")).toBe(isOpen ? null : key)
-        expect(chip.getAttribute("aria-current")).toBe(isOpen ? "page" : null)
-        // The open chip carries a close mark after its subject's own.
+        expect(chipsIn(target)).toEqual(isOpen ? (rest.length > 0 ? rest : undefined) : [key])
+        expect(chip.hasAttribute("data-open")).toBe(isOpen)
+        // An open chip carries a close mark after its subject's own.
         expect(chip.querySelectorAll("svg")).toHaveLength(isOpen ? 2 : 1)
+      }
+    },
+  )
+
+  it.prop([fc.uniqueArray(fc.constantFrom(...KEYS), { minLength: 1 })], { numRuns: 10 })(
+    "adds each chip Shift-clicked after the open ones",
+    async (picks) => {
+      cleanup()
+      const router = renderTabs("examples", "/examples", examplesOpen)
+      await screen.findAllByRole("link")
+
+      for (const key of picks) {
+        const chip = document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
+        await act(async () => {
+          fireEvent.click(chip, { shiftKey: true })
+        })
+      }
+
+      expect(
+        parseCategoryList((router.state.location.search as Record<string, unknown>).category),
+      ).toEqual(picks)
+      expect(screen.getByRole("status").textContent).toBe("")
+    },
+  )
+
+  it.prop([fc.uniqueArray(fc.constantFrom(...KEYS), { minLength: 2, maxLength: 4 })], {
+    numRuns: 5,
+  })("hints at Shift when plain picks come quickly, each replacing the last", async (picks) => {
+    cleanup()
+    const router = renderTabs("examples", "/examples", examplesOpen)
+    await screen.findAllByRole("link")
+
+    for (const key of picks) {
+      const chip = document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
+      await act(async () => {
+        fireEvent.click(chip)
+      })
+    }
+
+    expect(
+      parseCategoryList((router.state.location.search as Record<string, unknown>).category),
+    ).toEqual([picks.at(-1)])
+    expect(screen.getByRole("status").textContent).toContain("Shift")
+  })
+})
+
+const DRAWN = CATEGORY_GRAPHS.filter((graph) => categoryGraphSearch(graph, info) != null).map(
+  (graph) => graph.key,
+)
+
+describe("category tabs on the graphs page", () => {
+  it.prop([fc.uniqueArray(fc.constantFrom(...DRAWN), { minLength: 1 })], { numRuns: 15 })(
+    "moves the chart to the last chip left open, and keeps it while its own chip stays",
+    async (open) => {
+      cleanup()
+      const shown = open.at(-1)!
+      renderTabs("graph", `/?x=cost&category=${listParam(open)}`, () => open)
+      await screen.findAllByRole("link")
+
+      for (const key of open) {
+        const chip = document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
+        const target = new URL(chip.getAttribute("href")!, "http://localhost")
+        const rest = open.filter((each) => each !== key)
+        const next = rest.at(-1)
+        const graph = CATEGORY_GRAPHS.find((each) => each.key === next)
+        const moved = key === shown && graph != null
+
+        expect(chip.getAttribute("aria-current")).toBe(key === shown ? "page" : "true")
+        // Closing the last chip keeps the chart and opens none; one chip left is the chart's own.
+        expect(chipsIn(target)).toEqual(rest.length === 1 ? undefined : rest)
+        expect(target.searchParams.get("y")).toBe(
+          moved ? categoryGraphSearch(graph, info)!.y : null,
+        )
       }
     },
   )

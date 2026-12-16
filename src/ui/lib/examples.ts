@@ -33,45 +33,45 @@ export function postsByModel(examples: ModelExamples | null): ReadonlyMap<string
 
 export type ChartExamples = {
   countByModel: ReadonlyMap<string, number>
-  search: { category?: CategoryKey; models: Array<string> }
+  search: { category?: Array<CategoryKey>; models: Array<string> }
 }
 
 export function chartExamples(
   posts: ReadonlyMap<string, ModelPosts> | undefined,
   modelIds: ReadonlyArray<string>,
-  category: CategoryKey | null,
+  categories: ReadonlyArray<CategoryKey>,
 ): ChartExamples | undefined {
   const models = [...new Set(modelIds)].filter((id) => posts?.has(id))
 
   if (posts == null || models.length === 0) return undefined
 
+  const withPosts = categories.filter((category) =>
+    models.some((id) => posts.get(id)!.categories.has(category)),
+  )
+
   return {
     countByModel: new Map(models.map((id) => [id, posts.get(id)!.posts.size])),
-    search: {
-      category:
-        category != null && models.some((id) => posts.get(id)!.categories.has(category))
-          ? category
-          : undefined,
-      models,
-    },
+    search: { category: withPosts.length > 0 ? withPosts : undefined, models },
   }
 }
 
 /**
- * The models the examples filter offers. On a category tab that is the models with posts there,
- * plus any already picked, so a pick from another tab can still be seen and removed. With no tab
- * it is every model.
+ * The models the examples filter offers. With chips open that is the models with posts under
+ * any of them, plus any already picked, so a pick from another chip can still be seen and
+ * removed. With none open it is every model.
  */
 export function filterOptions<Option extends { model: string }>(
   options: ReadonlyArray<Option>,
   posts: ReadonlyMap<string, ModelPosts>,
-  category: CategoryKey | undefined,
+  categories: ReadonlyArray<CategoryKey>,
   picked: ReadonlyArray<string>,
 ): Array<Option> {
-  if (category == null) return [...options]
+  if (categories.length === 0) return [...options]
 
   return options.filter(
-    ({ model }) => posts.get(model)?.categories.has(category) === true || picked.includes(model),
+    ({ model }) =>
+      categories.some((category) => posts.get(model)?.categories.has(category) === true) ||
+      picked.includes(model),
   )
 }
 

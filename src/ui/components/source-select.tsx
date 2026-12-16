@@ -36,7 +36,7 @@ export function SourceSelect({
   onChange,
   className,
   disabled = false,
-  graph = null,
+  graphs = [],
 }: {
   axis: string
   metric: Metric
@@ -44,15 +44,15 @@ export function SourceSelect({
   onChange: (source: ProviderName) => void
   className?: string
   disabled?: boolean
-  /** The graph tab the chart is on; given, only that tab's benchmarks are offered. */
-  graph?: CategoryKey | null
+  /** The open graph chips; given, only their benchmarks are offered. */
+  graphs?: ReadonlyArray<CategoryKey>
 }) {
   const info = useProvidersInfo()
-  const sources = tabSources(metricProviders(metric, info), graph, info)
+  const sources = tabSources(metricProviders(metric, info), graphs, info)
 
   const previous = tabSources(
     info.metricProviders[METRIC_CONFIG[metric].dataKey],
-    graph,
+    graphs,
     info,
   ).filter((id) => info.sources[id].archived)
   if (

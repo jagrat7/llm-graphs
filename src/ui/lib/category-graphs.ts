@@ -120,19 +120,67 @@ export function activeCategoryGraph(axes: AxisState, info: ProvidersInfo): Categ
   )
 }
 
+const CATEGORY_KEYS: ReadonlyArray<string> = CATEGORY_GRAPHS.map((graph) => graph.key)
+
+export function isCategoryKey(value: unknown): value is CategoryKey {
+  return typeof value === "string" && CATEGORY_KEYS.includes(value)
+}
+
 /**
- * The benchmarks the Y axis may switch between on a tab: only its own category's, since another
- * category's benchmark would move the chart to another tab. Off a tab, every one of them.
+ * The open chips a link names, in the order they were picked. A lone key from an older link
+ * reads as one chip; unknown keys and repeats are dropped.
+ */
+export function parseCategoryList(value: unknown): Array<CategoryKey> | undefined {
+  const list = typeof value === "string" ? [value] : value
+  if (!Array.isArray(list)) return undefined
+
+  return [...new Set(list.filter(isCategoryKey))]
+}
+
+/**
+ * The chips open after a click on `key`: a plain click opens it alone, Shift adds it to the
+ * others, and a click on an open chip closes just that one.
+ */
+export function toggleCategory(
+  open: ReadonlyArray<CategoryKey>,
+  key: CategoryKey,
+  add: boolean,
+): Array<CategoryKey> {
+  if (open.includes(key)) return open.filter((each) => each !== key)
+
+  return add ? [...open, key] : [key]
+}
+
+/**
+ * The Graphs page's open chips, the one whose chart is on screen last. A link without a list
+ * opens just the chart's own; an empty list, left by closing the last chip, opens none.
+ */
+export function openGraphs(
+  active: CategoryKey | null,
+  listed: ReadonlyArray<CategoryKey> | undefined,
+): Array<CategoryKey> {
+  if (active == null) return []
+  if (listed == null) return [active]
+  if (listed.length === 0) return []
+
+  return [...listed.filter((key) => key !== active), active]
+}
+
+/**
+ * The benchmarks the Y axis may switch between with chips open: only their categories', so a
+ * pick never moves the chart off them. With none open, every one of them.
  */
 export function tabSources(
   sources: ReadonlyArray<ProviderName>,
-  graph: CategoryKey | null,
+  graphs: ReadonlyArray<CategoryKey>,
   info: ProvidersInfo,
 ): Array<ProviderName> {
-  const category = CATEGORY_GRAPHS.find((candidate) => candidate.key === graph)?.category
-  if (category == null) return [...sources]
+  const categories = new Set<string>(
+    CATEGORY_GRAPHS.filter((graph) => graphs.includes(graph.key)).map((graph) => graph.category),
+  )
+  if (categories.size === 0) return [...sources]
 
-  return sources.filter((source) => info.sources[source].category === category)
+  return sources.filter((source) => categories.has(info.sources[source].category))
 }
 
 /**

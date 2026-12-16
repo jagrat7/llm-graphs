@@ -45,7 +45,15 @@ import {
   shareSources,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
-import { activeCategoryGraph, CATEGORY_GRAPHS, categoryGraphSearch } from "#/ui/lib/category-graphs"
+import {
+  activeCategoryGraph,
+  CATEGORY_GRAPHS,
+  categoryGraphSearch,
+  isCategoryKey,
+  openGraphs,
+  parseCategoryList,
+  type CategoryKey,
+} from "#/ui/lib/category-graphs"
 import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { chartMarkdown, prefersMarkdown } from "#/ui/lib/chart-markdown"
 import { chartExamples, examplesQuery, postsByModel } from "#/ui/lib/examples"
@@ -186,6 +194,17 @@ const compareSearchSchema = z.object({
    * one that suits its metrics.
    */
   view: z.catch(z.optional(z.enum(CHART_VIEWS)), undefined),
+  /**
+   * The open graph chips in the order they were picked, the chart's own last. Absent, just the
+   * chart's own is open; empty, none is.
+   */
+  category: z.catch(
+    z.pipe(
+      z.transform(parseCategoryList),
+      z.optional(z.array(z.custom<CategoryKey>(isCategoryKey))),
+    ),
+    undefined,
+  ),
 })
 
 function parseCompareSearch(search: Record<string, unknown>) {
@@ -323,6 +342,7 @@ function ComparePage() {
   // Saved here or in another tab; a shared link's models still override them below.
   const pickedModels = usePickedModels(savedPicks)
   const category = activeCategoryGraph(axes, info)
+  const open = openGraphs(category, search.category)
   // What the reader changed on this graph tab's chart; the settings decide everything else.
   const [graphChoices, updateGraphChoices] = useGraphChoices(savedChoices, category)
   // A chart no graph tab describes keeps its frontier switch for this page only.
@@ -560,7 +580,7 @@ function ComparePage() {
   const examples = chartExamples(
     examplePosts,
     selectedModels.map((model) => model.model),
-    category,
+    open,
   )
   const picker = (
     <ModelPicker
@@ -639,7 +659,7 @@ function ComparePage() {
           two read as one block over the chart. Stacked, each keeps its own place in the page. */}
       <div className="contents min-[56rem]:mx-auto min-[56rem]:block min-[56rem]:w-fit min-[56rem]:max-w-full min-[56rem]:shrink-0">
         <CategoryTabs
-          active={category}
+          open={open}
           unavailable={unavailableCategories}
           className="min-[56rem]:w-0 min-[56rem]:min-w-full"
         />
@@ -649,7 +669,7 @@ function ComparePage() {
           onSwapAxes={handleSwapAxes}
           disabled={controlsDisabled}
           unavailableMetrics={unavailableChoices}
-          graph={category}
+          graphs={open}
         >
           {picker}
         </AxisControls>

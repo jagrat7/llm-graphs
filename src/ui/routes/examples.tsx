@@ -24,7 +24,13 @@ import {
 } from "#/ui/components/ui/select"
 import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
 import { APP_NAME } from "#/ui/lib/app-meta"
-import { CATEGORY_GRAPHS, categoryGraphSearch, type CategoryKey } from "#/ui/lib/category-graphs"
+import {
+  CATEGORY_GRAPHS,
+  categoryGraphSearch,
+  isCategoryKey,
+  parseCategoryList,
+  type CategoryKey,
+} from "#/ui/lib/category-graphs"
 import {
   examplesQuery,
   filterOptions,
@@ -43,21 +49,16 @@ import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
 
-const CATEGORY_KEYS: ReadonlyArray<string> = CATEGORY_GRAPHS.map((graph) => graph.key)
-
 const WIDEST_ROW_OF_CARDS = 8
 const ROWS_ABOVE_THE_CUT = 2
 const FIRST_CARDS = WIDEST_ROW_OF_CARDS * (ROWS_ABOVE_THE_CUT + 1)
 
-function isCategory(value: unknown): value is CategoryKey {
-  return typeof value === "string" && CATEGORY_KEYS.includes(value)
-}
-
 const examplesSearchSchema = z.object({
+  /** The open chips in the order they were picked; absent, every subject is shown. */
   category: z.catch(
     z.pipe(
-      z.transform((value: unknown) => (isCategory(value) ? value : undefined)),
-      z.optional(z.custom<CategoryKey>(isCategory)),
+      z.transform(parseCategoryList),
+      z.optional(z.array(z.custom<CategoryKey>(isCategoryKey))),
     ),
     undefined,
   ),
@@ -124,16 +125,18 @@ function ExamplesPage() {
   const posts = new Map((examples?.posts ?? []).map((post) => [post.id, post]))
   const picked = (search.models ?? []).filter((id) => models.has(id))
   const sort = search.sort ?? "newest"
+  const open = search.category ?? []
   const withPosts = (examples?.groups ?? []).filter((group) => group.posts.length > 0)
-  // A tab's filter lists only its own models; every tab together would be too many to scan.
-  const offered = filterOptions(options, postsByModel(examples), search.category, picked)
+  // Open chips' filter lists only their own models; every subject together would be too many
+  // to scan.
+  const offered = filterOptions(options, postsByModel(examples), open, picked)
 
   const groups = withPosts.filter(
     (group) => picked.length === 0 || group.models.some((model) => picked.includes(model)),
   )
   const shown = CATEGORY_GRAPHS.filter(
     (graph) =>
-      (search.category == null || search.category === graph.key) &&
+      (open.length === 0 || open.includes(graph.key)) &&
       groups.some((group) => group.category === graph.key),
   )
   return (
@@ -146,7 +149,7 @@ function ExamplesPage() {
           only={CATEGORY_GRAPHS.flatMap((graph) =>
             withPosts.some((group) => group.category === graph.key) ? [graph.key] : [],
           )}
-          active={search.category ?? null}
+          open={open}
           unavailable={CATEGORY_GRAPHS.flatMap((graph) =>
             groups.some((group) => group.category === graph.key) ? [] : [graph.key],
           )}

@@ -4,7 +4,13 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Fragment, useState } from "react"
 import { z } from "zod"
 
-import type { RankedRow, UsageModel, UsageSourceInfo, UsageSourceName } from "#/server/api"
+import type {
+  RankedBoard,
+  RankedRow,
+  UsageModel,
+  UsageSourceInfo,
+  UsageSourceName,
+} from "#/server/api"
 import type { PickableModel } from "#/ui/lib/model-view"
 
 import { CategoryTabs } from "#/ui/components/category-tabs"
@@ -23,7 +29,12 @@ import { Separator } from "#/ui/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "#/ui/components/ui/toggle-group"
 import { UsageBoard, type RowLook } from "#/ui/components/usage-board"
 import { APP_NAME } from "#/ui/lib/app-meta"
-import { CATEGORY_GRAPHS, type CategoryKey } from "#/ui/lib/category-graphs"
+import {
+  CATEGORY_GRAPHS,
+  isCategoryKey,
+  parseCategoryList,
+  type CategoryKey,
+} from "#/ui/lib/category-graphs"
 import { logoDataUrl, vendorColor, vendorLabel } from "#/ui/lib/model-view"
 import { useMarkRouteHydrated } from "#/ui/lib/route-hydration"
 import {
@@ -37,12 +48,15 @@ import {
 
 const CATEGORY_KEYS: ReadonlyArray<CategoryKey> = CATEGORY_GRAPHS.map((graph) => graph.key)
 
-function isCategory(value: unknown): value is CategoryKey {
-  return CATEGORY_KEYS.some((key) => key === value)
-}
-
 const usageSearchSchema = z.object({
-  category: z.catch(z.optional(z.custom<CategoryKey>(isCategory)), undefined),
+  /** The open chips in the order they were picked; absent, every model's board. */
+  category: z.catch(
+    z.pipe(
+      z.transform(parseCategoryList),
+      z.optional(z.array(z.custom<CategoryKey>(isCategoryKey))),
+    ),
+    undefined,
+  ),
   measure: z.catch(z.optional(z.custom<UsageMeasure>(isUsageMeasure)), undefined),
   via: z.catch(z.optional(z.string()), undefined),
   models: z.catch(
@@ -98,7 +112,6 @@ function UsagePage() {
   const navigate = Route.useNavigate()
   const [query, setQuery] = useState("")
   const choice = chooseBoard(view, search)
-  const board = choice.board
   const models = new Map((view?.models ?? []).map((model) => [model.id, model]))
   const sources = new Map((view?.sources ?? []).map((source) => [source.name, source]))
   const picked = search.models ?? []
@@ -111,19 +124,23 @@ function UsagePage() {
     })
   }
 
-  // The board's own models, plus any picked elsewhere, so a pick can still be seen and dropped.
-  const offered = [...new Set([...(board?.rows ?? []).map((row) => row.model), ...picked])].flatMap(
-    (id) => {
-      const model = models.get(id)
-      return model ? [pickable(model)] : []
-    },
-  )
+  // The boards' own models, plus any picked elsewhere, so a pick can still be seen and dropped.
+  const offered = [
+    ...new Set([
+      ...choice.boards.flatMap((board) => board.rows.map((row) => row.model)),
+      ...picked,
+    ]),
+  ].flatMap((id) => {
+    const model = models.get(id)
+    return model ? [pickable(model)] : []
+  })
   const words = searchable(query)
-  const rows = (board?.rows ?? []).filter(
-    (row) =>
-      (picked.length === 0 || picked.includes(row.model)) &&
-      (words === "" || searchable(`${row.name} ${row.version ?? ""}`).includes(words)),
-  )
+  const rowsOf = (board: RankedBoard) =>
+    board.rows.filter(
+      (row) =>
+        (picked.length === 0 || picked.includes(row.model)) &&
+        (words === "" || searchable(`${row.name} ${row.version ?? ""}`).includes(words)),
+    )
   const looks = (row: RankedRow): RowLook => {
     const model = models.get(row.model)
     return {
@@ -141,7 +158,7 @@ function UsagePage() {
       <div className="mx-auto mb-6 w-full max-w-full max-sm:mb-4 sm:w-fit">
         <CategoryTabs
           target="usage"
-          active={choice.category}
+          open={choice.categories}
           unavailable={categoriesWithout(view, CATEGORY_KEYS)}
           className="sm:w-0 sm:min-w-full"
         />
@@ -167,7 +184,7 @@ function UsagePage() {
                   disabled={off}
                   title={
                     off
-                      ? choice.category == null
+                      ? choice.categories.length === 0
                         ? "No mentions right now"
                         : "Mentions aren't split by category"
                       : undefined
@@ -201,23 +218,26 @@ function UsagePage() {
       </div>
       {view == null ? (
         <DataState className="min-h-80" title="Usage isn't loading right now." />
-      ) : board == null ? (
+      ) : choice.boards.length === 0 ? (
         <DataState className="min-h-80" title="No usage data yet." />
       ) : (
-        <div className="mx-auto w-full max-w-248">
-          <UsageBoard
-            key={`${board.source}:${board.kind}:${board.category ?? ""}`}
-            board={board}
-            rows={rows}
-            looks={looks}
-            sources={view.sources}
-            empty={
-              words === ""
-                ? "None of the picked models are on this board."
-                : `No model matches “${query.trim()}”.`
-            }
-          />
-          <Credit sources={board.sources.flatMap((name) => sources.get(name) ?? [])} />
+        <div className="mx-auto flex w-full max-w-248 flex-col gap-10">
+          {choice.boards.map((board) => (
+            <div key={`${board.source}:${board.kind}:${board.category ?? ""}`}>
+              <UsageBoard
+                board={board}
+                rows={rowsOf(board)}
+                looks={looks}
+                sources={view.sources}
+                empty={
+                  words === ""
+                    ? "None of the picked models are on this board."
+                    : `No model matches “${query.trim()}”.`
+                }
+              />
+              <Credit sources={board.sources.flatMap((name) => sources.get(name) ?? [])} />
+            </div>
+          ))}
         </div>
       )}
     </PageShell>
@@ -253,7 +273,7 @@ function ViaSelect({
         value={value}
         onValueChange={(next) => {
           const option = options.find((each) => each.via === next)
-          if (option?.board) onChange(option.via)
+          if (option != null && option.boards.length > 0) onChange(option.via)
         }}
       >
         {/* Bare until hovered, as the Graphs page's source picker is. */}
@@ -279,12 +299,12 @@ function ViaSelect({
           className="w-max max-w-(--available-width) min-w-(--anchor-width)"
         >
           {options.map((option) => {
-            const note = option.board == null ? "no data" : null
+            const note = option.boards.length === 0 ? "no data" : null
             return (
               <SelectItem
                 key={option.via}
                 value={option.via}
-                disabled={option.board == null}
+                disabled={option.boards.length === 0}
                 className="pr-8"
               >
                 <ViaMark via={option.via} />
