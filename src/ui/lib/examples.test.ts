@@ -30,7 +30,7 @@ const groupsArbitrary = fc.array(
   }),
 )
 
-const category = fc.option(fc.constantFrom<CategoryKey>(...CATEGORIES), { nil: null })
+const openChips = fc.uniqueArray(fc.constantFrom<CategoryKey>(...CATEGORIES))
 
 describe("chart examples", () => {
   it.prop([groupsArbitrary])(
@@ -53,16 +53,16 @@ describe("chart examples", () => {
     },
   )
 
-  it.prop([groupsArbitrary, fc.array(fc.constantFrom(...MODELS, "unknown")), category])(
+  it.prop([groupsArbitrary, fc.array(fc.constantFrom(...MODELS, "unknown")), openChips])(
     "leads only to charted models that have posts, once each and in chart order",
-    (groups, charted, tab) => {
+    (groups, charted, open) => {
       const posts = postsByModel(examples(groups))
-      const result = chartExamples(posts, charted, tab)
+      const result = chartExamples(posts, charted, open)
       const withPosts = [...new Set(charted)].filter((id) => posts.has(id))
 
       // While X is unreachable there are no posts, so nothing leads to examples.
       expect(postsByModel(null).size).toBe(0)
-      expect(chartExamples(undefined, charted, tab)).toBeUndefined()
+      expect(chartExamples(undefined, charted, open)).toBeUndefined()
 
       if (withPosts.length === 0) {
         expect(result).toBeUndefined()
@@ -72,9 +72,11 @@ describe("chart examples", () => {
       expect(result?.countByModel).toEqual(
         new Map(withPosts.map((id) => [id, posts.get(id)!.posts.size])),
       )
-      // The graph's category carries over only when one of the models has posts in it.
-      const inTab = withPosts.some((id) => tab != null && posts.get(id)!.categories.has(tab))
-      expect(result?.search.category).toBe(inTab ? tab : undefined)
+      // An open chip carries over, in order, only when one of the models has posts under it.
+      const carried = open.filter((tab) =>
+        withPosts.some((id) => posts.get(id)!.categories.has(tab)),
+      )
+      expect(result?.search.category).toEqual(carried.length > 0 ? carried : undefined)
     },
   )
 })
@@ -85,21 +87,23 @@ describe("the examples filter", () => {
   it.prop([groupsArbitrary, fc.subarray(MODELS)])(
     "offers every model with no category picked",
     (groups, picked) => {
-      expect(filterOptions(options, postsByModel(examples(groups)), undefined, picked)).toEqual(
-        options,
-      )
+      expect(filterOptions(options, postsByModel(examples(groups)), [], picked)).toEqual(options)
     },
   )
 
-  it.prop([groupsArbitrary, fc.constantFrom<CategoryKey>(...CATEGORIES), fc.subarray(MODELS)])(
-    "offers the models with posts in the picked category, and keeps every pick so it can be removed",
-    (groups, tab, picked) => {
-      const offered = filterOptions(options, postsByModel(examples(groups)), tab, picked)
-      // A group with no posts doesn't put its model on the tab.
+  it.prop([
+    groupsArbitrary,
+    fc.uniqueArray(fc.constantFrom<CategoryKey>(...CATEGORIES), { minLength: 1 }),
+    fc.subarray(MODELS),
+  ])(
+    "offers the models with posts under any open chip, and keeps every pick so it can be removed",
+    (groups, open, picked) => {
+      const offered = filterOptions(options, postsByModel(examples(groups)), open, picked)
+      // A group with no posts doesn't put its model on the chip.
       const postedInTab = (model: string) =>
         groups.some(
           (group) =>
-            group.category === tab && group.models.includes(model) && group.posts.length > 0,
+            open.includes(group.category) && group.models.includes(model) && group.posts.length > 0,
         )
 
       expect(offered.map(({ model }) => model)).toEqual(

@@ -27,60 +27,77 @@ export function isUsageMeasure(value: unknown): value is UsageMeasure {
 }
 
 export type UsageSearch = {
-  category?: CategoryKey
+  /** The open chips in the order they were picked; absent, every model's board. */
+  category?: Array<CategoryKey>
   measure?: UsageMeasure
   /** A source's name, or "all" for the combined board. */
   via?: string
   models?: Array<string>
 }
 
-/** One entry of the "via" menu: the combined board or a source, and its board here if it has one. */
-export type ViaOption = { via: UsageSourceName | "all"; board: RankedBoard | null }
+/** One entry of the "via" menu: the combined board or a source, and its boards here. */
+export type ViaOption = { via: UsageSourceName | "all"; boards: Array<RankedBoard> }
 
 export type UsageChoice = {
-  category: CategoryKey | null
+  /** The open chips that have a usage board, in the order they were picked. */
+  categories: Array<CategoryKey>
   measure: UsageMeasure
   via: UsageSourceName | "all" | null
-  /** Every source of the measure, the combined board first, each with its board here. */
+  /** Every source of the measure, the combined board first, each with its boards here. */
   options: Array<ViaOption>
   /** Whether any site's mentions can be shown: they are, only without a category. */
   mentionsOffered: boolean
-  board: RankedBoard | null
+  /** One board per open chip, or the one for every model with none open. */
+  boards: Array<RankedBoard>
 }
 
 /**
  * What the page shows for a search. A choice the data can't serve falls back: a category with
- * no usage board to every model, mentions under a category to API usage, and a source with no
- * board here to the first one that has one.
+ * no usage board is dropped, mentions under a category to API usage, a source with no board
+ * here to the first one that has one, and an open chip without the chosen source to its own
+ * combined board or else its first.
  */
 export function chooseBoard(view: UsageView | null, search: UsageSearch): UsageChoice {
   const boards = view?.boards ?? []
   const boardsOf = (measure: UsageMeasure, category: string | null) =>
     boards.filter((board) => board.kind === measure && board.category === category)
-  const category =
-    search.category != null && boardsOf("api", search.category).length > 0 ? search.category : null
-  const mentionsOffered = category == null && boardsOf("mentions", null).length > 0
+  const categories = (search.category ?? []).filter(
+    (category) => boardsOf("api", category).length > 0,
+  )
+  const mentionsOffered = categories.length === 0 && boardsOf("mentions", null).length > 0
   const measure = search.measure === "mentions" && mentionsOffered ? "mentions" : "api"
-  const here = boardsOf(measure, category)
+  const here = (categories.length > 0 ? categories : [null]).map((category) =>
+    boardsOf(measure, category),
+  )
+  const option = (via: UsageSourceName | "all"): ViaOption => ({
+    via,
+    boards: here.flatMap((each) => each.find((board) => board.source === via) ?? []),
+  })
   const options: Array<ViaOption> = [
-    { via: "all", board: here.find((board) => board.source === "all") ?? null },
+    option("all"),
     ...(view?.sources ?? []).flatMap((source) =>
-      source.kind === measure
-        ? [{ via: source.name, board: here.find((board) => board.source === source.name) ?? null }]
-        : [],
+      source.kind === measure ? [option(source.name)] : [],
     ),
   ]
   const chosen =
-    options.find((option) => option.via === (search.via ?? "all") && option.board) ??
-    options.find((option) => option.board)
+    options.find((each) => each.via === (search.via ?? "all") && each.boards.length > 0) ??
+    options.find((each) => each.boards.length > 0)
+
+  // A chip with no board from the chosen source keeps its own board rather than dropping out.
+  const via = chosen?.via ?? null
 
   return {
-    category,
+    categories,
     measure,
-    via: chosen?.via ?? null,
+    via,
     options,
     mentionsOffered,
-    board: chosen?.board ?? null,
+    boards: here.flatMap(
+      (each) =>
+        each.find((board) => board.source === via) ??
+        each.find((board) => board.source === "all") ??
+        each.slice(0, 1),
+    ),
   }
 }
 

@@ -48,7 +48,7 @@ export function AxisControls({
   onSwapAxes,
   disabled = false,
   unavailableMetrics,
-  graph = null,
+  graphs = [],
   children,
 }: {
   axes: AxisState
@@ -56,8 +56,8 @@ export function AxisControls({
   onSwapAxes: (first: AxisKey, second: AxisKey) => void
   disabled?: boolean
   unavailableMetrics?: Partial<Record<AxisKey, ReadonlyArray<Metric>>>
-  /** The graph tab the chart is on. Its Y benchmarks stay within the tab's category. */
-  graph?: CategoryKey | null
+  /** The open graph chips. Their categories hold the Y benchmarks on offer. */
+  graphs?: ReadonlyArray<CategoryKey>
   /** The strip's right-hand side — the model picker in practice. */
   children?: React.ReactNode
 }) {
@@ -103,8 +103,8 @@ export function AxisControls({
                 rowStartClass={AXIS_ROW_START_CLASSES[index]}
                 metric={metric}
                 source={source}
-                // The tab follows the Y benchmark, so only Y's choices could leave it.
-                graph={key === "y" ? graph : null}
+                // The chip follows the Y benchmark, so only Y's choices could leave the open ones.
+                graphs={key === "y" ? graphs : []}
                 unavailable={[
                   ...used.filter((candidate) => candidate !== metric),
                   ...(unavailableMetrics?.[key] ?? []),
@@ -188,7 +188,7 @@ function AxisRow({
   rowStartClass,
   metric,
   source,
-  graph,
+  graphs,
   unavailable,
   onMetricChange,
   onSourceChange,
@@ -199,7 +199,7 @@ function AxisRow({
   rowStartClass: string
   metric: Metric | null
   source: ProviderName | null
-  graph: CategoryKey | null
+  graphs: ReadonlyArray<CategoryKey>
   unavailable: ReadonlyArray<Metric>
   onMetricChange: (metric: Metric) => void
   onSourceChange: (source: ProviderName) => void
@@ -231,7 +231,7 @@ function AxisRow({
           metric={metric}
           value={source}
           onChange={onSourceChange}
-          graph={graph}
+          graphs={graphs}
           className={cn("col-start-3", rowStartClass)}
           disabled={disabled}
         />

@@ -9,8 +9,11 @@ import {
   CATEGORY_GRAPHS,
   categoryGraphSearch,
   graphSources,
+  openGraphs,
+  parseCategoryList,
   pinnedModels,
   tabSources,
+  toggleCategory,
 } from "./category-graphs"
 import { graphSearchArbitrary, providerNames } from "./graph-arbitraries"
 import { axisSettings } from "./graph-state"
@@ -72,22 +75,72 @@ it.prop([anySearch])(
   },
 )
 
-it.prop([
-  fc.shuffledSubarray(providerNames(info)),
-  fc.option(fc.constantFrom(...TABS), { nil: null }),
-])(
-  "offers a tab's Y axis exactly its own category's benchmarks, in order, and every benchmark off a tab",
-  (sources, tab) => {
-    const category = CATEGORY_GRAPHS.find((graph) => graph.key === tab)?.category
-    const offered = tabSources(sources, tab, info)
+it.prop([fc.shuffledSubarray(providerNames(info)), fc.uniqueArray(fc.constantFrom(...TABS))])(
+  "offers the Y axis exactly the open chips' benchmarks, in order, and every benchmark with none open",
+  (sources, open) => {
+    const categories = CATEGORY_GRAPHS.filter((graph) => open.includes(graph.key)).map(
+      (graph) => graph.category as string,
+    )
+    const offered = tabSources(sources, open, info)
 
     expect(offered).toEqual(
-      category == null
+      open.length === 0
         ? sources
-        : sources.filter((source) => info.sources[source].category === category),
+        : sources.filter((source) => categories.includes(info.sources[source].category)),
     )
   },
 )
+
+it.prop([fc.uniqueArray(fc.constantFrom(...TABS)), fc.constantFrom(...TABS), fc.boolean()])(
+  "opens a chip alone, or after the others with Shift, and closes just an open one",
+  (open, key, add) => {
+    const next = toggleCategory(open, key, add)
+
+    if (open.includes(key)) expect(next).toEqual(open.filter((each) => each !== key))
+    else expect(next).toEqual(add ? [...open, key] : [key])
+  },
+)
+
+it.prop([
+  fc.option(fc.constantFrom(...TABS), { nil: null }),
+  fc.option(fc.uniqueArray(fc.constantFrom(...TABS)), { nil: undefined }),
+])(
+  "opens the chart's own chip last, alone without a list, none once the list is emptied, and the list off a chip",
+  (active, listed) => {
+    const open = openGraphs(active, listed)
+
+    expect(new Set(open).size).toBe(open.length)
+    if (active == null) {
+      expect(open).toEqual(listed ?? [])
+      return
+    }
+    if (listed?.length === 0) {
+      expect(open).toEqual([])
+      return
+    }
+    expect(open.at(-1)).toBe(active)
+    expect(open.slice(0, -1)).toEqual((listed ?? []).filter((key) => key !== active))
+  },
+)
+
+it.prop([
+  fc.oneof(
+    fc.constantFrom(...TABS),
+    fc.array(fc.oneof(fc.constantFrom(...TABS), fc.string())),
+    fc.anything(),
+  ),
+])("reads a link's chips as known keys, once each, a lone key as one chip", (value) => {
+  const parsed = parseCategoryList(value)
+  const list = typeof value === "string" ? [value] : value
+
+  if (!Array.isArray(list)) {
+    expect(parsed).toBeUndefined()
+    return
+  }
+  expect(parsed).toEqual([
+    ...new Set(list.filter((each): each is string => TABS.some((key) => key === each))),
+  ])
+})
 
 const FOLLOWS_SCORE = new Set(["cost", "duration"])
 

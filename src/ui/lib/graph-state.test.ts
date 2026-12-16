@@ -13,13 +13,16 @@ import {
   hasMeaningfulComparison,
   scoreSourceOf,
   shareSources,
+  switchedGraph,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
+import { activeCategoryGraph, CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 import { graphSearchArbitrary } from "#/ui/lib/graph-arbitraries"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
+const TABS = CATEGORY_GRAPHS.map((graph) => graph.key)
 const { snapshot } = aggregateModels(allFixtureInputs())
 
 /** What a recipient's page reads from a shared link. */
@@ -147,6 +150,30 @@ describe("switching benchmarks", () => {
         )
         if (search.z == null) expect(kept.z).toBeUndefined()
       }
+    },
+  )
+})
+
+describe("a Y benchmark from another chip", () => {
+  const picks = {
+    models: ["image-default"],
+    view: "bars" as const,
+    log: ["cost" as const],
+    linear: ["score" as const],
+  }
+
+  it.prop([graphSearchArbitrary(info), fc.option(fc.constantFrom(...TABS), { nil: null })])(
+    "drops the last chip's models and view when the chart moves to another chip, and keeps them otherwise",
+    (next, from) => {
+      const to = activeCategoryGraph(axisSettings(next, info), info)
+      const { search, moved } = switchedGraph({ ...next, ...picks }, from, info)
+
+      expect(moved).toBe(from != null && to != null && to !== from)
+      expect(search).toEqual(
+        moved
+          ? { ...next, models: undefined, view: undefined, log: undefined, linear: undefined }
+          : { ...next, ...picks },
+      )
     },
   )
 })

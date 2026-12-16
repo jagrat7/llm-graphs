@@ -15,13 +15,18 @@ import {
   RiTextToSpeechLine,
   RiVideoLine,
 } from "@remixicon/react"
-import { Link } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { useEffect, useRef, useState, type MouseEvent } from "react"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
 import { buttonVariants } from "#/ui/components/ui/button"
-import { CATEGORY_GRAPHS, categoryGraphSearch, UPCOMING_CATEGORIES } from "#/ui/lib/category-graphs"
+import {
+  CATEGORY_GRAPHS,
+  categoryGraphSearch,
+  toggleCategory,
+  UPCOMING_CATEGORIES,
+} from "#/ui/lib/category-graphs"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
 
@@ -67,32 +72,53 @@ function ChipContent({ category, label }: { category: CategoryKey; label: string
   )
 }
 
+/** Two plain picks this close together read as a reader trying to open several chips. */
+const QUICK_PICKS_MS = 1500
+const HINT_MS = 4000
+
+/** The chips a search lists on Examples and Usage, which show every subject with none. */
+function listed(next: ReadonlyArray<CategoryKey>) {
+  return next.length > 0 ? [...next] : undefined
+}
+
 /**
  * The quick way to a chart: one chip per subject, each opening that subject's graph on its
- * preferred benchmark. The chip stays filled while the reader adjusts the chart within the
- * subject. A centred row of chips over the controls, so it reads as one more instrument for
- * the chart rather than a second bar of site navigation under the header.
+ * preferred benchmark. A plain click opens a chip alone, Shift-click adds it to the open ones,
+ * and a click on an open chip closes it. On the Graphs page the chart is the last chip's, and
+ * the Y axis offers every open chip's benchmarks. A centred row of chips over the controls, so
+ * it reads as one more instrument for the chart rather than a second bar of site navigation
+ * under the header.
  */
 export function CategoryTabs({
-  active,
+  open,
+  current = open.at(-1) ?? null,
   unavailable = [],
   target = "graph",
   only,
   className,
 }: {
-  /** The `CATEGORY_GRAPHS` key the chart on screen belongs to, if any. */
-  active: CategoryKey | null
+  /** The open chips in the order they were picked. */
+  open: ReadonlyArray<CategoryKey>
+  /**
+   * The chip whose chart is on screen, open or not: by default the last open one. On the Graphs
+   * page it is the chart's own, or null for a chart no chip describes.
+   */
+  current?: CategoryKey | null
   /** Keys whose graph has nothing to draw right now, as when a benchmark is unreachable. */
   unavailable?: ReadonlyArray<CategoryKey>
-  /** Where a chip leads: that subject's graph, or its examples or usage, where the open chip clears. */
+  /** Where a chip leads: that subject's graph, or its examples or usage. */
   target?: "graph" | "examples" | "usage"
   /** Shows only these subjects, and none of the upcoming ones. */
   only?: ReadonlyArray<CategoryKey>
   className?: string
 }) {
   const info = useProvidersInfo()
+  const navigate = useNavigate()
   const row = useRef<HTMLElement>(null)
   const [hidden, setHidden] = useState({ before: false, after: false })
+  const [hint, setHint] = useState(false)
+  const lastPick = useRef<number | null>(null)
+  const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   function measure(nav: HTMLElement) {
     const before = nav.scrollLeft > 1
@@ -109,6 +135,7 @@ export function CategoryTabs({
     observer.observe(nav)
     for (const chip of nav.children) observer.observe(chip)
     return () => {
+      // The hint's timer outlives this: the ref is new each render, so its cleanup runs then too.
       observer.disconnect()
       row.current = null
     }
@@ -119,17 +146,74 @@ export function CategoryTabs({
     nav?.scrollBy({ left: direction * nav.clientWidth * 0.8, behavior: "smooth" })
   }
 
+  function showHint() {
+    clearTimeout(hintTimer.current)
+    setHint(true)
+    hintTimer.current = setTimeout(() => setHint(false), HINT_MS)
+  }
+
+  /**
+   * Shift-click adds the chip to the open ones; the router leaves a modified click to the
+   * browser, so it is navigated here. A quick run of plain picks, each replacing the last,
+   * earns the hint, except on touch, which has no Shift.
+   */
+  function pick(event: MouseEvent<HTMLAnchorElement>, isOpen: boolean, add: () => void) {
+    if (event.shiftKey) {
+      event.preventDefault()
+      lastPick.current = null
+      clearTimeout(hintTimer.current)
+      setHint(false)
+      add()
+      return
+    }
+    if (isOpen) return
+    const touch = "pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch"
+    const previous = lastPick.current
+    lastPick.current = event.timeStamp
+    if (!touch && previous != null && event.timeStamp - previous < QUICK_PICKS_MS) showHint()
+  }
+
   // A chip chosen past the row's edge, or opened from a link, is scrolled into view, without
   // moving the page the way scrollIntoView would.
   useEffect(() => {
     const nav = row.current
-    const chip = nav?.querySelector<HTMLElement>("[aria-current=page]")
+    const chip = nav?.querySelector<HTMLElement>("[data-current]")
     if (nav == null || chip == null) return
     const start = chip.offsetLeft
     const end = start + chip.offsetWidth
     if (start >= nav.scrollLeft && end <= nav.scrollLeft + nav.clientWidth) return
     nav.scrollLeft = start - (nav.clientWidth - chip.offsetWidth) / 2
-  }, [active])
+  }, [current])
+
+  /**
+   * The Graphs page's search once `next` is open. The chart moves to the last chip's graph
+   * unless that one is already on screen; closing every chip keeps the chart and opens none.
+   */
+  function graphSearch<Search extends object>(previous: Search, next: ReadonlyArray<CategoryKey>) {
+    const shown = next.at(-1)
+    const category = next.length === 1 ? undefined : [...next]
+    const graph = CATEGORY_GRAPHS.find((each) => each.key === shown)
+    const search = graph == null || shown === current ? null : categoryGraphSearch(graph, info)
+    if (search == null) return { ...previous, category }
+
+    // The subject's own models, not the last chart's: a pinned list is dropped, so the reader's
+    // saved picks apply, or the benchmark's defaults when none has results. The last chart's
+    // view and log axes go too, so the subject opens as the reader left it.
+    return {
+      ...previous,
+      ...search,
+      z: undefined,
+      zSource: undefined,
+      models: undefined,
+      view: undefined,
+      log: undefined,
+      linear: undefined,
+      category,
+    }
+  }
+
+  const movesChart = (next: ReadonlyArray<CategoryKey>) =>
+    next.length > 0 && next.at(-1) !== current
 
   return (
     // Only as wide as its chips, so it centres while they fit. Once they don't, the row keeps
@@ -151,8 +235,13 @@ export function CategoryTabs({
           (graph) => {
             const search = categoryGraphSearch(graph, info)
             const content = <ChipContent category={graph.key} label={graph.label} />
+            const isOpen = open.includes(graph.key)
 
-            if ((target === "graph" && search == null) || unavailable.includes(graph.key)) {
+            // An open chip stays live whatever its data, so it can always be closed.
+            if (
+              !isOpen &&
+              ((target === "graph" && search == null) || unavailable.includes(graph.key))
+            ) {
               return (
                 <span
                   key={graph.key}
@@ -165,83 +254,88 @@ export function CategoryTabs({
               )
             }
 
-            const chipClass = cn(
-              TAB_CLASS,
-              "text-muted-foreground hover:text-foreground transition-colors",
-              "aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground",
+            const isCurrent = graph.key === current
+            const alone = toggleCategory(open, graph.key, false)
+            const added = toggleCategory(open, graph.key, true)
+            const chip = {
+              "data-category": graph.key,
+              "data-benchmarks": graph.category,
+              "data-open": isOpen ? "" : undefined,
+              "data-current": isCurrent ? "" : undefined,
+              // On the Graphs page the chart is the last chip's; elsewhere every open chip
+              // filters the page alike.
+              "aria-current": isOpen
+                ? target === "graph" && isCurrent
+                  ? ("page" as const)
+                  : true
+                : undefined,
+              // The chip says itself which chip is open; a link the URL matches only in part
+              // would otherwise read as the page.
+              activeOptions: { exact: true },
+              resetScroll: false,
+              className: cn(
+                TAB_CLASS,
+                "text-muted-foreground hover:text-foreground transition-colors",
+                "data-open:bg-foreground/10 data-open:text-foreground",
+                // An open chip whose chart is off screen sits back from the one on it.
+                target === "graph" && isOpen && !isCurrent && "data-open:bg-foreground/5",
+              ),
+            }
+            const marks = (
+              <>
+                {content}
+                {/* A click on an open chip closes it. */}
+                {isOpen ? (
+                  <RiCloseLine aria-hidden="true" className="-me-1 size-3.5 opacity-60" />
+                ) : null}
+              </>
             )
 
-            const closeMark =
-              graph.key === active ? (
-                <RiCloseLine aria-hidden="true" className="-me-1 size-3.5 opacity-60" />
-              ) : null
-
-            if (target === "usage") {
+            if (target === "graph") {
               return (
                 <Link
                   key={graph.key}
-                  to="/usage"
-                  search={(previous) => ({
-                    ...previous,
-                    category: graph.key === active ? undefined : graph.key,
-                  })}
-                  resetScroll={false}
-                  aria-current={graph.key === active ? "page" : undefined}
-                  className={chipClass}
+                  {...chip}
+                  from="/"
+                  to="/"
+                  search={(previous) => graphSearch(previous, alone)}
+                  state={{ graphShortcut: movesChart(alone) }}
+                  onClick={(event) =>
+                    pick(event, isOpen, () => {
+                      void navigate({
+                        from: "/",
+                        to: "/",
+                        search: (previous) => graphSearch(previous, added),
+                        state: { graphShortcut: movesChart(added) },
+                        resetScroll: false,
+                      })
+                    })
+                  }
                 >
-                  {content}
-                  {closeMark}
+                  {marks}
                 </Link>
               )
             }
 
-            if (target === "examples" || search == null) {
-              return (
-                <Link
-                  key={graph.key}
-                  to="/examples"
-                  search={(previous) => ({
-                    ...previous,
-                    category: graph.key === active ? undefined : graph.key,
-                  })}
-                  resetScroll={false}
-                  aria-current={graph.key === active ? "page" : undefined}
-                  className={chipClass}
-                >
-                  {content}
-                  {/* The open chip filters the page, and a click on it lifts the filter. */}
-                  {closeMark}
-                </Link>
-              )
-            }
+            const to = target === "usage" ? "/usage" : "/examples"
 
             return (
               <Link
                 key={graph.key}
-                to="/"
-                data-category={graph.key}
-                // The subject's own models, not the last chart's: a pinned list is dropped, so the
-                // reader's saved picks apply, or the benchmark's defaults when none has results.
-                // The last chart's view and log axes go too, so the subject opens as the reader
-                // left it.
-                search={(previous) => ({
-                  ...previous,
-                  ...search,
-                  z: undefined,
-                  zSource: undefined,
-                  models: undefined,
-                  view: undefined,
-                  log: undefined,
-                  linear: undefined,
-                })}
-                state={{ graphShortcut: true }}
-                resetScroll={false}
-                // The router marks a link "page" itself when the URL matches it exactly; this keeps
-                // the same mark once the reader has adjusted the chart within the subject.
-                aria-current={graph.key === active ? "page" : undefined}
-                className={chipClass}
+                {...chip}
+                to={to}
+                search={(previous) => ({ ...previous, category: listed(alone) })}
+                onClick={(event) =>
+                  pick(event, isOpen, () => {
+                    void navigate({
+                      to,
+                      search: (previous) => ({ ...previous, category: listed(added) }),
+                      resetScroll: false,
+                    })
+                  })
+                }
               >
-                {content}
+                {marks}
               </Link>
             )
           },
@@ -261,6 +355,19 @@ export function CategoryTabs({
       </nav>
       {hidden.before && <PageButton direction={-1} onPage={page} />}
       {hidden.after && <PageButton direction={1} onPage={page} />}
+      <div
+        role="status"
+        className="pointer-events-none absolute top-full left-1/2 z-20 mt-1 -translate-x-1/2"
+      >
+        {hint ? (
+          <p className="bg-popover text-popover-foreground ring-foreground/10 text-control animate-in fade-in-0 slide-in-from-top-1 flex items-center gap-1.5 rounded-md px-2.5 py-1.5 whitespace-nowrap shadow-md ring-1 duration-200 motion-reduce:animate-none">
+            <kbd className="bg-muted text-2xs rounded-sm border px-1.5 py-0.5 font-sans font-medium">
+              Shift
+            </kbd>
+            + click to pick more
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 }
