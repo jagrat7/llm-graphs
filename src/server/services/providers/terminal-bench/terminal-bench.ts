@@ -1,17 +1,21 @@
 import { HarborProvider, type HarborPayload } from "../harbor/harbor"
 import { fetchOk } from "../utils"
 import { refreshServed, selectEdition } from "../editions"
+import type { Edition } from "../provider.types"
 import { z } from "zod"
 
 const publishedBoard = z.object({
   package: z.literal("terminal-bench/terminal-bench"),
   name: z.string(),
   title: z.string(),
-  dataset_version_ids: z.tuple([z.uuid()]),
+  dataset_version_ids: z.array(z.uuid()).min(1),
 })
 
-/** Read the official page's serialized board, then independently validate the Harbor response. */
-function discover(html: string) {
+/**
+ * Read the official page's serialized board, then independently validate the Harbor response.
+ * A board can list several revisions of its dataset; keep naming it by one already seen.
+ */
+function discover(html: string, known: ReadonlyArray<Edition | undefined>) {
   const chunks = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)]
   const flight = chunks.map((match) => z.string().parse(JSON.parse(match[1]))).join("")
   for (const line of flight.split("\n")) {
@@ -25,7 +29,12 @@ function discover(html: string) {
       !html.includes("TERMINAL-BENCH " + version + "<")
     )
       continue
-    return { version, dataset: leaderboard.dataset_version_ids[0] }
+    const ids = leaderboard.dataset_version_ids
+    const seen = known.find(
+      (edition) =>
+        edition?.version === version && edition.dataset != null && ids.includes(edition.dataset),
+    )
+    return { version, dataset: seen?.dataset ?? ids[0] }
   }
   throw new Error("No verified Terminal-Bench edition")
 }
@@ -42,7 +51,9 @@ export class TerminalBenchProvider extends HarborProvider {
         dataset: edition.dataset ?? initial.dataset,
       }).fetchPayload()
     const published = await fetchOk(this.displayName, this.href, { timeoutMs: 20_000 })
-      .then(async (response) => discover(await response.text()))
+      .then(async (response) =>
+        discover(await response.text(), [current, previous?.editions?.candidate]),
+      )
       .catch(() => current)
     const discovered = async () => {
       const latest = await read(published)
