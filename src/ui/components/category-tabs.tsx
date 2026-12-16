@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
+import { SHIFT_HINT_DISMISSED_STORAGE_KEY } from "#/packages/contracts"
 import { buttonVariants } from "#/ui/components/ui/button"
 import {
   CATEGORY_GRAPHS,
@@ -72,9 +73,29 @@ function ChipContent({ category, label }: { category: CategoryKey; label: string
   )
 }
 
-/** Two plain picks this close together read as a reader trying to open several chips. */
+/**
+ * A run of plain picks this long, each this close to the last, reads as a reader trying to open
+ * several chips.
+ */
+const QUICK_PICKS = 3
 const QUICK_PICKS_MS = 1500
 const HINT_MS = 4000
+
+function hintDismissed() {
+  try {
+    return window.localStorage.getItem(SHIFT_HINT_DISMISSED_STORAGE_KEY) != null
+  } catch {
+    return false
+  }
+}
+
+function dismissHintForGood() {
+  try {
+    window.localStorage.setItem(SHIFT_HINT_DISMISSED_STORAGE_KEY, "1")
+  } catch {
+    // Private browsing denies writes; the hint still closes for this visit.
+  }
+}
 
 /** The chips a search lists on Examples and Usage, which show every subject with none. */
 function listed(next: ReadonlyArray<CategoryKey>) {
@@ -118,6 +139,8 @@ export function CategoryTabs({
   const [hidden, setHidden] = useState({ before: false, after: false })
   const [hint, setHint] = useState(false)
   const lastPick = useRef<number | null>(null)
+  const quickPicks = useRef(0)
+  const dismissed = useRef(false)
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   function measure(nav: HTMLElement) {
@@ -152,15 +175,23 @@ export function CategoryTabs({
     hintTimer.current = setTimeout(() => setHint(false), HINT_MS)
   }
 
+  function closeHint() {
+    dismissed.current = true
+    dismissHintForGood()
+    clearTimeout(hintTimer.current)
+    setHint(false)
+  }
+
   /**
    * Shift-click adds the chip to the open ones; the router leaves a modified click to the
    * browser, so it is navigated here. A quick run of plain picks, each replacing the last,
-   * earns the hint, except on touch, which has no Shift.
+   * earns the hint, except on touch, which has no Shift, or once the reader has closed it.
    */
   function pick(event: MouseEvent<HTMLAnchorElement>, isOpen: boolean, add: () => void) {
     if (event.shiftKey) {
       event.preventDefault()
       lastPick.current = null
+      quickPicks.current = 0
       clearTimeout(hintTimer.current)
       setHint(false)
       add()
@@ -170,7 +201,11 @@ export function CategoryTabs({
     const touch = "pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch"
     const previous = lastPick.current
     lastPick.current = event.timeStamp
-    if (!touch && previous != null && event.timeStamp - previous < QUICK_PICKS_MS) showHint()
+    const quick = previous != null && event.timeStamp - previous < QUICK_PICKS_MS
+    quickPicks.current = quick ? quickPicks.current + 1 : 1
+    if (touch || quickPicks.current < QUICK_PICKS || dismissed.current) return
+    dismissed.current = hintDismissed()
+    if (!dismissed.current) showHint()
   }
 
   // A chip chosen past the row's edge, or opened from a link, is scrolled into view, without
@@ -360,11 +395,22 @@ export function CategoryTabs({
         className="pointer-events-none absolute top-full left-1/2 z-20 mt-1 -translate-x-1/2"
       >
         {hint ? (
-          <p className="bg-popover text-popover-foreground ring-foreground/10 text-control animate-in fade-in-0 slide-in-from-top-1 flex items-center gap-1.5 rounded-md px-2.5 py-1.5 whitespace-nowrap shadow-md ring-1 duration-200 motion-reduce:animate-none">
+          <p className="bg-popover text-popover-foreground ring-foreground/10 text-control animate-in fade-in-0 slide-in-from-top-1 pointer-events-auto flex items-center gap-1.5 rounded-md py-1 pr-1 pl-2.5 whitespace-nowrap shadow-md ring-1 duration-200 motion-reduce:animate-none">
             <kbd className="bg-muted text-2xs rounded-sm border px-1.5 py-0.5 font-sans font-medium">
               Shift
             </kbd>
             + click to pick more
+            <button
+              type="button"
+              aria-label="Don't show this again"
+              onClick={closeHint}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "icon-xs" }),
+                "text-muted-foreground",
+              )}
+            >
+              <RiCloseLine />
+            </button>
           </p>
         ) : null}
       </div>

@@ -26,7 +26,10 @@ beforeAll(() => {
   }
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 const info = ProvidersService.info()
 
@@ -78,6 +81,8 @@ function renderTabs(
 }
 
 const KEYS = CATEGORY_GRAPHS.map((graph) => graph.key)
+const chipFor = (key: CategoryKey) =>
+  document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
 const examplesOpen = (search: Record<string, unknown>) => parseCategoryList(search.category) ?? []
 
 describe("category tabs on the examples page", () => {
@@ -138,24 +143,51 @@ describe("category tabs on the examples page", () => {
     },
   )
 
-  it.prop([fc.uniqueArray(fc.constantFrom(...KEYS), { minLength: 2, maxLength: 4 })], {
-    numRuns: 5,
-  })("hints at Shift when plain picks come quickly, each replacing the last", async (picks) => {
-    cleanup()
-    const router = renderTabs("examples", "/examples", examplesOpen)
-    await screen.findAllByRole("link")
+  it.prop([fc.uniqueArray(fc.constantFrom(...KEYS), { minLength: 1, maxLength: 5 })], {
+    numRuns: 10,
+  })(
+    "hints at Shift only after three quick plain picks, each replacing the last",
+    async (picks) => {
+      cleanup()
+      const router = renderTabs("examples", "/examples", examplesOpen)
+      await screen.findAllByRole("link")
 
-    for (const key of picks) {
-      const chip = document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
+      for (const key of picks) {
+        await act(async () => {
+          fireEvent.click(chipFor(key))
+        })
+      }
+
+      expect(
+        parseCategoryList((router.state.location.search as Record<string, unknown>).category),
+      ).toEqual([picks.at(-1)])
+      expect(screen.getByRole("status").textContent?.includes("Shift")).toBe(picks.length >= 3)
+    },
+  )
+
+  it("never hints again once the reader closes it", async () => {
+    renderTabs("examples", "/examples", examplesOpen)
+    await screen.findAllByRole("link")
+    const run = ["coding", "image", "video"] as const
+    for (const key of run) {
       await act(async () => {
-        fireEvent.click(chip)
+        fireEvent.click(chipFor(key))
       })
     }
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Don't show this again" }))
+    })
+    expect(screen.getByRole("status").textContent).toBe("")
 
-    expect(
-      parseCategoryList((router.state.location.search as Record<string, unknown>).category),
-    ).toEqual([picks.at(-1)])
-    expect(screen.getByRole("status").textContent).toContain("Shift")
+    cleanup()
+    renderTabs("examples", "/examples", examplesOpen)
+    await screen.findAllByRole("link")
+    for (const key of [...run, ...run]) {
+      await act(async () => {
+        fireEvent.click(chipFor(key))
+      })
+    }
+    expect(screen.getByRole("status").textContent).toBe("")
   })
 
   it("lets the hint go by itself while the row stays", async () => {
@@ -163,10 +195,9 @@ describe("category tabs on the examples page", () => {
     await screen.findAllByRole("link")
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     try {
-      for (const key of ["coding", "image"] as const) {
-        const chip = document.querySelector<HTMLElement>(`[data-category="${key}"]`)!
+      for (const key of ["coding", "image", "video"] as const) {
         await act(async () => {
-          fireEvent.click(chip)
+          fireEvent.click(chipFor(key))
         })
       }
       expect(screen.getByRole("status").textContent).toContain("Shift")
