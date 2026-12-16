@@ -1,12 +1,13 @@
 /**
  * The Usage board's cap: closed, it holds the whole rows that fit the screen with the toggle still
  * on it; open, every row sits above the footer instead of painting over it (the cap once outlived
- * the open state on a phone). With two chips open, the second board fits the screen once scrolled
- * up under the header. The credit lines live in the footer's Sources dialog. Run it plain and with
+ * the open state on a phone). Every whole row the cap counts shows uncut, and a row opened just
+ * above the cut shows its chart. With two chips open, the second board fits the screen once
+ * scrolled up under the header, and once the first chip closes it refits below the controls. The credit lines live in the footer's Sources dialog. Run it plain and with
  * `--phone`. Name the two chips with `CHIPS` (keys, comma-separated). Needs `OPENROUTER_API_KEY`
  * and network.
  */
-const CHIPS = (process.env.CHIPS ?? "coding,image").split(",")
+const CHIPS = (process.env.CHIPS ?? "image,coding").split(",")
 export default async function usageShowMore({ page, step, check }) {
   const rows = page.locator("main ol > li")
   const toggle = page.getByRole("button", { name: /^Show (more|less)$/ })
@@ -48,6 +49,33 @@ export default async function usageShowMore({ page, step, check }) {
   check(closed.fullyShown >= 5, "the closed board shows at least five whole rows")
   check(!closed.creditOnPage, "the credit line is no longer under the board")
 
+  const whole = await step("every whole row the cap counts shows uncut", () =>
+    page.evaluate(() => {
+      const section = document.querySelector("main section")
+      const list = section.querySelector("ol")
+      const box = list.parentElement.parentElement.getBoundingClientRect()
+      const fit = Math.floor(Number.parseFloat(section.style.getPropertyValue("--fit")))
+      const uncut = [...list.children].filter((item) => item.getBoundingClientRect().bottom <= box.bottom).length
+      return { fit, uncut }
+    }),
+  )
+  check(whole.uncut >= whole.fit, "the cap holds every row it counts")
+
+  const opened1 = await step("a row opened just above the cut shows its chart", async () => {
+    const row = rows.nth(whole.fit - 1).locator("button").first()
+    await row.click()
+    await page.waitForTimeout(800)
+    return page.evaluate((index) => {
+      const list = document.querySelector("main ol")
+      const box = list.parentElement.parentElement.getBoundingClientRect()
+      const panel = list.children[index].lastElementChild.getBoundingClientRect()
+      return { panelBottom: Math.round(panel.bottom), boxBottom: Math.round(box.bottom) }
+    }, whole.fit - 1)
+  })
+  check(opened1.panelBottom <= opened1.boxBottom, "the opened row's chart is inside the box")
+  await rows.nth(whole.fit - 1).locator("button").first().click()
+  await page.waitForTimeout(300)
+
   const opened = await step("open board stays above the footer", async () => {
     for (let attempt = 0; attempt < 8; attempt++) {
       await toggle.click()
@@ -87,6 +115,15 @@ export default async function usageShowMore({ page, step, check }) {
     second.toggleBottom == null || second.toggleBottom <= second.innerHeight,
     "the second board's toggle is on screen once the board is scrolled up",
   )
+
+  const moved = await step("closing the first chip refits the board that moves up", async () => {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.locator(`[data-category="${CHIPS[0]}"]`).first().click()
+    await page.waitForFunction(() => document.querySelectorAll("main section").length === 1)
+    await page.waitForTimeout(800)
+    return geometry()
+  })
+  check(moved.toggleBottom <= moved.innerHeight, "the remaining board's toggle is on the first screen")
 
   const dialog = await step("the Sources dialog credits the usage sources", async () => {
     await page.getByRole("button", { name: "Sources" }).click()
