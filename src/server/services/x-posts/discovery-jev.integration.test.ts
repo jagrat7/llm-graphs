@@ -252,16 +252,27 @@ it("requires readable writing on a screenshot and visible actions for automation
   })
 })
 
-it("doesn't count whitespace, links or a cut-off response as a text sample", async () => {
-  const id = "2059000000000000015"
-  for (const text of [
-    `Writer ${" ".repeat(150)} wrote this https://example.org/${"a".repeat(150)}`,
-    `${passage}… https://t.co/more`,
-  ]) {
-    network.x.set(id, { ...xEmbed(id, { text, likes: MIN_TEXT_LIKES }), mediaDetails: [] })
-    const report = await submit([id], writer.id, [writer], { from: "user", category: "chat" })
-    expect(report).toMatchObject({ screened: 0, accepted: [], errors: [] })
-  }
+it("screens intentional ellipses but skips padded or explicitly truncated samples", async () => {
+  const id = "2059000000000000019"
+  const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
+  const post = (text: string) => ({
+    ...xEmbed(id, { text, likes: MIN_TEXT_LIKES }),
+    mediaDetails: [],
+  })
+  network.jev = () => ({ answers: textAnswers() })
+  network.x.set(
+    id,
+    post(`Writer ${" ".repeat(150)} wrote this https://example.org/${"a".repeat(150)}`),
+  )
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
+  network.x.set(id, { ...post(passage), truncated: true })
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
+  network.x.set(id, post(`${passage} Perhaps the sea remembered…`))
+  expect(await direct()).toMatchObject({
+    screened: 1,
+    accepted: [{ category: "chat" }],
+    errors: [],
+  })
 })
 
 it("refreshes counts without replacing a screened sample with an unchecked caption or edit", async () => {

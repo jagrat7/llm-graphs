@@ -727,7 +727,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       return
     }
     if (post.textOnly) {
-      if (model.makes || post.content.source === "hn") return
+      if (model.makes || post.content.source === "hn" || post.content.truncated) return
       if (post.content.likes < MIN_TEXT_LIKES) {
         // Give a growing post another chance on the next search.
         fresh.delete(idOf(url))
@@ -737,7 +737,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
         .replace(/https?:\/\/\S+/gu, "")
         .replace(/\s+/gu, " ")
         .trim()
-      if (Array.from(sample).length < MIN_TEXT_CHARACTERS || /(?:…|\.\.\.)$/u.test(sample)) return
+      if (Array.from(sample).length < MIN_TEXT_CHARACTERS) return
     } else {
       if (post.content.source === "hn" && !post.content.cover) return
       const minimum = "source" in post.standing ? MIN_POINTS : MIN_LIKES

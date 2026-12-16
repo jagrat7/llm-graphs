@@ -35,6 +35,7 @@ function videoUrl(variants: VideoVariants = []) {
 const postSchema = z.object({
   id_str: z.string(),
   text: z.string(),
+  truncated: z.boolean().optional(),
   display_text_range: z.tuple([z.number().int(), z.number().int()]),
   created_at: z.iso.datetime(),
   favorite_count: z.number().int().nonnegative(),
@@ -55,6 +56,7 @@ export type XPostBody = {
   url: string
   author: { name: string; handle: string; avatarUrl: string }
   text: string
+  truncated?: boolean
   postedAt: string
   likes: number
   media: Array<{
@@ -104,6 +106,7 @@ function readPost(embed: z.infer<typeof postSchema>): XPostBody {
       handle,
       avatarUrl: embed.user.profile_image_url_https.replace("_normal.", "_bigger."),
     },
+    ...(embed.truncated ? { truncated: true } : {}),
     text: Array.from(embed.text).slice(start, end).join("").trim(),
     postedAt: embed.created_at,
     likes: embed.favorite_count,
