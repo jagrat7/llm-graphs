@@ -39,8 +39,8 @@ const FLAT_GRID_CLASS =
  */
 const FIRST_ROWS = 24
 
-/** The rows a screen shows when the board can't be measured yet, as on the server. */
-const FALLBACK_FIT = 15
+/** What the board shows before it can measure the screen, as on the server. */
+const FALLBACK_FIT: Fit = { rows: 15, row: null }
 
 /** The fewest rows the closed board shows, however short the screen. */
 const MIN_FIT = 5
@@ -49,11 +49,12 @@ const MIN_FIT = 5
 const PEEK = 0.4
 
 /**
- * Holds `--fit` rows, the whole ones and the peek. A row is `h-11` on a wide screen and its two lines
- * take 3.625rem on a narrow one, each with a 1px rule, and the box's `p-2` adds 1rem.
+ * Holds `--fit` rows of `--fit-row` each, the whole ones and the peek, and `--fit-open`, an open
+ * row's panel. Before a row is measured, a row is `h-11` on a wide screen and its two lines take
+ * 3.625rem on a narrow one, each with a 1px rule. The box's `p-2` adds 1rem.
  */
 const CAP_CLASS =
-  "max-h-[calc(var(--fit)*(2.75rem_+_1px)_+_1rem)] max-md:max-h-[calc(var(--fit)*(3.625rem_+_1px)_+_1rem)]"
+  "max-h-[calc(var(--fit)*var(--fit-row,calc(2.75rem_+_1px))_+_var(--fit-open,0px)_+_1rem)] max-md:max-h-[calc(var(--fit)*var(--fit-row,calc(3.625rem_+_1px))_+_var(--fit-open,0px)_+_1rem)]"
 
 /** Under the board: the box's bottom padding, the gap and the toggle, and room below it. */
 const TOGGLE_ROOM_REM = 0.5 + 1 + 2.75 + 1
@@ -63,7 +64,10 @@ const TOGGLE_ROOM_REM = 0.5 + 1 + 2.75 + 1
  * when that leaves room for the fewest, as the first board does, or else from just under the
  * header once the reader scrolls the board up, as a later board would be.
  */
-function rowsThatFit(list: HTMLOListElement) {
+/** The whole rows the closed board shows, and a closed row's measured height in px. */
+type Fit = { rows: number; row: number | null }
+
+function rowsThatFit(list: HTMLOListElement): Fit | null {
   const closed = list.querySelector(":scope > li:not(:has([aria-expanded=true]))")
   const row = closed?.getBoundingClientRect().height ?? 0
   if (row <= 0) return null
@@ -75,7 +79,7 @@ function rowsThatFit(list: HTMLOListElement) {
   const sectionTop = list.closest("section")?.getBoundingClientRect().top ?? listTop
   const scrolledTo = header + listTop - sectionTop
   const fits = (top: number) => Math.floor((window.innerHeight - top - below) / row - PEEK)
-  return Math.max(MIN_FIT, fits(onPage) >= MIN_FIT ? fits(onPage) : fits(scrolledTo))
+  return { rows: Math.max(MIN_FIT, fits(onPage) >= MIN_FIT ? fits(onPage) : fits(scrolledTo)), row }
 }
 
 /** Sets `--c`, the colour a row's bar, mark and lines draw in. */
@@ -83,8 +87,13 @@ function colorVar(color: string): CSSProperties {
   return Object.fromEntries([["--c", color]])
 }
 
-function fitVar(rows: number): CSSProperties {
-  return Object.fromEntries([["--fit", rows + PEEK]])
+/** `opened` is the open row's panel height when it sits above the cut. */
+function fitVar(fit: Fit, opened: number): CSSProperties {
+  return Object.fromEntries([
+    ["--fit", fit.rows + PEEK],
+    ...(fit.row == null ? [] : [["--fit-row", `${fit.row}px`]]),
+    ["--fit-open", `${opened}px`],
+  ])
 }
 
 function rowLabel(row: RankedRow) {
@@ -173,15 +182,20 @@ function RowChart({ board, row, width }: { board: RankedBoard; row: RankedRow; w
   )
 }
 
-/** The open row's chart takes the panel's width, measured once it is on screen. */
+/**
+ * The open row's chart takes the panel's width, measured once it is on screen. The panel reports
+ * its height, so the closed board can make room for it.
+ */
 function OpenDetail({
   board,
   row,
   sources,
+  onHeight,
 }: {
   board: RankedBoard
   row: RankedRow
   sources: ReadonlyMap<UsageSourceName, UsageSourceInfo>
+  onHeight: (height: number) => void
 }) {
   const [width, setWidth] = useState(0)
 
@@ -191,8 +205,20 @@ function OpenDetail({
     return () => observer.disconnect()
   }
 
+  const report = useCallback(
+    (detail: HTMLDivElement) => {
+      const observer = new ResizeObserver(() => onHeight(detail.getBoundingClientRect().height))
+      observer.observe(detail)
+      return () => {
+        observer.disconnect()
+        onHeight(0)
+      }
+    },
+    [onHeight],
+  )
+
   return (
-    <div className="bg-accent/20 px-2 pt-1.5 pb-3 max-md:px-1 md:ps-[4.6rem]">
+    <div ref={report} className="bg-accent/20 px-2 pt-1.5 pb-3 max-md:px-1 md:ps-[4.6rem]">
       <Facts>{facts(board, row, sources)}</Facts>
       <div ref={measure}>
         <RowChart board={board} row={row} width={width} />
@@ -259,6 +285,7 @@ export function UsageBoard({
   looks,
   sources,
   empty,
+  place,
 }: {
   board: RankedBoard
   /** The rows to show, in rank order: the board's, or the ones the picker and search leave. */
@@ -267,9 +294,12 @@ export function UsageBoard({
   sources: ReadonlyArray<UsageSourceInfo>
   /** What to say when no row is left. */
   empty: ReactNode
+  /** Where the board sits among the open boards, the first at 0. */
+  place: number
 }) {
   const [open, setOpen] = useState<number | null>(null)
   const [fit, setFit] = useState(FALLBACK_FIT)
+  const [panel, setPanel] = useState(0)
   const bySource = new Map(sources.map((source) => [source.name, source]))
   const flat = board.cadence == null
   const grid = flat ? FLAT_GRID_CLASS : GRID_CLASS
@@ -277,7 +307,8 @@ export function UsageBoard({
   const range =
     board.days.length > 0 ? `${formatDay(board.days[0])} – ${formatDay(board.days.at(-1)!)}` : null
 
-  // Measured once and on a width change, not as a phone's address bar comes and goes.
+  // Measured as the list mounts, and on a width change, not as a phone's address bar comes and
+  // goes. The list remounts when the board takes a new place among the open boards.
   const fitScreen = useCallback((list: HTMLOListElement) => {
     let width = window.innerWidth
     const measure = () => setFit((current) => rowsThatFit(list) ?? current)
@@ -290,6 +321,9 @@ export function UsageBoard({
     window.addEventListener("resize", resize)
     return () => window.removeEventListener("resize", resize)
   }, [])
+
+  const openAt = rows.findIndex((row) => row.rank === open)
+  const opened = openAt >= 0 && openAt <= fit.rows ? panel : 0
 
   function item(row: RankedRow) {
     const look = looks(row)
@@ -375,7 +409,9 @@ export function UsageBoard({
             </>
           )}
         </button>
-        {isOpen ? <OpenDetail board={board} row={row} sources={bySource} /> : null}
+        {isOpen ? (
+          <OpenDetail board={board} row={row} sources={bySource} onHeight={setPanel} />
+        ) : null}
       </li>
     )
   }
@@ -383,7 +419,7 @@ export function UsageBoard({
   return (
     <section
       aria-label={valueTitle(board, (name) => bySource.get(name)?.displayName ?? name)}
-      style={fitVar(fit)}
+      style={fitVar(fit, opened)}
     >
       <div
         className={cn(
@@ -405,7 +441,7 @@ export function UsageBoard({
         <p className="text-muted-foreground text-field py-8 text-center">{empty}</p>
       ) : (
         <ShowMore className={CAP_CLASS}>
-          <ol ref={fitScreen}>
+          <ol key={place} ref={fitScreen}>
             {rows.slice(0, FIRST_ROWS).map(item)}
             <ShowMoreRest>{rows.slice(FIRST_ROWS).map(item)}</ShowMoreRest>
           </ol>

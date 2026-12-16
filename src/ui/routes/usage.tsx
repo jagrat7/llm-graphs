@@ -222,9 +222,10 @@ function UsagePage() {
         <DataState className="min-h-80" title="No usage data yet." />
       ) : (
         <div className="mx-auto flex w-full max-w-248 flex-col gap-10">
-          {choice.boards.map((board) => (
+          {choice.boards.map((board, place) => (
             <UsageBoard
               key={`${board.source}:${board.kind}:${board.category ?? ""}`}
+              place={place}
               board={board}
               rows={rowsOf(board)}
               looks={looks}
