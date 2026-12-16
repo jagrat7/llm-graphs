@@ -1,7 +1,7 @@
 import { RiChat3Line, RiCodeSSlashLine, RiStackLine } from "@remixicon/react"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Fragment, useState } from "react"
+import { useState } from "react"
 import { z } from "zod"
 
 import type {
@@ -223,20 +223,18 @@ function UsagePage() {
       ) : (
         <div className="mx-auto flex w-full max-w-248 flex-col gap-10">
           {choice.boards.map((board) => (
-            <div key={`${board.source}:${board.kind}:${board.category ?? ""}`}>
-              <UsageBoard
-                board={board}
-                rows={rowsOf(board)}
-                looks={looks}
-                sources={view.sources}
-                empty={
-                  words === ""
-                    ? "None of the picked models are on this board."
-                    : `No model matches “${query.trim()}”.`
-                }
-              />
-              <Credit sources={board.sources.flatMap((name) => sources.get(name) ?? [])} />
-            </div>
+            <UsageBoard
+              key={`${board.source}:${board.kind}:${board.category ?? ""}`}
+              board={board}
+              rows={rowsOf(board)}
+              looks={looks}
+              sources={view.sources}
+              empty={
+                words === ""
+                  ? "None of the picked models are on this board."
+                  : `No model matches “${query.trim()}”.`
+              }
+            />
           ))}
         </div>
       )}
@@ -317,38 +315,6 @@ function ViaSelect({
           })}
         </SelectContent>
       </Select>
-    </p>
-  )
-}
-
-/** Who the numbers come from, in the words a source asks for when it asks. */
-function Credit({ sources }: { sources: ReadonlyArray<UsageSourceInfo> }) {
-  if (sources.length === 0) return null
-  return (
-    <p className="text-muted-foreground text-control mt-3 px-2 max-sm:px-1">
-      {sources.map((source, index) => (
-        <Fragment key={source.name}>
-          {index > 0 ? " · " : null}
-          {source.attribution ? (
-            <a
-              href={source.href}
-              className="hover:text-foreground underline-offset-4 hover:underline"
-            >
-              {source.attribution}
-            </a>
-          ) : (
-            <>
-              Source:{" "}
-              <a
-                href={source.href}
-                className="hover:text-foreground underline-offset-4 hover:underline"
-              >
-                {source.displayName}
-              </a>
-            </>
-          )}
-        </Fragment>
-      ))}
     </p>
   )
 }
