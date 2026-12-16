@@ -93,11 +93,11 @@ it.prop([
     fc.record({ package: fc.string().filter((name) => name !== leaderboard.package) }),
     fc.record({
       dataset_version_ids: fc
-        .array(fc.oneof(fc.constant(DATASET), fc.uuid()), { maxLength: 3 })
-        .filter((ids) => ids.length !== 1 || ids[0] !== DATASET),
+        .array(fc.uuid(), { maxLength: 3 })
+        .filter((ids) => !ids.includes(DATASET)),
     }),
   ),
-])("refuses another benchmark, release or dataset", (change) => {
+])("refuses another benchmark, release, or a board that no longer lists its dataset", (change) => {
   expect(() =>
     new TerminalBenchProvider().parsePayload({
       leaderboard: { ...leaderboard, ...change },
@@ -105,3 +105,17 @@ it.prop([
     }),
   ).toThrow()
 })
+
+// Regression: on 2026-12-14 the 4.1 board began listing dataset 4.1.1 beside 4.1.0 and stopped refreshing.
+it.prop([fc.array(fc.uuid(), { maxLength: 3 }), fc.nat()])(
+  "reads a board that ranks other revisions of its dataset beside the pinned one",
+  (others, at) => {
+    const ids = others.toSpliced(at % (others.length + 1), 0, DATASET)
+    const parsed = new TerminalBenchProvider().parsePayload({
+      leaderboard: { ...leaderboard, dataset_version_ids: ids },
+      rows: [row],
+    })
+
+    expect(parsed.rows.map(({ id }) => id)).toEqual([row.id])
+  },
+)

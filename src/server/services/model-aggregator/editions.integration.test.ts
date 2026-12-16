@@ -168,6 +168,39 @@ it("keeps refreshing the served Terminal-Bench edition when the publisher's list
   expect(refreshed?.payload.editions?.candidate).toBeUndefined()
 })
 
+// Regression: on 2026-12-14 the 4.1 board began listing dataset 4.1.1 beside 4.1.0 and stopped refreshing.
+it("keeps refreshing Terminal-Bench 4.1 once its board also ranks a patched dataset", async () => {
+  const clock = { now: Date.parse("2027-01-01") }
+  const store = await seededStore(clock)
+  const cache = new SourceCache(store, () => clock.now)
+  const rows = fixtures.terminalBench.payload.rows
+  const leaderboard = {
+    id: rows[0].leaderboard_id,
+    package: "terminal-bench/terminal-bench",
+    name: "4-1-0",
+    title: "Terminal-Bench 4.1",
+    dataset_version_ids: [crypto.randomUUID(), "753d0cbf-a35c-4f27-8f78-c25a843f1c69"],
+  }
+  const flight = JSON.stringify([1, "ab:" + JSON.stringify({ leaderboard, rows: [] }) + "\n"])
+  const html = `<h1>TERMINAL-BENCH 4.1</h1><script>self.__next_f.push(${flight})</script>`
+  const first = rows[0]
+  const newRun = {
+    ...first,
+    id: "additional",
+    metadata: { ...first.metadata, model_display: { label: "New model" } },
+  }
+  const request = vi.fn<() => Promise<Response>>()
+  vi.stubGlobal("fetch", request)
+  request
+    .mockResolvedValueOnce(new Response(html))
+    .mockResolvedValueOnce(Response.json({ leaderboard, rows: [...rows, newRun] }))
+  clock.now += DAY_MS
+  const refreshed = await cache.refreshNow(terminal)
+  expect(refreshed?.payload.rows).toHaveLength(rows.length + 1)
+  expect(refreshed?.payload.editions?.candidate).toBeUndefined()
+  expect(refreshed?.payload.editions?.current.version ?? "4.1").toBe("4.1")
+})
+
 it("keeps a new AutomationBench scoring system out of workflow completion while reporting the upgrade", async () => {
   const fetch = vi.fn<() => Promise<Response>>()
   vi.stubGlobal("fetch", fetch)

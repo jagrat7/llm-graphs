@@ -228,10 +228,8 @@ export class HarborProvider
         rows: z.array(z.unknown()),
       })
       .parse(raw)
-    if (
-      root.leaderboard.dataset_version_ids.length !== 1 ||
-      root.leaderboard.dataset_version_ids[0] !== this.leaderboard.dataset
-    )
+    // A publisher may rank a patched revision on the same board. Dropping the pinned one is a new board.
+    if (!root.leaderboard.dataset_version_ids.includes(this.leaderboard.dataset))
       throw new Error(`${this.displayName} dataset changed; refusing to mix benchmark versions`)
     return parseRows(
       this.displayName,
