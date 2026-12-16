@@ -8,3 +8,6 @@ export const COOKIE_MAX_AGE_MS = YEAR_MS
 
 /** Read by the inline script that sets the theme before the page paints. */
 export const THEME_STORAGE_KEY = "theme"
+
+/** Set once a reader closes the Shift-click hint over the category chips, so it never returns. */
+export const SHIFT_HINT_DISMISSED_STORAGE_KEY = "shift-hint-dismissed"
