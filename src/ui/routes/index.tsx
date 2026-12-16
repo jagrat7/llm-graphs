@@ -190,15 +190,26 @@ const compareSearchSchema = z.object({
 
 function parseCompareSearch(search: Record<string, unknown>) {
   const parsed = upgradeLegacySearch(compareSearchSchema.parse(search))
-  // A metric the link names keeps its axis. An axis that fell back to a default, or repeats an
-  // earlier axis, takes the first metric no other axis shows; a repeated depth axis is dropped.
+  // A metric the link names keeps its axis, then an old metric the upgrade renamed. An axis that
+  // fell back to a default, or repeats an earlier axis, takes the first metric no other axis
+  // shows; a repeated depth axis is dropped.
+  const axes = ["x", "y", "z"] as const
+  const named = (axis: (typeof axes)[number]) => search[axis] === parsed[axis]
+  const renamed = (axis: (typeof axes)[number]) =>
+    !named(axis) && metricSchema.safeParse(search[axis]).success
   const used = new Set<Metric>()
+  const kept = new Set<(typeof axes)[number]>()
+  for (const claims of [named, renamed])
+    for (const axis of axes) {
+      const metric = parsed[axis]
+      if (metric == null || !claims(axis) || used.has(metric)) continue
+      used.add(metric)
+      kept.add(axis)
+    }
   const open: Array<"x" | "y"> = []
-  for (const axis of ["x", "y", "z"] as const) {
-    const metric = parsed[axis]
-    if (metric == null) continue
-    if (metricSchema.safeParse(search[axis]).success && !used.has(metric)) used.add(metric)
-    else if (axis === "z") delete parsed.z
+  for (const axis of axes) {
+    if (parsed[axis] == null || kept.has(axis)) continue
+    if (axis === "z") delete parsed.z
     else open.push(axis)
   }
   for (const axis of open) {

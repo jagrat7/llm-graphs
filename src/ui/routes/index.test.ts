@@ -76,6 +76,14 @@ const oldLink = fc.record(
 )
 
 describe("a link to a removed benchmark", () => {
+  // Regression: #216, an old AA cost axis renamed to price took the price another axis named
+  it("keeps a metric the link names over an old one the upgrade renamed to it", () => {
+    const parsed = parseSearch({ x: "cost", y: "price", xSource: "artificialAnalysis" })
+
+    expect(parsed.y).toBe("price")
+    expect(parsed.x).not.toBe("price")
+  })
+
   it.prop([oldLink])(
     "opens exactly as a link naming an unknown metric or source in its place",
     (link) => {
