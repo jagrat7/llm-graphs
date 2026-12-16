@@ -1,9 +1,12 @@
 /**
  * The Usage board's cap: closed, it holds the whole rows that fit the screen with the toggle still
  * on it; open, every row sits above the footer instead of painting over it (the cap once outlived
- * the open state on a phone). The credit lines live in the footer's Sources dialog. Run it plain
- * and with `--phone`. Needs `OPENROUTER_API_KEY` and network.
+ * the open state on a phone). With two chips open, the second board fits the screen once scrolled
+ * up under the header. The credit lines live in the footer's Sources dialog. Run it plain and with
+ * `--phone`. Name the two chips with `CHIPS` (keys, comma-separated). Needs `OPENROUTER_API_KEY`
+ * and network.
  */
+const CHIPS = (process.env.CHIPS ?? "coding,image").split(",")
 export default async function usageShowMore({ page, step, check }) {
   const rows = page.locator("main ol > li")
   const toggle = page.getByRole("button", { name: /^Show (more|less)$/ })
@@ -58,6 +61,32 @@ export default async function usageShowMore({ page, step, check }) {
   })
   check(!opened.boxClipsContent, "the open box holds every row")
   check(opened.lastRowBottom <= opened.footerTop, "the last row ends above the footer")
+
+  const second = await step("a second board fits the screen once scrolled to", async () => {
+    await page.goto(`/usage?category=${encodeURIComponent(JSON.stringify(CHIPS))}`)
+    await page.locator("main section").nth(1).locator("ol > li").first().waitFor({ timeout: 60_000 })
+    await page.waitForTimeout(1_500)
+    return page.evaluate(() => {
+      const section = document.querySelectorAll("main section")[1]
+      const header = document.querySelector("header").getBoundingClientRect().height
+      window.scrollTo(0, section.getBoundingClientRect().top + window.scrollY - header)
+      const button = [...section.querySelectorAll("button")].find((node) =>
+        /^Show (more|less)$/.test(node.textContent.trim()),
+      )
+      const rows = section.querySelectorAll("ol > li").length
+      return {
+        boards: document.querySelectorAll("main section").length,
+        rows,
+        innerHeight: window.innerHeight,
+        toggleBottom: button ? Math.round(button.getBoundingClientRect().bottom) : null,
+      }
+    })
+  })
+  check(second.boards >= 2, "two boards are open")
+  check(
+    second.toggleBottom == null || second.toggleBottom <= second.innerHeight,
+    "the second board's toggle is on screen once the board is scrolled up",
+  )
 
   const dialog = await step("the Sources dialog credits the usage sources", async () => {
     await page.getByRole("button", { name: "Sources" }).click()
