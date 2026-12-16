@@ -44,7 +44,7 @@ export function ShowMore({
   className,
 }: {
   children: ReactNode
-  /** Sets the closed height, as `max-h-*`. */
+  /** Sets the closed height, as `max-h-*`, with any breakpoint variants. */
   className?: string
 }) {
   const id = useId()
@@ -138,10 +138,8 @@ export function ShowMore({
         onFocus={revealFocus}
         onScroll={revealScrolled}
         className={cn(
-          CAP_CLASS,
-          className,
           "-m-2 p-2",
-          open ? "max-h-none" : "overflow-hidden",
+          !open && [CAP_CLASS, className, "overflow-hidden"],
           !open &&
             clipped &&
             "[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]",
