@@ -275,6 +275,64 @@ it("screens intentional ellipses but skips padded or explicitly truncated sample
   })
 })
 
+it("screens the credited language sibling even when the searched media model came out later", async () => {
+  const image = {
+    ...writer,
+    id: "writer-image",
+    name: "Writer Image",
+    makes: "image" as const,
+    releaseDate: "2026-11-25",
+  }
+  const id = "2059000000000000022"
+  const embed = xEmbed(id, { likes: 20, preview: TALL })
+  network.x.set(id, {
+    ...embed,
+    mediaDetails: embed.mediaDetails.map((item) => ({ ...item, type: "photo" })),
+  })
+  network.jev = () => ({
+    answers: {
+      ...textAnswers(),
+      "credited:writer-image": { noul: 0 },
+      writing: { noul: 1 },
+      automation: { noul: 0 },
+    },
+  })
+  const report = await submit([id], image.id, [image, writer], { from: "agent" })
+  expect(report).toMatchObject({ accepted: [{ model: writer.id, category: "chat" }], errors: [] })
+})
+
+it("can credit automation shown in a later screenshot after a video title card", async () => {
+  const id = "2059000000000000023"
+  const embed = xEmbed(id, { likes: 20, preview: TALL })
+  const screenshot = png(640, 480)
+  const preview = "https://pbs.twimg.com/media/run.png"
+  network.sites.set(preview, { contentType: "image/png", body: screenshot })
+  network.x.set(id, {
+    ...embed,
+    mediaDetails: [
+      ...embed.mediaDetails,
+      { type: "photo", media_url_https: preview, original_info: { width: 640, height: 480 } },
+    ],
+  })
+  network.jev = (request) => {
+    const images = Object.values(requestSchema.parse(request).assets ?? {})
+    const visible = images.some((image) => image.data_base64 === screenshot.toString("base64"))
+    return {
+      answers: {
+        ...textAnswers(),
+        category: { choice: "agents", probabilities: { agents: 1 } },
+        writing: { noul: 0 },
+        automation: { noul: visible ? 1 : 0 },
+      },
+    }
+  }
+  const report = await submit([id], writer.id, [writer], { from: "agent" })
+  expect(report).toMatchObject({ accepted: [{ category: "agents" }], errors: [] })
+  expect((await XPostsService.examples())?.posts).toMatchObject([
+    { id, media: [{ kind: "video" }, { kind: "photo", previewUrl: preview }] },
+  ])
+})
+
 it("refreshes counts without replacing a screened sample with an unchecked caption or edit", async () => {
   const shot = "2059000000000000020"
   const text = "2059000000000000021"
