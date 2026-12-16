@@ -26,6 +26,7 @@ import { X_POST_ROW_CLASS, XPostCard } from "#/ui/components/x-post-card"
 import { APP_NAME } from "#/ui/lib/app-meta"
 import { CATEGORY_GRAPHS, categoryGraphSearch, type CategoryKey } from "#/ui/lib/category-graphs"
 import {
+  WRITING_EXCERPTS,
   examplesQuery,
   filterOptions,
   isExampleSort,
@@ -290,7 +291,16 @@ function CategoryExamples({
     post.source === "hn" ? (
       <HnPostCard key={post.id} post={post} models={shown} />
     ) : (
-      <XPostCard key={post.id} post={post} models={shown} />
+      <XPostCard
+        key={post.id}
+        post={post}
+        models={shown}
+        excerpt={
+          graph.key === "chat" && post.media[0]
+            ? WRITING_EXCERPTS.get(post.media[0].previewUrl)
+            : undefined
+        }
+      />
     ),
   )
 

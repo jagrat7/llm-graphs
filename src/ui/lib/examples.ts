@@ -4,6 +4,22 @@ import type { CategoryKey } from "#/ui/lib/category-graphs"
 
 import { api, type ModelExamples } from "#/server/api"
 
+/** Verbatim passages from the screenshots. Key by image so a replacement never inherits a quote. */
+export const WRITING_EXCERPTS = new Map([
+  [
+    "https://pbs.twimg.com/media/HYLH4tzWIAAcXcb.jpg",
+    "Below the splashline swim the Unsung—vast, eyeless choirs of sunken bone that drink every vibration until the masonry splits. We do not fight them with swords. We ring.",
+  ],
+  [
+    "https://pbs.twimg.com/media/HYO19DhbgAABHQt.jpg",
+    "Before writing serious code, get 5 strangers to pay you—even $50/month or a paid pilot invoice. If nobody will pay to solve the problem with an ugly prototype or manual service, they won't pay for a polished app either.",
+  ],
+  [
+    "https://pbs.twimg.com/media/HXfhhwnXMAA3O9I.jpg",
+    "When anyone can generate a thousand designs, strategies, or essays in seconds, the world doesn't suffer from a shortage of content—it drowns in average output. The bottleneck moves from production to curation.",
+  ],
+])
+
 export const examplesQuery = queryOptions({
   queryKey: ["x-posts", "examples"],
   queryFn: () => api.xPosts.examples(),
