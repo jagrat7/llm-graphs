@@ -376,7 +376,8 @@ function ComparePage() {
         ySource: compatible.ySource,
         zSource: compatible.zSource,
       },
-      category,
+      // Only a move between open chips opens one; with none open the chart keeps its choices.
+      category != null && open.includes(category) ? category : null,
       info,
     )
     setMorphPhase("instant")
