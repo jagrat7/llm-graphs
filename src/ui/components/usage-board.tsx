@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 
 import type { RankedBoard, RankedRow, UsageSourceInfo, UsageSourceName } from "#/server/api"
 
@@ -33,20 +33,49 @@ const GRID_CLASS =
 const FLAT_GRID_CLASS =
   "grid items-center gap-x-3.5 md:grid-cols-[1.5rem_1.5rem_minmax(0,18rem)_minmax(0,1fr)] max-md:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)] max-md:gap-x-2.5"
 
-/** The rows above the cut. The rest come in once the browser is idle, under "Show more". */
-const FIRST_ROWS = 15
+/**
+ * The rows the server sends, enough to fill a tall screen. The rest come in once the browser is
+ * idle, under "Show more".
+ */
+const FIRST_ROWS = 24
+
+/** The rows a screen shows when the board can't be measured yet, as on the server. */
+const FALLBACK_FIT = 15
+
+/** The fewest rows the closed board shows, however short the screen. */
+const MIN_FIT = 5
+
+/** How much of the next row shows under the fade, so the cut reads as more to come. */
+const PEEK = 0.4
 
 /**
- * Holds the first rows, and the top of the next under the fade so the cut reads as more to come.
- * A row is `h-11` on a wide screen and its two lines take 3.625rem on a narrow one, each with a
- * 1px rule, and the box's `p-2` adds 1rem.
+ * Holds `--fit` rows, the whole ones and the peek. A row is `h-11` on a wide screen and its two lines
+ * take 3.625rem on a narrow one, each with a 1px rule, and the box's `p-2` adds 1rem.
  */
 const CAP_CLASS =
-  "max-h-[calc(15.4*(2.75rem_+_1px)_+_1rem)] max-md:max-h-[calc(15.4*(3.625rem_+_1px)_+_1rem)]"
+  "max-h-[calc(var(--fit)*(2.75rem_+_1px)_+_1rem)] max-md:max-h-[calc(var(--fit)*(3.625rem_+_1px)_+_1rem)]"
+
+/** Under the board: the box's bottom padding, the gap and the toggle, and room below it. */
+const TOGGLE_ROOM_REM = 0.5 + 1 + 2.75 + 1
+
+/** The whole rows that fit between the list's top on the page and the bottom of the screen. */
+function rowsThatFit(list: HTMLOListElement) {
+  const closed = list.querySelector(":scope > li:not(:has([aria-expanded=true]))")
+  const row = closed?.getBoundingClientRect().height ?? 0
+  if (row <= 0) return null
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const top = list.getBoundingClientRect().top + window.scrollY
+  const room = window.innerHeight - top - TOGGLE_ROOM_REM * rem
+  return Math.max(MIN_FIT, Math.floor(room / row - PEEK))
+}
 
 /** Sets `--c`, the colour a row's bar, mark and lines draw in. */
 function colorVar(color: string): CSSProperties {
   return Object.fromEntries([["--c", color]])
+}
+
+function fitVar(rows: number): CSSProperties {
+  return Object.fromEntries([["--fit", rows + PEEK]])
 }
 
 function rowLabel(row: RankedRow) {
@@ -231,12 +260,27 @@ export function UsageBoard({
   empty: ReactNode
 }) {
   const [open, setOpen] = useState<number | null>(null)
+  const [fit, setFit] = useState(FALLBACK_FIT)
   const bySource = new Map(sources.map((source) => [source.name, source]))
   const flat = board.cadence == null
   const grid = flat ? FLAT_GRID_CLASS : GRID_CLASS
   const top = board.rows[0]?.value || 1
   const range =
     board.days.length > 0 ? `${formatDay(board.days[0])} – ${formatDay(board.days.at(-1)!)}` : null
+
+  // Measured once and on a width change, not as a phone's address bar comes and goes.
+  const fitScreen = useCallback((list: HTMLOListElement) => {
+    let width = window.innerWidth
+    const measure = () => setFit((current) => rowsThatFit(list) ?? current)
+    const resize = () => {
+      if (window.innerWidth === width) return
+      width = window.innerWidth
+      measure()
+    }
+    measure()
+    window.addEventListener("resize", resize)
+    return () => window.removeEventListener("resize", resize)
+  }, [])
 
   function item(row: RankedRow) {
     const look = looks(row)
@@ -328,7 +372,10 @@ export function UsageBoard({
   }
 
   return (
-    <section aria-label={valueTitle(board, (name) => bySource.get(name)?.displayName ?? name)}>
+    <section
+      aria-label={valueTitle(board, (name) => bySource.get(name)?.displayName ?? name)}
+      style={fitVar(fit)}
+    >
       <div
         className={cn(
           grid,
@@ -349,7 +396,7 @@ export function UsageBoard({
         <p className="text-muted-foreground text-field py-8 text-center">{empty}</p>
       ) : (
         <ShowMore className={CAP_CLASS}>
-          <ol>
+          <ol ref={fitScreen}>
             {rows.slice(0, FIRST_ROWS).map(item)}
             <ShowMoreRest>{rows.slice(FIRST_ROWS).map(item)}</ShowMoreRest>
           </ol>
