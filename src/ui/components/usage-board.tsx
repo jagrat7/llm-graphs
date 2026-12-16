@@ -58,15 +58,24 @@ const CAP_CLASS =
 /** Under the board: the box's bottom padding, the gap and the toggle, and room below it. */
 const TOGGLE_ROOM_REM = 0.5 + 1 + 2.75 + 1
 
-/** The whole rows that fit between the list's top on the page and the bottom of the screen. */
+/**
+ * The whole rows that fit above the bottom of the screen: from where the list sits on the page
+ * when that leaves room for the fewest, as the first board does, or else from just under the
+ * header once the reader scrolls the board up, as a later board would be.
+ */
 function rowsThatFit(list: HTMLOListElement) {
   const closed = list.querySelector(":scope > li:not(:has([aria-expanded=true]))")
   const row = closed?.getBoundingClientRect().height ?? 0
   if (row <= 0) return null
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const top = list.getBoundingClientRect().top + window.scrollY
-  const room = window.innerHeight - top - TOGGLE_ROOM_REM * rem
-  return Math.max(MIN_FIT, Math.floor(room / row - PEEK))
+  const below = TOGGLE_ROOM_REM * rem
+  const listTop = list.getBoundingClientRect().top
+  const onPage = listTop + window.scrollY
+  const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0
+  const sectionTop = list.closest("section")?.getBoundingClientRect().top ?? listTop
+  const scrolledTo = header + listTop - sectionTop
+  const fits = (top: number) => Math.floor((window.innerHeight - top - below) / row - PEEK)
+  return Math.max(MIN_FIT, fits(onPage) >= MIN_FIT ? fits(onPage) : fits(scrolledTo))
 }
 
 /** Sets `--c`, the colour a row's bar, mark and lines draw in. */
