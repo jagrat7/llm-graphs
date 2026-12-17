@@ -161,7 +161,7 @@ const day = fc.date({
 const stamp = (date: Date) => date.toISOString().slice(0, 10).replaceAll("-", "")
 
 it.prop([fc.constantFrom(...BOARD_WORDS), version, day, day])(
-  "keeps two builds with different dates apart, while a dated build still meets its undated name",
+  "keeps two builds with different dates apart, while a dated build still meets its undated name, alone",
   (word, [major, minor], first, second) => {
     const name = `${word} ${major}.${minor}`
     const dated = (date: Date) => ({
@@ -179,5 +179,25 @@ it.prop([fc.constantFrom(...BOARD_WORDS), version, day, day])(
     expect(match([dated(first)], dated(second))).toBe(
       stamp(first) === stamp(second) ? dated(first).id : null,
     )
+
+    // A board that lists only the undated name takes a lone build, but two builds with different
+    // dates each stay open under their own id, as the aggregator leaves such a group unpaired.
+    const registration = (date: Date) => ({
+      ...dated(date),
+      vendor: null,
+      makes: "video" as const,
+      releaseDate: null,
+    })
+    const builds = [
+      ...new Map([first, second].map((date) => [stamp(date), registration(date)])).values(),
+    ]
+    const { open, resolve } = settleUnlisted([undated], builds)
+    if (builds.length === 1) {
+      expect(open).toEqual([])
+      expect(resolve(builds[0].id)).toBe(undated.id)
+    } else {
+      expect(open.map((build) => build.id)).toEqual(builds.map((build) => build.id))
+      for (const build of builds) expect(resolve(build.id)).toBe(build.id)
+    }
   },
 )

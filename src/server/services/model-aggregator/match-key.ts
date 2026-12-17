@@ -123,16 +123,18 @@ export function nameId(name: string) {
 /**
  * Finds the entry an outside name or id stands for, by either: under the aggregator's match keys
  * first, then without word breaks, then without a snapshot date. A key two entries share matches
- * neither. With `distinctDates`, two different dates never match.
+ * neither. With `distinctDates`, two different dates never match; without `undated`, a dated
+ * name only matches the same date.
  */
 export function entryMatcher<Entry extends { id: string; name: string }>(
   entries: ReadonlyArray<Entry>,
-  { distinctDates = false } = {},
+  { distinctDates = false, undated = true } = {},
 ) {
-  const tiers = [0, 1, 2].map(() => new Map<string, Entry | null>())
+  const tiers = (undated ? [0, 1, 2] : [0, 1]).map(() => new Map<string, Entry | null>())
   for (const entry of entries) {
     for (const text of [entry.id, entry.name]) {
       keysOf(text, distinctDates, "entry").forEach((key, tier) => {
+        if (tier >= tiers.length) return
         const held = tiers[tier].get(key)
         tiers[tier].set(key, held === undefined || held?.id === entry.id ? entry : null)
       })

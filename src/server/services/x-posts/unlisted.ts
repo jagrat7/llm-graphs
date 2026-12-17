@@ -15,19 +15,30 @@ type Entry = { id: string; name: string }
 /**
  * Which unlisted models a snapshot entry now stands for, by the aggregator's match keys on name
  * and id. Those file under the entry from now on; the rest stay open, still waiting for a board.
+ * As the aggregator pairs dates, an undated entry takes a dated build only when no other build
+ * with another date claims it too: then each build stays open under its own id.
  */
 export function settleUnlisted<Model extends UnlistedModel>(
   entries: ReadonlyArray<Entry>,
   unlisted: ReadonlyArray<Model>,
 ) {
-  const match = entryMatcher(entries, { distinctDates: true })
+  const exact = entryMatcher(entries, { distinctDates: true, undated: false })
+  const loose = entryMatcher(entries, { distinctDates: true })
   const aliases = new Map<string, string>()
-  const open: Array<Model> = []
+  const byDate = new Map<string, Array<Model>>()
   for (const model of unlisted) {
-    const entry = match(model)
-    if (entry) aliases.set(model.id, entry.id)
-    else open.push(model)
+    const entry = exact(model)
+    if (entry) {
+      aliases.set(model.id, entry.id)
+      continue
+    }
+    const undated = loose(model)
+    if (undated) byDate.set(undated.id, [...(byDate.get(undated.id) ?? []), model])
   }
+  for (const [entry, builds] of byDate) {
+    if (builds.length === 1) aliases.set(builds[0].id, entry)
+  }
+  const open = unlisted.filter((model) => !aliases.has(model.id))
   return { open, aliases, resolve: (id: string) => aliases.get(id) ?? id }
 }
 

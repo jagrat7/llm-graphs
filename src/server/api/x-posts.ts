@@ -121,7 +121,9 @@ export const modelRoster = createServerOnlyFn(async (): Promise<ModelRoster> => 
     const entry = aliases.get(model.id)
     if (entry == null) continue
     if (model.makes != null && !makes.has(entry)) makes.set(entry, model.makes)
-    if (model.releaseDate != null) registeredDates.set(entry, model.releaseDate)
+    if (model.releaseDate != null && !registeredDates.has(entry)) {
+      registeredDates.set(entry, model.releaseDate)
+    }
   }
   const models = [
     ...entries.flatMap((entry) =>
