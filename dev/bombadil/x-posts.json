@@ -61,9 +61,9 @@
       "posts": ["2119933150025363661"]
     },
     {
-      "label": "Kling v3 Pro",
+      "label": "Kling Pro v3",
       "category": "video",
-      "models": ["kling-v3-pro"],
+      "models": ["kling-pro-v3"],
       "posts": ["2124147055551492473"]
     },
     {
@@ -1580,5 +1580,14 @@
       }
     }
   ],
-  "dropped": []
+  "dropped": [],
+  "unlisted": [
+    {
+      "id": "kling-pro-v3",
+      "name": "Kling Pro v3",
+      "vendor": "kling",
+      "makes": "video",
+      "releaseDate": null
+    }
+  ]
 }
