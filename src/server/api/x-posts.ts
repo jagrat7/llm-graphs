@@ -63,6 +63,11 @@ export type ModelRoster = {
   models: Array<DiscoveryModel & { unlisted?: true }>
   /** The id a post filed under a registered model now belongs to: a board's entry once it has one. */
   resolve: (id: string) => string
+  /**
+   * Who a registered model's posts are screened as once a board took it over: the board's model
+   * under the registered id and name, so its posts keep that id should the board let go of it.
+   */
+  filedAs: (id: string) => DiscoveryModel | null
 }
 
 /** Every model posts can be filed under, as discovery and the examples MCP see them. */
@@ -142,7 +147,14 @@ export const modelRoster = createServerOnlyFn(async (): Promise<ModelRoster> => 
     ...open.map((model) => ({ ...model, unlisted: true as const })),
   ]
 
-  return { models, resolve }
+  const registered = new Map(unlisted.map((model) => [model.id, model]))
+  const filedAs = (id: string) => {
+    const board = aliases.has(id) ? models.find((model) => model.id === resolve(id)) : undefined
+    const own = registered.get(id)
+    return board && own ? { ...board, id, name: own.name } : null
+  }
+
+  return { models, resolve, filedAs }
 })
 
 /** Every model posts can be filed under: the benchmarked ones and those no board lists yet. */

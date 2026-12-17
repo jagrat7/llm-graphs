@@ -182,6 +182,45 @@ describe("a model no board lists yet", () => {
     ])
   })
 
+  it("keeps a build's posts its own when another build's date reopens it", async () => {
+    // Registered before the boards listed Happy Horse 1.1, which now takes it over.
+    const { db } = await useTestDatabase()
+    await db.insert(unlistedModels).values({
+      id: "happy-horse-1-1-1216",
+      name: "Happy Horse 1.1 1216",
+      vendor: "alibaba",
+      makes: "video",
+      releaseDate: "2026-12-16",
+    })
+    await bumpRevision(db, CHANGE_RECORDS.examples)
+    const submitted = await call("submit_posts", {
+      model: "happy-horse-1-1-1216",
+      posts: [`https://x.com/maker/status/${POSTS[0]}`],
+      from: "user",
+    })
+    expect(JSON.parse(submitted.text).accepted).toMatchObject([{ model: "happy-horse-1-1-1216" }])
+    expect((await page()).groups).toContainEqual(
+      expect.objectContaining({ models: ["happy-horse-1-1"], posts: [POSTS[0]] }),
+    )
+
+    // A second build with another date: the undated board name can take neither now.
+    const added = await call("add_model", {
+      name: "Happy Horse 1.1 1217",
+      vendor: "alibaba",
+      makes: "video",
+      releaseDate: "2026-12-17",
+    })
+    expect(added.isError).toBe(false)
+
+    const own = JSON.parse((await call("list_posts", { model: "happy-horse-1-1-1216" })).text)
+    expect(own.total).toBe(1)
+    const { models, groups } = await page()
+    expect(models.map((model) => model.id)).toContain("happy-horse-1-1-1216")
+    expect(groups).toContainEqual(
+      expect.objectContaining({ models: ["happy-horse-1-1-1216"], posts: [POSTS[0]] }),
+    )
+  })
+
   it("lists an undated language model by default", async () => {
     await call("add_model", { name: "Quill 2", vendor: null, makes: null, releaseDate: null })
     const all = listed.parse(JSON.parse((await call("list_models")).text))
@@ -232,7 +271,8 @@ describe("a model no board lists yet", () => {
       posts: [`https://x.com/maker/status/${POSTS[1]}`],
       from: "user",
     })
-    expect(JSON.parse(submitted.text).accepted).toMatchObject([{ model: "happy-horse-1-1" }])
+    // Kept under the id it was named by; the page files it under the board's model.
+    expect(JSON.parse(submitted.text).accepted).toMatchObject([{ model: "happyhorse-1-1" }])
 
     const { models, groups } = await page()
     const ids = models.map((model) => model.id)

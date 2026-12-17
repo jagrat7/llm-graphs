@@ -166,11 +166,13 @@ function examplesServer() {
       },
     },
     async ({ model, posts, from, category, screen }) => {
-      // A registered model a board now lists files its posts under the board's model.
-      const { models, resolve } = await modelRoster()
-      return reply(
-        await XPostsService.submit(posts, resolve(model), models, { from, screen, category }),
-      )
+      // A registered model a board took over is screened as the board's model, but its posts keep
+      // the registered id: the page shows them under the board's model while it holds it, and
+      // under the registered one again if another build's date later reopens it.
+      const { models, filedAs } = await modelRoster()
+      const taken = filedAs(model)
+      const roster = taken ? [...models, taken] : models
+      return reply(await XPostsService.submit(posts, model, roster, { from, screen, category }))
     },
   )
 
