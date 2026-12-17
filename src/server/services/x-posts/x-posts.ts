@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import type { ExampleMedia } from "#/packages/contracts"
+
 import { blueskyPostRef, loadBlueskyPost } from "./bluesky"
 import type { ModelExamples } from "./examples"
 import type { HnPost } from "./hn-posts"
@@ -77,10 +79,21 @@ export type XPost = XPostBody & {
   quote?: XPostBody | null
 }
 
+/** A model no board lists yet, registered so its posts can be kept. */
+export type UnlistedModel = {
+  id: string
+  name: string
+  vendor: string | null
+  makes: ExampleMedia | null
+  releaseDate: string | null
+}
+
 export type XPostsPayload = {
   groups: Array<Omit<ModelExamples, "posts"> & { posts: Array<string> }>
   posts: Array<XPost | HnPost>
   dropped: Array<{ url: string; reason: string }>
+  /** Absent from copies saved before models could be registered, which had none. */
+  unlisted?: Array<UnlistedModel>
 }
 
 export function postId(url: string) {

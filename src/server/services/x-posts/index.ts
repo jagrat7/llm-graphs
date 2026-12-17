@@ -18,6 +18,7 @@ import {
   type SubmitOptions,
 } from "./discovery"
 import { refreshPosts, type RefreshScope } from "./refresh"
+import { addUnlisted, fileUnderEntries, settleUnlisted, type NewUnlistedModel } from "./unlisted"
 import { examplesView } from "./view"
 import type { XPostsPayload } from "./x-posts"
 
@@ -43,6 +44,14 @@ export const XPostsService = {
 
   setBlocked: (target: BlockTarget, blocked: boolean) => setBlocked(target, blocked),
 
+  /** Registers a model no board lists yet, so its posts can be kept; `entries` are the snapshot's. */
+  addUnlisted: (model: NewUnlistedModel, entries: ReadonlyArray<{ id: string; name: string }>) =>
+    addUnlisted(model, entries),
+  /** Which unlisted models an entry now stands for, and which still wait for a board. */
+  settleUnlisted,
+  /** The groups with each settled model's posts under the entry that stands for it. */
+  fileUnderEntries,
+
   /** Loads the kept posts again from their sites, for new counts and posts that went. */
   refresh: (scope: RefreshScope) => refreshPosts(scope),
 
@@ -50,8 +59,9 @@ export const XPostsService = {
   claim: (job: "discover" | `refresh-${RefreshScope}`, slot: string) =>
     claimRun(requireDatabase(), job, slot),
 
-  list: (filter: PostFilter) => listPosts(filter),
-  stats: () => discoveryStats(),
+  /** `resolve` names the model a post's id now files under. */
+  list: (filter: PostFilter, resolve?: (id: string) => string) => listPosts(filter, resolve),
+  stats: (resolve?: (id: string) => string) => discoveryStats(resolve),
 
   /** Where the examples lived in Redis before Neon, for the scripts that copy them across. */
   redisKeys: LEGACY_REDIS_KEYS,
@@ -62,7 +72,8 @@ export const XPostsService = {
   forRollback: () => redisFromDatabase(requireDatabase()),
 }
 
-export type { XPost, XPostsPayload } from "./x-posts"
+export type { UnlistedModel, XPost, XPostsPayload } from "./x-posts"
+export type { NewUnlistedModel } from "./unlisted"
 export type {
   BlockTarget,
   DiscoveryModel,
