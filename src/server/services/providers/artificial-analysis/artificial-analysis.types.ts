@@ -6,7 +6,7 @@ export type ArtificialAnalysisRow = {
   slug: string
   release_date: string | null
   model_creator: { name: string } | null
-  median_output_tokens_per_second: number | null
+  output_tokens_per_second: number | null
   price_1m_input_tokens: number | null
   price_1m_output_tokens: number | null
   intelligence_index?: number | null

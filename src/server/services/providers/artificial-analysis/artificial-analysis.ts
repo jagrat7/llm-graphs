@@ -22,7 +22,8 @@ const rowSchema: z.ZodType<ArtificialAnalysisRow> = z
     slug: z.string().min(1),
     release_date: z.string().nullish(),
     model_creator: z.object({ name: z.string().min(1) }).nullish(),
-    performance: z.object({ median_output_tokens_per_second: z.number().nullish() }).nullish(),
+    // From 2026-12-10 the old `performance` block is all null; Performance v3 reports means.
+    performance_v3: z.object({ mean_output_tokens_per_second: z.number().nullish() }).nullish(),
     evaluations: z
       .object({ artificial_analysis_intelligence_index: z.number().nullish() })
       .nullish(),
@@ -48,7 +49,7 @@ const rowSchema: z.ZodType<ArtificialAnalysisRow> = z
     slug: row.slug,
     release_date: row.release_date ?? null,
     model_creator: row.model_creator ? { name: row.model_creator.name } : null,
-    median_output_tokens_per_second: row.performance?.median_output_tokens_per_second ?? null,
+    output_tokens_per_second: row.performance_v3?.mean_output_tokens_per_second ?? null,
     price_1m_input_tokens: row.pricing?.price_1m_input_tokens ?? null,
     price_1m_output_tokens: row.pricing?.price_1m_output_tokens ?? null,
   }))

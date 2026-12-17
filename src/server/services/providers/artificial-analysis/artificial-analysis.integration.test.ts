@@ -29,7 +29,7 @@ function measured(values: Partial<ArtificialAnalysisRow> = {}): ArtificialAnalys
     model_creator: null,
     price_1m_input_tokens: 1,
     price_1m_output_tokens: 5,
-    median_output_tokens_per_second: 120,
+    output_tokens_per_second: 120,
     ...values,
   }
 }
@@ -70,7 +70,14 @@ const rawRow = fc.record({
   name: fc.oneof(fc.constantFrom(undefined, null, ""), fc.string({ minLength: 1 })),
   release_date: fc.option(fc.string(), { nil: undefined }),
   model_creator: fc.option(fc.record({ name: fc.string({ minLength: 1 }) }), { nil: undefined }),
-  performance: fc.record({ median_output_tokens_per_second: finiteValue, extra: extras }),
+  // Deprecated on 2026-12-10: still sent, every value null.
+  performance: fc.record({ median_output_tokens_per_second: fc.constant(null), extra: extras }),
+  performance_v3: fc.option(
+    fc.record({ mean_output_tokens_per_second: finiteValue, extra: extras }),
+    {
+      nil: null,
+    },
+  ),
   evaluations: fc.record({ artificial_analysis_intelligence_index: finiteValue }),
   artificial_analysis_intelligence_index_cost: fc.record({
     total_cost: finiteValue,
@@ -122,7 +129,7 @@ describe("ArtificialAnalysisProvider fetch", () => {
           slug: row.slug,
           release_date: row.release_date ?? null,
           model_creator: row.model_creator ? { name: row.model_creator.name } : null,
-          median_output_tokens_per_second: row.performance.median_output_tokens_per_second ?? null,
+          output_tokens_per_second: row.performance_v3?.mean_output_tokens_per_second ?? null,
           price_1m_input_tokens: row.pricing.price_1m_input_tokens ?? null,
           price_1m_output_tokens: row.pricing.price_1m_output_tokens ?? null,
           index_version: indexVersion,
@@ -194,11 +201,43 @@ describe("ArtificialAnalysisProvider fetch", () => {
           cost_per_task: 1,
           price_1m_input_tokens: input,
           price_1m_output_tokens: output,
-          median_output_tokens_per_second: speed,
+          output_tokens_per_second: speed,
         }),
       )
 
       expect(() => provider.validatePayload({ rows, dropped: [] })).toThrow("score")
+    },
+  )
+
+  // https://artificialanalysis.ai/data-api/docs#deprecations: `performance` is all null from 2026-12-10.
+  it.prop([
+    fc.array(fc.double({ min: 0.1, max: 5_000, noNaN: true }), { minLength: 1, maxLength: 6 }),
+  ])(
+    "reads output speed from Performance v3 once the old performance block is all null",
+    async (speeds) => {
+      serve([
+        () =>
+          page(
+            speeds.map((speed, index) => ({
+              id: `id-${index}`,
+              slug: `model-${index}`,
+              evaluations: { artificial_analysis_intelligence_index: 50 },
+              artificial_analysis_intelligence_index_cost: { cost_per_task: { total_cost: 1 } },
+              pricing: { price_1m_input_tokens: 1, price_1m_output_tokens: 5 },
+              performance: { median_output_tokens_per_second: null },
+              performance_v3: { mean_output_tokens_per_second: speed },
+            })),
+            false,
+            "5.0",
+          ),
+      ])
+
+      const payload = await provider.fetchPayload()
+
+      expect(() => provider.validatePayload(payload)).not.toThrow()
+      expect(provider.toMetricRows(payload).map((row) => row.metrics.tokensPerSecond)).toEqual(
+        speeds,
+      )
     },
   )
 })
