@@ -113,11 +113,15 @@ export const modelRoster = createServerOnlyFn(async (): Promise<ModelRoster> => 
 
   const unlisted = payload?.unlisted ?? []
   const { open, aliases, resolve } = XPostsService.settleUnlisted(entries, unlisted)
-  // An entry that took over a registered model keeps what it was registered as making, when no
-  // board says: a price listing, say, lists it before any arena scores it.
+  // An entry that took over a registered model keeps what it was registered as making and its
+  // release date, when no board says: an arena often lists a model before any catalog dates it,
+  // and discovery searches only dated models.
+  const registeredDates = new Map<string, string>()
   for (const model of unlisted) {
     const entry = aliases.get(model.id)
-    if (entry != null && model.makes != null && !makes.has(entry)) makes.set(entry, model.makes)
+    if (entry == null) continue
+    if (model.makes != null && !makes.has(entry)) makes.set(entry, model.makes)
+    if (model.releaseDate != null) registeredDates.set(entry, model.releaseDate)
   }
   const models = [
     ...entries.flatMap((entry) =>
@@ -127,7 +131,7 @@ export const modelRoster = createServerOnlyFn(async (): Promise<ModelRoster> => 
               id: entry.id,
               name: entry.name,
               vendor: entry.vendor,
-              releaseDate: entry.releaseDate,
+              releaseDate: entry.releaseDate ?? registeredDates.get(entry.id) ?? null,
               makes: makes.get(entry.id) ?? null,
             },
           ]

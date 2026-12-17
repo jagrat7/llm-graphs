@@ -60,7 +60,7 @@ function examplesServer() {
     "list_models",
     {
       description:
-        "Benchmarked models released recently, newest first, with how many example posts each has, and models no board lists yet, registered with add_model, marked `unlisted`. Use an id from here for submit_posts. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
+        "Benchmarked models released recently, newest first, with how many example posts each has, and models no board lists yet, registered with add_model, marked `unlisted` (undated ones last). Use an id from here for submit_posts. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
       inputSchema: {
         withinDays: z
           .number()
@@ -91,7 +91,9 @@ function examplesServer() {
           }))
           .filter((model) =>
             makes == null
-              ? Number.isFinite(model.ageDays) && model.ageDays <= withinDays
+              ? // A registered model is listed undated too: this is the only place to find it.
+                (Number.isFinite(model.ageDays) && model.ageDays <= withinDays) ||
+                ("unlisted" in model && !Number.isFinite(model.ageDays))
               : model.makes === makes,
           )
           // Undated models after dated ones, so the newest still come first.

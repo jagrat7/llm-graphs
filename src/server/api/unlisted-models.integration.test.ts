@@ -78,7 +78,12 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 }
 
 const listed = z.array(
-  z.object({ id: z.string(), unlisted: z.boolean().optional(), kept: z.number() }),
+  z.object({
+    id: z.string(),
+    unlisted: z.boolean().optional(),
+    kept: z.number(),
+    releaseDate: z.string().nullable(),
+  }),
 )
 const videoModels = async () =>
   listed.parse(JSON.parse((await call("list_models", { makes: "video" })).text))
@@ -135,6 +140,24 @@ describe("a model no board lists yet", () => {
     expect(groups).toContainEqual(
       expect.objectContaining({ category: "video", models: ["muse-video-2"], posts: [POSTS[0]] }),
     )
+  })
+
+  it("keeps two builds with different dates apart", async () => {
+    const add = async (name: string) =>
+      JSON.parse(
+        (await call("add_model", { name, vendor: "meta", makes: "video", releaseDate: null })).text,
+      )
+    expect(await add("Muse Video 2 1216")).toMatchObject({ id: "muse-video-2-1216" })
+    expect(await add("Muse Video 2 1217")).toMatchObject({ id: "muse-video-2-1217" })
+    expect(
+      (await videoModels()).filter((model) => model.id.startsWith("muse-video-2")),
+    ).toHaveLength(2)
+  })
+
+  it("lists an undated language model by default", async () => {
+    await call("add_model", { name: "Quill 2", vendor: null, makes: null, releaseDate: null })
+    const all = listed.parse(JSON.parse((await call("list_models")).text))
+    expect(all.find((model) => model.id === "quill-2")).toMatchObject({ unlisted: true })
   })
 
   it("is turned down when a board already lists it, with the board's id", async () => {
@@ -198,7 +221,12 @@ describe("a model no board lists yet", () => {
 
     const video = await videoModels()
     expect(video.filter((model) => model.id === "happyhorse-1-1")).toEqual([])
-    expect(video.find((model) => model.id === "happy-horse-1-1")).toMatchObject({ kept: 2 })
+    // No board dates Happy Horse 1.1, so it keeps the date it was registered with, and the daily
+    // search still finds it due.
+    expect(video.find((model) => model.id === "happy-horse-1-1")).toMatchObject({
+      kept: 2,
+      releaseDate: "2026-11-01",
+    })
     const listedPosts = JSON.parse((await call("list_posts", { model: "happyhorse-1-1" })).text)
     expect(listedPosts.total).toBe(2)
   })
