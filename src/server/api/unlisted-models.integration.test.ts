@@ -154,6 +154,34 @@ describe("a model no board lists yet", () => {
     ).toHaveLength(2)
   })
 
+  it("still updates a build a board's undated name can't take, as another build has another date", async () => {
+    const { db } = await useTestDatabase()
+    await db.insert(unlistedModels).values(
+      ["1216", "1217"].map((date) => ({
+        id: `happy-horse-1-1-${date}`,
+        name: `Happy Horse 1.1 ${date}`,
+        vendor: "alibaba",
+        makes: "video",
+        releaseDate: null,
+      })),
+    )
+    await bumpRevision(db, CHANGE_RECORDS.examples)
+
+    const updated = await call("add_model", {
+      name: "Happy Horse 1.1 1217",
+      vendor: "alibaba",
+      makes: "video",
+      releaseDate: "2026-12-17",
+    })
+    expect(updated.isError).toBe(false)
+    expect(JSON.parse(updated.text)).toMatchObject({ id: "happy-horse-1-1-1217" })
+    const builds = (await videoModels()).filter((model) => model.id.startsWith("happy-horse-1-1-"))
+    expect(builds.toSorted((left, right) => left.id.localeCompare(right.id))).toMatchObject([
+      { id: "happy-horse-1-1-1216", unlisted: true, releaseDate: null },
+      { id: "happy-horse-1-1-1217", unlisted: true, releaseDate: "2026-12-17" },
+    ])
+  })
+
   it("lists an undated language model by default", async () => {
     await call("add_model", { name: "Quill 2", vendor: null, makes: null, releaseDate: null })
     const all = listed.parse(JSON.parse((await call("list_models")).text))

@@ -110,6 +110,13 @@ function keysOf(text: string, distinctDates: boolean, side: "entry" | "outside")
   ]
 }
 
+/** The snapshot date a name or id ends with, as the aggregator pairs dates by it, or null. */
+export function snapshotDate(text: string) {
+  const words = matchWords(text, NO_HOSTS)
+  const dated = words.length > 1 ? trailingDateLength(words) : 0
+  return dated > 0 ? words.slice(-dated).join("-") : null
+}
+
 /** A model's key under its source's name, so two sources' spellings of one model meet. */
 export function nameKey(name: string) {
   return keyOfWords(matchWords(name, NO_HOSTS))

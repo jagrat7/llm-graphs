@@ -201,3 +201,28 @@ it.prop([fc.constantFrom(...BOARD_WORDS), version, day, day])(
     }
   },
 )
+
+it.prop([day, day])(
+  "hands two spellings of one dated build to the board entry that matches each, and keeps builds with different dates open",
+  (first, second) => {
+    // The entry's id matches one spelling and its name the other.
+    const entry = { id: "solar-pro2", name: "Solar Pro 2" }
+    const build = (name: string) => ({
+      id: nameId(name),
+      name,
+      vendor: null,
+      makes: null,
+      releaseDate: null,
+    })
+    const builds = [build(`Solar Pro2 ${stamp(first)}`), build(`Solar Pro 2 ${stamp(second)}`)]
+
+    const { open, resolve } = settleUnlisted([entry], builds)
+
+    if (stamp(first) === stamp(second)) {
+      expect(open).toEqual([])
+      for (const each of builds) expect(resolve(each.id)).toBe(entry.id)
+    } else {
+      expect(open).toEqual(builds)
+    }
+  },
+)

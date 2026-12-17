@@ -2,7 +2,7 @@ import { CHANGE_RECORDS } from "#/packages/contracts"
 
 import { bumpRevision } from "../db/revisions"
 import { unlistedModels } from "../db/schema"
-import { entryMatcher, nameId } from "../model-aggregator/match-key"
+import { entryMatcher, nameId, snapshotDate } from "../model-aggregator/match-key"
 import { linkAuthor } from "./discovery"
 import { hnKey } from "./hn-posts"
 import { shownPosts } from "./shown"
@@ -15,8 +15,8 @@ type Entry = { id: string; name: string }
 /**
  * Which unlisted models a snapshot entry now stands for, by the aggregator's match keys on name
  * and id. Those file under the entry from now on; the rest stay open, still waiting for a board.
- * As the aggregator pairs dates, an undated entry takes a dated build only when no other build
- * with another date claims it too: then each build stays open under its own id.
+ * As the aggregator pairs dates, an undated entry takes dated builds only when they all share one
+ * date: builds with different dates each stay open under their own id.
  */
 export function settleUnlisted<Model extends UnlistedModel>(
   entries: ReadonlyArray<Entry>,
@@ -36,7 +36,8 @@ export function settleUnlisted<Model extends UnlistedModel>(
     if (undated) byDate.set(undated.id, [...(byDate.get(undated.id) ?? []), model])
   }
   for (const [entry, builds] of byDate) {
-    if (builds.length === 1) aliases.set(builds[0].id, entry)
+    const dates = new Set(builds.map((build) => snapshotDate(build.name) ?? snapshotDate(build.id)))
+    if (dates.size === 1) for (const build of builds) aliases.set(build.id, entry)
   }
   const open = unlisted.filter((model) => !aliases.has(model.id))
   return { open, aliases, resolve: (id: string) => aliases.get(id) ?? id }
@@ -101,24 +102,25 @@ export type NewUnlistedModel = Omit<UnlistedModel, "id">
 
 /**
  * Registers a model no board lists yet under the id the aggregator would give its name, or
- * updates the one registered under the same match key. Turned down when an entry stands for it.
+ * updates the one registered under the same match key. Turned down when an entry would take it
+ * over, as `settleUnlisted` decides with every other registration.
  */
 export async function addUnlisted(model: NewUnlistedModel, entries: ReadonlyArray<Entry>) {
   const name = model.name.trim()
   const spelled = nameId(name)
   if (!spelled) throw new Error(`"${model.name}" has no letters or digits to make an id from`)
-  const listed = entryMatcher(entries, { distinctDates: true })({ id: spelled, name })
-  if (listed) {
-    throw new Error(`A board already lists "${name}" as ${listed.id}; use that id for its posts`)
-  }
   const connection = await requireCopied()
   const { db } = connection
+  const existing = readUnlistedRows(await selectUnlisted(db))
   // "MuseVideo 2" after "Muse Video 2" is the same model, so it keeps the id it was given; a
   // build with another date is another model.
-  const registered = entryMatcher(readUnlistedRows(await selectUnlisted(db)), {
-    distinctDates: true,
-  })
-  const row = { ...model, id: registered({ id: spelled, name })?.id ?? spelled, name }
+  const registered = entryMatcher(existing, { distinctDates: true })({ id: spelled, name })
+  const row = { ...model, id: registered?.id ?? spelled, name }
+  const others = existing.filter((each) => each.id !== row.id)
+  const listed = settleUnlisted(entries, [...others, row]).aliases.get(row.id)
+  if (listed) {
+    throw new Error(`A board already lists "${name}" as ${listed}; use that id for its posts`)
+  }
   await connection.atomic([
     db
       .insert(unlistedModels)
