@@ -15,7 +15,7 @@ function measured(values: Partial<ArtificialAnalysisRow> = {}): ArtificialAnalys
     model_creator: null,
     price_1m_input_tokens: 1,
     price_1m_output_tokens: 5,
-    median_output_tokens_per_second: 120,
+    output_tokens_per_second: 120,
     ...values,
   }
 }
@@ -82,7 +82,7 @@ describe("ArtificialAnalysisProvider prices", () => {
         measured({
           intelligence_index: index,
           cost_per_task: cost,
-          median_output_tokens_per_second: speed,
+          output_tokens_per_second: speed,
         }),
       )
       expect(metrics.score).toBe(valid(index, false))

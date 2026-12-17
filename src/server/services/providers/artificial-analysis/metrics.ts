@@ -53,12 +53,12 @@ export const artificialAnalysisMetrics: MetricReaders<ArtificialAnalysisRow> = {
   },
   tokensPerSecond: {
     read: (row) =>
-      row.median_output_tokens_per_second != null &&
-      Number.isFinite(row.median_output_tokens_per_second) &&
-      row.median_output_tokens_per_second > 0
-        ? row.median_output_tokens_per_second
+      row.output_tokens_per_second != null &&
+      Number.isFinite(row.output_tokens_per_second) &&
+      row.output_tokens_per_second > 0
+        ? row.output_tokens_per_second
         : null,
-    note: "AA output-generation benchmark",
+    note: "AA Performance v3 mean output speed",
   },
 }
 
