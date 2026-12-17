@@ -127,7 +127,7 @@ Every change to the examples is one Neon transaction that also adds one to the `
 
 A model launched today is often on no board yet. The MCP's `add_model` registers it with a name, vendor, what it makes and a release date, under the id the aggregator would give that name ([`nameId`](../src/server/services/model-aggregator/match-key.ts)), so `submit_posts` and the daily search can file posts under it. The Examples page shows it with no readings.
 
-Each read settles these models against the snapshot by the aggregator's match keys, on name and id. Once an entry matches, posts filed under the registered id show under the entry, the registered model stops showing, and new posts file under the entry. Nothing in Neon is rewritten: the match is made again on every read.
+Each read settles these models against the snapshot by the aggregator's match keys, on name and id. A dated build meets its undated name, but never a build with another date. Once an entry matches, posts filed under the registered id show under the entry, the registered model stops showing, and new posts file under the entry. Nothing in Neon is rewritten: the match is made again on every read.
 
 ### Refreshing the posts
 

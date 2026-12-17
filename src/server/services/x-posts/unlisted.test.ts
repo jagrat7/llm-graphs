@@ -1,9 +1,9 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import { KEEP_PER_MODEL } from "#/packages/contracts"
+import { KEEP_PER_AUTHOR, KEEP_PER_MODEL } from "#/packages/contracts"
 
-import { nameId } from "../model-aggregator/match-key"
+import { entryMatcher, nameId } from "../model-aggregator/match-key"
 import { fileUnderEntries, settleUnlisted } from "./unlisted"
 import type { UnlistedModel, XPostsPayload } from "./x-posts"
 
@@ -30,14 +30,26 @@ const registered = fc.oneof(
   fc.record({ fresh: fc.constantFrom(...NEW_WORDS), version }),
 )
 
+const AUTHORS = ["ada", "bo", "cy", "di", "ed", "fay", "gus"]
+
 /** A group's posts: ids unique across the payload, scores unique so "most liked" is one order. */
 const group = fc.record({
   /** Which model it's filed under: a board's, or a registered one's. */
   registered: fc.boolean(),
   index: fc.nat(),
   category: fc.constantFrom("video" as const, "image" as const),
-  posts: fc.integer({ min: 1, max: 20 }),
+  posts: fc.array(fc.record({ author: fc.constantFrom(...AUTHORS), hn: fc.boolean() }), {
+    minLength: 1,
+    maxLength: 20,
+  }),
 })
+
+type Post =
+  | { source: "hn"; id: string; url: string; author: string; points: number }
+  | { source: "x"; id: string; url: string; likes: number }
+
+const authorOf = (post: Post) =>
+  post.source === "hn" ? `hn:${post.author}` : (post.url.split("/")[3] ?? "")
 
 it.prop([boards, fc.array(registered, { maxLength: 6 }), fc.array(group, { maxLength: 12 })])(
   "files each registered model's posts under the board's model that matches it, shows every model once, and keeps a joined group's most liked posts",
@@ -82,19 +94,24 @@ it.prop([boards, fc.array(registered, { maxLength: 6 }), fc.array(group, { maxLe
     expect(open.every((model) => !entryIds.has(model.id))).toBe(true)
 
     let next = 0
-    const posts: Array<{ source: "hn"; id: string; points: number }> = []
+    const posts: Array<Post> = []
     const groups: XPostsPayload["groups"] = groupSpecs.map((spec) => {
       const pool = spec.registered && unlisted.length > 0 ? unlisted : entries
       const model = pool[spec.index % pool.length]
-      const ids = Array.from({ length: spec.posts }, () => {
+      const ids = spec.posts.map(({ author, hn }) => {
         next += 1
         const id = String(next)
-        posts.push({ source: "hn", id, points: next })
+        posts.push(
+          hn
+            ? { source: "hn", id, url: `https://${author}.dev/${id}`, author, points: next }
+            : { source: "x", id, url: `https://x.com/${author}/status/${id}`, likes: next },
+        )
         return id
       })
       return { label: model.name, category: spec.category, models: [model.id], posts: ids }
     })
-    const score = new Map(posts.map((post) => [post.id, Number(post.id)]))
+    const byId = new Map(posts.map((post) => [post.id, post]))
+    const author = (id: string) => authorOf(byId.get(id)!)
     const names = new Map(entries.map((entry) => [entry.id, entry.name]))
 
     const filed = fileUnderEntries({ groups, posts }, resolve, names)
@@ -115,16 +132,52 @@ it.prop([boards, fc.array(registered, { maxLength: 6 }), fc.array(group, { maxLe
         expect(each.posts).toEqual(sources[0].posts)
         continue
       }
-      expect(each.posts).toHaveLength(Math.min(offered.size, KEEP_PER_MODEL))
+      // A joined group is capped as one: per model and per author, and nothing that fits is cut.
+      expect(each.posts.length).toBeLessThanOrEqual(KEEP_PER_MODEL)
+      const perAuthor = new Map<string, Array<string>>()
+      for (const id of each.posts)
+        perAuthor.set(author(id), [...(perAuthor.get(author(id)) ?? []), id])
+      for (const kept of perAuthor.values())
+        expect(kept.length).toBeLessThanOrEqual(KEEP_PER_AUTHOR)
       const kept = new Set(each.posts)
-      const lowestKept = Math.min(...each.posts.map((id) => score.get(id) ?? 0))
       for (const id of offered) {
-        if (!kept.has(id)) expect(score.get(id) ?? 0).toBeLessThan(lowestKept)
+        if (kept.has(id)) continue
+        const full = each.posts.length === KEEP_PER_MODEL
+        expect(full || perAuthor.get(author(id))?.length === KEEP_PER_AUTHOR).toBe(true)
       }
     }
     // A model a board lists is never also shown under the id it was registered with.
     for (const [from, to] of aliases) {
       if (from !== to) expect(filed.some((each) => each.models.includes(from))).toBe(false)
     }
+  },
+)
+
+const day = fc.date({
+  min: new Date("2024-01-01T00:00:00Z"),
+  max: new Date("2027-12-31T00:00:00Z"),
+  noInvalidDate: true,
+})
+const stamp = (date: Date) => date.toISOString().slice(0, 10).replaceAll("-", "")
+
+it.prop([fc.constantFrom(...BOARD_WORDS), version, day, day])(
+  "keeps two builds with different dates apart, while a dated build still meets its undated name",
+  (word, [major, minor], first, second) => {
+    const name = `${word} ${major}.${minor}`
+    const dated = (date: Date) => ({
+      id: nameId(`${name} ${stamp(date)}`),
+      name: `${name} ${stamp(date)}`,
+    })
+    const match = (
+      entries: Array<{ id: string; name: string }>,
+      outside: { id: string; name: string },
+    ) => entryMatcher(entries, { distinctDates: true })(outside)?.id ?? null
+
+    const undated = { id: nameId(name), name }
+    expect(match([undated], dated(first))).toBe(undated.id)
+    expect(match([dated(first)], undated)).toBe(dated(first).id)
+    expect(match([dated(first)], dated(second))).toBe(
+      stamp(first) === stamp(second) ? dated(first).id : null,
+    )
   },
 )

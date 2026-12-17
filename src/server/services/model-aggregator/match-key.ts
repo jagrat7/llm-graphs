@@ -93,14 +93,20 @@ export function spacingKeyOfWords(words: ReadonlyArray<string>) {
 
 const NO_HOSTS: MatchContext = { hostPrefixes: [] }
 
-/** The keys a name or id matches under, strictest first: as is, without word breaks, undated. */
-function keysOf(text: string) {
+/**
+ * The keys a name or id matches under, strictest first: as is, without word breaks, undated.
+ * With `distinctDates`, the undated key says whether the text had a date, so a dated build meets
+ * an undated spelling but never a build with another date, as the aggregator's date pairing.
+ */
+function keysOf(text: string, distinctDates: boolean, side: "entry" | "outside") {
   const words = matchWords(text, NO_HOSTS)
   const dated = words.length > 1 ? trailingDateLength(words) : 0
+  const undated = keyOfWords(dated > 0 ? words.slice(0, -dated) : words)
+  const held = side === "entry" ? dated > 0 : dated === 0
   return [
     keyOfWords(words),
     spacingKeyOfWords(words),
-    keyOfWords(dated > 0 ? words.slice(0, -dated) : words),
+    distinctDates ? `${held ? "dated" : "undated"}:${undated}` : undated,
   ]
 }
 
@@ -117,15 +123,16 @@ export function nameId(name: string) {
 /**
  * Finds the entry an outside name or id stands for, by either: under the aggregator's match keys
  * first, then without word breaks, then without a snapshot date. A key two entries share matches
- * neither.
+ * neither. With `distinctDates`, two different dates never match.
  */
 export function entryMatcher<Entry extends { id: string; name: string }>(
   entries: ReadonlyArray<Entry>,
+  { distinctDates = false } = {},
 ) {
   const tiers = [0, 1, 2].map(() => new Map<string, Entry | null>())
   for (const entry of entries) {
     for (const text of [entry.id, entry.name]) {
-      keysOf(text).forEach((key, tier) => {
+      keysOf(text, distinctDates, "entry").forEach((key, tier) => {
         const held = tiers[tier].get(key)
         tiers[tier].set(key, held === undefined || held?.id === entry.id ? entry : null)
       })
@@ -133,7 +140,7 @@ export function entryMatcher<Entry extends { id: string; name: string }>(
   }
 
   return (outside: { id: string; name: string }): Entry | null => {
-    const keys = [keysOf(outside.name), keysOf(outside.id)]
+    const keys = [outside.name, outside.id].map((text) => keysOf(text, distinctDates, "outside"))
     for (const [tier, held] of tiers.entries()) {
       for (const key of keys.map((each) => each[tier])) {
         const entry = held.get(key)

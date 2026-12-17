@@ -1089,6 +1089,12 @@ export type PostFilter = { model?: string; category?: ExampleCategory; limit?: n
 const showable = <Post extends { gone: boolean; loaded: boolean }>(kept: ReadonlyArray<Post>) =>
   kept.filter((post) => !post.gone && post.loaded)
 
+/** The posts the page shows, capped under the model each one now files under. */
+function shownUnder(resolve: (id: string) => string, kept: Awaited<ReturnType<typeof keptPosts>>) {
+  const posts = showable(kept.posts).map((post) => ({ ...post, model: resolve(post.model) }))
+  return shownPosts(posts, kept.blocks)
+}
+
 /** Kept posts, most liked first, each marked with whether the page shows it. */
 export async function listPosts(
   { model, category, limit = 50 }: PostFilter,
@@ -1096,7 +1102,7 @@ export async function listPosts(
 ) {
   const connection = database()
   const kept = connection ? await keptPosts(connection.db) : NOTHING_KEPT
-  const shown = new Set(shownPosts(showable(kept.posts), kept.blocks).map((post) => post.id))
+  const shown = new Set(shownUnder(resolve, kept).map((post) => post.id))
   const blocked = blocklist(kept.blocks)
   const matching = kept.posts
     .filter(
@@ -1128,7 +1134,7 @@ export async function discoveryStats(resolve: (id: string) => string = (id) => i
       ])
     : [NOTHING_KEPT, [], []]
   const live = kept.posts.filter((post) => !post.gone)
-  const shown = shownPosts(showable(kept.posts), kept.blocks)
+  const shown = shownUnder(resolve, kept)
   const perModel = new Map<
     string,
     { model: string; modelName: string; kept: number; shown: number }
