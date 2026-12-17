@@ -169,9 +169,12 @@ function examplesServer() {
       // A registered model a board took over is screened as the board's model, but its posts keep
       // the registered id: the page shows them under the board's model while it holds it, and
       // under the registered one again if another build's date later reopens it.
-      const { models, filedAs } = await modelRoster()
+      // The board's own entry steps aside, so it isn't screened as a rival to itself.
+      const { models, filedAs, resolve } = await modelRoster()
       const taken = filedAs(model)
-      const roster = taken ? [...models, taken] : models
+      const roster = taken
+        ? [...models.filter((each) => each.id !== resolve(model)), taken]
+        : models
       return reply(await XPostsService.submit(posts, model, roster, { from, screen, category }))
     },
   )

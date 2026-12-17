@@ -52,18 +52,23 @@ type Ranked = { id: string; url: string } & (
 /**
  * The groups with each settled model's posts under its entry. A group that lands on one the
  * entry already has joins it, and the page's caps apply to the joined group as to any other.
+ * A group moved to an entry, or filed under a registered model in `registered`, takes the name
+ * in `names`: a taken-over build's posts are saved under the board's name.
  */
 export function fileUnderEntries(
   payload: { groups: XPostsPayload["groups"]; posts: ReadonlyArray<Ranked> },
   resolve: (id: string) => string,
   names: ReadonlyMap<string, string>,
+  registered: ReadonlySet<string> = new Set(),
 ): XPostsPayload["groups"] {
   const posts = new Map(payload.posts.map((post) => [post.id, post]))
   const groups = new Map<string, XPostsPayload["groups"][number] & { joined: boolean }>()
   for (const group of payload.groups) {
     const models = group.models.map(resolve)
     const moved = models.some((id, index) => id !== group.models[index])
-    const label = moved && models.length === 1 ? (names.get(models[0]) ?? group.label) : group.label
+    const renamed = moved || registered.has(models[0])
+    const label =
+      renamed && models.length === 1 ? (names.get(models[0]) ?? group.label) : group.label
     const key = `${group.category}:${models.join(" ")}`
     const held = groups.get(key)
     if (!held) {

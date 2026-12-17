@@ -16,8 +16,9 @@ export const examples = createServerFn({ method: "GET" }).handler(async () => {
   // A model registered before any board listed it files under the board's entry once there is
   // one, so it never shows twice; until then it shows on its own, with no readings.
   const { open, resolve } = XPostsService.settleUnlisted(entries, unlisted)
-  const names = new Map(entries.map((entry) => [entry.id, entry.name]))
-  const groups = XPostsService.fileUnderEntries(shown, resolve, names)
+  const names = new Map([...entries, ...open].map((model) => [model.id, model.name]))
+  const registered = new Set(open.map((model) => model.id))
+  const groups = XPostsService.fileUnderEntries(shown, resolve, names, registered)
   const covered = new Set(groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])))
   const best = bestReadings(variants, covered)
   const models = [
@@ -64,8 +65,9 @@ export type ModelRoster = {
   /** The id a post filed under a registered model now belongs to: a board's entry once it has one. */
   resolve: (id: string) => string
   /**
-   * Who a registered model's posts are screened as once a board took it over: the board's model
-   * under the registered id and name, so its posts keep that id should the board let go of it.
+   * Who a registered model's posts are screened as once a board took it over: the board's model,
+   * as Jev should credit it, under the registered id, so its posts keep that id should the board
+   * let go of it.
    */
   filedAs: (id: string) => DiscoveryModel | null
 }
@@ -147,11 +149,9 @@ export const modelRoster = createServerOnlyFn(async (): Promise<ModelRoster> => 
     ...open.map((model) => ({ ...model, unlisted: true as const })),
   ]
 
-  const registered = new Map(unlisted.map((model) => [model.id, model]))
   const filedAs = (id: string) => {
     const board = aliases.has(id) ? models.find((model) => model.id === resolve(id)) : undefined
-    const own = registered.get(id)
-    return board && own ? { ...board, id, name: own.name } : null
+    return board ? { ...board, id } : null
   }
 
   return { models, resolve, filedAs }

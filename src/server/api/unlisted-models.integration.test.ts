@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js"
+import { encode } from "jpeg-js"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
@@ -24,6 +25,9 @@ vi.mock("@tanstack/react-start", async (original) => ({
   createServerFn: () => ({ handler: <Handler>(handler: Handler) => handler }),
 }))
 
+vi.hoisted(() => {
+  process.env.TYPESAFE_API_KEY = "test"
+})
 vi.mock("node:https", async () => {
   const { request } = await import("../services/x-posts/test-network")
   return { request }
@@ -218,6 +222,68 @@ describe("a model no board lists yet", () => {
     expect(models.map((model) => model.id)).toContain("happy-horse-1-1-1216")
     expect(groups).toContainEqual(
       expect.objectContaining({ models: ["happy-horse-1-1-1216"], posts: [POSTS[0]] }),
+    )
+  })
+
+  it("screens an agent's find for a taken-over build once, as the board's model, and keeps it the build's", async () => {
+    const { db } = await useTestDatabase()
+    await db.insert(unlistedModels).values({
+      id: "happy-horse-1-1-1216",
+      name: "Happy Horse 1.1 1216",
+      vendor: "alibaba",
+      makes: "video",
+      releaseDate: "2026-12-16",
+    })
+    await bumpRevision(db, CHANGE_RECORDS.examples)
+    const cover = encode({ width: 64, height: 36, data: new Uint8Array(64 * 36 * 4) }, 80).data
+    network.sites.set(`https://pbs.twimg.com/media/${POSTS[0]}.jpg`, {
+      contentType: "image/jpeg",
+      body: Buffer.from(cover),
+    })
+    const credits: Array<Record<string, string>> = []
+    network.jev = (body) => {
+      const { questions } = z
+        .object({ questions: z.record(z.string(), z.object({ instructions: z.string() })) })
+        .parse(body)
+      credits.push(
+        Object.fromEntries(
+          Object.entries(questions).flatMap(([key, { instructions }]) =>
+            key.startsWith("credited:") ? [[key, instructions]] : [],
+          ),
+        ),
+      )
+      return {
+        answers: {
+          verdict: { choice: "output", probabilities: { output: 0.95 } },
+          category: { choice: "video", probabilities: { video: 0.95 } },
+          suitable: { noul: 0.9 },
+          "credited:happy-horse-1-1-1216": { noul: 0.95 },
+        },
+      }
+    }
+
+    const submitted = await call("submit_posts", {
+      model: "happy-horse-1-1-1216",
+      posts: [`https://x.com/maker/status/${POSTS[0]}`],
+      from: "agent",
+    })
+    expect(JSON.parse(submitted.text).accepted).toMatchObject([{ model: "happy-horse-1-1-1216" }])
+    expect(credits).toHaveLength(1)
+    expect(Object.keys(credits[0])).toEqual(["credited:happy-horse-1-1-1216"])
+    expect(credits[0]["credited:happy-horse-1-1-1216"]).toContain("credited to Happy Horse 1.1 in")
+
+    await call("add_model", {
+      name: "Happy Horse 1.1 1217",
+      vendor: "alibaba",
+      makes: "video",
+      releaseDate: "2026-12-17",
+    })
+    expect((await page()).groups).toContainEqual(
+      expect.objectContaining({
+        label: "Happy Horse 1.1 1216",
+        models: ["happy-horse-1-1-1216"],
+        posts: [POSTS[0]],
+      }),
     )
   })
 
