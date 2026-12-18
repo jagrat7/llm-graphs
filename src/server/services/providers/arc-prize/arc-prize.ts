@@ -10,7 +10,9 @@ const HARNESS = "ARC Prize standard harness · ARC-AGI-2 semi-private"
 const feedSchema = z.object({
   version: z.literal("v2"),
   generatedAt: z.iso.datetime(),
-  datasets: z.array(z.object({ id: z.literal(DATASET) })).length(1),
+  datasets: z
+    .array(z.object({ id: z.string().min(1) }))
+    .refine((datasets) => datasets.some(({ id }) => id === DATASET), `Missing ${DATASET}`),
   evaluations: z.array(z.unknown()).min(1),
 })
 const rowSchema = z
@@ -36,12 +38,14 @@ type ARCPayload = SourcePayload<ARCRow>
 /** Pin the benchmark and eval split; never borrow ARC-AGI-1/3 costs or competition systems. */
 export function parseARCPrizeFeed(raw: unknown): ARCPayload {
   const feed = feedSchema.parse(raw)
+  const otherSplits = new Set(feed.datasets.map(({ id }) => id).filter((id) => id !== DATASET))
   const evaluations = feed.evaluations.filter((row) => {
     if (row == null || typeof row !== "object") return true
     const type = Reflect.get(row, "modelType")
     // These are intentional scope exclusions, not malformed source observations.
     return (
       Reflect.get(row, "display") !== false &&
+      !otherSplits.has(Reflect.get(row, "datasetId")) &&
       ![null, "", "Custom", "Refinement", "CoT + Synthesis"].includes(type)
     )
   })

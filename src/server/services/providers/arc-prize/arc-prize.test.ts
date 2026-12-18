@@ -66,11 +66,11 @@ function published(run: Evaluation) {
   }
 }
 
-function feed(evaluations: Array<unknown>) {
+function feed(evaluations: Array<unknown>, splits: Array<string> = []) {
   return {
     version: "v2",
     generatedAt: "2026-09-30T13:12:37.194Z",
-    datasets: [{ id: "v2_Semi_Private" }],
+    datasets: [{ id: "v2_Semi_Private" }, ...splits.map((id) => ({ id }))],
     evaluations,
   }
 }
@@ -142,17 +142,20 @@ describe("ARC Prize feed", () => {
       { modelType: "Refinement" },
       { modelType: "Custom" },
       { modelType: "CoT + Synthesis" },
+      { datasetId: "v2_Private_Eval" },
     ]),
     fc.subarray([{ datasetId: "v2_Public_Eval" }, { score: 1.5 }, { modelDisplayName: "" }]),
   ])(
-    "leaves systems out of scope silently, and records malformed runs as dropped",
+    "leaves systems and other declared splits out silently, and records malformed runs as dropped",
     (runs, outOfScope, malformed) => {
       const base = published(runs[0])
       const extra = [
         ...outOfScope.map((change, index) => ({ ...base, modelId: `scope-${index}`, ...change })),
         ...malformed.map((change, index) => ({ ...base, modelId: `bad-${index}`, ...change })),
       ]
-      const payload = parseARCPrizeFeed(feed([...runs.map(published), ...extra]))
+      const payload = parseARCPrizeFeed(
+        feed([...runs.map(published), ...extra], ["v2_Private_Eval"]),
+      )
 
       expect(payload.rows).toHaveLength(runs.length)
       expect(payload.dropped.map((row) => row.id)).toEqual(
