@@ -1,15 +1,15 @@
 import { and, isNotNull, isNull, sql } from "drizzle-orm"
 
-import { CHANGE_RECORDS } from "#/packages/contracts"
+import { CHANGE_RECORDS, EXAMPLE_MEDIA, type ExampleMedia } from "#/packages/contracts"
 
 import { requireDatabase, type Database } from "../db/client"
 
 import { selectRevision } from "../db/revisions"
-import { blocks, posts } from "../db/schema"
+import { blocks, posts, unlistedModels } from "../db/schema"
 import type { ExampleCategory } from "./examples"
 import type { HnPost } from "./hn-posts"
 import type { BlockLists, KeptPost } from "./shown"
-import type { XPost } from "./x-posts"
+import type { UnlistedModel, XPost } from "./x-posts"
 
 const CATEGORIES: ReadonlyArray<string> = [
   "coding",
@@ -128,4 +128,27 @@ export function showable(
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only this module writes content
     return post && content != null ? [{ ...post, content: content as PostContent }] : []
   })
+}
+
+const isMedia = (value: string): value is ExampleMedia =>
+  EXAMPLE_MEDIA.some((each) => each === value)
+
+export const selectUnlisted = (db: Database) =>
+  db
+    .select({
+      id: unlistedModels.id,
+      name: unlistedModels.name,
+      vendor: unlistedModels.vendor,
+      makes: unlistedModels.makes,
+      releaseDate: unlistedModels.releaseDate,
+    })
+    .from(unlistedModels)
+
+/** Unlisted models read back, without any a newer build filed under media this one doesn't know. */
+export function readUnlistedRows(
+  rows: ReadonlyArray<Omit<UnlistedModel, "makes"> & { makes: string | null }>,
+): Array<UnlistedModel> {
+  return rows.flatMap(({ makes, ...row }) =>
+    makes == null || isMedia(makes) ? [{ ...row, makes }] : [],
+  )
 }

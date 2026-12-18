@@ -63,6 +63,25 @@ export const posts = pgTable("posts", {
   lastError: text("last_error"),
 })
 
+/**
+ * Models no board lists yet, registered so their posts can be kept. Once the snapshot has an
+ * entry under the same match key, that entry takes their posts and they stop showing.
+ */
+export const unlistedModels = pgTable("unlisted_models", {
+  /** The id the aggregator would give the name, so a board listing it later usually agrees. */
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** A vendor slug, as entries spell it. */
+  vendor: text(),
+  /** One of the media posts file under, or null for a language model. Text, as `posts.category` is. */
+  makes: text(),
+  /** YYYY-MM-DD. */
+  releaseDate: text("release_date"),
+  addedAt: at("added_at")
+    .notNull()
+    .default(sql`now()`),
+})
+
 /** Posts and authors the page never shows. `kind` is "post" or "author". */
 export const blocks = pgTable(
   "blocks",

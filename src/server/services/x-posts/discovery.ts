@@ -7,6 +7,7 @@ import {
   CHANGE_RECORDS,
   DAILY_SEARCHES,
   DAY_MS,
+  EXAMPLE_MEDIA,
   FILTERS_VERSION,
   HN_SEARCH_GAP_MS,
   KEEP_PER_AUTHOR,
@@ -26,6 +27,7 @@ import {
   SCREENS_AT_ONCE,
   SEARCH_GAP_MS,
   SWITCH_MARGIN,
+  type ExampleMedia,
 } from "#/packages/contracts"
 
 import { database } from "../db/client"
@@ -69,7 +71,7 @@ export type DiscoveryModel = {
    * and speech to speech count only for a model no language benchmark scores, as Gemini's posts
    * aren't transcripts or voice calls.
    */
-  makes: "image" | "video" | "text-to-speech" | "speech-to-speech" | "speech-to-text" | null
+  makes: ExampleMedia | null
 }
 
 /** What a post's site counts it by: likes on X and Bluesky, points on Hacker News. */
@@ -124,13 +126,7 @@ const CATEGORIES: Record<ExampleCategory, string> = {
   "speech-to-text": "A transcript a speech-recognition model wrote from audio.",
 }
 /** Categories only a model a media board scores is filed under. */
-const MEDIA: ReadonlyArray<string> = [
-  "image",
-  "video",
-  "text-to-speech",
-  "speech-to-speech",
-  "speech-to-text",
-]
+const MEDIA: ReadonlyArray<string> = EXAMPLE_MEDIA
 
 function isCategory(key: string): key is ExampleCategory {
   return Object.hasOwn(CATEGORIES, key)
@@ -1093,16 +1089,26 @@ export type PostFilter = { model?: string; category?: ExampleCategory; limit?: n
 const showable = <Post extends { gone: boolean; loaded: boolean }>(kept: ReadonlyArray<Post>) =>
   kept.filter((post) => !post.gone && post.loaded)
 
+/** The posts the page shows, capped under the model each one now files under. */
+function shownUnder(resolve: (id: string) => string, kept: Awaited<ReturnType<typeof keptPosts>>) {
+  const posts = showable(kept.posts).map((post) => ({ ...post, model: resolve(post.model) }))
+  return shownPosts(posts, kept.blocks)
+}
+
 /** Kept posts, most liked first, each marked with whether the page shows it. */
-export async function listPosts({ model, category, limit = 50 }: PostFilter) {
+export async function listPosts(
+  { model, category, limit = 50 }: PostFilter,
+  resolve: (id: string) => string = (id) => id,
+) {
   const connection = database()
   const kept = connection ? await keptPosts(connection.db) : NOTHING_KEPT
-  const shown = new Set(shownPosts(showable(kept.posts), kept.blocks).map((post) => post.id))
+  const shown = new Set(shownUnder(resolve, kept).map((post) => post.id))
   const blocked = blocklist(kept.blocks)
   const matching = kept.posts
     .filter(
       (post) =>
-        (model == null || post.model === model) && (category == null || post.category === category),
+        (model == null || resolve(post.model) === resolve(model)) &&
+        (category == null || post.category === category),
     )
     .toSorted((left, right) => right.score - left.score)
   return {
@@ -1118,7 +1124,7 @@ export async function listPosts({ model, category, limit = 50 }: PostFilter) {
 }
 
 /** Posts kept and shown per model, the block lists, and the latest runs. */
-export async function discoveryStats() {
+export async function discoveryStats(resolve: (id: string) => string = (id) => id) {
   const db = database()?.db
   const [kept, [seen], runs] = db
     ? await Promise.all([
@@ -1128,23 +1134,19 @@ export async function discoveryStats() {
       ])
     : [NOTHING_KEPT, [], []]
   const live = kept.posts.filter((post) => !post.gone)
-  const shown = shownPosts(showable(kept.posts), kept.blocks)
+  const shown = shownUnder(resolve, kept)
   const perModel = new Map<
     string,
     { model: string; modelName: string; kept: number; shown: number }
   >()
   for (const post of live) {
-    const entry = perModel.get(post.model) ?? {
-      model: post.model,
-      modelName: post.modelName,
-      kept: 0,
-      shown: 0,
-    }
+    const model = resolve(post.model)
+    const entry = perModel.get(model) ?? { model, modelName: post.modelName, kept: 0, shown: 0 }
     entry.kept++
-    perModel.set(post.model, entry)
+    perModel.set(model, entry)
   }
   for (const post of shown) {
-    const entry = perModel.get(post.model)
+    const entry = perModel.get(resolve(post.model))
     if (entry) entry.shown++
   }
   return {

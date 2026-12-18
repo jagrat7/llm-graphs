@@ -31,7 +31,7 @@ flowchart LR
 
   subgraph neon["Neon Postgres"]
     posts[("posts<br/>each post and its content")]
-    others[("blocks, seen_posts, discovery_runs,<br/>graph_pins, revisions, job_runs")]
+    others[("blocks, seen_posts, discovery_runs,<br/>graph_pins, revisions, job_runs,<br/>unlisted_models")]
   end
 
   browser -- "every page, the index<br/>and each part once" --> aggregator
@@ -47,7 +47,7 @@ flowchart LR
   view -. "download, only when changed:examples moved" .-> viewCopy
   pins -. "read, only when changed:graph-pins moved" .-> pinsHash
 
-  agent -- "submit, block, pin" --> writers
+  agent -- "submit, add a model, block, pin" --> writers
   cron -- "discover, refresh" --> writers
   writers -- "search and load posts" --> sites
   writers -- "one transaction per change" --> posts
@@ -66,9 +66,10 @@ The numbers and names this page gives, such as the check interval, the Redis key
 | --- | --- | --- | --- |
 | Each source's payload | The last copy read or fetched, in `SourceCache` | `llm-scores:source:…`, no expiry | No |
 | The built snapshot | The one being served, and the parts of the last 3 versions | `llm-scores:snapshot-parts:<build id>`, a hash of gzipped parts, 7 days after the last change | No |
-| The examples as the page shows them | The view and its revision | `llm-scores:examples-view:v1`, gzipped, with its revision | Built from `posts` and `blocks` |
+| The examples as the page shows them | The view and its revision | `llm-scores:examples-view:v1`, gzipped, with its revision | Built from `posts`, `blocks` and `unlisted_models` |
 | Each kept post and its content | No | No | `posts`, with `content` as jsonb |
 | Block lists, seen posts, discovery runs | No | No | `blocks`, `seen_posts`, `discovery_runs` |
+| Models no board lists yet, registered with the MCP's `add_model` | In the examples view | In the examples view's copy | `unlisted_models` |
 | Graph pins | The last pins read | `llm-scores:graph-pins:v1`, one field per tab | `graph_pins` |
 | Who runs a scheduled job | No | No | `job_runs`, one row per job and hour |
 
@@ -122,6 +123,12 @@ Every change to the examples is one Neon transaction that also adds one to the `
 - **A marker older than the instance's revision** means its own publish failed. The instance publishes again.
 - **Caps** are `KEEP_PER_MODEL`, `KEEP_PER_AUTHOR` and `KEEP_OFF_X` in the contracts, applied by `shownPosts`: 24 posts per model and category, 4 per author, and the first 3 places for the best posts off X. Changing them changes no data.
 
+### Models no board lists yet
+
+A model launched today is often on no board yet. The MCP's `add_model` registers it with a name, vendor, what it makes and a release date, under the id the aggregator would give that name ([`nameId`](../src/server/services/model-aggregator/match-key.ts)), so `submit_posts` and the daily search can file posts under it. The Examples page shows it with no readings.
+
+Each read settles these models against the snapshot by the aggregator's match keys, on name and id. A dated build meets its undated name, but never a build with another date. Once an entry matches, posts filed under the registered id show under the entry, the registered model stops showing, and new posts file under the entry. Nothing in Neon is rewritten: the match is made again on every read.
+
 ### Refreshing the posts
 
 Two Nitro tasks load the kept posts again from their sites, for new like and point counts, moved media, and posts that went:
@@ -142,7 +149,7 @@ Each task claims its run in `job_runs` by job and hour before starting. When sev
 | A server start | Every source copy and the examples copy once, up to 1.3 MB. A restart of a build that already shared this version reads its index and parts in place of the sources | None, unless Redis has no examples copy |
 | A source refresh that finds new content | Write the copy, then the index and the parts that changed: usually the models' part, about 35 KB, and that source's, not all 240 KB | None |
 | Another instance changed the examples | Download the copy, about 160 KB | None |
-| An MCP block, or an accepted post | Write the copy and its marker, about 160 KB | One transaction, then read the view, about 450 KB |
+| An MCP block, an added model, or an accepted post | Write the copy and its marker, about 160 KB | One transaction, then read the view, about 450 KB |
 | The 06:00 refresh | As above, once | Read about 500 KB of posts, write the changed rows, read the view |
 | A graph pin change | Write one field and its marker | One transaction |
 

@@ -12,33 +12,69 @@ export const examples = createServerFn({ method: "GET" }).handler(async () => {
   ])
   if (payload == null) return null
 
-  const covered = new Set(
-    payload.groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])),
-  )
+  const { unlisted = [], ...shown } = payload
+  // A model registered before any board listed it files under the board's entry once there is
+  // one, so it never shows twice; until then it shows on its own, with no readings.
+  const { open, resolve } = XPostsService.settleUnlisted(entries, unlisted)
+  const names = new Map([...entries, ...open].map((model) => [model.id, model.name]))
+  const registered = new Set(open.map((model) => model.id))
+  const groups = XPostsService.fileUnderEntries(shown, resolve, names, registered)
+  const covered = new Set(groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])))
   const best = bestReadings(variants, covered)
-  const models = entries.flatMap((entry) =>
-    covered.has(entry.id)
-      ? [
-          {
-            id: entry.id,
-            name: entry.name,
-            vendor: entry.vendor,
-            releaseDate: entry.releaseDate,
-            hue: entry.hue,
-            ...(entry.shade == null ? {} : { shade: entry.shade }),
-            logo: entry.vendor == null ? null : (logos[entry.vendor] ?? null),
-            best: best.get(entry.id) ?? {},
-          },
-        ]
-      : [],
-  )
+  const models = [
+    ...entries.flatMap((entry) =>
+      covered.has(entry.id)
+        ? [
+            {
+              id: entry.id,
+              name: entry.name,
+              vendor: entry.vendor,
+              releaseDate: entry.releaseDate,
+              hue: entry.hue,
+              ...(entry.shade == null ? {} : { shade: entry.shade }),
+              logo: entry.vendor == null ? null : (logos[entry.vendor] ?? null),
+              best: best.get(entry.id) ?? {},
+            },
+          ]
+        : [],
+    ),
+    ...open.flatMap((model) =>
+      covered.has(model.id)
+        ? [
+            {
+              id: model.id,
+              name: model.name,
+              vendor: model.vendor,
+              releaseDate: model.releaseDate,
+              hue: null,
+              logo: model.vendor == null ? null : (logos[model.vendor] ?? null),
+              // No board has readings for it: that's why it's still open.
+              best: best.get(model.id) ?? {},
+            },
+          ]
+        : [],
+    ),
+  ]
 
-  return { ...payload, models }
+  return { ...shown, groups, models }
 })
 
-/** Every benchmarked model, as discovery sees it. */
-export const discoveryModels = createServerOnlyFn(async (): Promise<Array<DiscoveryModel>> => {
-  const { entries, variants } = await snapshot()
+export type ModelRoster = {
+  /** Every benchmarked model, then every registered model no board lists yet. */
+  models: Array<DiscoveryModel & { unlisted?: true }>
+  /** The id a post filed under a registered model now belongs to: a board's entry once it has one. */
+  resolve: (id: string) => string
+  /**
+   * Who a registered model's posts are screened as once a board took it over: the board's model,
+   * as Jev should credit it, under the registered id, so its posts keep that id should the board
+   * let go of it.
+   */
+  filedAs: (id: string) => DiscoveryModel | null
+}
+
+/** Every model posts can be filed under, as discovery and the examples MCP see them. */
+export const modelRoster = createServerOnlyFn(async (): Promise<ModelRoster> => {
+  const [{ entries, variants }, payload] = await Promise.all([snapshot(), XPostsService.examples()])
   const benchmarked = new Set(
     Object.values(variants).flatMap((rows) => rows.map((row) => row.entryId)),
   )
@@ -82,22 +118,51 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
     ].map((row) => [row.entryId, "image"] as const),
   ])
 
-  return entries.flatMap((entry) =>
-    benchmarked.has(entry.id)
-      ? [
-          {
-            id: entry.id,
-            name: entry.name,
-            vendor: entry.vendor,
-            releaseDate: entry.releaseDate,
-            makes: makes.get(entry.id) ?? null,
-          },
-        ]
-      : [],
-  )
+  const unlisted = payload?.unlisted ?? []
+  const { open, aliases, resolve } = XPostsService.settleUnlisted(entries, unlisted)
+  // An entry that took over a registered model keeps what it was registered as making and its
+  // release date, when no board says: an arena often lists a model before any catalog dates it,
+  // and discovery searches only dated models.
+  const registeredDates = new Map<string, string>()
+  for (const model of unlisted) {
+    const entry = aliases.get(model.id)
+    if (entry == null) continue
+    if (model.makes != null && !makes.has(entry)) makes.set(entry, model.makes)
+    if (model.releaseDate != null && !registeredDates.has(entry)) {
+      registeredDates.set(entry, model.releaseDate)
+    }
+  }
+  const models = [
+    ...entries.flatMap((entry) =>
+      benchmarked.has(entry.id)
+        ? [
+            {
+              id: entry.id,
+              name: entry.name,
+              vendor: entry.vendor,
+              releaseDate: entry.releaseDate ?? registeredDates.get(entry.id) ?? null,
+              makes: makes.get(entry.id) ?? null,
+            },
+          ]
+        : [],
+    ),
+    ...open.map((model) => ({ ...model, unlisted: true as const })),
+  ]
+
+  const filedAs = (id: string) => {
+    const board = aliases.has(id) ? models.find((model) => model.id === resolve(id)) : undefined
+    return board ? { ...board, id } : null
+  }
+
+  return { models, resolve, filedAs }
 })
 
-/** Searches X, Bluesky and Hacker News for new examples of every benchmarked model. Run daily through the discover route. */
+/** Every model posts can be filed under: the benchmarked ones and those no board lists yet. */
+export const discoveryModels = createServerOnlyFn(
+  async (): Promise<Array<DiscoveryModel>> => (await modelRoster()).models,
+)
+
+/** Searches X, Bluesky and Hacker News for new examples of every model in the roster. Run daily through the discover route. */
 export const discoverPosts = createServerOnlyFn(async () =>
   XPostsService.discover(await discoveryModels()),
 )

@@ -7,6 +7,7 @@ import { CATEGORY_GRAPHS, type CategoryGraph } from "#/ui/lib/category-graphs"
 import { categoryGraphModels } from "#/ui/lib/graph-state"
 import {
   DAY_MS,
+  EXAMPLE_MEDIA,
   MIN_TEXT_LIKES,
   MIN_TEXT_CHARACTERS,
   MIN_POINTS,
@@ -20,7 +21,7 @@ import { ModelAggregatorService } from "../services/model-aggregator"
 import { ProvidersService } from "../services/providers"
 import { XPostsService, type SubmittedBy } from "../services/x-posts"
 import { refreshSources, snapshot } from "./models"
-import { discoveryModels } from "./x-posts"
+import { discoveryModels, modelRoster } from "./x-posts"
 
 const CATEGORIES = [
   "coding",
@@ -34,9 +35,6 @@ const CATEGORIES = [
   "speech-to-speech",
   "speech-to-text",
 ] as const
-
-/** The kinds of media a model can make, as discovery files its posts. */
-const MEDIA = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"] as const
 
 const reply = (value: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(value, null, 1) }],
@@ -62,7 +60,7 @@ function examplesServer() {
     "list_models",
     {
       description:
-        "Benchmarked models released recently, newest first, with how many example posts each has. Use an id from here for submit_posts. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
+        "Benchmarked models released recently, newest first, with how many example posts each has, and models no board lists yet, registered with add_model, marked `unlisted` (undated ones last). Use an id from here for submit_posts. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
       inputSchema: {
         withinDays: z
           .number()
@@ -72,14 +70,15 @@ function examplesServer() {
           .default(120)
           .describe("Released within this many days. Ignored with `makes`."),
         makes: z
-          .enum(MEDIA)
+          .enum(EXAMPLE_MEDIA)
           .optional()
           .describe("Only models that make this media, whatever their release date"),
       },
       annotations: { readOnlyHint: true },
     },
     async ({ withinDays, makes }) => {
-      const [models, stats] = await Promise.all([discoveryModels(), XPostsService.stats()])
+      const { models, resolve } = await modelRoster()
+      const stats = await XPostsService.stats(resolve)
       const kept = new Map(stats.models.map((entry) => [entry.model, entry]))
       const now = Date.now()
       return reply(
@@ -92,7 +91,9 @@ function examplesServer() {
           }))
           .filter((model) =>
             makes == null
-              ? Number.isFinite(model.ageDays) && model.ageDays <= withinDays
+              ? // A registered model is listed undated too: this is the only place to find it.
+                (Number.isFinite(model.ageDays) && model.ageDays <= withinDays) ||
+                ("unlisted" in model && !Number.isFinite(model.ageDays))
               : model.makes === makes,
           )
           // Undated models after dated ones, so the newest still come first.
@@ -106,11 +107,42 @@ function examplesServer() {
   )
 
   server.registerTool(
+    "add_model",
+    {
+      description:
+        "Registers a model no benchmark board lists yet, such as one launched today, so submit_posts can keep its posts. Returns its id. The Examples page shows it with no readings until a board lists it under the same name; its posts then file under the board's model and this one stops showing. Turned down when a board already lists the model: use that id. Calling it again with the same name updates it.",
+      inputSchema: {
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .describe('As its maker names it, e.g. "Muse Video 2"'),
+        vendor: z
+          .string()
+          .trim()
+          .regex(/^[a-z0-9-]+$/)
+          .nullable()
+          .describe('Vendor slug as list_models spells it, e.g. "meta", or null'),
+        makes: z
+          .enum(EXAMPLE_MEDIA)
+          .nullable()
+          .describe("The media it makes, or null for a language model"),
+        releaseDate: z.iso.date().nullable().describe("YYYY-MM-DD, or null when unknown"),
+      },
+    },
+    async (model) => {
+      const { entries } = await snapshot()
+      return reply(await XPostsService.addUnlisted(model, entries))
+    },
+  )
+
+  server.registerTool(
     "submit_posts",
     {
       description: `Keeps X or Bluesky posts and Hacker News stories for one model. Always say who found the links with from; a call without it is turned down. from "user" is for links the user sent, already checked: media posts and site previews skip Jev and engagement minimums, so give a category for a model that makes no media. from "agent" is for posts you found yourself: Jev judges each one and they need at least ${MIN_LIKES} likes or ${MIN_POINTS} points. Text-only social posts always require Jev, ${MIN_TEXT_LIKES} likes and ${MIN_TEXT_CHARACTERS} characters of original post text with directly attributed writing, reasoning or code.`,
       inputSchema: {
-        model: z.string().describe("Model id from list_models"),
+        model: z.string().describe("Model id from list_models or add_model"),
         posts: z
           .array(z.string())
           .min(1)
@@ -133,14 +165,18 @@ function examplesServer() {
           .describe("Deprecated: use from. true means agent, false means user"),
       },
     },
-    async ({ model, posts, from, category, screen }) =>
-      reply(
-        await XPostsService.submit(posts, model, await discoveryModels(), {
-          from,
-          screen,
-          category,
-        }),
-      ),
+    async ({ model, posts, from, category, screen }) => {
+      // A registered model a board took over is screened as the board's model, but its posts keep
+      // the registered id: the page shows them under the board's model while it holds it, and
+      // under the registered one again if another build's date later reopens it.
+      // The board's own entry steps aside, so it isn't screened as a rival to itself.
+      const { models, filedAs, resolve } = await modelRoster()
+      const taken = filedAs(model)
+      const roster = taken
+        ? [...models.filter((each) => each.id !== resolve(model)), taken]
+        : models
+      return reply(await XPostsService.submit(posts, model, roster, { from, screen, category }))
+    },
   )
 
   server.registerTool(
@@ -155,7 +191,7 @@ function examplesServer() {
       },
       annotations: { readOnlyHint: true },
     },
-    async (filter) => reply(await XPostsService.list(filter)),
+    async (filter) => reply(await XPostsService.list(filter, (await modelRoster()).resolve)),
   )
 
   const blockTarget = {
@@ -224,7 +260,7 @@ function examplesServer() {
         "Posts kept and shown per model, the page's limits, block lists, and the latest search and submit runs.",
       annotations: { readOnlyHint: true },
     },
-    async () => reply(await XPostsService.stats()),
+    async () => reply(await XPostsService.stats((await modelRoster()).resolve)),
   )
 
   server.registerTool(

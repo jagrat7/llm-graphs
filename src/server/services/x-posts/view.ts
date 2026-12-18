@@ -14,11 +14,13 @@ import {
   readBlockRows,
   selectBlocks,
   selectShowable,
+  readUnlistedRows,
+  selectUnlisted,
   selectUnloaded,
   showable,
   type PostContent,
 } from "./store"
-import type { XPostsPayload } from "./x-posts"
+import type { UnlistedModel, XPostsPayload } from "./x-posts"
 
 type View = { revision: number; payload: XPostsPayload }
 
@@ -45,6 +47,7 @@ export function buildPayload(
   posts: ReadonlyArray<KeptPost & { content: PostContent }>,
   blocks: BlockLists,
   unloaded: ReadonlyArray<{ url: string; lastError: string | null }> = [],
+  unlisted: ReadonlyArray<UnlistedModel> = [],
 ): XPostsPayload {
   const shown = shownPosts(posts, blocks)
   const groups = new Map<string, XPostsPayload["groups"][number] & { posts: Array<string> }>()
@@ -66,23 +69,30 @@ export function buildPayload(
     dropped: unloaded.flatMap(({ url, lastError }) =>
       lastError == null ? [] : [{ url, reason: lastError }],
     ),
+    unlisted: [...unlisted],
   }
 }
 
 /** Reads the view in one transaction, revision first, so its label is never newer than its rows. */
 async function readFromDatabase(connection: Connection): Promise<View> {
   const { db } = connection
-  const [[found], rows, blockRows, unloaded] = await connection.atomic([
+  const [[found], rows, blockRows, unloaded, unlisted] = await connection.atomic([
     selectRevision(db, CHANGE_RECORDS.examples),
     selectShowable(db),
     selectBlocks(db),
     selectUnloaded(db),
+    selectUnlisted(db),
   ])
   if (!found) throw new NotMigratedError()
 
   return {
     revision: found.revision,
-    payload: buildPayload(showable(rows), readBlockRows(blockRows), unloaded),
+    payload: buildPayload(
+      showable(rows),
+      readBlockRows(blockRows),
+      unloaded,
+      readUnlistedRows(unlisted),
+    ),
   }
 }
 

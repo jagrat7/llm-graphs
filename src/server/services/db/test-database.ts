@@ -16,6 +16,7 @@ const TABLES = [
   schema.graphPins,
   schema.revisions,
   schema.jobRuns,
+  schema.unlistedModels,
 ]
 
 let migrated: Promise<ReturnType<typeof drizzle<typeof schema>>> | undefined

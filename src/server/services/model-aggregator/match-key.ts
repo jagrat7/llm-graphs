@@ -1,4 +1,4 @@
-import { INSTRUCT_WORDS } from "../providers/utils"
+import { INSTRUCT_WORDS, trailingDateLength } from "../providers/utils"
 
 /**
  * Step 1 of the match key, and the spelling entry ids use: lowercase, `.` `_` `:` as `-`, and
@@ -89,4 +89,73 @@ export function spacingKeyOfWords(words: ReadonlyArray<string>) {
     named = !hasDigit(word)
   }
   return keyOfWords(runs)
+}
+
+const NO_HOSTS: MatchContext = { hostPrefixes: [] }
+
+/**
+ * The keys a name or id matches under, strictest first: as is, without word breaks, undated.
+ * With `distinctDates`, the undated key says whether the text had a date, so a dated build meets
+ * an undated spelling but never a build with another date, as the aggregator's date pairing.
+ */
+function keysOf(text: string, distinctDates: boolean, side: "entry" | "outside") {
+  const words = matchWords(text, NO_HOSTS)
+  const dated = words.length > 1 ? trailingDateLength(words) : 0
+  const undated = keyOfWords(dated > 0 ? words.slice(0, -dated) : words)
+  const held = side === "entry" ? dated > 0 : dated === 0
+  return [
+    keyOfWords(words),
+    spacingKeyOfWords(words),
+    distinctDates ? `${held ? "dated" : "undated"}:${undated}` : undated,
+  ]
+}
+
+/** The snapshot date a name or id ends with, as the aggregator pairs dates by it, or null. */
+export function snapshotDate(text: string) {
+  const words = matchWords(text, NO_HOSTS)
+  const dated = words.length > 1 ? trailingDateLength(words) : 0
+  return dated > 0 ? words.slice(-dated).join("-") : null
+}
+
+/** A model's key under its source's name, so two sources' spellings of one model meet. */
+export function nameKey(name: string) {
+  return keyOfWords(matchWords(name, NO_HOSTS))
+}
+
+/** An id for a model the snapshot doesn't list, made from a name as entry ids are spelled. */
+export function nameId(name: string) {
+  return normalizeId(name.replaceAll(/[^\p{L}\p{N}._:\s-]+/gu, "-"))
+}
+
+/**
+ * Finds the entry an outside name or id stands for, by either: under the aggregator's match keys
+ * first, then without word breaks, then without a snapshot date. A key two entries share matches
+ * neither. With `distinctDates`, two different dates never match; without `undated`, a dated
+ * name only matches the same date.
+ */
+export function entryMatcher<Entry extends { id: string; name: string }>(
+  entries: ReadonlyArray<Entry>,
+  { distinctDates = false, undated = true } = {},
+) {
+  const tiers = (undated ? [0, 1, 2] : [0, 1]).map(() => new Map<string, Entry | null>())
+  for (const entry of entries) {
+    for (const text of [entry.id, entry.name]) {
+      keysOf(text, distinctDates, "entry").forEach((key, tier) => {
+        if (tier >= tiers.length) return
+        const held = tiers[tier].get(key)
+        tiers[tier].set(key, held === undefined || held?.id === entry.id ? entry : null)
+      })
+    }
+  }
+
+  return (outside: { id: string; name: string }): Entry | null => {
+    const keys = [outside.name, outside.id].map((text) => keysOf(text, distinctDates, "outside"))
+    for (const [tier, held] of tiers.entries()) {
+      for (const key of keys.map((each) => each[tier])) {
+        const entry = held.get(key)
+        if (entry) return entry
+      }
+    }
+    return null
+  }
 }

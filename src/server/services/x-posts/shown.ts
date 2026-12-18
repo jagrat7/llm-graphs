@@ -49,7 +49,13 @@ export function blocklist(lists: BlockLists) {
  * The posts the page shows: most liked first, capped per model and per author, blocked ones left
  * out. A few of each model and category's places go to the best posts off X first.
  */
-export function shownPosts<Post extends KeptPost>(
+/** What the page's caps read of a post. */
+export type Rankable = Pick<
+  KeptPost,
+  "id" | "source" | "authorKey" | "authorHandle" | "model" | "category" | "score"
+>
+
+export function shownPosts<Post extends Rankable>(
   posts: ReadonlyArray<Post>,
   lists: BlockLists,
 ): Array<Post> {

@@ -55,3 +55,16 @@ export const MAX_SEEN = 20_000
 
 /** How long `job_runs` keeps a claimed run. */
 export const JOB_RUNS_KEEP_MS = 30 * DAY_MS
+
+/**
+ * The media a model can make, as its posts file. A model no board lists yet is registered as
+ * making one of these, or none for a language model; Neon keeps the value as text.
+ */
+export const EXAMPLE_MEDIA = [
+  "image",
+  "video",
+  "text-to-speech",
+  "speech-to-speech",
+  "speech-to-text",
+] as const
+export type ExampleMedia = (typeof EXAMPLE_MEDIA)[number]

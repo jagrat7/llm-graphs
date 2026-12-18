@@ -480,6 +480,29 @@ export const examplesSectionsFollowTheChips = always(
   ),
 )
 
+/** A model id's match key as the aggregator forms it: wordy words in any order, numbered ones in theirs. */
+function matchKey(id: string) {
+  const words = id
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+  const named = words.filter((word) => !/\d/.test(word)).sort()
+  return `${named.join("-")}|${words.filter((word) => /\d/.test(word)).join("-")}`
+}
+
+/**
+ * The examples filter offers each model once. A model registered before any board listed it
+ * files under the board's model once one does, never beside it under its own spelling, as
+ * Bombadil's fixture files Kling v3 Pro's post under "kling-pro-v3".
+ */
+export const examplesOfferEachModelOnce = always(() => {
+  const { path, examples } = page.current
+  if (path !== "/examples") return true
+  const keys = examples.offered.map((option) => matchKey(option.model ?? ""))
+
+  return new Set(keys).size === keys.length
+})
+
 const examplesFilterMatchesTab = () => {
   const { path, examples } = page.current
   if (path !== "/examples" || examples.categories == null || examples.categoryModels == null) {
