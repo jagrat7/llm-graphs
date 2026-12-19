@@ -57,7 +57,7 @@ describe("compare page link", () => {
 
 const info = ProvidersService.info()
 /** A benchmark and the metrics only it reported, all since removed, that old links still name. */
-const REMOVED_SOURCES = ["metr"]
+const REMOVED_SOURCES = ["metr", "higgsfieldArenaText"]
 const REMOVED_METRICS = ["horizon80", "taskScore"]
 const UNKNOWN = "no-such-thing"
 const AXES = ["x", "y", "z", "xSource", "ySource", "zSource"] as const

@@ -7,7 +7,6 @@ import { ProvidersService } from ".."
 import higgsfieldImageFixture from "../../model-aggregator/fixtures/higgsfield-arena-image.json"
 import {
   HIGGSFIELD_ARENA_IMAGE,
-  HIGGSFIELD_ARENA_TEXT,
   HIGGSFIELD_ARENA_VIDEO,
   HiggsfieldArenaProvider,
   higgsfieldModelName,
@@ -38,7 +37,7 @@ const model = fc.record({
 })
 
 it.prop({
-  board: fc.constantFrom(HIGGSFIELD_ARENA_IMAGE, HIGGSFIELD_ARENA_VIDEO, HIGGSFIELD_ARENA_TEXT),
+  board: fc.constantFrom(HIGGSFIELD_ARENA_IMAGE, HIGGSFIELD_ARENA_VIDEO),
   models: fc.uniqueArray(model, { selector: (entry) => entry.id, minLength: 1, maxLength: 8 }),
 })(
   "reads each shown model's rating, interval and votes, and records malformed ones as dropped",
@@ -70,9 +69,8 @@ it.prop({
       const provider = entry.provider.trim() || null
       expect(row).toMatchObject({
         sourceModelId: higgsfieldModelName(entry.name, provider),
-        ...(board.reasons
-          ? { mode: "unknown", level: "unknown", configurationKnown: false }
-          : { mode: "off", level: "default" }),
+        mode: "off",
+        level: "default",
         metrics: { score: entry.rating, votes: entry.votes },
         metadata: { creator: CREATORS[entry.provider], releaseDate: entry.released_on },
       })

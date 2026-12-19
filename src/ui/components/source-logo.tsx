@@ -98,7 +98,6 @@ const SOURCE_MARKS: Record<ProviderName, SourceMark> = {
   designArenaTts: DESIGN_ARENA_MARK,
   higgsfieldArenaImage: { src: "/benchmarks/higgsfield-arena.png" },
   higgsfieldArenaVideo: { src: "/benchmarks/higgsfield-arena.png" },
-  higgsfieldArenaText: { src: "/benchmarks/higgsfield-arena.png" },
   artificialAnalysisImage: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisVideo: ARTIFICIAL_ANALYSIS_MARK,
   artificialAnalysisTts: ARTIFICIAL_ANALYSIS_MARK,

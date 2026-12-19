@@ -25,7 +25,6 @@ import {
   TAU_VOICE,
 } from "./artificial-analysis/speech-to-speech"
 import {
-  HIGGSFIELD_ARENA_TEXT,
   HIGGSFIELD_ARENA_VIDEO,
   HiggsfieldArenaProvider,
 } from "./higgsfield-arena/higgsfield-arena"
@@ -69,7 +68,6 @@ const metricSources = {
   designArenaTts: new DesignArenaProvider(DESIGN_ARENA_TTS),
   higgsfieldArenaImage: new HiggsfieldArenaProvider(),
   higgsfieldArenaVideo: new HiggsfieldArenaProvider(HIGGSFIELD_ARENA_VIDEO),
-  higgsfieldArenaText: new HiggsfieldArenaProvider(HIGGSFIELD_ARENA_TEXT),
   artificialAnalysisImage: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_IMAGE),
   artificialAnalysisVideo: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_VIDEO),
   artificialAnalysisTts: new ArtificialAnalysisArenaProvider(AA_TEXT_TO_SPEECH),
