@@ -15,7 +15,7 @@ Every registered benchmark has an official source mark in `SourceLogo`. Images a
 | FrontierCode           | [Cognition favicon](https://cognition.com/icon.svg)                     | Inline Cognition mark paths, drops the inner-shadow filter and crops to the filter bounds; black/white theme variants       |
 | ReactBench             | [Site icon](https://www.reactbench.com/icon.svg)                        | Original React-blue atom SVG; its light/dark strokes follow the browser colour scheme                                       |
 | DesignArena (Image, Video, Text to speech) | [Intelligence favicon](https://www.designarena.ai/brand/intelligence-favicon.svg) | Inline even-odd path; the favicon's translate moved into the view box; its #26272B/#F5F4F2 fills as light/dark variants |
-| Higgsfield Arena (Image, Video, Text) | [Site icon](https://higgsfield.ai/icon.png) | Original 192px PNG |
+| Higgsfield Arena (Image, Video) | [Site icon](https://higgsfield.ai/icon.png) | Original 192px PNG |
 | Bluesky (usage mentions) | [Bluesky](https://bsky.social) butterfly (Remix Icon path) | `public/benchmarks/bluesky.svg`, in #1185FE |
 | Hacker News (usage mentions) | [Hacker News](https://news.ycombinator.com) Y square | `public/benchmarks/hacker-news.svg`, in #FF6600 |
 | BudgetPixel Arena | [Site icon](https://budgetpixel.com/favicon/icon.svg) | Original SVG; its tile and glyph follow the browser colour scheme |

@@ -17,7 +17,6 @@ export type HiggsfieldArenaBoard = {
   readonly displayName: string
   readonly category: SourceCategory
   readonly compares: string
-  readonly reasons?: boolean
 }
 
 export const HIGGSFIELD_ARENA_IMAGE: HiggsfieldArenaBoard = {
@@ -34,15 +33,6 @@ export const HIGGSFIELD_ARENA_VIDEO: HiggsfieldArenaBoard = {
   displayName: "Higgsfield Arena Video",
   category: "video",
   compares: "videos",
-}
-
-export const HIGGSFIELD_ARENA_TEXT: HiggsfieldArenaBoard = {
-  name: "higgsfieldArenaText",
-  apiCategory: "llm",
-  displayName: "Higgsfield Arena Text",
-  category: "preference",
-  compares: "replies",
-  reasons: true,
 }
 
 const API = "https://fnf-api-gw.higgsfield.ai/fnf-arena/leaderboard"
@@ -168,9 +158,8 @@ export class HiggsfieldArenaProvider
       return {
         sourceModelId: name,
         rawId: row.id,
-        ...(this.board.reasons
-          ? { mode: "unknown" as const, level: "unknown", configurationKnown: false as const }
-          : { mode: "off" as const, level: "default" }),
+        mode: "off" as const,
+        level: "default",
         metrics: this.readMetrics(row),
         measurements: describeMetrics(this.metrics, row),
         metadata: {

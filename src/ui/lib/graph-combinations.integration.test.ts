@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { afterEach, beforeEach, expect, vi } from "vitest"
 
 import { MemoryStore, SourceCache } from "#/server/services/cache/cache"
 import { ModelAggregatorService } from "#/server/services/model-aggregator"
@@ -14,9 +15,15 @@ import {
   scoreSourceOf,
   compatibleComparison,
   hasMeaningfulComparison,
+  AXIS_SOURCE_KEY,
+  type GraphSearch,
 } from "./graph-state"
 import { defaultPicks, offeredVariants } from "./model-view"
 import { METRICS, METRIC_CONFIG } from "./metrics"
+import { Route } from "#/ui/routes/index"
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the route's own search parser
+const parseSearch = Route.options.validateSearch as (search: Record<string, unknown>) => GraphSearch
 
 /** Every source's committed payload, as the refresh job leaves it in the store. */
 const payloads = [
@@ -147,13 +154,28 @@ it("draws every registered benchmark and metric set from the snapshot the servic
     expect(scoreSourceOf(axisSettings(compatible, info))).toBe(source)
   }
   expect(
-    compatibleComparison(
-      { x: "cost", y: "score", z: "speed", ySource: "higgsfieldArenaText" },
-      info,
-      snapshot,
-    ),
-  ).toEqual({ x: "price", y: "score", ySource: "higgsfieldArenaText" })
+    compatibleComparison({ x: "cost", y: "score", z: "speed", ySource: "arena" }, info, snapshot),
+  ).toEqual({ x: "price", y: "score", z: "speed", ySource: "arena" })
   expect(
     compatibleComparison({ x: "cost", y: "score", ySource: "bigBenchAudio" }, info, snapshot),
   ).toEqual({ x: "dynamics", y: "score", ySource: "bigBenchAudio" })
 })
+
+// Regression: #224, an old Higgsfield Arena Text link opened score against votes with no models.
+// A shared link always pins its score axis, and pins votes too when it's on another axis.
+it.prop([fc.constantFrom<ReadonlyArray<"x" | "y">>(["y"], ["x", "y"])], { numRuns: 2 })(
+  "opens an old Higgsfield Arena Text link on Arena, which draws its score against votes",
+  async (pinned) => {
+    const info = ProvidersService.info()
+    const snapshot = await (await aggregator()).getSnapshot()
+    const link = Object.fromEntries([
+      ["x", "votes"],
+      ["y", "score"],
+      ...pinned.map((axis) => [AXIS_SOURCE_KEY[axis], "higgsfieldArenaText"]),
+    ])
+    const search = parseSearch(link)
+
+    expect(scoreSourceOf(axisSettings(search, info))).toBe("arena")
+    expect(hasMeaningfulComparison(search, info, snapshot)).toBe(true)
+  },
+)
