@@ -18,7 +18,7 @@ import { feedbackDialog, settingsDialog, sourcesDialog } from "#/ui/lib/site-dia
 import { toggleTheme, useTheme } from "#/ui/lib/theme"
 
 const ROW_CLASS =
-  "hover:bg-muted data-[status=active]:bg-muted text-field flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left font-medium [&>svg]:text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0"
+  "hover:bg-muted data-[status=active]:bg-muted text-field flex min-h-control-lg w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left font-medium [&>svg]:text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0"
 
 /** Everything the app bar and the footer hold on a wider screen, behind one button on a phone. */
 export default function PhoneMenu() {
