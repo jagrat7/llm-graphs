@@ -6,7 +6,7 @@ import { DAILY_SEARCHES, DAY_MS, SEARCH_GAP_MS, X_AT_ONCE } from "#/packages/con
 import { fetchOk } from "../providers/utils"
 import { PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./post"
 import type { Entry, Release } from "./releases"
-import { phrase, socialCandidate, type Lead, type Outcome, type Site, type Stored } from "./site"
+import { socialCandidate, type Lead, type Outcome, type Site, type Stored } from "./site"
 import { messageOf } from "./steps"
 
 /** Reads X posts without a key; X closed its own embed data on Dec 18, 2026. */
@@ -167,9 +167,15 @@ const WORDINGS: Record<NonNullable<Entry["makes"]> | "text", ReadonlyArray<strin
   "speech-to-text": ["(transcript OR transcribed OR captions)"],
 }
 
-function query(release: Release, now: number) {
-  const wordings = WORDINGS[release.model.makes ?? "text"]
-  return `${phrase(release)} ${wordings[Math.floor(now / DAY_MS) % wordings.length]}`
+/**
+ * By the name's words in any order, and by exact name. Loose words find more posts of a writing
+ * model, "Astra 6.3" too, and next to none of one that makes media, so those go by name first.
+ */
+function queries({ says, model }: Release, now: number) {
+  const wordings = WORDINGS[model.makes ?? "text"]
+  const wording = wordings[Math.floor(now / DAY_MS) % wordings.length]
+  const asked = [says, `"${says}"`].map((name) => `${name} ${wording}`)
+  return model.makes ? asked.toReversed() : asked
 }
 
 const foundSchema = z.object({
@@ -216,7 +222,7 @@ export const x: Site = {
   lead,
   allowance: DAILY_SEARCHES,
   gapMs: SEARCH_GAP_MS,
-  query,
+  queries,
   async search(words) {
     const response = await askFirecrawl(words).catch(() => askFirecrawl(words))
     const { data } = foundSchema.parse(await response.json())

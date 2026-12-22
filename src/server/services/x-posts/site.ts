@@ -79,11 +79,15 @@ export type Site = {
   name: string
   /** The post an id or a link means, however it's written, or null when it isn't this site's. */
   lead: (input: string) => Lead | null
-  /** How many releases a run may search it for, or null when searching it is free. */
+  /**
+   * How many searches a run may make of it, or null when they're free. A run asks a free site every
+   * query, and one with an allowance only until a query finds enough posts.
+   */
   allowance: number | null
   /** The time from one search to the next. */
   gapMs: number
-  query: (release: Release, now: number) => string
+  /** The ways to ask it for a release's posts, best first. */
+  queries: (release: Release, now: number) => ReadonlyArray<string>
   /** The posts since a time that are worth a look: one still short of its likes is left for later. */
   search: (query: string, since: number) => Promise<ReadonlyArray<Lead>>
   /**
@@ -92,8 +96,6 @@ export type Site = {
    */
   reload: (posts: ReadonlyArray<Stored>) => Promise<ReadonlyMap<string, Outcome>>
 }
-
-export const phrase = (release: Release) => `"${release.says}"`
 
 export function chunks<T>(items: ReadonlyArray<T>, size: number) {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>

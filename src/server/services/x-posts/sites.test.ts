@@ -2,7 +2,9 @@ import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
 import { blueskyLink } from "./bluesky"
-import { leadTo } from "./sites"
+import type { Entry } from "./releases"
+import { leadTo, SITES } from "./sites"
+import { releasesOf } from "./test-releases"
 
 const xId = fc.stringMatching(/^[1-9]\d{4,18}$/)
 const xHandle = fc.stringMatching(/^\w{1,15}$/)
@@ -104,5 +106,60 @@ it.prop([xHandle, actor, rkey])(
     ]) {
       expect(leadTo(link)).toBeNull()
     }
+  },
+)
+
+const releaseNamed = (name: string, makes: Entry["makes"] = null) =>
+  releasesOf([{ id: "m", name, vendor: null, releaseDate: null, makes }]).all[0]
+
+const MEDIA = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"] as const
+const DAY = 24 * 60 * 60 * 1000
+
+it.prop([
+  fc.constantFrom("Muse Video 2", "Opus 5.6"),
+  fc.constantFrom(null, ...MEDIA),
+  fc.integer({ min: 20_000, max: 21_000 }),
+])(
+  "asks X both loosely and by exact name, exactly first for a model that makes media, in words for what it makes that change daily for a writing model",
+  (name, makes, day) => {
+    const release = releaseNamed(name, makes)
+    const today = SITES.x.queries(release, day * DAY)
+    expect(today.map((query) => query.startsWith(`"${name}" `))).toEqual(
+      makes ? [true, false] : [false, true],
+    )
+    if (makes) {
+      const writing = [0, 1].flatMap((offset) =>
+        SITES.x.queries(releaseNamed(name), (day + offset) * DAY),
+      )
+      for (const query of today) expect(writing).not.toContain(query)
+    } else expect(today).not.toEqual(SITES.x.queries(release, (day + 1) * DAY))
+  },
+)
+
+/** Whether a post with these words answers a search for words in any order. */
+const answers = (query: string, post: string) => {
+  const words = post.toLowerCase().split(/[\s-]+/)
+  return query
+    .toLowerCase()
+    .split(/[\s-]+/)
+    .every((word) => words.includes(word))
+}
+
+it.prop([
+  fc.constantFrom("GPT", "Muse", "Kimi", "Gemini", "Claude"),
+  fc.constantFrom("6.3", "K3.2", "4", "5.6"),
+  fc.constantFrom("Astra", "Flash", "Opus"),
+  fc.constantFrom(" ", "-"),
+  fc.boolean(),
+])(
+  "finds Bluesky posts that say a name's words in another order, and leaves its first word out only when a word and a point version are left",
+  (family, version, word, joint, versionLast) => {
+    const rest = versionLast ? [word, version] : [version, word]
+    const queries = SITES.bluesky.queries(releaseNamed([family, ...rest].join(joint)), 0)
+    const found = (post: string) => queries.some((query) => answers(query, post))
+    expect(found(`${word} ${version} by ${family}`)).toBe(true)
+    if (family !== "Claude") expect(found(`${word} ${version}`)).toBe(version.includes("."))
+    expect(found(`${family} ${version}`)).toBe(false)
+    expect(found(`${family} ${word}`)).toBe(false)
   },
 )

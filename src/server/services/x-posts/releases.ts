@@ -60,6 +60,17 @@ const extendsKey = (longer: string, key: string) => longer.startsWith(`${key} `)
 export const furtherVersion = (longer: Release, release: Release) =>
   extendsKey(longer.key, release.key)
 
+/**
+ * The words of a release's name, for a search that takes them in any order. The first word gets
+ * left out where the rest has a point version to tell it by, as in "Astra 6.3" for GPT-6.3 Astra.
+ */
+export function looseNames({ says }: Release) {
+  const words = says.split(/[\s_-]+/)
+  const rest = words.slice(1)
+  const tells = rest.some((word) => /\d\.\d/.test(word)) && rest.some((word) => !/\d/.test(word))
+  return (tells ? [words, rest] : [words]).map((name) => name.join(" "))
+}
+
 /** When a model came out, or else when OpenRouter first listed it. */
 export const knownDate = (entry: Entry) => entry.releaseDate ?? entry.listedAt ?? ""
 

@@ -8,7 +8,6 @@ import { fetchPublic } from "./public-fetch"
 import {
   chunks,
   missing,
-  phrase,
   type Candidate,
   type Lead,
   type Outcome,
@@ -343,7 +342,8 @@ export const hackerNews: Site = {
   },
   allowance: null,
   gapMs: HN_SEARCH_GAP_MS,
-  query: phrase,
+  // Algolia allows for typos and other orders itself.
+  queries: ({ says }) => [says],
   async search(query, since) {
     const { hits } = await askAlgolia({
       query,

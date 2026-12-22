@@ -4,10 +4,10 @@ import { BLUESKY_GAP_MS } from "#/packages/contracts"
 
 import { fetchOk } from "../providers/utils"
 import { withLeadAlt, type PostContent, type XPost, type XPostBody } from "./post"
+import { looseNames } from "./releases"
 import {
   chunks,
   missing,
-  phrase,
   socialCandidate,
   type Lead,
   type Outcome,
@@ -412,7 +412,7 @@ export const bluesky: Site = {
   lead,
   allowance: null,
   gapMs: BLUESKY_GAP_MS,
-  query: phrase,
+  queries: looseNames,
   search,
   reload,
 }
