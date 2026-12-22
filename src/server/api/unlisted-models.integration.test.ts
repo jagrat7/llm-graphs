@@ -137,25 +137,28 @@ const kept = (id: string, model: string, modelName: string) => ({
   content: parsePost({ status: xStatus(id) }),
 })
 
-it("moves posts kept before a board listed their model to the board's id, in the page and the MCP, and leaves another build's alone", async () => {
-  const third = "2059000000000000203"
-  network.x.set(third, xStatus(third))
+it("moves posts kept before a board listed their model to the board's id, in the page and the MCP, and leaves dated builds' alone", async () => {
+  const builds = ["1216", "12-16", "2026-12-16"].map((date, index) => ({
+    post: `205900000000000021${index}`,
+    model: `happy-horse-1-1-${date}`,
+    name: `Happy Horse 1.1 ${date}`,
+  }))
+  for (const { post } of builds) network.x.set(post, xStatus(post))
   await db
     .insert(posts)
     .values([
       kept(FIRST, "happyhorse-1-1", "HappyHorse 1.1"),
       kept(SECOND, "happy-horse-1-1", "Happy Horse 1.1"),
-      kept(third, "happy-horse-1-1-1216", "Happy Horse 1.1 1216"),
+      ...builds.map(({ post, model, name }) => kept(post, model, name)),
     ])
 
   expect(await refreshExamples("all")).toMatchObject({ refiled: 1, failed: 0 })
   expect(await refreshExamples("all")).toMatchObject({ refiled: 0 })
 
   const { groups, models } = await page()
-  expect(models.map((model) => model.id).toSorted()).toEqual([
-    "happy-horse-1-1",
-    "happy-horse-1-1-1216",
-  ])
+  expect(models.map((model) => model.id).toSorted()).toEqual(
+    ["happy-horse-1-1", ...builds.map(({ model }) => model)].toSorted(),
+  )
   const moved = groups.find((group) => group.models[0] === "happy-horse-1-1")
   expect(moved?.posts.toSorted()).toEqual([FIRST, SECOND])
   expect(await call("list_posts", { model: "happy-horse-1-1" })).toMatchObject({ total: 2 })

@@ -12,7 +12,7 @@ import {
   X_AT_ONCE,
 } from "#/packages/contracts"
 
-import { splitVersion } from "../usage/match"
+import { sameName } from "../usage/match"
 import type { UsageCatalog } from "../usage/usage.types"
 import { matcherFor } from "../usage/view"
 import { requireDatabase } from "../db/client"
@@ -283,7 +283,7 @@ export async function refilePosts(catalog: UsageCatalog) {
   const [first, ...rest] = kept.flatMap(({ id, name }) => {
     const entry = known.has(id) ? null : match({ id, name })
     // The matcher also pairs a dated build with the undated name, which may be another build.
-    if (!entry || splitVersion(entry.name).version !== splitVersion(name).version) return []
+    if (!entry || !sameName(entry.name, name)) return []
     return [
       db.update(posts).set({ model: entry.id, modelName: entry.name }).where(eq(posts.model, id)),
     ]
