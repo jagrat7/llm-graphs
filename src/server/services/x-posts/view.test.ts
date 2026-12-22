@@ -59,6 +59,8 @@ const postsArb = fc
         alt: "",
         pOutput: 0.9,
         foundAt: "2026-11-30T00:00:00.000Z",
+        ownCover: null,
+        quotedCover: null,
       }
       return { ...kept, content: content(kept) }
     }),

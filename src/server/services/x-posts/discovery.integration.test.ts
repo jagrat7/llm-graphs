@@ -404,3 +404,23 @@ describe("with the examples database", () => {
     )
   })
 })
+
+it("shows a video once when a post quotes another kept post for it", async () => {
+  await freshStores()
+  const [original, quoting] = X_IDS
+  const status = xStatus(original)
+  network.x.set(original, status)
+  network.x.set(quoting, {
+    ...xStatus(quoting, { handle: "fan", likes: 90 }),
+    media: null,
+    quote: status,
+  })
+  await submit([quoting, original], veo.id, [veo], { from: "user" })
+
+  expect((await XPostsService.examples())?.posts.map((post) => post.id)).toEqual([original])
+  const { posts: listed } = await listPosts({})
+  expect(listed.filter((post) => post.shown).map((post) => post.url)).toEqual([
+    expect.stringContaining(original),
+  ])
+  expect(await discoveryStats()).toMatchObject({ kept: 2, shown: 1 })
+})

@@ -50,6 +50,8 @@ const keptColumns = {
   pOutput: posts.pOutput,
   score: posts.score,
   foundAt: posts.foundAt,
+  ownCover: sql<string | null>`${posts.content} #>> '{media,0,previewUrl}'`,
+  quotedCover: sql<string | null>`${posts.content} #>> '{quote,media,0,previewUrl}'`,
 }
 
 type KeptRow = Omit<KeptPost, "category" | "source"> & { category: string; source: string }

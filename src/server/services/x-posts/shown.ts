@@ -21,6 +21,10 @@ export type KeptPost = {
   pOutput: number
   score: number
   foundAt: string
+  /** The first picture or video cover attached to it, null for none and for a Hacker News story. */
+  ownCover: string | null
+  /** The same for the post it quotes. The page shows it when the post attaches nothing itself. */
+  quotedCover: string | null
 }
 
 export type BlockLists = { posts: ReadonlyArray<string>; authors: ReadonlyArray<string> }
@@ -46,17 +50,37 @@ export function blocklist(lists: BlockLists) {
 }
 
 /**
- * The posts the page shows: most liked first, capped per model and per author, blocked ones left
- * out. A few of each model and category's places go to the best posts off X first.
+ * One post per picture or video: of a post and those quoting it for its video, the one that
+ * attached it, else the first.
+ */
+function withoutRepeats<Post extends KeptPost>(ranked: ReadonlyArray<Post>) {
+  const showing = new Map<string, Post>()
+  for (const post of ranked) {
+    const cover = post.ownCover ?? post.quotedCover
+    if (cover == null) continue
+    const held = showing.get(cover)
+    if (!held || (held.ownCover == null && post.ownCover != null)) showing.set(cover, post)
+  }
+  return ranked.filter((post) => {
+    const cover = post.ownCover ?? post.quotedCover
+    return cover == null || showing.get(cover) === post
+  })
+}
+
+/**
+ * The posts the page shows: most liked first, capped per model and per author, blocked ones and
+ * repeats of the same video left out. A few of each model and category's places go to the best posts off X first.
  */
 export function shownPosts<Post extends KeptPost>(
   posts: ReadonlyArray<Post>,
   lists: BlockLists,
 ): Array<Post> {
   const blocked = blocklist(lists)
-  const ranked = posts
-    .toSorted((left, right) => right.score - left.score)
-    .filter((post) => !blocked.hides(post))
+  const ranked = withoutRepeats(
+    posts
+      .toSorted((left, right) => right.score - left.score)
+      .filter((post) => !blocked.hides(post)),
+  )
   const kept = new Set<Post>()
   const perGroup = new Map<string, number>()
   const perAuthor = new Map<string, number>()
