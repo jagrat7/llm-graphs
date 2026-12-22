@@ -151,7 +151,7 @@ export default async function phoneAxes({ page, step, check }) {
     }
   })
   check(cube.perspective === cube.axes, "Perspective shares Axes' row")
-  check(cube.highlights === 0, "the key offers no highlight the cube can't show")
+  check(cube.highlights > 0, "the key's entries light the cube's models up too")
   check(cube.overflow <= 0, `the page scrolls sideways by ${cube.overflow}px`)
 
   await step("remove Z", async () => {
