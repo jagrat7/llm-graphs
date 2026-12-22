@@ -42,15 +42,15 @@ const SWAP_PAIRS = [
 /** Letters and hinges contest the rail, so every cell states its row outright. */
 const AXIS_ROW_START_CLASSES = ["row-start-1", "row-start-2", "row-start-3"] as const
 
-export function AxisControls({
-  axes,
-  onAxisChange,
-  onSwapAxes,
-  disabled = false,
-  unavailableMetrics,
-  graphs = [],
-  children,
-}: {
+/**
+ * In the phone's sheet each axis takes two lines, its metric over its benchmark, so neither name
+ * is cut. The benchmark's line leaves the rail free under the letter, and the hinge to the next
+ * axis takes it.
+ */
+const SHEET_METRIC_ROW_CLASSES = ["row-start-1", "row-start-3", "row-start-5"] as const
+const SHEET_SOURCE_ROW_CLASSES = ["row-start-2", "row-start-4", "row-start-6"] as const
+
+type AxisFieldsProps = {
   axes: AxisState
   onAxisChange: (axis: AxisKey, change: Partial<AxisSetting>) => void
   onSwapAxes: (first: AxisKey, second: AxisKey) => void
@@ -58,9 +58,47 @@ export function AxisControls({
   unavailableMetrics?: Partial<Record<AxisKey, ReadonlyArray<Metric>>>
   /** The open graph chips. Their categories hold the Y benchmarks on offer. */
   graphs?: ReadonlyArray<CategoryKey>
+}
+
+/** The axes beside the model picker, over the chart. On a phone they live in the Axes sheet. */
+export function AxisControls({
+  children,
+  ...fields
+}: AxisFieldsProps & {
   /** The strip's right-hand side — the model picker in practice. */
   children?: React.ReactNode
 }) {
+  return (
+    // Side by side, the two halves are equal columns either side of the divider. The grid
+    // fits its content, so both columns take the wider side's width (the axes': the picker's
+    // chips contain their own size and ask for none) and the strip stays symmetric about the
+    // divider, centred over the chart. The row stretches the picker to the axes' height, so
+    // neither pushes the chart down on its own. A phone puts the picker alone under the chart
+    // instead, so the plot opens at the top of the screen.
+    <div className="mx-auto mb-6 flex w-full max-w-lg flex-col gap-3 max-sm:col-span-2 max-sm:row-start-5 max-sm:mt-1 max-sm:mb-0 min-[56rem]:grid min-[56rem]:w-fit min-[56rem]:max-w-none min-[56rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[56rem]:gap-4">
+      <AxisFields layout="strip" {...fields} />
+
+      {/* Orientation is a prop rather than a class, so the stacked and side-by-side
+          rules each need their own separator; only one is ever in the tree. */}
+      <Separator className="max-sm:hidden min-[56rem]:hidden" />
+      <Separator orientation="vertical" className="hidden self-stretch min-[56rem]:block" />
+
+      {children}
+    </div>
+  )
+}
+
+/** Each axis's metric and benchmark, with the swaps between neighbours. */
+export function AxisFields({
+  layout,
+  axes,
+  onAxisChange,
+  onSwapAxes,
+  disabled = false,
+  unavailableMetrics,
+  graphs = [],
+}: AxisFieldsProps & { layout: "strip" | "sheet" }) {
+  const inSheet = layout === "sheet"
   const used = AXIS_KEYS.map((key) => axes[key].metric).filter(
     (metric): metric is Metric => metric != null,
   )
@@ -69,76 +107,76 @@ export function AxisControls({
   )
 
   return (
-    // Side by side, the two halves are equal columns either side of the divider. The grid
-    // fits its content, so both columns take the wider side's width (the axes': the picker's
-    // chips contain their own size and ask for none) and the strip stays symmetric about the
-    // divider, centred over the chart. The row stretches the picker to the axes' height, so
-    // neither pushes the chart down on its own. A phone puts the whole block under the
-    // chart instead, so the plot opens at the top of the screen, and leads with the
-    // picker above the axes.
-    <div className="mx-auto mb-6 flex w-full max-w-lg flex-col gap-3 max-sm:order-last max-sm:mt-6 max-sm:mb-0 min-[56rem]:grid min-[56rem]:w-fit min-[56rem]:max-w-none min-[56rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[56rem]:gap-4">
-      {/* Every cell names its own column, so a row can drop its source mark and the
-          rail can carry letters and hinges at once. Slack belongs to the source
-          column, not the metric one: metric names are short and fixed, provider
-          names are long and varied. Letting the metric track take the row instead
-          balloons three selects into the widest thing on the page — which is what
-          made the strip read as lopsided against the picker — while the attribution
-          that actually needs the room truncates. The metric ceiling fits the longest
-          metric plus the Z row's remove button, so that row never spills into "via".
-          A grid shares spare width equally, so on a phone the metric column only
-          grows to its labels: a fixed ceiling there took 200px and left the source a
-          letter. The source column hugs its widest name, so the divider follows the
-          labels instead of leaving a hole before the picker, and the picker's column
-          matches it. Stacked, the strip is wider than the rows, so they centre in it
-          rather than leaving the spare width on the right. */}
-      <div className="grid flex-1 grid-cols-[--spacing(6)_minmax(--spacing(32),--spacing(50))_minmax(0,max-content)] items-center justify-center gap-x-2 gap-y-1.5 max-sm:order-2 max-sm:grid-cols-[--spacing(6)_fit-content(--spacing(50))_minmax(--spacing(28),max-content)] min-[56rem]:min-w-0 min-[56rem]:flex-initial min-[56rem]:justify-start">
-        {AXIS_KEYS.map((key, index) => {
-          const { metric, source } = axes[key]
-          const swap = SWAP_PAIRS.find((pair) => pair.from === key)
+    // Every cell names its own column, so a row can drop its source mark and the
+    // rail can carry letters and hinges at once. Slack belongs to the source
+    // column, not the metric one: metric names are short and fixed, provider
+    // names are long and varied. Letting the metric track take the row instead
+    // balloons three selects into the widest thing on the page — which is what
+    // made the strip read as lopsided against the picker — while the attribution
+    // that actually needs the room truncates. The metric ceiling fits the longest
+    // metric plus the Z row's remove button, so that row never spills into "via".
+    // The source column hugs its widest name, so the divider follows the
+    // labels instead of leaving a hole before the picker, and the picker's column
+    // matches it. Stacked, the strip is wider than the rows, so they centre in it
+    // rather than leaving the spare width on the right.
+    <div
+      className={
+        inSheet
+          ? "grid grid-cols-[--spacing(11)_minmax(0,1fr)] items-center"
+          : "grid flex-1 grid-cols-[--spacing(6)_minmax(--spacing(32),--spacing(50))_minmax(0,max-content)] items-center justify-center gap-x-2 gap-y-1.5 max-sm:hidden min-[56rem]:min-w-0 min-[56rem]:flex-initial min-[56rem]:justify-start"
+      }
+    >
+      {AXIS_KEYS.map((key, index) => {
+        const { metric, source } = axes[key]
+        const swap = SWAP_PAIRS.find((pair) => pair.from === key)
+        const rowStartClass = (inSheet ? SHEET_METRIC_ROW_CLASSES : AXIS_ROW_START_CLASSES)[index]
 
-          return (
-            <Fragment key={key}>
-              <AxisRow
-                axis={AXIS_LABELS[key]}
-                rowStartClass={AXIS_ROW_START_CLASSES[index]}
-                metric={metric}
-                source={source}
-                // The chip follows the Y benchmark, so only Y's choices could leave the open ones.
-                graphs={key === "y" ? graphs : []}
-                unavailable={[
-                  ...used.filter((candidate) => candidate !== metric),
-                  ...(unavailableMetrics?.[key] ?? []),
-                ]}
-                onMetricChange={(next) => onAxisChange(key, { metric: next })}
-                onSourceChange={(next) => onAxisChange(key, { source: next })}
-                onRemove={
-                  key === "z" && metric != null
-                    ? () => onAxisChange(key, { metric: null })
-                    : undefined
+        return (
+          <Fragment key={key}>
+            <AxisRow
+              axis={AXIS_LABELS[key]}
+              rowStartClass={rowStartClass}
+              sourceClass={
+                inSheet
+                  ? cn("col-start-2 mb-2", SHEET_SOURCE_ROW_CLASSES[index])
+                  : cn("col-start-3", rowStartClass)
+              }
+              metric={metric}
+              source={source}
+              // The chip follows the Y benchmark, so only Y's choices could leave the open ones.
+              graphs={key === "y" ? graphs : []}
+              unavailable={[
+                ...used.filter((candidate) => candidate !== metric),
+                ...(unavailableMetrics?.[key] ?? []),
+              ]}
+              onMetricChange={(next) => onAxisChange(key, { metric: next })}
+              onSourceChange={(next) => onAxisChange(key, { source: next })}
+              onRemove={
+                key === "z" && metric != null
+                  ? () => onAxisChange(key, { metric: null })
+                  : undefined
+              }
+              disabled={disabled || (metric == null && !hasSpareMetric)}
+            />
+            {swap && metric != null && axes[swap.to].metric != null ? (
+              <SwapAxesButton
+                first={AXIS_LABELS[swap.from]}
+                second={AXIS_LABELS[swap.to]}
+                className={
+                  inSheet
+                    ? cn(
+                        "w-control-lg -ms-4 mb-2 justify-self-start",
+                        SHEET_SOURCE_ROW_CLASSES[index],
+                      )
+                    : cn("row-span-2 w-6 justify-self-end", swap.rowStartClass)
                 }
-                disabled={disabled || (metric == null && !hasSpareMetric)}
+                onSwap={() => onSwapAxes(swap.from, swap.to)}
+                disabled={disabled}
               />
-              {swap && metric != null && axes[swap.to].metric != null ? (
-                <SwapAxesButton
-                  first={AXIS_LABELS[swap.from]}
-                  second={AXIS_LABELS[swap.to]}
-                  rowStartClass={swap.rowStartClass}
-                  onSwap={() => onSwapAxes(swap.from, swap.to)}
-                  disabled={disabled}
-                />
-              ) : null}
-            </Fragment>
-          )
-        })}
-      </div>
-
-      {/* Orientation is a prop rather than a class, so the stacked and side-by-side
-          rules each need their own separator; only one is ever in the tree. A phone
-          orders the picker, this rule, then the axes. */}
-      <Separator className="max-sm:order-1 min-[56rem]:hidden" />
-      <Separator orientation="vertical" className="hidden self-stretch min-[56rem]:block" />
-
-      {children}
+            ) : null}
+          </Fragment>
+        )
+      })}
     </div>
   )
 }
@@ -146,13 +184,13 @@ export function AxisControls({
 function SwapAxesButton({
   first,
   second,
-  rowStartClass,
+  className,
   onSwap,
   disabled,
 }: {
   first: Axis
   second: Axis
-  rowStartClass: string
+  className: string
   onSwap: () => void
   disabled: boolean
 }) {
@@ -166,11 +204,8 @@ function SwapAxesButton({
             onClick={onSwap}
             aria-label={`Swap the ${first} and ${second} axes`}
             disabled={disabled}
-            // The rail is a fixed column, so the hinge keeps its width and takes a row's height.
-            className={cn(
-              "text-muted-foreground h-control-lg col-start-1 row-span-2 w-6 justify-self-end",
-              rowStartClass,
-            )}
+            // The rail is a fixed column, so only the hinge's height follows the pointer.
+            className={cn("text-muted-foreground h-control-lg col-start-1", className)}
           >
             <RiArrowUpDownLine aria-hidden="true" />
           </Button>
@@ -186,6 +221,7 @@ function SwapAxesButton({
 function AxisRow({
   axis,
   rowStartClass,
+  sourceClass,
   metric,
   source,
   graphs,
@@ -197,6 +233,7 @@ function AxisRow({
 }: {
   axis: Axis
   rowStartClass: string
+  sourceClass: string
   metric: Metric | null
   source: ProviderName | null
   graphs: ReadonlyArray<CategoryKey>
@@ -232,7 +269,7 @@ function AxisRow({
           value={source}
           onChange={onSourceChange}
           graphs={graphs}
-          className={cn("col-start-3", rowStartClass)}
+          className={sourceClass}
           disabled={disabled}
         />
       ) : null}

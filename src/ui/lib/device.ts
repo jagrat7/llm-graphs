@@ -13,7 +13,8 @@ export function isPhone(mobileHint: string | boolean | null | undefined, userAge
 
 /**
  * Whether this reader is on a phone, which opens a sparser chart. The server decides from the
- * page request and the browser from the same signals, so hydration draws what the HTML did.
+ * page request and the browser from the same signals, so hydration draws what the HTML did. It says
+ * nothing about the layout; see `viewport.ts`.
  */
 export const readPhone = createIsomorphicFn()
   .server(() => isPhone(getRequestHeader("sec-ch-ua-mobile"), getRequestHeader("user-agent") ?? ""))

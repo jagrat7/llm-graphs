@@ -25,14 +25,15 @@ import type { PickedModels } from "#/ui/lib/picked-models"
 import type { ChartView } from "#/ui/lib/chart-views"
 import type { ComparisonSettings } from "#/ui/lib/comparison-view"
 
-import { AxisControls } from "#/ui/components/axis-controls"
+import { AxesSheet, ChartControlsSlot } from "#/ui/components/axes-sheet"
+import { AxisControls, AxisFields } from "#/ui/components/axis-controls"
 import { CategoryTabs } from "#/ui/components/category-tabs"
 import { ChartSkeleton } from "#/ui/components/chart-skeleton"
 import { ComparisonChart } from "#/ui/components/comparison-chart"
 import { DataError, DataState } from "#/ui/components/data-state"
 import { ModelPicker } from "#/ui/components/model-picker"
 import { PageShell } from "#/ui/components/page-shell"
-import { CHART_FRAME_CLASS, PAGE_FILL_CLASS } from "#/ui/lib/layout-styles"
+import { CHART_FRAME_CLASS, GRAPHS_PAGE_CLASS, PAGE_FILL_CLASS } from "#/ui/lib/layout-styles"
 import { CHART_VIEWS } from "#/ui/lib/chart-views"
 import { isRatioMetric, METRICS, METRIC_CONFIG } from "#/ui/lib/metrics"
 import {
@@ -320,6 +321,8 @@ function ComparePage() {
   const { data: examplePosts } = useQuery({ ...examplesQuery, select: postsByModel })
   const { data: pins } = useQuery(graphPinsQuery)
   const [settings, setSettings] = useSettings()
+  // Where the open Axes sheet wants the chart's own controls.
+  const [controlsSlot, setControlsSlot] = useState<HTMLElement | null>(null)
   const { hiddenProviders, vendorLogos, paretoFrontier } = settings
   const phone = usePhone()
   const logScale = settings.logScale ?? phone
@@ -603,6 +606,7 @@ function ComparePage() {
       onChange={pickModels}
       onReset={search.models || pickedModels ? resetModels : undefined}
       onHighlightChange={setHighlightedModel}
+      highlights={search.z == null}
       disabled={controlsDisabled}
       shortcut
     />
@@ -665,9 +669,19 @@ function ComparePage() {
     }
   }
   const empty = emptyState()
+  const axisFields = {
+    axes,
+    onAxisChange: handleAxisChange,
+    onSwapAxes: handleSwapAxes,
+    disabled: controlsDisabled,
+    unavailableMetrics: unavailableChoices,
+    graphs: category == null ? [] : open,
+  }
 
   return (
-    <PageShell className={cn(PAGE_FILL_CLASS, "pt-5 pb-6 max-sm:pt-3")}>
+    <PageShell
+      className={cn(PAGE_FILL_CLASS, GRAPHS_PAGE_CLASS, "pt-5 pb-6 max-sm:pt-1.5 max-sm:pb-0")}
+    >
       <h1 className="sr-only">Compare language models</h1>
       {/* Side by side, the controls set the width and the tabs take it, paging past it, so the
           two read as one block over the chart. Stacked, each keeps its own place in the page. */}
@@ -676,19 +690,13 @@ function ComparePage() {
           open={open}
           current={category}
           unavailable={unavailableCategories}
-          className="min-[56rem]:w-0 min-[56rem]:min-w-full"
+          className="max-sm:col-span-2 max-sm:row-start-1 max-sm:mb-1.5 min-[56rem]:w-0 min-[56rem]:min-w-full"
         />
-        <AxisControls
-          axes={axes}
-          onAxisChange={handleAxisChange}
-          onSwapAxes={handleSwapAxes}
-          disabled={controlsDisabled}
-          unavailableMetrics={unavailableChoices}
-          graphs={category == null ? [] : open}
-        >
-          {picker}
-        </AxisControls>
+        <AxisControls {...axisFields}>{picker}</AxisControls>
       </div>
+      <AxesSheet disabled={controlsDisabled} onControlsSlot={setControlsSlot}>
+        <AxisFields layout="sheet" {...axisFields} />
+      </AxesSheet>
       <p aria-live="polite" className="sr-only">
         {search.z ? `3D chart, depth axis ${METRIC_CONFIG[search.z].label}` : "2D chart, two axes"}
       </p>
@@ -716,7 +724,7 @@ function ComparePage() {
         </DataState>
       ) : null}
       {data && quality.modelCount > 1 && quality.flatAxes.length > 0 ? (
-        <Alert className="mb-3">
+        <Alert className="mb-3 max-sm:col-span-2 max-sm:row-start-3 max-sm:mt-2">
           <AlertTitle>
             {`Every model has the same ${quality.flatAxes.map((axis) => METRIC_CONFIG[search[axis]!].label.toLowerCase()).join(" and ")}. Add models or change metrics.`}
           </AlertTitle>
@@ -741,21 +749,23 @@ function ComparePage() {
             // Sized from its container, which the server can't measure: drawn there, it
             // comes out at a guessed size and jumps once the browser redraws it.
             <ClientOnly fallback={<ChartSkeleton />}>
-              <ComparisonChart
-                models={chartModels}
-                sources={{ x: axes.x.source, y: axes.y.source }}
-                xMetric={search.x}
-                yMetric={search.y}
-                highlight={highlight}
-                getShareLink={shareLink}
-                logMetrics={logMetrics}
-                onLogMetricChange={setLogMetric}
-                view={view}
-                onViewChange={pickView}
-                frontier={frontier}
-                onFrontierChange={setFrontier}
-                examples={examples}
-              />
+              <ChartControlsSlot value={controlsSlot}>
+                <ComparisonChart
+                  models={chartModels}
+                  sources={{ x: axes.x.source, y: axes.y.source }}
+                  xMetric={search.x}
+                  yMetric={search.y}
+                  highlight={highlight}
+                  getShareLink={shareLink}
+                  logMetrics={logMetrics}
+                  onLogMetricChange={setLogMetric}
+                  view={view}
+                  onViewChange={pickView}
+                  frontier={frontier}
+                  onFrontierChange={setFrontier}
+                  examples={examples}
+                />
+              </ChartControlsSlot>
             </ClientOnly>
           )}
         </Suspense>

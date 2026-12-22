@@ -143,17 +143,20 @@ describe("category tabs on the examples page", () => {
     },
   )
 
-  it.prop([fc.uniqueArray(fc.constantFrom(...KEYS), { minLength: 1, maxLength: 5 })], {
-    numRuns: 10,
-  })(
-    "hints at Shift only after three quick plain picks, each replacing the last",
-    async (picks) => {
+  it.prop(
+    [fc.uniqueArray(fc.constantFrom(...KEYS), { minLength: 1, maxLength: 5 }), fc.boolean()],
+    { numRuns: 14 },
+  )(
+    "hints at Shift only after three quick plain picks, each replacing the last, and never on touch",
+    async (picks, touch) => {
       cleanup()
       const router = renderTabs("examples", "/examples", examplesOpen)
       await screen.findAllByRole("link")
 
       for (const key of picks) {
         await act(async () => {
+          // Safari's click doesn't say what pressed it; only the press before it does.
+          fireEvent.pointerDown(chipFor(key), { pointerType: touch ? "touch" : "mouse" })
           fireEvent.click(chipFor(key))
         })
       }
@@ -161,7 +164,9 @@ describe("category tabs on the examples page", () => {
       expect(
         parseCategoryList((router.state.location.search as Record<string, unknown>).category),
       ).toEqual([picks.at(-1)])
-      expect(screen.getByRole("status").textContent?.includes("Shift")).toBe(picks.length >= 3)
+      expect(screen.getByRole("status").textContent?.includes("Shift")).toBe(
+        !touch && picks.length >= 3,
+      )
     },
   )
 

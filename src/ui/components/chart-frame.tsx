@@ -3,7 +3,8 @@ import { createChartRuntime } from "@tanstack/charts"
 import { renderChartSvg } from "@tanstack/charts/svg"
 import { Chart } from "@tanstack/charts/react/tooltip"
 import { Link } from "@tanstack/react-router"
-import { useId, useMemo, useRef, useState } from "react"
+import { use, useId, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 
 import type { ChartSize, ChartTextMeasurer, DomChartDefinition } from "@tanstack/charts"
 import type { ReactNode } from "react"
@@ -11,6 +12,7 @@ import type { ProviderName } from "#/server/api"
 import type { ChartExamples } from "#/ui/lib/examples"
 import type { PlotData, PlotPoint } from "#/ui/lib/comparison-plot-data"
 
+import { ChartControlsSlot } from "#/ui/components/axes-sheet"
 import { ChartImportButton } from "#/ui/components/chart-import-button"
 import { ChartShareMenu } from "#/ui/components/chart-share-menu"
 import { PointDetails } from "#/ui/components/point-details"
@@ -21,7 +23,8 @@ import { useChartTextMeasurer } from "#/ui/lib/chart-text"
 import { createCardBridge } from "#/ui/lib/chart-card-bridge"
 import { focusedPoint } from "#/ui/lib/chart-tooltip"
 import {
-  CHART_FRAME_CLASS,
+  CHART_LOADED_FRAME_CLASS,
+  CHART_PLOT_CLASS,
   CHART_TOOLBAR_BUTTON_CLASS,
   CHART_TOOLBAR_CLASS,
   CHART_TOOLBAR_ACTIONS_CLASS,
@@ -171,7 +174,10 @@ export function ChartFrame({
   plot,
 }: Omit<ChartViewProps, "highlight"> & {
   logoClass: Map<string, string>
-  /** The view's own toolbar controls, such as its log switches. */
+  /**
+   * The view's own toolbar controls, such as its log switches. A phone's toolbar has no room for
+   * them, so there the Axes sheet shows them while it is open.
+   */
   controls?: ReactNode
   plot: FramePlot
 }) {
@@ -179,16 +185,19 @@ export function ChartFrame({
   const [{ attachPlot, attachCard }] = useState(createCardBridge)
   const measureText = useChartTextMeasurer()
   const { definition, minWidth } = plot
+  const controlsSlot = use(ChartControlsSlot)
 
   return (
-    <div
-      ref={frameRef}
-      className={`relative flex w-full flex-col ${CHART_FRAME_CLASS}`}
-      data-chart-frame="loaded"
-    >
+    <div ref={frameRef} className={CHART_LOADED_FRAME_CLASS} data-chart-frame="loaded">
       <LogoMasks logoClass={logoClass} />
       <div className={cn(CHART_TOOLBAR_CLASS, viewSwitch != null && CHART_TOOLBAR_SPLIT_CLASS)}>
-        <div className={CHART_TOOLBAR_CONTROLS_CLASS}>{controls}</div>
+        <div
+          data-slot="chart-controls"
+          className={cn(CHART_TOOLBAR_CONTROLS_CLASS, "max-sm:hidden")}
+        >
+          {controls}
+        </div>
+        {controlsSlot ? createPortal(controls, controlsSlot) : null}
         {viewSwitch != null ? <div className={CHART_TOOLBAR_MIDDLE_CLASS}>{viewSwitch}</div> : null}
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>
           {examples ? (
@@ -231,7 +240,7 @@ export function ChartFrame({
           height comes from the page's flex column, which a percentage can't resolve against.
           A minimum width makes the layer scroll sideways on a narrow screen rather than
           squeezing the plot. */}
-      <div data-slot="chart-plot" className="relative min-h-0 flex-1">
+      <div data-slot="chart-plot" className={CHART_PLOT_CLASS}>
         <div
           ref={attachPlot}
           data-slot="chart-scroll"

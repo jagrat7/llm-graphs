@@ -38,6 +38,8 @@ import {
 } from "#/ui/lib/comparison-plot-data"
 import {
   CHART_FRAME_CLASS,
+  CHART_LOADED_FRAME_CLASS,
+  CHART_PLOT_CLASS,
   CHART_TOOLBAR_BUTTON_CLASS,
   CHART_TOOLBAR_CLASS,
   CHART_TOOLBAR_ACTIONS_CLASS,
@@ -1186,7 +1188,6 @@ export function ComparisonChart3D({
   const [preset, setPreset] = useState({ name: "Perspective", nonce: 0 })
   const [webgl, setWebgl] = useState<boolean | null>(null)
   const [showPointLabels, setShowPointLabels] = useState(true)
-  const containerRef = useRef<HTMLDivElement>(null)
   const plotRef = useRef<HTMLDivElement>(null)
   const labelLayerRef = useRef<HTMLDivElement>(null)
   const frameReader = useRef<FrameReaderFn | null>(null)
@@ -1309,7 +1310,8 @@ export function ComparisonChart3D({
   useEffect(() => setWebgl(supportsWebGL()), [])
 
   useEffect(() => {
-    const container = containerRef.current
+    // The plot, not the frame: a phone lays the frame out as `contents`, which has no width.
+    const container = plotRef.current
 
     if (!container) return undefined
 
@@ -1383,11 +1385,7 @@ export function ComparisonChart3D({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative flex flex-col ${CHART_FRAME_CLASS}`}
-      data-chart-frame="loaded"
-    >
+    <div className={CHART_LOADED_FRAME_CLASS} data-chart-frame="loaded">
       <div className={CHART_TOOLBAR_CLASS}>
         {/* One quiet track with only the current view filled, so the control recedes
             behind the plot instead of reading as three separate buttons. */}
@@ -1461,7 +1459,7 @@ export function ComparisonChart3D({
         ))}
       </div>
 
-      <div ref={plotRef} className="relative min-h-0 w-full flex-1 touch-none select-none">
+      <div ref={plotRef} className={cn(CHART_PLOT_CLASS, "w-full touch-none select-none")}>
         {webgl === false ? (
           <div className="text-muted-foreground text-field absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
             <p>3D rendering is unavailable on this device.</p>
