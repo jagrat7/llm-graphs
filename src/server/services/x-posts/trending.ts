@@ -57,7 +57,28 @@ const WORDINGS: Record<NonNullable<DiscoveryModel["makes"]> | "text", ReadonlyAr
   "speech-to-text": ["(transcript OR transcribed OR captions)"],
 }
 
-export function wordingFor(model: DiscoveryModel, now: number) {
+function wordingFor(model: DiscoveryModel, now: number) {
   const wordings = WORDINGS[model.makes ?? "text"]
   return wordings[Math.floor(now / DAY_MS) % wordings.length]
+}
+
+/**
+ * X's searches for a release, best first: its name's words in any order, then its exact name. A
+ * loose search finds more posts of a writing model, "Astra 6.3" too, and next to none of one that
+ * makes media, so those are asked for by name first.
+ */
+export function xQueries({ says, model }: Release, now: number) {
+  const queries = [says, `"${says}"`].map((name) => `${name} ${wordingFor(model, now)}`)
+  return model.makes ? queries.toReversed() : queries
+}
+
+/**
+ * Searches for the words of a release's name in any order. Its first word gets left out where the
+ * rest has a point version to tell it by, as in "Astra 6.3" for GPT-6.3 Astra.
+ */
+export function looseQueries({ says }: Release) {
+  const words = says.split(/[\s_-]+/)
+  const rest = words.slice(1)
+  const telling = rest.some((word) => /\d\.\d/.test(word)) && rest.some((word) => !/\d/.test(word))
+  return (telling ? [words, rest] : [words]).map((asked) => asked.join(" "))
 }

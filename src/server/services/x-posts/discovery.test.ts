@@ -18,14 +18,14 @@ import {
   judge,
   listPosts,
   scheduledHnSearches,
-  scheduledSearches,
+  searchXInTurn,
   setBlocked,
   scheduledBlueskySearches,
   submittedBy,
   toPostLink,
   type DiscoveryModel,
 } from "./discovery"
-import { releasesOf } from "./releases"
+import { releasesOf, type Release } from "./releases"
 import { blueskyLink } from "./bluesky"
 import { hnItemUrl } from "./hn-posts"
 
@@ -59,49 +59,61 @@ const rankedArb = fc.array(
   { maxLength: 20 },
 )
 
-it.prop([today, rankedArb])(
-  "searches each site for the releases it's given, in their order, by the name people use: X inside its allowance, those with under 3 examples first",
-  ({ day, within }, ranked) => {
+it.prop([today, rankedArb, fc.array(fc.option(fc.nat(10)), { minLength: 1, maxLength: 5 })])(
+  "searches X at most 15 times, for the releases with under 3 examples first, and in other words only after a search that found few posts",
+  async ({ day, within }, ranked, answers) => {
     const now = day * DAY + within
-    const releases = ranked.map(({ name, age, makes: kind }, index) =>
-      releaseOf(model(`m${index}`, name, age == null ? "" : isoDay(day - age), { makes: kind })),
+    const releases = ranked.map(({ name, makes: kind }, index) =>
+      releaseOf(model(`m${index}`, name, "", { makes: kind })),
     )
-    const phrases = ranked.map(({ name }) => `"${name.replace(/^Claude /, "")}"`)
     const kept = new Map(releases.map((release, index) => [release, ranked[index].kept]))
+    const enough = (release: Release) => (kept.get(release) ?? 0) >= 3
 
-    const onX = scheduledSearches(releases, (release) => kept.get(release) ?? 0, now)
-    const wanting = releases.filter((release) => (kept.get(release) ?? 0) < 3)
-    const covered = releases.filter((release) => (kept.get(release) ?? 0) >= 3)
-    expect(onX.map(({ release }) => release)).toEqual([...wanting, ...covered].slice(0, 15))
-    for (const { release, query } of onX) {
-      expect(query.startsWith(`${phrases[releases.indexOf(release)]} `)).toBe(true)
+    const asked: Array<{ release: Release; query: string; found: number | null }> = []
+    await searchXInTurn(
+      releases,
+      (release) => kept.get(release) ?? 0,
+      now,
+      async (release, query) => {
+        const found = answers[asked.length % answers.length]
+        asked.push({ release, query, found })
+        return found
+      },
+    )
+
+    const order = [...releases.filter((each) => !enough(each)), ...releases.filter(enough)]
+    const turns = [...new Set(asked.map(({ release }) => release))]
+    expect(turns).toEqual(order.slice(0, turns.length))
+    if (turns.length < order.length) expect(asked).toHaveLength(15)
+    expect(asked.length).toBeLessThanOrEqual(15)
+    for (const release of turns) {
+      const [first, second, ...more] = asked.filter((each) => each.release === release)
+      expect(more).toEqual([])
+      const few = first.found != null && first.found <= 5
+      if (second) expect(few && second.query !== first.query).toBe(true)
+      else if (few) expect(first).toBe(asked.at(-1))
     }
-
-    const bluesky = scheduledBlueskySearches(releases, now)
-    expect(bluesky.map(({ release }) => release)).toEqual(releases)
-    expect(bluesky.map(({ query }) => query)).toEqual(phrases)
-    bluesky.forEach(({ since }, index) => {
-      const age = ranked[index].age
-      const released = age == null ? null : (day - age - 1) * DAY
-      expect(Date.parse(since)).toBe(Math.max(now - 30 * DAY, released ?? 0))
-    })
-
-    const hn = scheduledHnSearches(releases, now)
-    expect(hn.map(({ release }) => release)).toEqual(releases)
-    expect(hn.map(({ query }) => query)).toEqual(phrases)
   },
 )
 
-it.prop([today])(
-  "words an X search for what the model makes, and changes a writing model's words from one day to the next",
-  ({ day }) => {
-    const wordsOn = (offset: number, kind: DiscoveryModel["makes"]) =>
-      scheduledSearches([releaseOf({ ...astra, makes: kind })], () => 0, (day + offset) * DAY)[0]
-        ?.query
-    expect(wordsOn(0, null)).not.toBe(wordsOn(1, null))
-    for (const kind of MEDIA) {
-      expect([0, 1].map((offset) => wordsOn(offset, null))).not.toContain(wordsOn(0, kind))
+it.prop([today, rankedArb])(
+  "searches Bluesky and Hacker News for every release in its order, from the day before it came out",
+  ({ day, within }, ranked) => {
+    const now = day * DAY + within
+    const releases = ranked.map(({ name, age }, index) =>
+      releaseOf(model(`m${index}`, name, age == null ? "" : isoDay(day - age))),
+    )
+    const since = ranked.map(({ age }) =>
+      Math.max(now - 30 * DAY, age == null ? 0 : (day - age - 1) * DAY),
+    )
+    const bluesky = scheduledBlueskySearches(releases, now)
+    expect([...new Set(bluesky.map(({ release }) => release))]).toEqual(releases)
+    for (const search of bluesky) {
+      expect(Date.parse(search.since)).toBe(since[releases.indexOf(search.release)])
     }
+    const hn = scheduledHnSearches(releases, now)
+    expect(hn.map(({ release }) => release)).toEqual(releases)
+    expect(hn.map((search) => search.since)).toEqual(since)
   },
 )
 

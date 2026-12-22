@@ -32,6 +32,7 @@ import {
   SEARCH_GAP_MS,
   TRENDING_MODELS,
   SWITCH_MARGIN,
+  THIN_SEARCH,
 } from "#/packages/contracts"
 
 import { database } from "../db/client"
@@ -66,7 +67,7 @@ import { blocklist, shownPosts, type KeptPost } from "./shown"
 import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { messageOf, stepTally } from "./steps"
-import { trendingReleases, wordingFor } from "./trending"
+import { looseQueries, trendingReleases, xQueries } from "./trending"
 import {
   leadMedia,
   loadLinkedPost,
@@ -193,35 +194,44 @@ function searchSince(model: DiscoveryModel, now: number) {
 }
 
 /**
- * One search of X per release, worded for what it makes. X allows fewer than Bluesky, so those with
- * few examples `kept` so far go first.
+ * Searches X for each release until the day's searches run out, those with few examples `kept` so
+ * far first. One whose search finds few posts is asked for again in other words. `ask` answers how
+ * many posts it found, or null when the search failed.
  */
-export function scheduledSearches(
+export async function searchXInTurn(
   ranked: ReadonlyArray<Release>,
   kept: (release: Release) => number,
   now: number,
+  ask: (release: Release, query: string) => Promise<number | null>,
 ) {
   const covered = (release: Release) => Number(kept(release) >= ENOUGH_EXAMPLES)
-  return ranked
-    .toSorted((left, right) => covered(left) - covered(right))
-    .slice(0, DAILY_SEARCHES)
-    .map((release) => ({ release, query: `"${release.says}" ${wordingFor(release.model, now)}` }))
+  let left = DAILY_SEARCHES
+  for (const release of ranked.toSorted((a, b) => covered(a) - covered(b))) {
+    for (const query of xQueries(release, now)) {
+      if (left === 0) return
+      left--
+      const found = await ask(release, query)
+      if (found == null || found > THIN_SEARCH) break
+    }
+  }
 }
 
-/** One search of Bluesky's top posts per release. */
+/** Searches of Bluesky's top posts for each release. */
 export function scheduledBlueskySearches(ranked: ReadonlyArray<Release>, now: number) {
-  return ranked.map((release) => ({
-    release,
-    query: `"${release.says}"`,
-    since: new Date(searchSince(release.model, now)).toISOString(),
-  }))
+  return ranked.flatMap((release) =>
+    looseQueries(release).map((query) => ({
+      release,
+      query,
+      since: new Date(searchSince(release.model, now)).toISOString(),
+    })),
+  )
 }
 
-/** One Show HN search per release. */
+/** One Show HN search per release. Algolia allows for typos itself. */
 export function scheduledHnSearches(ranked: ReadonlyArray<Release>, now: number) {
   return ranked.map((release) => ({
     release,
-    query: `"${release.says}"`,
+    query: release.says,
     since: searchSince(release.model, now),
   }))
 }
@@ -1013,6 +1023,25 @@ export async function discover(
   })
   const ranked = trending.slice(0, TRENDING_MODELS)
 
+  /** How many posts a search found, or null when it failed. */
+  const ask = async (
+    site: string,
+    release: Release,
+    query: string,
+    find: () => Promise<ReadonlyArray<string | XPost>>,
+  ) => {
+    try {
+      const found = await find()
+      run.report.searches++
+      run.steps.worked(`Searching ${site}`)
+      run.offer(found, release.model)
+      return found.length
+    } catch (error) {
+      run.steps.failed(`Searching ${site}`, messageOf(error))
+      run.report.errors.push(`${site} ${query}: ${messageOf(error)}`)
+      return null
+    }
+  }
   // Started a gap apart rather than one after another, so a slow answer doesn't add to the wait.
   const searchEach = <Search extends { release: Release; query: string }>(
     site: string,
@@ -1022,22 +1051,28 @@ export async function discover(
   ) =>
     searches.map(async (planned, index) => {
       await after(index * gapMs)
-      try {
-        const found = await find(planned)
-        run.report.searches++
-        run.steps.worked(`Searching ${site}`)
-        run.offer(found, planned.release.model)
-      } catch (error) {
-        run.steps.failed(`Searching ${site}`, messageOf(error))
-        run.report.errors.push(`${site} ${planned.query}: ${messageOf(error)}`)
-      }
+      await ask(site, planned.release, planned.query, () => find(planned))
     })
 
-  const kept = (release: Release) => run.keptFor(release.model)
-  const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(ranked, kept, now) : []
-  if (!env.FIRECRAWL_API_KEY) run.report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")
+  const searchX = async () => {
+    if (!env.FIRECRAWL_API_KEY) {
+      run.report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")
+      return
+    }
+    let gap = Promise.resolve<unknown>(undefined)
+    await searchXInTurn(
+      ranked,
+      (release) => run.keptFor(release.model),
+      now,
+      async (release, query) => {
+        await gap
+        gap = after(SEARCH_GAP_MS)
+        return ask("X", release, query, () => search(query))
+      },
+    )
+  }
   await Promise.all([
-    ...searchEach("X", SEARCH_GAP_MS, onX, ({ query }) => search(query)),
+    searchX(),
     ...searchEach(
       "Bluesky",
       BLUESKY_GAP_MS,

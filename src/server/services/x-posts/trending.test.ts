@@ -3,7 +3,7 @@ import { expect } from "vitest"
 
 import type { DiscoveryModel } from "./discovery"
 import { knownDate, releasesOf } from "./releases"
-import { trendingReleases } from "./trending"
+import { looseQueries, trendingReleases, xQueries } from "./trending"
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse("2026-12-22")
@@ -72,5 +72,51 @@ it.prop([modelsArb, mentionsArb])(
       expect(before).toBeGreaterThanOrEqual(posts)
       if (before === posts) expect(dateBefore >= date).toBe(true)
     })
+  },
+)
+
+/** Whether a post with these words answers a search for words in any order. */
+const answers = (query: string, post: string) => {
+  const words = post.toLowerCase().split(/[\s-]+/)
+  return query
+    .toLowerCase()
+    .split(/[\s-]+/)
+    .every((word) => words.includes(word))
+}
+const releaseNamed = (name: string, makes: DiscoveryModel["makes"] = null) =>
+  releasesOf([{ id: "m", name, vendor: null, releaseDate: null, makes }]).all[0]
+
+it.prop([
+  fc.constantFrom("GPT", "Muse", "Kimi", "Gemini", "Claude"),
+  fc.constantFrom("6.3", "K3.2", "4", "5.6"),
+  fc.constantFrom("Astra", "Flash", "Opus"),
+  fc.constantFrom(" ", "-"),
+  fc.boolean(),
+])(
+  "finds posts that say a name's words in another order, and leaves its first word out only when a word and a point version are left",
+  (family, version, word, joint, versionLast) => {
+    const rest = versionLast ? [word, version] : [version, word]
+    const queries = looseQueries(releaseNamed([family, ...rest].join(joint)))
+    const found = (post: string) => queries.some((query) => answers(query, post))
+    expect(found(`${word} ${version} by ${family}`)).toBe(true)
+    if (family !== "Claude") expect(found(`${word} ${version}`)).toBe(version.includes("."))
+    expect(found(`${family} ${version}`)).toBe(false)
+    expect(found(`${family} ${word}`)).toBe(false)
+  },
+)
+
+it.prop([
+  fc.constantFrom("Muse Video 2", "Opus 5.6"),
+  fc.constantFrom(null, "image", "video"),
+  fc.nat(400),
+])(
+  "asks X both loosely and by exact name, exactly first for a model that makes media, and changes a writing model's other words daily",
+  (name, makes, day) => {
+    const release = releaseNamed(name, makes)
+    const today = xQueries(release, NOW + day * DAY)
+    expect(today.map((query) => query.startsWith(`"${name}" `))).toEqual(
+      makes ? [true, false] : [false, true],
+    )
+    if (!makes) expect(today).not.toEqual(xQueries(release, NOW + (day + 1) * DAY))
   },
 )
