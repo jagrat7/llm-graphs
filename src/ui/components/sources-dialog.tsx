@@ -1,7 +1,6 @@
 import { RiArrowRightUpLine, RiInformationLine, RiLineChartLine } from "@remixicon/react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { useState } from "react"
 
 import type { ProviderName, ProvidersInfo, UsageSourceInfo } from "#/server/api"
 import type { Metric } from "#/ui/lib/metrics"
@@ -11,10 +10,11 @@ import { Button, buttonVariants } from "#/ui/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "#/ui/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/ui/components/ui/tooltip"
 import { CATEGORY_GRAPHS, graphSources } from "#/ui/lib/category-graphs"
-import { FOOTER_LINK_CLASS, FOOTER_LINK_LABEL_CLASS } from "#/ui/lib/layout-styles"
+import { FOOTER_LINK_CLASS } from "#/ui/lib/layout-styles"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { usageQuery } from "#/ui/lib/usage"
+import { sourcesDialog } from "#/ui/lib/site-dialogs"
 import { cn } from "#/ui/lib/utils"
 
 type SourceCategory = ProvidersInfo["sources"][ProviderName]["category"]
@@ -91,6 +91,9 @@ const SECTIONS: ReadonlyArray<{
   },
 ]
 
+const GRAPH_LINK_CLASS =
+  "text-muted-foreground hover:text-primary text-control max-sm:min-h-control-sm -mx-1 inline-flex items-start gap-1.5 rounded-sm px-1 py-0.5 transition-colors hover:underline max-sm:items-center"
+
 /** A section's place is its chip's, so the dialog lists subjects in the order the row does. */
 const chipOrder = (key: SourceCategory) =>
   CATEGORY_GRAPHS.findIndex((graph) => graph.category === key)
@@ -124,7 +127,7 @@ function LeaderboardLink({ href, name }: { href: string; name: string }) {
             aria-label={`Open the ${name} leaderboard (opens in a new tab)`}
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon-sm" }),
-              "text-muted-foreground hover:text-foreground -my-0.5 -me-1",
+              "text-muted-foreground hover:text-foreground -my-0.5 -me-1 max-sm:-my-2.5 max-sm:-me-3.5",
             )}
           />
         }
@@ -186,7 +189,7 @@ function UsageEntry({ source }: { source: UsageSourceInfo }) {
 }
 
 /** The usage board's sources, with the credit line each asks for. */
-function UsageSection({ onNavigate }: { onNavigate: () => void }) {
+function UsageSection() {
   const { data: view } = useQuery(usageQuery)
   if (view == null || view.sources.length === 0) return null
 
@@ -199,13 +202,9 @@ function UsageSection({ onNavigate }: { onNavigate: () => void }) {
         <h3 id="sources-usage" className="text-field font-semibold">
           Usage
         </h3>
-        <ul className="mt-1.5 grid gap-0.5">
+        <ul className="grid gap-0.5 sm:mt-1.5">
           <li>
-            <Link
-              to="/usage"
-              onClick={onNavigate}
-              className="text-muted-foreground hover:text-primary text-control -mx-1 inline-flex items-start gap-1.5 rounded-sm px-1 py-0.5 transition-colors hover:underline"
-            >
+            <Link to="/usage" onClick={() => sourcesDialog.close()} className={GRAPH_LINK_CLASS}>
               <RiLineChartLine aria-hidden="true" className="mt-px size-3.5 shrink-0" />
               Usage board
             </Link>
@@ -229,11 +228,9 @@ export default function SourcesDialog() {
   const info = useProvidersInfo()
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- response keys are provider names
   const sources = Object.keys(info.displayNames) as Array<ProviderName>
-  // Controlled so a graph link can close the dialog as it opens that graph.
-  const [open, setOpen] = useState(false)
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog handle={sourcesDialog}>
       <DialogTrigger
         render={
           <Button
@@ -244,20 +241,23 @@ export default function SourcesDialog() {
               "aria-expanded:bg-foreground/12 aria-expanded:text-foreground",
             )}
           >
-            <RiInformationLine aria-hidden="true" />
-            <span className={FOOTER_LINK_LABEL_CLASS}>Sources</span>
+            <RiInformationLine aria-hidden="true" className="max-sm:hidden" />
+            Sources
           </Button>
         }
       />
-      {/* Headerless: the groups say what the dialog is, so the title is only for assistive
-          tech, and the close sits in the corner above the first group. The body scrolls
-          inside the dialog, never the page behind. */}
+      {/* Headerless from `sm` up: the groups say what the dialog is, so the title is only for
+          assistive tech, and the close sits in the corner above the first group. A phone shows
+          it, so the groups scroll under a header rather than under the close button. The body
+          scrolls inside the dialog, never the page behind. */}
       <DialogContent
         showCornerCloseButton
         className="flex max-h-[min(52rem,calc(100dvh-2rem))] flex-col gap-0 p-0 sm:max-w-4xl"
       >
-        <DialogTitle className="sr-only">Benchmark sources</DialogTitle>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4">
+        <DialogTitle className="border-border/60 border-b px-4 py-3.5 sm:sr-only">
+          Benchmark sources
+        </DialogTitle>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 sm:pt-4">
           {CATEGORIES.map((category) => {
             const members = sources.filter(
               (source) => info.sources[source].category === category.key,
@@ -277,7 +277,7 @@ export default function SourcesDialog() {
                   <h3 id={`sources-${category.key}`} className="text-field font-semibold">
                     {category.title}
                   </h3>
-                  <ul className="mt-1.5 grid gap-0.5">
+                  <ul className="grid sm:mt-1.5 sm:gap-0.5">
                     {graphs.map((graph) => (
                       <li key={graph.label}>
                         <Link
@@ -288,8 +288,8 @@ export default function SourcesDialog() {
                             z: undefined,
                           })}
                           state={{ graphShortcut: true }}
-                          onClick={() => setOpen(false)}
-                          className="text-muted-foreground hover:text-primary text-control -mx-1 inline-flex items-start gap-1.5 rounded-sm px-1 py-0.5 transition-colors hover:underline"
+                          onClick={() => sourcesDialog.close()}
+                          className={GRAPH_LINK_CLASS}
                         >
                           <RiLineChartLine aria-hidden="true" className="mt-px size-3.5 shrink-0" />
                           {graph.label}
@@ -306,7 +306,7 @@ export default function SourcesDialog() {
               </section>
             )
           })}
-          <UsageSection onNavigate={() => setOpen(false)} />
+          <UsageSection />
         </div>
       </DialogContent>
     </Dialog>

@@ -57,13 +57,10 @@ export const PAGE_FILL_CLASS = "flex min-h-[calc(100svh-var(--header-height))] f
 
 /**
  * A link in the footer, a fainter grey than the app bar's until hovered, so the footer stays
- * quiet. From `sm` up it is an icon and its name; a phone has room for the icon alone, on a
- * square the size of a touch target.
+ * quiet. On a phone it is the height of a touch target.
  */
 export const FOOTER_LINK_CLASS =
-  "text-muted-foreground/85 hover:text-foreground gap-1.5 max-sm:size-control-lg max-sm:px-0 [&_svg]:size-3.5!"
-/** A footer link's name, read out but not shown where there is only room for its icon. */
-export const FOOTER_LINK_LABEL_CLASS = "max-sm:sr-only"
+  "text-muted-foreground/85 hover:text-foreground gap-1.5 [&_svg]:size-3.5!"
 
 /**
  * A checkable row in a list: the model checklist and the settings' provider list are the
