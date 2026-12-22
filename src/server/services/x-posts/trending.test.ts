@@ -2,7 +2,8 @@ import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
 import type { DiscoveryModel } from "./discovery"
-import { knownDate, trendingModels } from "./trending"
+import { knownDate, releasesOf } from "./releases"
+import { trendingReleases } from "./trending"
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse("2026-12-22")
@@ -46,7 +47,9 @@ it.prop([modelsArb, mentionsArb])(
       return age == null ? makes != null : age <= 90
     }
 
-    const ranked = await trendingModels(models, NOW, async (phrase) => found(phrase))
+    const { all } = releasesOf(models)
+    const releases = await trendingReleases(all, NOW, async (phrase) => found(phrase))
+    const ranked = releases.map((release) => release.model)
 
     const names = ranked.map((model) => model.name)
     const eligible = made.flatMap(({ name }, index) =>

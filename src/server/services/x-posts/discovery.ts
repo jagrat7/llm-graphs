@@ -7,6 +7,7 @@ import {
   CHANGE_RECORDS,
   DAILY_SEARCHES,
   DAY_MS,
+  ENOUGH_EXAMPLES,
   FILTERS_VERSION,
   HN_SEARCH_GAP_MS,
   KEEP_PER_AUTHOR,
@@ -20,12 +21,14 @@ import {
   MIN_TEXT_CHARACTERS,
   MIN_TEXT_CONFIDENCE,
   MIN_TEXT_LIKES,
+  MIN_P_AGENT_SHOWN,
   MIN_P_CATEGORY,
   MIN_P_CREDITED,
   MIN_P_OUTPUT,
   MIN_P_SUITABLE,
   MIN_VISIBLE_EVIDENCE,
   SCREENS_AT_ONCE,
+  STARVED_OUTPUTS,
   SEARCH_GAP_MS,
   TRENDING_MODELS,
   SWITCH_MARGIN,
@@ -58,11 +61,12 @@ import {
 } from "./hn-posts"
 import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
+import { knownDate, releasesOf, type Release } from "./releases"
 import { blocklist, shownPosts, type KeptPost } from "./shown"
 import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { messageOf, stepTally } from "./steps"
-import { knownDate, phraseOf, trendingModels, wordingFor } from "./trending"
+import { trendingReleases, wordingFor } from "./trending"
 import {
   leadMedia,
   loadLinkedPost,
@@ -108,11 +112,14 @@ export type DiscoveryReport = {
   screened: number
   accepted: Array<DiscoveredPost>
   errors: Array<string>
-  /** Each site or service that failed every time it was asked. */
+  /** Each site or service that failed every time, and each model whose every output was dropped. */
   broken: Array<string>
-  /** The models a search run looked for, most mentioned first. */
-  trending: Array<string>
+  /** The models a search run looked for, most mentioned first, and what became of their posts. */
+  trending: Array<Coverage>
 }
+
+/** Of the new posts found for a model, how many show an output, and how many were kept. */
+export type Coverage = { model: string; found: number; outputs: number; kept: number }
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
 const FIRECRAWL_URL = "https://api.firecrawl.dev/v2/search"
@@ -165,6 +172,8 @@ const VERDICTS = {
   roundup: "The head of a thread or list collecting other people's examples.",
   announcement: "A lab's launch, availability, pricing, brand film or docs.",
   benchmark: "A leaderboard, chart, score table or eval result.",
+  claim:
+    "News, gossip or a conspiracy about real people, events or footage that says a model analysed, reconstructed, identified or lip-read it.",
   news: "A news recap, rumour, leak or infographic about a model.",
   other:
     "Opinion, guide, article link, tutorial, complaint, meme, photos of people, events or swag, or anything else.",
@@ -183,44 +192,38 @@ function searchSince(model: DiscoveryModel, now: number) {
   return Math.max(now - LOOK_BACK_MS, Number.isNaN(known) ? 0 : known - DAY_MS)
 }
 
-/** One search of X per model, worded for what it makes. */
-export function scheduledSearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
+/**
+ * One search of X per release, worded for what it makes. X allows fewer than Bluesky, so those with
+ * few examples `kept` so far go first.
+ */
+export function scheduledSearches(
+  ranked: ReadonlyArray<Release>,
+  kept: (release: Release) => number,
+  now: number,
+) {
+  const covered = (release: Release) => Number(kept(release) >= ENOUGH_EXAMPLES)
   return ranked
+    .toSorted((left, right) => covered(left) - covered(right))
     .slice(0, DAILY_SEARCHES)
-    .map((model) => ({ model, query: `"${phraseOf(model.name)}" ${wordingFor(model, now)}` }))
+    .map((release) => ({ release, query: `"${release.says}" ${wordingFor(release.model, now)}` }))
 }
 
-/** One search of Bluesky's top posts per model. */
-export function scheduledBlueskySearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
-  return ranked.map((model) => ({
-    model,
-    query: `"${phraseOf(model.name)}"`,
-    since: new Date(searchSince(model, now)).toISOString(),
+/** One search of Bluesky's top posts per release. */
+export function scheduledBlueskySearches(ranked: ReadonlyArray<Release>, now: number) {
+  return ranked.map((release) => ({
+    release,
+    query: `"${release.says}"`,
+    since: new Date(searchSince(release.model, now)).toISOString(),
   }))
 }
 
-/** One Show HN search per model. */
-export function scheduledHnSearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
-  return ranked.map((model) => ({
-    model,
-    query: `"${phraseOf(model.name)}"`,
-    since: searchSince(model, now),
+/** One Show HN search per release. */
+export function scheduledHnSearches(ranked: ReadonlyArray<Release>, now: number) {
+  return ranked.map((release) => ({
+    release,
+    query: `"${release.says}"`,
+    since: searchSince(release.model, now),
   }))
-}
-
-const familyWord = (name: string) => name.split(/[\s-]/)[0].toLowerCase()
-
-/** Same lab and first word ("GPT", "Gemini"), released within a year of `model`. */
-export function siblings(model: DiscoveryModel, models: ReadonlyArray<DiscoveryModel>) {
-  const released = Date.parse(knownDate(model))
-
-  return models.filter(
-    (other) =>
-      other.id !== model.id &&
-      other.vendor === model.vendor &&
-      familyWord(other.name) === familyWord(model.name) &&
-      Math.abs(Date.parse(knownDate(other)) - released) < 365 * DAY_MS,
-  )
 }
 
 const choiceSchema = z.object({
@@ -245,7 +248,20 @@ type Screen = {
   credited: Record<string, number>
 }
 
-/** The model shown, the category it belongs in, or null when the post isn't a sure output. */
+/**
+ * The categories left once Jev sees no agent at work: it often weighs a game or render as
+ * "agents" because the post says an agent built it.
+ */
+function possibleCategories({ categories, pAutomation = 1 }: Screen): Record<string, number> {
+  const { agents = 0, ...others } = categories
+  if (pAutomation >= MIN_P_AGENT_SHOWN || agents === 1) return categories
+  return Object.fromEntries(Object.entries(others).map(([key, p]) => [key, p / (1 - agents)]))
+}
+
+/**
+ * The model shown and the category it belongs in, or null when the post isn't a sure output.
+ * `family` is the other releases it names.
+ */
 export function judge(
   screen: Screen,
   searched: DiscoveryModel,
@@ -283,7 +299,9 @@ export function judge(
     )
   )
     return null
-  const [winner, runnerUp] = Object.entries(screen.categories).toSorted((a, b) => b[1] - a[1])
+  const [winner, runnerUp] = Object.entries(possibleCategories(screen)).toSorted(
+    (a, b) => b[1] - a[1],
+  )
   if (!winner || winner[1] < MIN_P_CATEGORY || winner[1] === runnerUp?.[1]) return null
   const [category] = winner
   if (!isCategory(category)) return null
@@ -600,7 +618,7 @@ const searchSchema = z.object({
   data: z.object({ web: z.array(z.object({ url: z.string() })).default([]) }),
 })
 
-async function search(query: string) {
+async function search(query: string, retries = 1): Promise<Array<string>> {
   const response = await fetchOk("Firecrawl", FIRECRAWL_URL, {
     timeoutMs: 30_000,
     method: "POST",
@@ -609,7 +627,11 @@ async function search(query: string) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ query, limit: 10, includeDomains: ["x.com"], tbs: "qdr:m" }),
+  }).catch((error: unknown) => {
+    if (retries === 0) throw error
+    return null
   })
+  if (!response) return search(query, retries - 1)
   const { data } = searchSchema.parse(await response.json())
   return data.web.flatMap(({ url }) => toPostLink(url) ?? [])
 }
@@ -714,7 +736,12 @@ function limited(limit: number) {
  * run keeps media posts an agent already judged as `checked.category` without asking Jev or counting
  * likes, including ones Jev turned down before.
  */
-async function screening(source: RunSource, now: number, checked?: { category: ExampleCategory }) {
+async function screening(
+  source: RunSource,
+  models: ReadonlyArray<DiscoveryModel>,
+  now: number,
+  checked?: { category: ExampleCategory },
+) {
   if (!checked && !env.TYPESAFE_API_KEY) {
     throw new Error("TYPESAFE_API_KEY is needed to screen posts")
   }
@@ -722,7 +749,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
   const connection = await requireCopied()
   const { db } = connection
   const [keptIds, seenIds, blockRows] = await Promise.all([
-    db.select({ id: postsTable.id }).from(postsTable),
+    db.select({ id: postsTable.id, model: postsTable.model }).from(postsTable),
     // Posts turned down under older filters get another look.
     checked
       ? []
@@ -751,12 +778,15 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     trending: [],
   }
   const steps = stepTally()
+  const releases = releasesOf(models)
+  const coverage = new Map<string, Coverage>()
+  const coverageOf = (model: DiscoveryModel) => {
+    const known = coverage.get(model.id) ?? { model: model.name, found: 0, outputs: 0, kept: 0 }
+    coverage.set(model.id, known)
+    return known
+  }
 
-  async function consider(
-    candidate: string | XPost,
-    model: DiscoveryModel,
-    family: Array<DiscoveryModel>,
-  ) {
+  async function consider(candidate: string | XPost, model: DiscoveryModel) {
     const url = typeof candidate === "string" ? candidate : candidate.url
     const loading = `Loading posts from ${siteOf(url)}`
     let post: Candidate
@@ -772,6 +802,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       report.errors.push(`${url}: ${messageOf(error)}`)
       return
     }
+    const family = releases.rivals(post.text, model)
     if (post.textOnly) {
       if (post.content.source === "hn") return
       if (model.makes && (checked || !family.some((other) => !other.makes))) return
@@ -821,6 +852,8 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     try {
       const screened = await screenPost(post, model, family)
       steps.worked("Screening")
+      if (screened.verdict === "output" && screened.pOutput >= MIN_P_OUTPUT)
+        coverageOf(model).outputs++
       const verdict = judge(screened, model, family)
       if (!verdict) return
       if (predates(verdict.model)) return
@@ -832,6 +865,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
         !leadMedia(post.content).some((item) => item.kind === "video" && item.videoUrl)
       )
         return
+      coverageOf(model).kept++
       accept({
         url: post.url,
         alt: post.alt ?? `Output from ${verdict.model.name}`,
@@ -852,28 +886,36 @@ async function screening(source: RunSource, now: number, checked?: { category: E
   return {
     report,
     steps,
+    releases: releases.all,
+    /** How many posts are kept for an entry already. */
+    keptFor: (model: DiscoveryModel) => keptIds.filter((post) => post.model === model.id).length,
     /**
-     * Queues the posts not seen before, judged against `model` and its `family`. Each is a link,
-     * or a post a search already loaded.
+     * Queues the posts not seen before, found for `model`. Each is a link, or a post a search
+     * already loaded.
      */
-    offer(
-      candidates: ReadonlyArray<string | XPost>,
-      model: DiscoveryModel,
-      family: Array<DiscoveryModel>,
-    ) {
+    offer(candidates: ReadonlyArray<string | XPost>, model: DiscoveryModel) {
       for (const candidate of candidates) {
         const id = idOf(typeof candidate === "string" ? candidate : candidate.url)
         if (known.has(id)) continue
         known.add(id)
         fresh.add(id)
         report.candidates++
-        pool.run(() => consider(candidate, model, family))
+        coverageOf(model).found++
+        pool.run(() => consider(candidate, model))
       }
     },
     /** Saves the accepted posts with their content, the posts seen, and the run, in one step. */
-    async finish(model?: string) {
+    async finish(model?: string, searched: ReadonlyArray<Release> = []) {
       await pool.done()
-      report.broken = steps.broken()
+      report.trending = searched.map((release) => coverageOf(release.model))
+      report.broken = [
+        ...steps.broken(),
+        ...report.trending.flatMap(({ model: name, outputs, kept }) =>
+          kept === 0 && outputs >= STARVED_OUTPUTS
+            ? [`${name} got no example from ${outputs} posts showing its output`]
+            : [],
+        ),
+      ]
       const at = new Date(now).toISOString()
       const rows = await Promise.all(accepted.map((found) => postRow(found, at)))
       await connection.atomic([
@@ -953,8 +995,8 @@ export async function discover(
   models: ReadonlyArray<DiscoveryModel>,
   now = Date.now(),
 ): Promise<DiscoveryReport> {
-  const run = await screening("search", now)
-  const trending = await trendingModels(models, now, async (phrase) => {
+  const run = await screening("search", models, now)
+  const trending = await trendingReleases(run.releases, now, async (phrase) => {
     try {
       const posts = await blueskyCount(phrase, now - MENTIONS_MS, now)
       run.steps.worked("Counting mentions")
@@ -965,10 +1007,9 @@ export async function discover(
     }
   })
   const ranked = trending.slice(0, TRENDING_MODELS)
-  run.report.trending = ranked.map((model) => model.name)
 
   // Started a gap apart rather than one after another, so a slow answer doesn't add to the wait.
-  const searchEach = <Search extends { model: DiscoveryModel; query: string }>(
+  const searchEach = <Search extends { release: Release; query: string }>(
     site: string,
     gapMs: number,
     searches: ReadonlyArray<Search>,
@@ -980,14 +1021,15 @@ export async function discover(
         const found = await find(planned)
         run.report.searches++
         run.steps.worked(`Searching ${site}`)
-        run.offer(found, planned.model, siblings(planned.model, models))
+        run.offer(found, planned.release.model)
       } catch (error) {
         run.steps.failed(`Searching ${site}`, messageOf(error))
         run.report.errors.push(`${site} ${planned.query}: ${messageOf(error)}`)
       }
     })
 
-  const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(ranked, now) : []
+  const kept = (release: Release) => run.keptFor(release.model)
+  const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(ranked, kept, now) : []
   if (!env.FIRECRAWL_API_KEY) run.report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")
   await Promise.all([
     ...searchEach("X", SEARCH_GAP_MS, onX, ({ query }) => search(query)),
@@ -1010,7 +1052,7 @@ export async function discover(
       ({ query, since }) => searchShowHn(query, since),
     ),
   ])
-  return run.finish()
+  return run.finish(undefined, ranked)
 }
 
 const X_POST_LINK =
@@ -1088,8 +1130,13 @@ export async function submit(
   }
   const valid = [...byPost.values()]
 
-  const run = await screening("submitted", now, !screen && filed ? { category: filed } : undefined)
-  run.offer(valid, model, siblings(model, models))
+  const run = await screening(
+    "submitted",
+    models,
+    now,
+    !screen && filed ? { category: filed } : undefined,
+  )
+  run.offer(valid, model)
   const report = await run.finish(model.id)
   return {
     ...report,

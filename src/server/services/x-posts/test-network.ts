@@ -121,6 +121,13 @@ export async function fetch(input: string | URL | Request, init?: RequestInit) {
     const status = network.x.get(url.pathname.split("/").at(-1) ?? "")
     return status ? json({ code: 200, status }) : missing()
   }
+  if (url.pathname === "/xrpc/app.bsky.feed.searchPosts") {
+    const phrase = (params.get("q") ?? "").replaceAll('"', "").toLowerCase()
+    const posts = [...network.bluesky.values()].filter((post) =>
+      JSON.stringify(post).toLowerCase().includes(phrase),
+    )
+    return json({ hitsTotal: posts.length, posts })
+  }
   if (url.pathname === "/xrpc/app.bsky.feed.getPostThread") {
     const [actor = "", , rkey = ""] = (params.get("uri") ?? "").replace("at://", "").split("/")
     const did = network.handles.get(actor) ?? actor

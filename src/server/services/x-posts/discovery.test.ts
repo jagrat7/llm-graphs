@@ -21,11 +21,11 @@ import {
   scheduledSearches,
   setBlocked,
   scheduledBlueskySearches,
-  siblings,
   submittedBy,
   toPostLink,
   type DiscoveryModel,
 } from "./discovery"
+import { releasesOf } from "./releases"
 import { blueskyLink } from "./bluesky"
 import { hnItemUrl } from "./hn-posts"
 
@@ -47,87 +47,61 @@ const today = fc.record({
   within: fc.nat({ max: DAY - 1 }),
 })
 
+const releaseOf = (entry: DiscoveryModel) => releasesOf([entry]).all[0]
+
 const rankedArb = fc.array(
   fc.record({
     name: fc.constantFrom("GPT-6.2 Astra", "Claude Opus 5.5", "Claude Haiku 5", "MAGI-2"),
     age: fc.oneof(fc.integer({ min: 0, max: 90 }), fc.constant(null)),
     makes: fc.constantFrom(null, ...MEDIA),
+    kept: fc.nat(5),
   }),
   { maxLength: 20 },
 )
 
 it.prop([today, rankedArb])(
-  "searches each site for the models it's given, in their order, by the name people use: X once each inside its allowance",
+  "searches each site for the releases it's given, in their order, by the name people use: X inside its allowance, those with under 3 examples first",
   ({ day, within }, ranked) => {
     const now = day * DAY + within
-    const models = ranked.map(({ name, age, makes: kind }, index) =>
-      model(`m${index}`, name, age == null ? "" : isoDay(day - age), { makes: kind }),
+    const releases = ranked.map(({ name, age, makes: kind }, index) =>
+      releaseOf(model(`m${index}`, name, age == null ? "" : isoDay(day - age), { makes: kind })),
     )
+    const phrases = ranked.map(({ name }) => `"${name.replace(/^Claude /, "")}"`)
+    const kept = new Map(releases.map((release, index) => [release, ranked[index].kept]))
 
-    const phrase = (searched: DiscoveryModel) => `"${searched.name.replace(/^Claude /, "")}"`
-    const onX = scheduledSearches(models, now)
-    expect(onX.map((search) => search.model)).toEqual(models.slice(0, 15))
-    for (const { model: searched, query } of onX) {
-      expect(query.startsWith(`${phrase(searched)} `)).toBe(true)
+    const onX = scheduledSearches(releases, (release) => kept.get(release) ?? 0, now)
+    const wanting = releases.filter((release) => (kept.get(release) ?? 0) < 3)
+    const covered = releases.filter((release) => (kept.get(release) ?? 0) >= 3)
+    expect(onX.map(({ release }) => release)).toEqual([...wanting, ...covered].slice(0, 15))
+    for (const { release, query } of onX) {
+      expect(query.startsWith(`${phrases[releases.indexOf(release)]} `)).toBe(true)
     }
 
-    const bluesky = scheduledBlueskySearches(models, now)
-    expect(bluesky.map((search) => search.model)).toEqual(models)
-    expect(bluesky.map(({ query }) => query)).toEqual(models.map(phrase))
+    const bluesky = scheduledBlueskySearches(releases, now)
+    expect(bluesky.map(({ release }) => release)).toEqual(releases)
+    expect(bluesky.map(({ query }) => query)).toEqual(phrases)
     bluesky.forEach(({ since }, index) => {
       const age = ranked[index].age
       const released = age == null ? null : (day - age - 1) * DAY
       expect(Date.parse(since)).toBe(Math.max(now - 30 * DAY, released ?? 0))
     })
 
-    const hn = scheduledHnSearches(models, now)
-    expect(hn.map((search) => search.model)).toEqual(models)
-    expect(hn.map(({ query }) => query)).toEqual(models.map(phrase))
+    const hn = scheduledHnSearches(releases, now)
+    expect(hn.map(({ release }) => release)).toEqual(releases)
+    expect(hn.map(({ query }) => query)).toEqual(phrases)
   },
 )
 
 it.prop([today])(
-  "words an X search for what the model makes, and changes a writing model's words every day for three days",
+  "words an X search for what the model makes, and changes a writing model's words from one day to the next",
   ({ day }) => {
     const wordsOn = (offset: number, kind: DiscoveryModel["makes"]) =>
-      scheduledSearches([{ ...astra, makes: kind }], (day + offset) * DAY)[0]?.query
-    expect(new Set([0, 1, 2].map((offset) => wordsOn(offset, null))).size).toBe(3)
+      scheduledSearches([releaseOf({ ...astra, makes: kind })], () => 0, (day + offset) * DAY)[0]
+        ?.query
+    expect(wordsOn(0, null)).not.toBe(wordsOn(1, null))
     for (const kind of MEDIA) {
-      expect([0, 1, 2].map((offset) => wordsOn(offset, null))).not.toContain(wordsOn(0, kind))
+      expect([0, 1].map((offset) => wordsOn(offset, null))).not.toContain(wordsOn(0, kind))
     }
-  },
-)
-
-const family = fc.array(
-  fc.record({
-    word: fc.constantFrom("GPT", "gpt", "Gemini", "Claude"),
-    rest: fc.constantFrom(" 4", "-5.5 Astra", " 6 Carbon"),
-    vendor: fc.constantFrom("openai", "google", null),
-    day: fc.oneof(fc.integer({ min: 19_000, max: 21_000 }), fc.constant(null)),
-  }),
-  { minLength: 1, maxLength: 12 },
-)
-
-it.prop([family])(
-  "weighs a model against its own lab's versions of the same name within a year, both ways",
-  (members) => {
-    const models = members.map(({ word, rest, vendor, day }, index) =>
-      model(`m${index}`, word + rest, day == null ? "" : isoDay(day), { vendor }),
-    )
-
-    members.forEach((one, left) => {
-      const found = siblings(models[left], models)
-      members.forEach((other, right) => {
-        const related =
-          left !== right &&
-          one.vendor === other.vendor &&
-          one.word.toLowerCase() === other.word.toLowerCase() &&
-          one.day != null &&
-          other.day != null &&
-          Math.abs(one.day - other.day) < 365
-        expect(found.includes(models[right])).toBe(related)
-      })
-    })
   },
 )
 
@@ -296,6 +270,31 @@ it.prop([fc.constantFrom(...MEDIA), fc.constantFrom(...TEXT_CATEGORIES), chance]
     expect(
       judge(screen, { ...astra, makes: medium === "image" ? "video" : "image" }, []),
     ).toBeNull()
+  },
+)
+
+it.prop([
+  fc.double({ min: 0, max: 0.99, noNaN: true }),
+  fc.double({ min: 0, max: 1, noNaN: true }),
+  fc.double({ min: 0, max: 1, noNaN: true }),
+])(
+  "files a demo as coding however much Jev says an agent built it, unless it sees the agent at work or doubts it's code",
+  (agents, share, pAutomation) => {
+    const rest = 1 - agents
+    const categories = { agents, coding: rest * share, none: rest * (1 - share) }
+    const verdict = judge(
+      { ...sure, categories, credited: { [astra.id]: 1 }, pAutomation },
+      astra,
+      [],
+    )
+    if (pAutomation < 0.5) {
+      const coded = share >= MIN_P_CATEGORY + 1e-9
+      const doubted = share < MIN_P_CATEGORY - 1e-9
+      if (coded) expect(verdict?.category).toBe("coding")
+      if (doubted) expect(verdict).toBeNull()
+    } else if (categories.coding < MIN_P_CATEGORY) {
+      expect(verdict?.category).not.toBe("coding")
+    }
   },
 )
 

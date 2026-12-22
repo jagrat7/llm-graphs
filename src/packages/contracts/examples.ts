@@ -16,6 +16,8 @@ export const MASS_GONE_SHARE = 0.2
 export const MASS_GONE_MIN = 5
 /** A site or service that fails this often in a run, and never works, is down. */
 export const BROKEN_AFTER = 5
+/** So many posts showing a model's output, and none kept, means the filters are at fault. */
+export const STARVED_OUTPUTS = 10
 /** The evening refresh loads posts from this far back. */
 export const RECENT_MS = 7 * DAY_MS
 /** FxTwitter allows 1,000 requests a minute, so a few at a time, stopping at the first refusal. */
@@ -32,6 +34,8 @@ export const TRENDING_MODELS = 20
 export const LOOK_BACK_MS = 30 * DAY_MS
 /** On X, fewer: Firecrawl's free plan allows 500 searches a month. */
 export const DAILY_SEARCHES = 15
+/** Models with fewer kept posts than this get the X searches first. */
+export const ENOUGH_EXAMPLES = 3
 export const SEARCH_GAP_MS = 7 * SECOND_MS
 export const BLUESKY_GAP_MS = 3 * SECOND_MS
 /** Algolia allows 10,000 requests an hour; the gap keeps the searches polite all the same. */
@@ -50,14 +54,16 @@ export const MIN_P_OUTPUT = 0.7
 export const MIN_P_SUITABLE = 0.5
 /** How sure it must be that the post credits the model it's filed under. */
 export const MIN_P_CREDITED = 0.7
+/** Below this, no agent is seen at work, so the post can't be an agent run. */
+export const MIN_P_AGENT_SHOWN = 0.5
 /** A category must win outright and independently clear this bar. */
 export const MIN_P_CATEGORY = 0.7
-/** How much more credit another model of the same family needs to take the post instead. */
+/** How much more credit another model the post names needs to take the post instead. */
 export const SWITCH_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-export const FILTERS_VERSION = 10
+export const FILTERS_VERSION = 11
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
 export const MAX_SEEN = 20_000
