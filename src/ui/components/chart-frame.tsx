@@ -3,7 +3,7 @@ import { createChartRuntime } from "@tanstack/charts"
 import { renderChartSvg } from "@tanstack/charts/svg"
 import { Chart } from "@tanstack/charts/react/tooltip"
 import { Link } from "@tanstack/react-router"
-import { use, useId, useMemo, useRef, useState } from "react"
+import { use, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import type { ChartSize, ChartTextMeasurer, DomChartDefinition } from "@tanstack/charts"
@@ -32,6 +32,7 @@ import {
   CHART_TOOLBAR_MIDDLE_CLASS,
   CHART_TOOLBAR_SPLIT_CLASS,
 } from "#/ui/lib/layout-styles"
+import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
 import { cn } from "#/ui/lib/utils"
 
 /**
@@ -143,6 +144,8 @@ export type FramePlot = {
   description: string
   /** A width the plot keeps on a narrow screen, which then scrolls sideways to reach it. */
   minWidth?: number
+  /** The key of a series to scroll to when a narrow screen has it out of sight. */
+  reveal?: string
 }
 
 /** What every 2D view takes from the page and passes on to its frame. */
@@ -184,8 +187,22 @@ export function ChartFrame({
   const frameRef = useRef<HTMLDivElement>(null)
   const [{ attachPlot, attachCard }] = useState(createCardBridge)
   const measureText = useChartTextMeasurer()
-  const { definition, minWidth } = plot
+  const { definition, minWidth, reveal } = plot
   const controlsSlot = use(ChartControlsSlot)
+  const reduceMotion = useReducedMotion()
+
+  useEffect(() => {
+    const scroll = frameRef.current?.querySelector<HTMLElement>("[data-slot=chart-scroll]")
+    const caption =
+      reveal == null ? null : scroll?.querySelector(`[data-ts-key*=":${CSS.escape(reveal)}:name:"]`)
+    if (!scroll || !caption) return
+
+    const box = caption.getBoundingClientRect()
+    const view = scroll.getBoundingClientRect()
+    const shift = (box.left + box.right - view.left - view.right) / 2
+    if (box.left >= view.left && box.right <= view.right) return
+    scroll.scrollBy({ left: shift, behavior: reduceMotion ? "auto" : "smooth" })
+  }, [reveal, reduceMotion])
 
   return (
     <div ref={frameRef} className={CHART_LOADED_FRAME_CLASS} data-chart-frame="loaded">

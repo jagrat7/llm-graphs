@@ -315,6 +315,9 @@ export function markerBoxes(
  * A `forced` run is named even where it would go unlabelled: it then picks its spot before
  * every other run, over a marker if it must, though never over another name.
  *
+ * While the chart is `moving`, a `held` name whose spot is still clear just follows its marker, and
+ * only the names it has lost are searched for, so a frame stays cheap and names don't hop about.
+ *
  * `markerHalf` is half a marker's box, so labels and other markers keep clear of logos.
  */
 export function placeSeriesLabels(
@@ -329,6 +332,7 @@ export function placeSeriesLabels(
     narrow = false,
     forced = () => false,
     held = new Map(),
+    moving = false,
   }: {
     /** Boxes the chart has already written in, which names keep clear of. */
     obstacles?: ReadonlyArray<LabelBounds>
@@ -341,6 +345,8 @@ export function placeSeriesLabels(
     forced?: (series: PlotSeries) => boolean
     /** A turning cube's names from the last frame, by run: each keeps its spot while it's free. */
     held?: ReadonlyMap<string, PlacedLabel>
+    /** Whether the points are on their way somewhere, with a still frame to follow. */
+    moving?: boolean
   } = {},
 ): Array<PlacedLabel> {
   const type = narrow ? NARROW_LABEL_TYPE : LABEL_TYPE
@@ -419,7 +425,39 @@ export function placeSeriesLabels(
       .map(({ spot }) => spot)
   }
 
-  const spots = new Map(data.series.map((series) => [series.key, spotsFor(series)]))
+  /** Where a run's last name sits now that its marker has moved, if nothing is in its way there. */
+  function heldSpot(series: PlotSeries): Spot | undefined {
+    const last = held.get(series.key)
+    const anchor = last && positions.get(last.pointId)
+    const point = last && data.pointById.get(last.pointId)
+    // A forced name put down away from its markers has no spot beside one to follow.
+    if (!last || !anchor || !point || last.gap === 0) return undefined
+
+    const label = { ...last, effort: null }
+    const inset = markerHalf(point)
+    const box = labelBox(last.side, anchor, labelBlockSize(label, type), last.gap, inset)
+
+    return free(box) ? { label, side: last.side, gap: last.gap, anchor, inset, box } : undefined
+  }
+
+  const following = new Map<string, Spot>()
+
+  if (moving) {
+    for (const series of data.series) {
+      const spot = heldSpot(series)
+      const names = [...following.values()].map(({ box }) => box)
+
+      if (spot && !overlaps(spot.box, names)) following.set(series.key, spot)
+    }
+  }
+
+  const spots = new Map(
+    data.series.map((series) => {
+      const spot = following.get(series.key)
+
+      return [series.key, spot ? [spot] : spotsFor(series)]
+    }),
+  )
 
   /**
    * Gives each run in turn its best spot clear of the names already down. `settled` is an
@@ -450,11 +488,13 @@ export function placeSeriesLabels(
   }
 
   let order = data.series.toSorted(
-    (left, right) => Number(held.has(right.key)) - Number(held.has(left.key)),
+    (left, right) =>
+      Number(following.has(right.key)) - Number(following.has(left.key)) ||
+      Number(held.has(right.key)) - Number(held.has(left.key)),
   )
   let chosen = attempt(order)
 
-  if (narrow) {
+  if (narrow && !moving) {
     let latest = chosen
 
     for (let round = 0; round < MAX_REORDERS && latest.size < order.length; round += 1) {

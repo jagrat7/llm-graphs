@@ -325,4 +325,34 @@ describe("label placement", () => {
 
     expect(spots(place(drawn, { narrow: true, held }))).toEqual(spots(first))
   })
+
+  it.prop([placement, placement])(
+    "keeps names apart, inside and off the markers while the points move",
+    (drawn, elsewhere) => {
+      const from = [...elsewhere.positions.values()]
+      const before = new Map(
+        drawn.data.points.map((point, index) => [
+          point.id,
+          from[index] ?? drawn.positions.get(point.id)!,
+        ]),
+      )
+      const first = place({ data: drawn.data, positions: before }, { narrow: true })
+      const held = new Map(first.map((label) => [label.key, label]))
+      const boxes = place(drawn, { narrow: true, held, moving: true }).map((label) =>
+        labelBox(label, NARROW_LABEL_TYPE),
+      )
+
+      expectApartAndInside(boxes)
+      for (const { x, y } of drawn.positions.values())
+        for (const box of boxes)
+          expect(
+            boxesOverlap(box, {
+              left: x - MARKER_HALF,
+              right: x + MARKER_HALF,
+              top: y - MARKER_HALF,
+              bottom: y + MARKER_HALF,
+            }),
+          ).toBe(false)
+    },
+  )
 })

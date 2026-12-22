@@ -3,10 +3,10 @@
  * inside the plot and off each other (while the cube turns, too), a model held in the key always
  * gets its name, a tap that just misses a point still opens its card on screen, and a finger
  * dragged up the cube scrolls the page.
- * Run it with `--phone`. Set the width with WIDTH and the models with MODELS (entry ids,
+ * Run it with `--phone`. Set the width with W and the models with MODELS (entry ids,
  * comma-separated); it reports how many of the plotted models got a name in each view.
  */
-const WIDTH = Number(process.env.WIDTH ?? 390)
+const WIDTH = Number(process.env.W ?? 390)
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 const MODELS = process.env.MODELS?.split(",")
@@ -64,10 +64,17 @@ function readPlotted() {
   ).filter((name) => points.length === 0 || points.some((point) => point.startsWith(name)))
 }
 
-/** The names drawn at full strength; a bar chart's captions wrap, so their lines are joined. */
+/**
+ * The names drawn at full strength and on screen; a bar chart's captions wrap, so their lines are
+ * joined.
+ */
 function readLit() {
   const frame = document.querySelector('[data-chart-frame="loaded"]')
-  const lit = (node) => Number(getComputedStyle(node).opacity) > 0.9
+  const lit = (node) => {
+    const box = node.getBoundingClientRect()
+    const shown = box.left >= -1 && box.right <= window.innerWidth + 1
+    return shown && Number(getComputedStyle(node).opacity) > 0.9
+  }
   const captions = new Map()
   for (const line of frame.querySelectorAll('[data-ts-key*=":name:"]')) {
     const group = line.getAttribute("data-ts-key").replace(/:name:\d+$/, "")

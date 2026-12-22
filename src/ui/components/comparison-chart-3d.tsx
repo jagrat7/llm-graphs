@@ -1023,12 +1023,42 @@ function drawPlacedLabel(node: HTMLElement, label: PlacedLabel) {
   node.style.transform = `translate3d(${label.x.toFixed(1)}px, ${label.box.top.toFixed(1)}px, 0) translateX(${shift})`
 }
 
-/** Sets an axis title, without its unit where the whole of it would crowd a narrow frame. */
+/**
+ * Sets an axis title, without its unit where the whole of it would crowd a narrow frame. The ticks
+ * carry the unit, but not that the axis is on a log scale, so that stays.
+ */
 function fitTitle(node: HTMLElement, title: string, width: number) {
   node.textContent = title
   if (node.offsetWidth > width * NARROW_TITLE_SHARE) {
-    node.textContent = title.replace(/ \([^)]*\)$/, "")
+    const scale = title.endsWith("log scale)") ? " (log)" : ""
+
+    node.textContent = title.replace(/ \([^)]*\)$/, scale)
   }
+}
+
+/**
+ * The boxes a slanted title's own text covers, end to end. The one box around all of it takes in
+ * the empty corners beside it, which is where a narrow frame's ticks are.
+ */
+function titleBoxes(x: number, y: number, width: number, height: number, radians: number) {
+  const pieces = Math.max(1, Math.ceil(width / height))
+  const piece = width / pieces
+  const halfWidth = (Math.abs(piece * Math.cos(radians)) + Math.abs(height * Math.sin(radians))) / 2
+  const halfHeight =
+    (Math.abs(piece * Math.sin(radians)) + Math.abs(height * Math.cos(radians))) / 2
+
+  return Array.from({ length: pieces }, (_, index): LabelBounds => {
+    const along = (index + 0.5) * piece - width / 2
+    const centerX = x + along * Math.cos(radians)
+    const centerY = y + along * Math.sin(radians)
+
+    return {
+      left: centerX - halfWidth,
+      right: centerX + halfWidth,
+      top: centerY - halfHeight,
+      bottom: centerY + halfHeight,
+    }
+  })
 }
 
 /** Undoes `drawPlacedLabel`, for a window widened past `PLACED_NAMES_WIDTH`. */
@@ -1063,6 +1093,9 @@ function LabelProjector({
   const sizes = useRef<Array<[number, number] | null>>([])
   /** The names last placed beside their points, by run; null while the frame is a desktop's. */
   const held = useRef<ReadonlyMap<string, PlacedLabel> | null>(null)
+  const fittedWidth = useRef(0)
+  /** The camera and depth of the last frame, to tell a turning cube from a still one. */
+  const lastView = useRef({ camera: new THREE.Matrix4(), depth: -1 })
   const anchor = useMemo(() => new THREE.Vector3(), [])
   const alongStart = useMemo(() => new THREE.Vector3(), [])
   const alongEnd = useMemo(() => new THREE.Vector3(), [])
@@ -1086,6 +1119,17 @@ function LabelProjector({
     const narrow = width < NARROW_CHART_WIDTH
     const besidePoints = width < PLACED_NAMES_WIDTH
     const placed: Array<LabelBounds> = []
+    const { camera } = state
+    const moving =
+      depth !== lastView.current.depth || !camera.matrixWorld.equals(lastView.current.camera)
+
+    lastView.current.depth = depth
+    lastView.current.camera.copy(camera.matrixWorld)
+    if (fittedWidth.current !== width) {
+      // How much of a title fits depends on the frame.
+      if (narrow || fittedWidth.current < NARROW_CHART_WIDTH) sizes.current = items.map(() => null)
+      fittedWidth.current = width
+    }
 
     if (!besidePoints && held.current) {
       held.current = null
@@ -1161,8 +1205,16 @@ function LabelProjector({
           screenX,
           screenY,
           angle,
-          // Points sort back-to-front; axis furniture always wins a slot, then a highlight.
-          rank: item.kind !== "point" ? -2 : isHighlighted(item, highlight) ? -1.5 : anchor.z,
+          // Points sort back-to-front; axis furniture always wins a slot, then a highlight. A title
+          // is drawn whatever is under it, so a narrow frame puts all three down before any tick.
+          rank:
+            narrow && item.kind === "axis"
+              ? -3
+              : item.kind !== "point"
+                ? -2
+                : isHighlighted(item, highlight)
+                  ? -1.5
+                  : anchor.z,
           behind: anchor.z > 1,
         }
       })
@@ -1215,7 +1267,11 @@ function LabelProjector({
       const visible = !offscreen && !collides
       const opacity = entry.item.fadeWithDepth ? depth : restingOpacity(entry.item, highlight)
 
-      if (visible) placed.push(box)
+      if (visible && narrow && entry.item.kind === "axis") {
+        placed.push(
+          ...titleBoxes(entry.screenX, entry.screenY, measuredWidth, measuredHeight, radians),
+        )
+      } else if (visible) placed.push(box)
 
       node.style.transform = `translate3d(${entry.screenX.toFixed(1)}px, ${entry.screenY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${entry.angle.toFixed(2)}deg)`
       node.style.opacity = visible ? String(opacity) : "0"
@@ -1223,6 +1279,8 @@ function LabelProjector({
     }
 
     if (!besidePoints) return
+    // The still frame after the last turn, where every name gets another look for room.
+    if (moving) invalidate()
 
     const spots = new Map(
       data.points.map((point): [string, LabelPosition] => {
@@ -1255,6 +1313,7 @@ function LabelProjector({
             (highlight != null && isLit(series, highlight)) ||
             series.points.some((point) => point.id === activeId),
           held: held.current ?? undefined,
+          moving: moving && held.current != null,
         },
       ).map((label) => [label.key, label]),
     )

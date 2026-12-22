@@ -61,6 +61,9 @@ export function BarChart({
       label: describeBars(data),
       description: barAxisDescription(data, flat, sources, info),
       minWidth,
+      reveal: phone
+        ? data.series.find((series) => series.points[0]?.model.model === highlight)?.key
+        : undefined,
     }
   }, [data, highlight, info, logoClass, sources, pinnable, reach, flat, phone])
 
