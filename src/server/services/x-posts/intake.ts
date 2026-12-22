@@ -1,25 +1,24 @@
-import { desc, eq, inArray, ne, notInArray } from "drizzle-orm"
-
-import {
-  CHANGE_RECORDS,
-  FILTERS_VERSION,
-  MAX_RUNS,
-  MAX_SEEN,
-  MIN_P_CREDITED,
-  SCREENS_AT_ONCE,
-  STARVED_OUTPUTS,
-} from "#/packages/contracts"
+import { CHANGE_RECORDS, SCREENS_AT_ONCE, STARVED_OUTPUTS } from "#/packages/contracts"
 
 import { bumpRevision } from "../db/revisions"
-import { discoveryRuns, posts, seenPosts } from "../db/schema"
+import { posts } from "../db/schema"
 import type { ExampleCategory } from "./examples"
-import { judge, showsOutput, unfit, type Drop } from "./judge"
+import { judge, showsOutputOf, unfit, type Evidence } from "./judge"
+import {
+  recordRejudged,
+  recordRun,
+  recordSeen,
+  selectSeen,
+  selectStale,
+  type Coverage,
+  type Seen,
+} from "./ledger"
 import { PostGoneError } from "./post"
-import type { Entry, Release, Releases } from "./releases"
+import { knownDate, type Entry, type Release, type Releases } from "./releases"
 import { requireJev, screen } from "./screening"
 import { blocklist, type KeptPost } from "./shown"
 import type { Candidate, Lead } from "./site"
-import { SITES } from "./sites"
+import { leadTo, SITES } from "./sites"
 import { limited, messageOf, stepTally } from "./steps"
 import { readBlockRows, requireCopied, selectBlocks } from "./store"
 import { refreshView } from "./view"
@@ -44,9 +43,6 @@ export type DiscoveryReport = {
   /** The models a search run looked for, most mentioned first, and what became of their posts. */
   trending: Array<Coverage>
 }
-
-/** Of the new posts found for a model, how many show its output, and how many posts it got. */
-export type Coverage = { model: string; found: number; outputs: number; kept: number }
 
 /** A kept post as reports and the MCP give it. */
 export function reported(
@@ -98,18 +94,13 @@ export async function openIntake(
   const { db } = connection
   const [kept, seen, blockRows] = await Promise.all([
     db.select({ id: posts.id, model: posts.model }).from(posts),
-    // Posts turned down under older filters get another look.
-    picked
-      ? []
-      : db
-          .select({ id: seenPosts.id })
-          .from(seenPosts)
-          .where(eq(seenPosts.filters, FILTERS_VERSION)),
+    picked ? [] : selectSeen(db),
     selectBlocks(db),
   ])
   const blocked = blocklist(readBlockRows(blockRows))
   const known = new Set([...[...seen, ...kept].map(({ id }) => id), ...blocked.posts])
-  const rulings = new Map<string, Drop | "kept">()
+  const seenNow: Array<Seen> = []
+  const rejudged: Array<Pick<Seen, "id" | "ruling">> = []
   const accepted: Array<{ post: Candidate; filing: Filing }> = []
   const pool = limited(SCREENS_AT_ONCE)
   const steps = stepTally()
@@ -143,42 +134,71 @@ export async function openIntake(
     return "kept" as const
   }
 
-  /** What becomes of a post found for `model`, or null to look at it again another day. */
-  async function consider(lead: Lead, model: Entry): Promise<Drop | "kept" | null> {
+  /**
+   * What becomes of a post found for `model`, or null to look at it again another day. With `saved`
+   * evidence, Jev isn't asked.
+   */
+  async function consider(
+    lead: Lead,
+    model: Entry,
+    saved?: Evidence,
+  ): Promise<Pick<Seen, "ruling" | "evidence"> | null> {
     const loading = `Loading posts from ${SITES[lead.source].name}`
-    const post = await lead.load().catch((error: unknown) => {
+    let post: Candidate
+    try {
+      post = await lead.load()
+      steps.worked(loading)
+    } catch (error) {
       report.errors.push(`${lead.url}: ${messageOf(error)}`)
-      if (error instanceof PostGoneError) steps.worked(loading)
-      else steps.failed(loading, error)
-      return error instanceof PostGoneError ? "gone" : null
-    })
-    if (post == null || post === "gone") return post
-    steps.worked(loading)
+      if (error instanceof PostGoneError) {
+        steps.worked(loading)
+        return { ruling: "gone", evidence: { models: [model] } }
+      }
+      steps.failed(loading, error)
+      return null
+    }
 
-    const models = [model, ...releases.rivals(post.text, model)]
+    const { postedAt, plays } = post
+    const models = saved?.models ?? [model, ...releases.rivals(post.text, model)]
     const drop = unfit(post, models, blocked, picked != null)
     // A growing post of words alone gets another chance on the next search.
-    if (drop) return drop === "few likes" && post.words != null ? null : drop
+    if (drop === "few likes" && post.words != null) return null
+    if (drop) return { ruling: drop, evidence: { models, postedAt, plays } }
 
     report.screened++
-    if (picked && post.words == null) return accept(post, model, picked, 1)
+    if (picked && post.words == null) {
+      accept(post, model, picked, 1)
+      return { ruling: "kept", evidence: { models, postedAt, plays } }
+    }
     try {
-      const answers = await screen(post, models)
-      steps.worked("Screening")
-      if (showsOutput(answers) && (answers.credited[model.id] ?? 0) >= MIN_P_CREDITED)
-        coverageOf(model).outputs++
-      const { postedAt, plays } = post
-      const ruling = judge({ models, postedAt, plays, answers })
-      if ("drop" in ruling) return ruling.drop
+      const answers = saved?.answers ?? (await screen(post, models))
+      if (!saved) steps.worked("Screening")
+      if (showsOutputOf(model, answers)) coverageOf(model).outputs++
+      const evidence = { models, postedAt, plays, answers }
+      const ruling = judge(evidence)
+      if ("drop" in ruling) return { ruling: ruling.drop, evidence }
       if (picked && (ruling.category !== picked || ruling.model !== model))
-        return "not as submitted"
+        return { ruling: "not as submitted", evidence }
       coverageOf(ruling.model).kept++
-      return accept(post, ruling.model, ruling.category, answers.pOutput)
+      accept(post, ruling.model, ruling.category, answers.pOutput)
+      return { ruling: "kept", evidence }
     } catch (error) {
       steps.failed("Screening", error)
       report.errors.push(`${lead.url}: ${messageOf(error)}`)
       return null
     }
+  }
+
+  function queue(lead: Lead, model: Entry, saved?: Evidence) {
+    if (known.has(lead.id)) return
+    known.add(lead.id)
+    report.candidates++
+    coverageOf(model).found++
+    pool.run(async () => {
+      const { id, url } = lead
+      const seenAs = await consider(lead, model, saved)
+      if (seenAs) seenNow.push({ id, url, ...seenAs })
+    })
   }
 
   return {
@@ -188,15 +208,21 @@ export async function openIntake(
     keptFor: ({ model }: Release) => kept.filter((post) => post.model === model.id).length,
     /** Queues the posts not seen before, found for `model`. */
     offer(leads: ReadonlyArray<Lead>, model: Entry) {
-      for (const lead of leads) {
-        if (known.has(lead.id)) continue
-        known.add(lead.id)
-        report.candidates++
-        coverageOf(model).found++
-        pool.run(async () => {
-          const ruling = await consider(lead, model)
-          if (ruling) rulings.set(lead.id, ruling)
-        })
+      for (const lead of leads) queue(lead, model)
+    },
+    /**
+     * Judges the saved answers again when the rules have changed since, without asking Jev, and
+     * queues the posts they now keep.
+     */
+    async rejudge() {
+      for (const { id, url, ruling: before, evidence } of await selectStale(db)) {
+        const ruling = judge(evidence)
+        const lead = leadTo(url)
+        if (known.has(id)) rejudged.push({ id, ruling: before })
+        else if ("drop" in ruling) {
+          known.add(id)
+          rejudged.push({ id, ruling: ruling.drop })
+        } else if (lead) queue(lead, evidence.models[0], evidence)
       }
     },
     /**
@@ -215,8 +241,12 @@ export async function openIntake(
         ),
       ]
       const rows = await Promise.all(accepted.map(({ post, filing }) => rowOf(post, filing)))
+      const covered = searched.map((release) => ({
+        ...coverageOf(release.model),
+        released: knownDate(release.model) || null,
+      }))
       await connection.atomic([
-        db.insert(discoveryRuns).values({
+        ...recordRun(db, {
           at,
           source,
           model: model ?? null,
@@ -225,47 +255,16 @@ export async function openIntake(
           screened: report.screened,
           accepted: report.accepted.length,
           errors: report.errors.length,
+          trending: covered.length > 0 ? covered : null,
         }),
-        ...(rows.length > 0 ? [db.insert(posts).values(rows).onConflictDoNothing()] : []),
-        ...(rulings.size > 0
+        ...recordSeen(db, seenNow, at),
+        ...recordRejudged(db, rejudged),
+        ...(rows.length > 0
           ? [
-              db
-                .insert(seenPosts)
-                .values(
-                  [...rulings.keys()].map((id) => ({ id, filters: FILTERS_VERSION, seenAt: at })),
-                )
-                .onConflictDoUpdate({
-                  target: seenPosts.id,
-                  set: { filters: FILTERS_VERSION, seenAt: at },
-                }),
+              db.insert(posts).values(rows).onConflictDoNothing(),
+              bumpRevision(db, CHANGE_RECORDS.examples),
             ]
           : []),
-        db.delete(seenPosts).where(ne(seenPosts.filters, FILTERS_VERSION)),
-        db
-          .delete(seenPosts)
-          .where(
-            inArray(
-              seenPosts.id,
-              db
-                .select({ id: seenPosts.id })
-                .from(seenPosts)
-                .orderBy(desc(seenPosts.seenAt))
-                .offset(MAX_SEEN),
-            ),
-          ),
-        db
-          .delete(discoveryRuns)
-          .where(
-            notInArray(
-              discoveryRuns.id,
-              db
-                .select({ id: discoveryRuns.id })
-                .from(discoveryRuns)
-                .orderBy(desc(discoveryRuns.id))
-                .limit(MAX_RUNS),
-            ),
-          ),
-        ...(rows.length > 0 ? [bumpRevision(db, CHANGE_RECORDS.examples)] : []),
       ])
       if (rows.length > 0) await refreshView(connection)
       return report

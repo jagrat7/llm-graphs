@@ -104,9 +104,12 @@ function possibleCategories({ categories, pAutomation = 1 }: Answers): Record<st
   return Object.fromEntries(Object.entries(others).map(([key, p]) => [key, p / (1 - agents)]))
 }
 
-/** Whether Jev is sure that the post shows some model's output. */
-export const showsOutput = ({ verdict, pOutput }: Answers) =>
+const showsOutput = ({ verdict, pOutput }: Answers) =>
   verdict === "output" && pOutput >= MIN_P_OUTPUT
+
+/** Whether Jev is sure that the post shows an output and credits `model` with it. */
+export const showsOutputOf = (model: Entry, answers: Answers) =>
+  showsOutput(answers) && (answers.credited[model.id] ?? 0) >= MIN_P_CREDITED
 
 /** The model whose output a post shows and the category it belongs in, or why it isn't kept. */
 export function judge({ models, postedAt, plays, answers }: Evidence): Ruling {

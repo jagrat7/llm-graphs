@@ -76,10 +76,21 @@ export const blocks = pgTable(
   (table) => [primaryKey({ columns: [table.kind, table.key] })],
 )
 
-/** Posts discovery already looked at, under the filters version that turned them down. */
+/**
+ * Every post discovery looked at and what it ruled, with what it ruled from. The rows from before
+ * the ledger, and a build from before it, have only an id and a questions version.
+ */
 export const seenPosts = pgTable("seen_posts", {
   id: text().primaryKey(),
-  filters: smallint().notNull(),
+  /** The version of the questions Jev was asked, `QUESTIONS_VERSION`. */
+  questions: smallint("filters").notNull(),
+  /** The version of the rules it was judged by, `RULES_VERSION`. */
+  rules: smallint().notNull().default(1),
+  url: text(),
+  /** "kept", or why it wasn't. */
+  ruling: text(),
+  /** The models it was judged for and, when Jev was asked, its answers. */
+  evidence: jsonb(),
   seenAt: at("seen_at")
     .notNull()
     .default(sql`now()`),
@@ -96,6 +107,8 @@ export const discoveryRuns = pgTable("discovery_runs", {
   screened: integer().notNull(),
   accepted: integer().notNull(),
   errors: integer().notNull(),
+  /** What became of the posts of each model a search run looked for. */
+  trending: jsonb(),
 })
 
 /** A graph tab's pinned models, overriding the pins in code. No row leaves the tab to the code. */

@@ -10,6 +10,7 @@ import { claimRun } from "../db/job-runs"
 import type { ModelSnapshot } from "../model-aggregator"
 import { copyToDatabase, redisFromDatabase, type RedisExamples } from "./copy"
 import { discover } from "./discovery"
+import { replayLedger } from "./ledger"
 import {
   discoveryStats,
   listPosts,
@@ -71,6 +72,8 @@ export const XPostsService = {
 
   list: (filter: PostFilter) => listPosts(filter),
   stats: () => discoveryStats(),
+  /** What today's rules make of every post seen, per release; scripts/replay-examples.ts prints it. */
+  replay: () => replayLedger(),
 
   /** Where the examples lived in Redis before Neon, for the scripts that copy them across. */
   redisKeys: LEGACY_REDIS_KEYS,

@@ -208,7 +208,7 @@ describe("with the examples database", () => {
 
   it("keeps a submitted post without Jev or the like minimum, even one Jev turned down", async () => {
     const [id] = X_IDS
-    await db.insert(seenPosts).values({ id, filters: 5 })
+    await db.insert(seenPosts).values({ id, questions: 5 })
 
     // No TYPESAFE_API_KEY here, so asking Jev would throw.
     const report = await submit([id], veo.id, releasesOf([veo]), { from: "user" })

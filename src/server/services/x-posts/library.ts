@@ -1,8 +1,7 @@
-import { count, desc, eq, sql } from "drizzle-orm"
+import { desc, eq, sql } from "drizzle-orm"
 
 import {
   CHANGE_RECORDS,
-  FILTERS_VERSION,
   KEEP_PER_AUTHOR,
   KEEP_PER_MODEL,
   MIN_LIKES,
@@ -12,10 +11,11 @@ import {
 
 import { database, requireDatabase } from "../db/client"
 import { bumpRevision } from "../db/revisions"
-import { blocks, discoveryRuns, posts, seenPosts } from "../db/schema"
+import { blocks, discoveryRuns, posts } from "../db/schema"
 import { resolveBlueskyHandle } from "./bluesky"
 import type { ExampleCategory } from "./examples"
 import { openIntake, reported } from "./intake"
+import { selectSeen } from "./ledger"
 import type { Releases } from "./releases"
 import { blocklist, shownPosts } from "./shown"
 import type { Lead } from "./site"
@@ -181,10 +181,10 @@ export async function listPosts({ model, category, limit = 50 }: PostFilter) {
 /** Posts kept and shown per model, the block lists, and the latest runs. */
 export async function discoveryStats() {
   const db = database()?.db
-  const [kept, [seen], runs] = db
+  const [kept, seen, runs] = db
     ? await Promise.all([
         keptPosts(db),
-        db.select({ count: count() }).from(seenPosts).where(eq(seenPosts.filters, FILTERS_VERSION)),
+        selectSeen(db),
         db.select().from(discoveryRuns).orderBy(desc(discoveryRuns.id)).limit(10),
       ])
     : [NOTHING_KEPT, [], []]
@@ -213,7 +213,7 @@ export async function discoveryStats() {
     shown: shown.length,
     gone: kept.posts.length - live.length,
     notLoaded: live.filter((post) => !post.loaded).length,
-    seen: seen?.count ?? 0,
+    seen: seen.length,
     limits: {
       perModelAndCategory: KEEP_PER_MODEL,
       perAuthor: KEEP_PER_AUTHOR,
@@ -224,6 +224,9 @@ export async function discoveryStats() {
     models: [...perModel.values()].toSorted((left, right) => right.kept - left.kept),
     blockedPosts: kept.blocks.posts,
     blockedAuthors: kept.blocks.authors,
-    runs: runs.map(({ id: _id, model, ...run }) => ({ ...run, ...(model ? { model } : {}) })),
+    runs: runs.map(({ id: _id, trending: _trending, model, ...run }) => ({
+      ...run,
+      ...(model ? { model } : {}),
+    })),
   }
 }

@@ -1,18 +1,26 @@
+import { eq } from "drizzle-orm"
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
-import { beforeEach, expect, it, vi } from "vitest"
+import { fc, it } from "@fast-check/vitest"
+import { beforeEach, expect, vi } from "vitest"
 import { z } from "zod"
 
 import {
   BROKEN_AFTER,
+  DAY_MS,
   MIN_TEXT_CONFIDENCE,
   MIN_TEXT_LIKES,
+  QUESTIONS_VERSION,
+  RULES_VERSION,
   STARVED_OUTPUTS,
 } from "#/packages/contracts"
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { XPostsService } from "./index"
+import { leadTo } from "./sites"
 import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
+import type { Database } from "../db/client"
+import { posts, seenPosts } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { discover } from "./discovery"
 import { submit } from "./library"
@@ -56,8 +64,10 @@ const TALL = "https://pbs.twimg.com/media/tall.jpg"
 const TINY = "https://pbs.twimg.com/tweet_video_thumb/tiny.jpg"
 const SITE = "https://stillwet.art/"
 
+let db: Database
+
 beforeEach(async () => {
-  await useTestDatabase()
+  ;({ db } = await useTestDatabase())
   useSourceCache(new SourceCache(new MemoryStore()))
   forgetView()
   network.reset()
@@ -521,3 +531,93 @@ it("doesn't blame the filters for posts that credit another model, and counts a 
     ]),
   )
 })
+
+it("judges saved answers again when the rules changed, without asking Jev, and looks again at what it never asked about", async () => {
+  network.bluesky.clear()
+  novaPosts(4)
+  const [kept, dropped, unasked, older] = [...network.bluesky.keys()].map((key) =>
+    key.replace(`${DID}/`, ""),
+  )
+  let asked = 0
+  network.jev = (body) => {
+    asked++
+    const coding = JSON.stringify(body).includes("a dud") ? 0.4 : 0.95
+    return novaAnswers({ coding, none: 1 - coding })(body)
+  }
+  const dud = z.looseObject({}).parse(network.bluesky.get(`${DID}/${dropped}`))
+  network.bluesky.set(`${DID}/${dropped}`, {
+    ...dud,
+    record: { text: "Nova 2 made this, a dud", createdAt: NOVA_DAY },
+  })
+  // A build from before the ledger saves only these two columns.
+  await db.insert(seenPosts).values({ id: older, questions: QUESTIONS_VERSION })
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({ candidates: 3 })
+  expect(asked).toBe(3)
+
+  const rulings = async () =>
+    new Map((await db.select().from(seenPosts)).map((row) => [row.id, [row.rules, row.ruling]]))
+  const today = new Map([
+    [kept, [RULES_VERSION, "kept"]],
+    [dropped, [RULES_VERSION, "category unsure"]],
+    [unasked, [RULES_VERSION, "kept"]],
+    [older, [RULES_VERSION, null]],
+  ])
+  expect(await rulings()).toEqual(today)
+
+  // Other rules had kept none of them, and turned one down before Jev was asked.
+  await db.delete(posts)
+  await db.update(seenPosts).set({ rules: RULES_VERSION - 1, ruling: "unsuitable" })
+  await db
+    .update(seenPosts)
+    .set({ evidence: { models: [runs[0]] } })
+    .where(eq(seenPosts.id, unasked))
+  await db.update(seenPosts).set({ rules: RULES_VERSION }).where(eq(seenPosts.id, older))
+  asked = 0
+  const report = await discover(releasesOf(runs), DISCOVERED_AT)
+  expect(new Set(report.accepted.map(({ url }) => leadTo(url)?.id))).toEqual(
+    new Set([kept, unasked]),
+  )
+  expect(asked).toBe(1)
+  expect(await rulings()).toEqual(new Map(today).set(older, [RULES_VERSION, "unsuitable"]))
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({ candidates: 0 })
+})
+
+it.prop(
+  [
+    fc.array(
+      fc.record({ credit: fc.constantFrom(0.2, 0.95), coding: fc.constantFrom(0.4, 0.95) }),
+      {
+        maxLength: 8,
+      },
+    ),
+  ],
+  { numRuns: 10 },
+)(
+  "replays a run's posts to the same counts the run reported, from the ledger alone",
+  async (shown) => {
+    ;({ db } = await useTestDatabase())
+    network.bluesky.clear()
+    novaPosts(shown.length)
+    let next = 0
+    network.jev = (body) => {
+      const { coding, credit } = shown[next++]
+      return novaAnswers({ coding, none: 1 - coding }, credit)(body)
+    }
+    const { trending } = await discover(releasesOf(runs), DISCOVERED_AT)
+    network.jev = () => {
+      throw new Error("A replay asks Jev nothing")
+    }
+
+    const [release, ...others] = await XPostsService.replay()
+    expect(others).toEqual([])
+    const { found, outputs, kept } = trending[0]
+    expect(release).toMatchObject({ searched: 1, found, outputs, kept, keptThen: kept })
+    expect(found).toBe(shown.length)
+    const dropped = Object.values(release.dropped).reduce((sum, count) => sum + count, 0)
+    expect(kept + dropped).toBe(found)
+    const released = Date.parse(runs[0].releaseDate)
+    expect(release.daysToFirst).toBe(
+      kept > 0 ? Math.floor((DISCOVERED_AT - released) / DAY_MS) : null,
+    )
+  },
+)
