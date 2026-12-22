@@ -20,6 +20,14 @@ const authorOf = (post: KeptPost) => `${groupOf(post)}:${post.authorKey}`
 const XScore = fc.integer({ min: 0, max: 40 })
 const offXScore = fc.integer({ min: 0, max: 12 })
 
+/** Mostly a cover of its own; now and then one that another post attaches or quotes. */
+const COVERS = {
+  shared: fc.oneof(
+    { weight: 6, arbitrary: fc.constant(null) },
+    fc.record({ cover: fc.constantFrom("dunk", "race"), attached: fc.boolean() }),
+  ),
+}
+
 /** Few models and categories, a few prolific authors and few distinct scores, so every cap and tie comes up. */
 const postsArb = fc
   .array(
@@ -39,14 +47,17 @@ const postsArb = fc
           ),
           model: fc.constantFrom(...MODELS),
           category: fc.constantFrom(...CATEGORIES),
+          ...COVERS,
         }),
       ),
     { maxLength: 160, size: "max" },
   )
   .map((posts) =>
     posts.map(
-      (post, index): KeptPost => ({
+      ({ shared, ...post }, index): KeptPost => ({
         ...post,
+        ownCover: shared ? (shared.attached ? shared.cover : null) : `cover${index}`,
+        quotedCover: shared?.cover ?? null,
         id: String(index),
         url: `https://x.com/${post.authorKey}/status/${index}`,
         modelName: post.model,
@@ -80,10 +91,22 @@ function tally(posts: ReadonlyArray<KeptPost>, key: (post: KeptPost) => string) 
   return counts
 }
 
-/** The posts left after blocking, most liked first; equal scores keep their order. */
-function eligible(posts: ReadonlyArray<KeptPost>, lists: BlockLists) {
+const coverOf = (post: KeptPost) => post.ownCover ?? post.quotedCover
+
+/** Posts not blocked, most liked first; equal scores keep their order. */
+function unblocked(posts: ReadonlyArray<KeptPost>, lists: BlockLists) {
   const blocked = blocklist(lists)
   return posts.filter((post) => !blocked.hides(post)).toSorted((a, b) => b.score - a.score)
+}
+
+/** The unblocked posts, less each that only quotes media shown by the post it's from or a better liked one. */
+function eligible(posts: ReadonlyArray<KeptPost>, lists: BlockLists) {
+  const ranked = unblocked(posts, lists)
+  return ranked.filter((post, index) => {
+    if (post.ownCover != null || post.quotedCover == null) return true
+    const attached = ranked.some((other) => other.ownCover === post.quotedCover)
+    return !attached && !ranked.slice(0, index).some((other) => coverOf(other) === coverOf(post))
+  })
 }
 
 describe("shownPosts", () => {
@@ -110,6 +133,25 @@ describe("shownPosts", () => {
       expect(new Set(shown).size).toBe(shown.length)
       for (const count of tally(shown, groupOf).values()) expect(count).toBeLessThanOrEqual(24)
       for (const count of tally(shown, authorOf).values()) expect(count).toBeLessThanOrEqual(4)
+    },
+  )
+
+  it.prop([scenarioArb])(
+    "shows a quoted video once, from the post that attached it when it's kept, and every post attaching its own",
+    ({ posts, lists }) => {
+      const quoting = shownPosts(posts, lists).filter((post) => post.ownCover == null)
+      const covers = quoting.map((post) => post.quotedCover)
+      expect(new Set(covers).size).toBe(covers.length)
+      const attached = unblocked(posts, lists).map((post) => post.ownCover)
+      for (const cover of covers) expect(attached).not.toContain(cover)
+
+      const own = posts.filter((post) => post.ownCover != null)
+      expect(shownPosts(own, lists)).toEqual(
+        shownPosts(
+          own.map((post, index) => ({ ...post, ownCover: String(index) })),
+          lists,
+        ).map((post) => posts.find((other) => other.id === post.id)),
+      )
     },
   )
 

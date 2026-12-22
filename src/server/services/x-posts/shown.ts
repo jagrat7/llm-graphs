@@ -21,6 +21,10 @@ export type KeptPost = {
   pOutput: number
   score: number
   foundAt: string
+  /** The first picture or video cover attached to it, null for none and for a Hacker News story. */
+  ownCover: string | null
+  /** The same for the post it quotes. The page shows it when the post attaches nothing itself. */
+  quotedCover: string | null
 }
 
 export type BlockLists = { posts: ReadonlyArray<string>; authors: ReadonlyArray<string> }
@@ -46,17 +50,35 @@ export function blocklist(lists: BlockLists) {
 }
 
 /**
- * The posts the page shows: most liked first, capped per model and per author, blocked ones left
- * out. A few of each model and category's places go to the best posts off X first.
+ * Leaves out a post that attaches nothing and quotes another for its picture or video, when the
+ * post it's from is here too, or a better liked one quoting the same.
+ */
+function withoutRepeats<Post extends KeptPost>(ranked: ReadonlyArray<Post>) {
+  const showing = new Set(ranked.map((post) => post.ownCover))
+  return ranked.filter((post) => {
+    const { ownCover, quotedCover } = post
+    if (ownCover != null || quotedCover == null) return true
+    if (showing.has(quotedCover)) return false
+    showing.add(quotedCover)
+    return true
+  })
+}
+
+/**
+ * The posts the page shows: most liked first, capped per model and per author, blocked ones and
+ * repeats of a quoted video left out. A few of each model and category's places go to the best
+ * posts off X first.
  */
 export function shownPosts<Post extends KeptPost>(
   posts: ReadonlyArray<Post>,
   lists: BlockLists,
 ): Array<Post> {
   const blocked = blocklist(lists)
-  const ranked = posts
-    .toSorted((left, right) => right.score - left.score)
-    .filter((post) => !blocked.hides(post))
+  const ranked = withoutRepeats(
+    posts
+      .toSorted((left, right) => right.score - left.score)
+      .filter((post) => !blocked.hides(post)),
+  )
   const kept = new Set<Post>()
   const perGroup = new Map<string, number>()
   const perAuthor = new Map<string, number>()

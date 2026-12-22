@@ -121,14 +121,17 @@ Every change to the examples is one Neon transaction that also adds one to the `
 - **A copy older than the marker** means a publish failed after the write. The instance reads Neon in the background.
 - **A marker older than the instance's revision** means its own publish failed. The instance publishes again.
 - **Caps** are `KEEP_PER_MODEL`, `KEEP_PER_AUTHOR` and `KEEP_OFF_X` in the contracts, applied by `shownPosts`: 24 posts per model and category, 4 per author, and the first 3 places for the best posts off X. Changing them changes no data.
+- **One card per quoted video.** When a post attaches nothing and quotes another kept post for its picture or video, `shownPosts` leaves the quoting one out.
 
 ### Finding posts
 
 Discovery looks for the new models people post about, not the newest ones:
 
-1. **The models** are the snapshot's, plus those only [OpenRouter's catalog](https://openrouter.ai/api/v1/models?output_modalities=all) lists, which has most models the day they launch. `OpenRouterModels` caches it for 6 hours like any source. A model out for 90 days or less counts as new, and so does a media model with no date, as arenas give few.
+1. **The releases** (`releases.ts`) are models as people talk about them. A board lists GPT-6.3 Astra three times, once for each way it ran it, and posts say "Opus 5.6" for Claude Opus 5.6. Everything below works on one release with one name, and its posts are filed under one of its entries. The entries are the snapshot's, plus those only [OpenRouter's catalog](https://openrouter.ai/api/v1/models?output_modalities=all) lists, which has most models the day they launch. `OpenRouterModels` caches it for 6 hours like any source. A model out for 90 days or less counts as new, and so does a media model with no date, as arenas give few.
 2. **The ranking** is by the last 7 days' Bluesky posts that name the model, about 500 searches, 4 at a time. Names that mean other things, such as "Step 5" or "Studio", are left out.
-3. **The searches** are for the 20 most mentioned: X for the first 15, worded for what the model makes, then Bluesky and Hacker News for all of them, a month back at most.
+3. **The searches** are for the 20 most mentioned, on Bluesky and Hacker News for all of them, a month back at most. They look for a name's words in any order, and Bluesky also without the first, since people write "Astra 6.3" for GPT-6.3 Astra. X allows 15 searches a day, worded for what the model makes, and models with fewer than 3 kept posts go first. An X search that finds 5 posts or fewer is followed by one that asks the other way, by exact name or by loose words. The loose search goes first, except for models that make media, where it finds next to nothing.
+4. **Jev screens** each post, and `judge` decides. The model it was found for shares the credit only with other releases the post names. Jev is offered the image, video and speech categories only when one of those makes that kind of media: otherwise it files a recording of a game Opus coded as a video. News and conspiracy clips about real people are a verdict of their own, `claim`.
+5. **The run reports each model**: posts found, posts showing its output, posts kept. When 10 or more show output and none is kept, the filters are at fault, so the run fails and logs which model.
 
 A post keeps the model id and name it was found under. When a board later lists that model under another id, the next refresh matches the name and moves its posts there (`refilePosts`). A link made with the old id still works.
 

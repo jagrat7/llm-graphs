@@ -18,14 +18,14 @@ import {
   judge,
   listPosts,
   scheduledHnSearches,
-  scheduledSearches,
+  searchXInTurn,
   setBlocked,
   scheduledBlueskySearches,
-  siblings,
   submittedBy,
   toPostLink,
   type DiscoveryModel,
 } from "./discovery"
+import { releasesOf, type Release } from "./releases"
 import { blueskyLink } from "./bluesky"
 import { hnItemUrl } from "./hn-posts"
 
@@ -47,88 +47,73 @@ const today = fc.record({
   within: fc.nat({ max: DAY - 1 }),
 })
 
+const releaseOf = (entry: DiscoveryModel) => releasesOf([entry]).all[0]
+
 const rankedArb = fc.array(
   fc.record({
     name: fc.constantFrom("GPT-6.2 Astra", "Claude Opus 5.5", "Claude Haiku 5", "MAGI-2"),
     age: fc.oneof(fc.integer({ min: 0, max: 90 }), fc.constant(null)),
     makes: fc.constantFrom(null, ...MEDIA),
+    kept: fc.nat(5),
   }),
   { maxLength: 20 },
 )
 
+it.prop([today, rankedArb, fc.array(fc.option(fc.nat(10)), { minLength: 1, maxLength: 5 })])(
+  "searches X at most 15 times, for the releases with under 3 examples first, and in other words only after a search that found few posts",
+  async ({ day, within }, ranked, answers) => {
+    const now = day * DAY + within
+    const releases = ranked.map(({ name, makes: kind }, index) =>
+      releaseOf(model(`m${index}`, name, "", { makes: kind })),
+    )
+    const kept = new Map(releases.map((release, index) => [release, ranked[index].kept]))
+    const enough = (release: Release) => (kept.get(release) ?? 0) >= 3
+
+    const asked: Array<{ release: Release; query: string; found: number | null }> = []
+    await searchXInTurn(
+      releases,
+      (release) => kept.get(release) ?? 0,
+      now,
+      async (release, query) => {
+        const found = answers[asked.length % answers.length]
+        asked.push({ release, query, found })
+        return found
+      },
+    )
+
+    const order = [...releases.filter((each) => !enough(each)), ...releases.filter(enough)]
+    const turns = [...new Set(asked.map(({ release }) => release))]
+    expect(turns).toEqual(order.slice(0, turns.length))
+    if (turns.length < order.length) expect(asked).toHaveLength(15)
+    expect(asked.length).toBeLessThanOrEqual(15)
+    for (const release of turns) {
+      const [first, second, ...more] = asked.filter((each) => each.release === release)
+      expect(more).toEqual([])
+      const few = first.found != null && first.found <= 5
+      if (second) expect(few && second.query !== first.query).toBe(true)
+      else if (few) expect(first).toBe(asked.at(-1))
+    }
+  },
+)
+
 it.prop([today, rankedArb])(
-  "searches each site for the models it's given, in their order: X once each inside its allowance, Hacker News by short name too",
+  "searches Bluesky and Hacker News for every release in its order, from the day before it came out",
   ({ day, within }, ranked) => {
     const now = day * DAY + within
-    const models = ranked.map(({ name, age, makes: kind }, index) =>
-      model(`m${index}`, name, age == null ? "" : isoDay(day - age), { makes: kind }),
+    const releases = ranked.map(({ name, age }, index) =>
+      releaseOf(model(`m${index}`, name, age == null ? "" : isoDay(day - age))),
     )
-
-    const onX = scheduledSearches(models, now)
-    expect(onX.map((search) => search.model)).toEqual(models.slice(0, 15))
-    for (const { model: searched, query } of onX) {
-      expect(query.startsWith(`"${searched.name}" `)).toBe(true)
-    }
-
-    const bluesky = scheduledBlueskySearches(models, now)
-    expect(bluesky.map((search) => search.model)).toEqual(models)
-    bluesky.forEach(({ since }, index) => {
-      const age = ranked[index].age
-      const released = age == null ? null : (day - age - 1) * DAY
-      expect(Date.parse(since)).toBe(Math.max(now - 30 * DAY, released ?? 0))
-    })
-
-    const hn = scheduledHnSearches(models, now)
-    for (const searched of models) {
-      const queries = hn.filter((search) => search.model === searched).map(({ query }) => query)
-      const short = searched.name.replace(/^Claude /, "")
-      expect(queries).toEqual([...new Set([searched.name, short])].map((name) => `"${name}"`))
-    }
-  },
-)
-
-it.prop([today])(
-  "words an X search for what the model makes, and changes a writing model's words every day for three days",
-  ({ day }) => {
-    const wordsOn = (offset: number, kind: DiscoveryModel["makes"]) =>
-      scheduledSearches([{ ...astra, makes: kind }], (day + offset) * DAY)[0]?.query
-    expect(new Set([0, 1, 2].map((offset) => wordsOn(offset, null))).size).toBe(3)
-    for (const kind of MEDIA) {
-      expect([0, 1, 2].map((offset) => wordsOn(offset, null))).not.toContain(wordsOn(0, kind))
-    }
-  },
-)
-
-const family = fc.array(
-  fc.record({
-    word: fc.constantFrom("GPT", "gpt", "Gemini", "Claude"),
-    rest: fc.constantFrom(" 4", "-5.5 Astra", " 6 Carbon"),
-    vendor: fc.constantFrom("openai", "google", null),
-    day: fc.oneof(fc.integer({ min: 19_000, max: 21_000 }), fc.constant(null)),
-  }),
-  { minLength: 1, maxLength: 12 },
-)
-
-it.prop([family])(
-  "weighs a model against its own lab's versions of the same name within a year, both ways",
-  (members) => {
-    const models = members.map(({ word, rest, vendor, day }, index) =>
-      model(`m${index}`, word + rest, day == null ? "" : isoDay(day), { vendor }),
+    const since = ranked.map(({ age }) =>
+      Math.max(now - 30 * DAY, age == null ? 0 : (day - age - 1) * DAY),
     )
-
-    members.forEach((one, left) => {
-      const found = siblings(models[left], models)
-      members.forEach((other, right) => {
-        const related =
-          left !== right &&
-          one.vendor === other.vendor &&
-          one.word.toLowerCase() === other.word.toLowerCase() &&
-          one.day != null &&
-          other.day != null &&
-          Math.abs(one.day - other.day) < 365
-        expect(found.includes(models[right])).toBe(related)
-      })
-    })
+    const bluesky = scheduledBlueskySearches(releases, now)
+    expect([...new Set(bluesky.map(({ release }) => release))]).toEqual(releases)
+    for (const search of bluesky) {
+      expect(Date.parse(search.since)).toBe(since[releases.indexOf(search.release)])
+    }
+    const hn = scheduledHnSearches(releases, now)
+    expect(hn.map(({ release }) => release)).toEqual(releases)
+    expect(hn.map((search) => search.since)).toEqual(since)
   },
 )
 
@@ -297,6 +282,31 @@ it.prop([fc.constantFrom(...MEDIA), fc.constantFrom(...TEXT_CATEGORIES), chance]
     expect(
       judge(screen, { ...astra, makes: medium === "image" ? "video" : "image" }, []),
     ).toBeNull()
+  },
+)
+
+it.prop([
+  fc.double({ min: 0, max: 0.99, noNaN: true }),
+  fc.double({ min: 0, max: 1, noNaN: true }),
+  fc.double({ min: 0, max: 1, noNaN: true }),
+])(
+  "files a demo as coding however much Jev says an agent built it, unless it sees the agent at work or doubts it's code",
+  (agents, share, pAutomation) => {
+    const rest = 1 - agents
+    const categories = { agents, coding: rest * share, none: rest * (1 - share) }
+    const verdict = judge(
+      { ...sure, categories, credited: { [astra.id]: 1 }, pAutomation },
+      astra,
+      [],
+    )
+    if (pAutomation < 0.5) {
+      const coded = share >= MIN_P_CATEGORY + 1e-9
+      const doubted = share < MIN_P_CATEGORY - 1e-9
+      if (coded) expect(verdict?.category).toBe("coding")
+      if (doubted) expect(verdict).toBeNull()
+    } else if (categories.coding < MIN_P_CATEGORY) {
+      expect(verdict?.category).not.toBe("coding")
+    }
   },
 )
 

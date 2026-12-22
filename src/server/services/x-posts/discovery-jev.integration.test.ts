@@ -3,12 +3,17 @@ import { PNG } from "pngjs"
 import { beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
 
-import { BROKEN_AFTER, MIN_TEXT_CONFIDENCE, MIN_TEXT_LIKES } from "#/packages/contracts"
+import {
+  BROKEN_AFTER,
+  MIN_TEXT_CONFIDENCE,
+  MIN_TEXT_LIKES,
+  STARVED_OUTPUTS,
+} from "#/packages/contracts"
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { XPostsService } from "./index"
 import { forgetView } from "./view"
 import { useTestDatabase } from "../db/test-database"
-import { submit } from "./discovery"
+import { discover, submit } from "./discovery"
 import { imageSize } from "./hn-posts"
 import { blueskyView, fetch, network, xMedia, xStatus } from "./test-network"
 
@@ -269,7 +274,7 @@ it("screens intentional ellipses but skips padded samples", async () => {
   })
 })
 
-it("screens the credited language sibling even when the searched media model came out later", async () => {
+it("files a post under the model it names and credits, even when the searched media model came out later", async () => {
   const image = {
     ...writer,
     id: "writer-image",
@@ -277,8 +282,10 @@ it("screens the credited language sibling even when the searched media model cam
     makes: "image" as const,
     releaseDate: "2026-11-25",
   }
+  const mini = { ...writer, name: "Writer Mini" }
   const id = "2059000000000000022"
-  network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type: "photo" }))
+  const text = "Writer Mini wrote this"
+  network.x.set(id, xStatus(id, { text, likes: 20, preview: TALL, type: "photo" }))
   network.jev = () => ({
     answers: {
       ...textAnswers(),
@@ -287,7 +294,7 @@ it("screens the credited language sibling even when the searched media model cam
       automation: { noul: 0 },
     },
   })
-  const report = await submit([id], image.id, [image, writer], { from: "agent" })
+  const report = await submit([id], image.id, [image, mini], { from: "agent" })
   expect(report).toMatchObject({ accepted: [{ model: writer.id, category: "chat" }], errors: [] })
 })
 
@@ -384,4 +391,129 @@ it("says a run is broken when Jev or a site fails every post, but not for one ba
   expect((await offer()).broken).toEqual([
     expect.stringContaining(`Loading posts from X failed ${BROKEN_AFTER} times: `),
   ])
+})
+
+it("offers Jev a media category only when the model, or one the post names, makes that media", async () => {
+  const offered: Array<Array<string>> = []
+  const question = z.object({
+    questions: z.object({ category: z.object({ criteria: z.record(z.string(), z.string()) }) }),
+  })
+  network.jev = (body) => {
+    offered.push(Object.keys(question.parse(body).questions.category.criteria))
+    return { answers: textAnswers() }
+  }
+  const media = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"]
+  const offer = async (id: string, text: string) => {
+    network.x.set(id, xStatus(id, { text, likes: 20, preview: TALL }))
+    const models = [writer, { ...magi, name: "Film Maker" }]
+    await submit([id], writer.id, models, { from: "agent" })
+    return offered.at(-1)?.filter((key) => media.includes(key))
+  }
+
+  expect(await offer("2059000000000000030", "Writer coded this game")).toEqual([])
+  expect(await offer("2059000000000000031", "Writer's script, shot in Film Maker")).toEqual([
+    "video",
+  ])
+  for (const keys of offered) expect(keys).toEqual(expect.arrayContaining(["coding", "none"]))
+})
+
+/** A model its board lists once for each way it was run, as with GPT-6.3 Astra. */
+const runs = ["nova-2", "nova-2-persistent", "nova-2-default-prompt"].map((id) => ({
+  id,
+  name: "Claude Nova 2",
+  vendor: "anthropic",
+  releaseDate: "2026-11-30",
+  makes: null,
+}))
+
+function novaPosts(count: number) {
+  for (let index = 0; index < count; index++) {
+    const rkey = `3n3lxewjo${String.fromCharCode(97 + index)}222`
+    const view = blueskyView(DID, "artist.bsky.social", rkey, {
+      thumb: CLIP,
+      width: 1920,
+      height: 1080,
+    })
+    network.bluesky.set(`${DID}/${rkey}`, {
+      ...view,
+      likeCount: 20,
+      record: { ...view.record, text: "One prompt, one game, by Nova 2", createdAt: NOVA_DAY },
+    })
+  }
+}
+const NOVA_DAY = "2026-12-01T00:00:00.000Z"
+const DISCOVERED_AT = Date.parse("2026-12-02T06:00:00Z")
+
+const novaAnswers =
+  (category: Record<string, number>, credit = 0.95) =>
+  (body: unknown) => {
+    const { questions } = z.object({ questions: z.record(z.string(), z.unknown()) }).parse(body)
+    const credits = Object.keys(questions).filter((key) => key.startsWith("credited:"))
+    return {
+      answers: {
+        verdict: { choice: "output", probabilities: { output: 0.95 } },
+        category: { choice: "coding", probabilities: category },
+        suitable: { noul: 0.9 },
+        writing: { noul: 0 },
+        automation: { noul: 0 },
+        ...Object.fromEntries(credits.map((key) => [key, { noul: credit }])),
+      },
+    }
+  }
+
+it("finds a new model's posts by the name people use and keeps them, however many times a board lists it", async () => {
+  network.bluesky.clear()
+  novaPosts(1)
+  network.jev = novaAnswers({ coding: 0.95 })
+  const report = await discover(runs, DISCOVERED_AT)
+  expect(report).toMatchObject({
+    accepted: [{ model: "nova-2", category: "coding" }],
+    trending: [{ model: "Claude Nova 2", found: 1, outputs: 1, kept: 1 }],
+    broken: [],
+  })
+  expect((await XPostsService.examples())?.posts).toHaveLength(1)
+})
+
+it("says a run is broken when a model's posts show its output and every one is dropped", async () => {
+  network.bluesky.clear()
+  novaPosts(STARVED_OUTPUTS)
+  network.jev = novaAnswers({ coding: 0.4, none: 0.6 })
+  expect(await discover(runs, DISCOVERED_AT)).toMatchObject({
+    accepted: [],
+    trending: [{ outputs: STARVED_OUTPUTS, kept: 0 }],
+    broken: [expect.stringContaining("Claude Nova 2 got no example")],
+  })
+})
+
+it("doesn't blame the filters for posts that credit another model, and counts a post for the one that got it", async () => {
+  network.bluesky.clear()
+  novaPosts(STARVED_OUTPUTS)
+  network.jev = novaAnswers({ coding: 0.95 }, 0.2)
+  expect(await discover(runs, DISCOVERED_AT)).toMatchObject({
+    accepted: [],
+    trending: [{ found: STARVED_OUTPUTS, outputs: 0, kept: 0 }],
+    broken: [],
+  })
+
+  const rival = { ...runs[0], id: "vega-3", name: "Vega 3" }
+  const [key, post] = [...network.bluesky][0] ?? []
+  const view = z.looseObject({ record: z.looseObject({}) }).parse(post)
+  network.bluesky.clear()
+  network.bluesky.set(`${key}x`, {
+    ...view,
+    uri: `at://${DID}/app.bsky.feed.post/3n3lxewjoz222`,
+    record: { ...view.record, text: "I asked Nova 2 and Vega 3, and Vega 3 made this game" },
+  })
+  network.jev = (body) => {
+    const { answers } = novaAnswers({ coding: 0.95 })(body)
+    return { answers: { ...answers, "credited:nova-2": { noul: 0.1 } } }
+  }
+  const { trending, accepted } = await discover([...runs, rival], DISCOVERED_AT)
+  expect(accepted).toMatchObject([{ model: "vega-3" }])
+  expect(new Map(trending.map(({ model, kept }) => [model, kept]))).toEqual(
+    new Map([
+      ["Claude Nova 2", 0],
+      ["Vega 3", 1],
+    ]),
+  )
 })

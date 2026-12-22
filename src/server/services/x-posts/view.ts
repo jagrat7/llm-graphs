@@ -40,7 +40,7 @@ let verifying: Promise<void> | undefined
 let publishing: Promise<void> | undefined
 let publishRetryAt = 0
 
-/** The page's examples from the kept posts: most liked first, capped, blocked ones left out. */
+/** The page's examples from the kept posts, as `shownPosts` picks them. */
 export function buildPayload(
   posts: ReadonlyArray<KeptPost & { content: PostContent }>,
   blocks: BlockLists,
