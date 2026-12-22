@@ -67,7 +67,7 @@ export function CategoryIcon({
 function ChipContent({ category, label }: { category: CategoryKey; label: string }) {
   return (
     <>
-      <CategoryIcon category={category} />
+      <CategoryIcon category={category} className="max-sm:hidden" />
       {label}
     </>
   )
@@ -140,6 +140,7 @@ export function CategoryTabs({
   const [hint, setHint] = useState(false)
   const lastPick = useRef<number | null>(null)
   const quickPicks = useRef(0)
+  const touched = useRef(false)
   const dismissed = useRef(false)
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -185,7 +186,8 @@ export function CategoryTabs({
   /**
    * Shift-click adds the chip to the open ones; the router leaves a modified click to the
    * browser, so it is navigated here. A quick run of plain picks, each replacing the last,
-   * earns the hint, except on touch, which has no Shift, or once the reader has closed it.
+   * earns the hint, except on touch, which has no Shift, or once the reader has closed it. The
+   * press before the click says it was a touch, as Safari's click doesn't.
    */
   function pick(event: MouseEvent<HTMLAnchorElement>, isOpen: boolean, add: () => void) {
     if (event.shiftKey) {
@@ -198,25 +200,28 @@ export function CategoryTabs({
       return
     }
     if (isOpen) return
-    const touch = "pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch"
     const previous = lastPick.current
     lastPick.current = event.timeStamp
     const quick = previous != null && event.timeStamp - previous < QUICK_PICKS_MS
     quickPicks.current = quick ? quickPicks.current + 1 : 1
-    if (touch || quickPicks.current < QUICK_PICKS || dismissed.current) return
+    if (touched.current || quickPicks.current < QUICK_PICKS || dismissed.current) return
     dismissed.current = hintDismissed()
     if (!dismissed.current) showHint()
   }
 
-  // A chip chosen past the row's edge, or opened from a link, is scrolled into view, without
-  // moving the page the way scrollIntoView would.
+  // A chip chosen past the row's edge or under its fade, or opened from a link, is scrolled into
+  // view, without moving the page the way scrollIntoView would.
   useEffect(() => {
     const nav = row.current
     const chip = nav?.querySelector<HTMLElement>("[data-current]")
     if (nav == null || chip == null) return
     const start = chip.offsetLeft
     const end = start + chip.offsetWidth
-    if (start >= nav.scrollLeft && end <= nav.scrollLeft + nav.clientWidth) return
+    // A phone's fade is the row's scroll padding; the row's own ends have none.
+    const fade = Number.parseFloat(getComputedStyle(nav).scrollPaddingLeft) || 0
+    const before = nav.scrollLeft + Math.min(fade, start)
+    const after = nav.scrollLeft + nav.clientWidth - Math.min(fade, nav.scrollWidth - end)
+    if (start >= before && end <= after) return
     nav.scrollLeft = start - (nav.clientWidth - chip.offsetWidth) / 2
   }, [current])
 
@@ -257,6 +262,9 @@ export function CategoryTabs({
       <nav
         ref={watch}
         onScroll={(event) => measure(event.currentTarget)}
+        onPointerDownCapture={(event) => {
+          touched.current = event.pointerType === "touch"
+        }}
         aria-label={
           target === "graph"
             ? "Graphs by category"
@@ -264,7 +272,7 @@ export function CategoryTabs({
               ? "Usage by category"
               : "Examples by category"
         }
-        className="no-scrollbar flex justify-center-safe gap-1 overflow-x-auto overscroll-x-contain"
+        className="no-scrollbar flex justify-center-safe gap-1 overflow-x-auto overscroll-x-contain max-sm:scroll-px-8"
       >
         {CATEGORY_GRAPHS.filter((graph) => only == null || only.includes(graph.key)).map(
           (graph) => {
@@ -321,7 +329,10 @@ export function CategoryTabs({
                 {content}
                 {/* A click on an open chip closes it. */}
                 {isOpen ? (
-                  <RiCloseLine aria-hidden="true" className="-me-1 size-3.5 opacity-60" />
+                  <RiCloseLine
+                    aria-hidden="true"
+                    className="-me-1 size-3.5 opacity-60 max-sm:hidden"
+                  />
                 ) : null}
               </>
             )
@@ -392,7 +403,7 @@ export function CategoryTabs({
       {hidden.after && <PageButton direction={1} onPage={page} />}
       <div
         role="status"
-        className="pointer-events-none absolute top-full left-1/2 z-20 mt-1 -translate-x-1/2"
+        className="pointer-events-none absolute top-full left-1/2 z-20 mt-1 -translate-x-1/2 pointer-coarse:hidden"
       >
         {hint ? (
           <p className="bg-popover text-popover-foreground ring-foreground/10 text-control animate-in fade-in-0 slide-in-from-top-1 pointer-events-auto flex items-center gap-1.5 rounded-md py-1 pr-1 pl-2.5 whitespace-nowrap shadow-md ring-1 duration-200 motion-reduce:animate-none">
@@ -420,8 +431,8 @@ export function CategoryTabs({
 
 /**
  * Pages the row toward the chips past its edge, over a fade so the cut chip reads as more to
- * come. Keyboard focus already scrolls the row to each chip, so the button stays out of the tab
- * order.
+ * come. A phone swipes the row, so it keeps just the fade. Keyboard focus already scrolls the row
+ * to each chip, so the button stays out of the tab order.
  */
 function PageButton({
   direction,
@@ -435,8 +446,10 @@ function PageButton({
   return (
     <div
       className={cn(
-        "from-background pointer-events-none absolute inset-y-0 flex items-center from-60% to-transparent",
-        direction === 1 ? "right-0 bg-linear-to-l pl-6" : "left-0 bg-linear-to-r pr-6",
+        "from-background pointer-events-none absolute inset-y-0 flex items-center from-60% to-transparent max-sm:from-0%",
+        direction === 1
+          ? "right-0 bg-linear-to-l pl-6 max-sm:pl-8"
+          : "left-0 bg-linear-to-r pr-6 max-sm:pr-8",
       )}
     >
       <button
@@ -446,7 +459,7 @@ function PageButton({
         onClick={() => onPage(direction)}
         className={cn(
           buttonVariants({ variant: "ghost", size: "icon-lg" }),
-          "text-muted-foreground pointer-events-auto",
+          "text-muted-foreground pointer-events-auto max-sm:hidden",
         )}
       >
         <Icon />

@@ -118,7 +118,7 @@ export function SourceSelect({
                       value={source}
                       data-axis={axis}
                       data-source-category={info.sources[source].category}
-                      className="pr-7"
+                      className="pr-7 max-sm:*:items-center"
                     >
                       <SourceLogo source={source} className="size-3" />
                       {sourceLabel(source, info)}
