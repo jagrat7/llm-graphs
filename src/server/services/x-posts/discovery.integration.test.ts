@@ -603,7 +603,8 @@ it("replays a post under the release that got it, and times a release from its l
   network.bluesky.set(key, { ...view, record: { ...view.record, text } })
   network.jev = (body) => {
     const { answers } = novaAnswers({ coding: 0.95 })(body)
-    return { answers: { ...answers, [`credited:${runs[0].id}`]: { noul: 0.1 } } }
+    // The id OpenRouter's name gives it.
+    return { answers: { ...answers, "credited:claude-nova-2": { noul: 0.1 } } }
   }
   const vega = { ...runs[0], id: "vega-3", name: "Vega 3" }
   await discover(
