@@ -129,13 +129,14 @@ export function SeriesChart({
     days.length > 20 ? (/-(01|15)$/.test(day) ? [index] : []) : index % 4 === 0 ? [index] : [],
   )
   const halfDate = (index: number) => formatDay(days[index]).length * HALF_CHARACTER
-  const tickX = (index: number) => (narrow ? Math.min(x(index), width - halfDate(index)) : x(index))
   const ticks = narrow
     ? dates.reduce<Array<number>>((kept, index) => {
         const previous = kept.at(-1)
+        // A date with no room under its own day goes: moved aside, it would name another day.
         const fits =
-          previous == null ||
-          tickX(index) - halfDate(index) >= tickX(previous) + halfDate(previous) + TICK_GAP
+          x(index) + halfDate(index) <= width &&
+          (previous == null ||
+            x(index) - halfDate(index) >= x(previous) + halfDate(previous) + TICK_GAP)
         return fits ? [...kept, index] : kept
       }, [])
     : dates
@@ -200,7 +201,7 @@ export function SeriesChart({
       {ticks.map((index) => (
         <text
           key={days[index]}
-          x={tickX(index)}
+          x={x(index)}
           y={height - 4}
           textAnchor="middle"
           className="fill-muted-foreground"
