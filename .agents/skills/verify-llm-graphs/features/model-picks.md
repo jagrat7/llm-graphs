@@ -12,6 +12,7 @@ A reader starts on a default set of models for the current benchmark, can pick t
 - `picks-too-few` warns when fewer than two models are selected.
 - `picks-unknown` shows an empty state with a recovery action when no pick matches.
 - `picks-picker` adds and removes models through the picker popover and chips **(browser)**.
+- `picks-highlight` lights one model up on the chart from its key entry: hover or focus, or on a phone a tap that holds it (`Highlight <model name>`), where the entry has no `×`. The chart always names that model, however crowded **(browser: [`phone-axes.mjs`](../journeys/phone-axes.mjs), [`phone-names.mjs`](../journeys/phone-names.mjs))**.
 - `picks-reset` drops custom picks back to the defaults **(browser)**.
 
 ## How to get to it (user POV)

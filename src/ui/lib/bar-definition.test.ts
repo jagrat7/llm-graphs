@@ -13,12 +13,13 @@ import {
   captionLines,
   effortLetter,
   layoutBars,
+  phoneBarsMinWidth,
 } from "#/ui/lib/bar-definition"
 import { modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { formatMetric, metricAxisLabel } from "#/ui/lib/metrics"
 import { effortLabel } from "#/ui/lib/model-view"
-import { boxesOverlap, LABEL_WIDTH_RATIO } from "#/ui/lib/plot-labels"
+import { boxesOverlap, LABEL_WIDTH_RATIO, NARROW_LABEL_TYPE } from "#/ui/lib/plot-labels"
 import { barGroups } from "#/ui/lib/stacking"
 
 const info = ProvidersService.info()
@@ -44,7 +45,11 @@ function plotData(list: Array<Model>, flat: "x" | "y" = "x") {
 /** Lays the width-dependent definition out through the same runtime the adapter uses. */
 function barScene(
   list: Array<Model>,
-  { flat = "x", highlight = null }: { flat?: "x" | "y"; highlight?: string | null } = {},
+  {
+    flat = "x",
+    highlight = null,
+    phoneWidth,
+  }: { flat?: "x" | "y"; highlight?: string | null; phoneWidth?: number } = {},
 ) {
   const definition = barDefinition(plotData(list, flat), {
     flat,
@@ -55,9 +60,13 @@ function barScene(
       flat === "x"
         ? { x: "artificialAnalysis", y: "terminalBench" }
         : { x: "terminalBench", y: "artificialAnalysis" },
+    ...(phoneWidth == null ? {} : { phone: true, minWidth: phoneWidth }),
   })
 
-  return createChartRuntime<PlotPoint>().render(definition, SIZE)
+  return createChartRuntime<PlotPoint>().render(definition, {
+    ...SIZE,
+    width: phoneWidth ?? SIZE.width,
+  })
 }
 
 function flatten(nodes: ReadonlyArray<SceneNode>): Array<SceneNode> {
@@ -314,6 +323,42 @@ describe("bar captions", () => {
 
       for (const line of lines)
         if (line.endsWith("…")) expect(line.length).toBeLessThanOrEqual(fits)
+    },
+  )
+
+  it.prop([priced, fc.array(name, { minLength: 7, maxLength: 7 }), flatAxis], SCENE_RUNS)(
+    "writes every name whole on a phone, with each group inside the width it asks for",
+    (list, names, flat) => {
+      const ids = [...new Set(list.map((model) => model.model))]
+      const renamed = list.map((model) => ({
+        ...model,
+        displayName: names[ids.indexOf(model.model)],
+      }))
+      const data = plotData(renamed, flat)
+      const spread = flat === "x" ? "y" : "x"
+      const phoneWidth = phoneBarsMinWidth(data, spread, (value) =>
+        formatMetric(
+          value,
+          data.metrics[spread]!,
+          spread === "y" ? "terminalBench" : "artificialAnalysis",
+          info,
+        ),
+      )
+      const chartScene = barScene(renamed, { flat, phoneWidth })
+
+      for (const series of data.series) {
+        const lines = [0, 1].flatMap(
+          (index) => label(chartScene, `${series.key}:name:${index}`) ?? [],
+        )
+
+        expect(lines.map((line) => line.text).join(" ")).toBe(series.label)
+        for (const line of lines) {
+          const half = NARROW_LABEL_TYPE.width(line.text, line.fontSize ?? 0) / 2
+
+          expect(line.x - half).toBeGreaterThanOrEqual(0)
+          expect(line.x + half).toBeLessThanOrEqual(phoneWidth)
+        }
+      }
     },
   )
 

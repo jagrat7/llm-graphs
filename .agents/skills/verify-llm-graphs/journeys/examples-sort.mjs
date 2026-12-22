@@ -145,7 +145,9 @@ export default async function examplesSort({ page, step, check }) {
   })
 
   await step("phone light", async () => {
-    await page.getByRole("button", { name: "Switch to light theme" }).click()
+    await page.getByRole("button", { name: "Examples menu" }).click()
+    await page.getByRole("switch", { name: "Dark theme" }).click()
+    await page.keyboard.press("Escape")
     await page.waitForTimeout(800)
     return fits()
   })

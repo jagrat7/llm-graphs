@@ -1,4 +1,4 @@
-import type { FocusEvent, HTMLAttributes } from "react"
+import type { FocusEvent, HTMLAttributes, PointerEvent } from "react"
 
 import {
   RiArrowDownSLine,
@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/ui/comp
 import { Skeleton } from "#/ui/components/ui/skeleton"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { cn } from "#/ui/lib/utils"
+import { usePhoneLayout } from "#/ui/lib/viewport"
 
 /**
  * The picks are a key, three columns by three rows: fixed cells line up the way the axes'
@@ -53,6 +54,13 @@ const COLUMN_RULE_CLASS =
 const LEGEND_RULE_CLASS = cn(COLUMN_RULE_CLASS, "*:nth-[3n]:after:hidden")
 const OVERFLOW_RULE_CLASS = cn(COLUMN_RULE_CLASS, "*:nth-[2n]:after:hidden")
 
+/**
+ * On a phone the key of the chart above holds whole names, wrapped where they must be, and each
+ * cell is tapped to light its model up. A filter keeps the compact cells and their remove buttons.
+ */
+const PHONE_KEY_CLASS =
+  "max-sm:auto-rows-[minmax(var(--control-lg),auto)] max-sm:grid-cols-2 max-sm:gap-y-0 max-sm:*:after:hidden"
+
 /** Uneven on purpose: model names differ in length, so equal blocks read as fake. */
 const SKELETON_WIDTHS = ["w-20", "w-16", "w-24", "w-14", "w-20", "w-16", "w-24", "w-12", "w-20"]
 
@@ -62,7 +70,10 @@ type ModelPickerProps = {
   onChange: (models: Array<string>) => void
   /** Restores the default comparison; the list offers a reset only when this is given. */
   onReset?: () => void
-  /** Reports the model whose entry is hovered or focused, so the chart can emphasise it. */
+  /**
+   * Reports the model whose entry is hovered, focused or, on a phone, tapped, so the chart can
+   * emphasise it. Given, the picks are that chart's key.
+   */
   onHighlightChange?: (model: string | null) => void
   className?: string
   disabled?: boolean
@@ -117,9 +128,21 @@ export function ModelPicker({
   const [hoveredModel, setHoveredModel] = useState<string | null>(null)
   const [listModel, setListModel] = useState<string | null>(null)
   const [focusedModel, setFocusedModel] = useState<string | null>(null)
-  const highlightedModel = hoveredModel ?? listModel ?? focusedModel
+  // Held by a tap on a phone's key until the next one. Wider layouts have no toggle to let it go,
+  // so turning the phone sideways sets it aside.
+  const [heldModel, setHeldModel] = useState<string | null>(null)
+  const phoneLayout = usePhoneLayout()
+  const highlightedModel =
+    hoveredModel ?? listModel ?? focusedModel ?? (phoneLayout ? heldModel : null)
+  const isKey = onHighlightChange != null
+
+  // A removed model takes its hold with it, so picking it again doesn't dim the chart.
+  if (heldModel != null && !value.some((model) => model.model === heldModel)) setHeldModel(null)
   const highlightHandlers = (model: string) => ({
-    onPointerEnter: () => setHoveredModel(model),
+    // A finger's press isn't a hover: it would light the model for just as long as it lasts.
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType !== "touch") setHoveredModel(model)
+    },
     onPointerLeave: () => setHoveredModel((current) => (current === model ? null : current)),
     onFocus: () => setFocusedModel(model),
     onBlur: (event: FocusEvent<HTMLElement>) => {
@@ -128,6 +151,12 @@ export function ModelPicker({
 
       setFocusedModel((current) => (current === model ? null : current))
     },
+  })
+
+  const keyEntry = (model: string) => ({
+    inKey: isKey,
+    held: heldModel === model,
+    onHeldChange: isKey ? (next: boolean) => setHeldModel(next ? model : null) : undefined,
   })
 
   // An unmounted entry never reports leaving or blurring — whether it was deselected or
@@ -283,7 +312,7 @@ export function ModelPicker({
                         size="sm"
                         disabled={disabled}
                         aria-label={all ? "Models, all shown" : `Models, ${value.length} selected`}
-                        className="text-foreground h-control-md gap-1 px-2"
+                        className="text-foreground h-control-md gap-1 px-2 max-sm:h-[calc(var(--control-xl)-0.25rem)]"
                       />
                     }
                   >
@@ -363,18 +392,26 @@ export function ModelPicker({
           </ComboboxInput>
         </div>
         {isLoading ? (
-          <div aria-hidden="true" className={LEGEND_GRID_CLASS}>
+          <div aria-hidden="true" className={cn(LEGEND_GRID_CLASS, isKey && PHONE_KEY_CLASS)}>
             {SKELETON_WIDTHS.map((width, index) => (
-              <Skeleton key={index} className={cn("my-auto h-3 rounded-sm", width)} />
+              <Skeleton
+                key={index}
+                // A phone's chart opens on four models.
+                className={cn("my-auto h-3 rounded-sm max-sm:nth-[n+5]:hidden", width)}
+              />
             ))}
           </div>
         ) : value.length > 0 ? (
-          <ul aria-label="Selected models" className={cn(LEGEND_GRID_CLASS, LEGEND_RULE_CLASS)}>
+          <ul
+            aria-label="Selected models"
+            className={cn(LEGEND_GRID_CLASS, LEGEND_RULE_CLASS, isKey && PHONE_KEY_CLASS)}
+          >
             {shown.map((model) => (
               <LegendEntry
                 key={model.model}
                 model={model}
                 onRemove={() => removeModel(model.model)}
+                {...keyEntry(model.model)}
                 {...highlightHandlers(model.model)}
               />
             ))}
@@ -392,7 +429,10 @@ export function ModelPicker({
                         variant="ghost"
                         size="sm"
                         aria-label={`Show ${hidden.length} more selected models`}
-                        className="text-muted-foreground h-chip w-full justify-start px-1.5"
+                        className={cn(
+                          "text-muted-foreground h-chip w-full justify-start px-1.5",
+                          isKey && "max-sm:h-control-sm",
+                        )}
                       />
                     }
                   >
@@ -404,13 +444,15 @@ export function ModelPicker({
                       className={cn(
                         "grid max-h-64 auto-rows-(--chip) grid-cols-2 gap-1 overflow-y-auto",
                         OVERFLOW_RULE_CLASS,
+                        isKey && PHONE_KEY_CLASS,
                       )}
                     >
                       {hidden.map((model) => (
                         <LegendEntry
                           key={model.model}
                           model={model}
-                          onRemove={() => onChange(selected.filter((id) => id !== model.model))}
+                          onRemove={() => removeModel(model.model)}
+                          {...keyEntry(model.model)}
                           {...highlightHandlers(model.model)}
                         />
                       ))}
@@ -454,17 +496,36 @@ export function ModelPicker({
   )
 }
 
-/** One pick in the key: the chart's mark for it, its name, and a way to drop it. */
+/**
+ * One pick in the key: the chart's mark for it, its name, and a way to drop it. On a phone an
+ * entry of a chart's key is a toggle that lights its model up instead, as the remove button is
+ * too small there to tell from it.
+ */
 function LegendEntry({
   model,
   onRemove,
+  inKey,
+  held,
+  onHeldChange,
   ...props
-}: { model: PickableModel; onRemove: () => void } & HTMLAttributes<HTMLLIElement>) {
+}: {
+  model: PickableModel
+  onRemove: () => void
+  /** Part of a chart's key rather than a filter. */
+  inKey: boolean
+  held: boolean
+  onHeldChange?: (held: boolean) => void
+} & HTMLAttributes<HTMLLIElement>) {
   return (
     <li
       data-slot="model-picker-entry"
       title={model.displayName}
-      className="group/entry text-control hover:bg-muted focus-within:bg-muted relative flex min-w-0 items-center gap-1.5 rounded-sm ps-1.5 font-medium transition-colors"
+      className={cn(
+        "group/entry text-control hover:bg-muted focus-within:bg-muted relative flex min-w-0 items-center gap-1.5 rounded-sm ps-1.5 font-medium transition-colors",
+        // Only a held entry is filled, or the last one tapped would still look held.
+        inKey &&
+          "max-sm:focus-within:bg-transparent max-sm:has-aria-pressed:bg-foreground/12 max-sm:leading-tight",
+      )}
       {...props}
     >
       {/* Grey at rest so the key doesn't compete with the chart; a hover or focus brings
@@ -474,10 +535,33 @@ function LegendEntry({
         color={model.chartColor}
         className="size-3 grayscale transition-[filter] group-focus-within/entry:grayscale-0 group-hover/entry:grayscale-0 pointer-coarse:grayscale-0"
       />
-      <span className="min-w-0 flex-1 truncate">{model.displayName}</span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate",
+          inKey && "max-sm:overflow-visible max-sm:whitespace-normal",
+        )}
+      >
+        {model.displayName}
+      </span>
+      {onHeldChange ? (
+        <button
+          type="button"
+          aria-label={`Highlight ${model.displayName}`}
+          aria-pressed={held}
+          onClick={() => onHeldChange(!held)}
+          // The held state says what is lit; focus staying behind after a tap must not.
+          onFocus={(event) => event.stopPropagation()}
+          className="focus-visible:ring-ring/30 focus-visible:border-ring absolute inset-0 rounded-sm border border-transparent outline-none focus-visible:ring-2 sm:hidden"
+        />
+      ) : null}
       {/* Laid over the name's tail rather than beside it, so showing it never re-truncates
           the name. Touch has no hover to reveal it, so there it always shows, in line. */}
-      <span className="from-muted via-muted absolute inset-y-0 end-0 flex items-center rounded-e-sm bg-linear-to-l via-70% to-transparent ps-3 pe-0.5 opacity-0 group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 pointer-coarse:static pointer-coarse:bg-none pointer-coarse:ps-0 pointer-coarse:opacity-100">
+      <span
+        className={cn(
+          "from-muted via-muted absolute inset-y-0 end-0 flex items-center rounded-e-sm bg-linear-to-l via-70% to-transparent ps-3 pe-0.5 opacity-0 group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 pointer-coarse:static pointer-coarse:bg-none pointer-coarse:ps-0 pointer-coarse:opacity-100",
+          inKey && "max-sm:hidden",
+        )}
+      >
         <Button
           variant="ghost"
           size="icon-xs"

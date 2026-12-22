@@ -33,7 +33,8 @@ export type PostModel = Pick<PickableModel, "displayName" | "logoUrl" | "chartCo
 type Quote = NonNullable<XPost["quote"]>
 type Media = XPost["media"][number]
 
-export const X_POST_ROW_CLASS = "flex flex-wrap gap-x-3 gap-y-6 [--row:8.5rem] sm:[--row:14rem]"
+export const X_POST_ROW_CLASS =
+  "flex flex-wrap gap-x-3 gap-y-4 [--row:8.5rem] sm:gap-y-6 sm:[--row:14rem]"
 
 const RATIO_RANGE = [3 / 4, 2.2] as const
 const TEXT_RATIO = 4 / 3
@@ -70,20 +71,32 @@ const onXCdn = (url: string) => url.startsWith("https://pbs.twimg.com/")
 export type RatioStyle = CSSProperties & { "--ratio": number }
 
 export const POST_CARD_CLASS =
-  "bg-card ring-foreground/10 has-[button:hover]:ring-foreground/30 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col shadow-sheet rounded-lg ring-1 transition-shadow sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]"
+  "bg-card ring-foreground/10 has-[button:hover]:ring-foreground/30 relative flex min-w-0 grow-(--ratio) basis-[calc(var(--ratio)*var(--row))] flex-col shadow-sheet rounded-lg ring-1 transition-shadow max-sm:basis-full sm:max-w-[calc(var(--ratio)*var(--row)*1.5)]"
 export const PLATE_TRIGGER_CLASS =
   "focus-visible:after:outline-ring block w-full cursor-pointer text-left after:absolute after:-inset-px after:rounded-lg focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-solid"
 export const PLATE_CLASS =
   "bg-muted border-foreground/10 relative block aspect-(--ratio) w-full overflow-hidden rounded-t-lg border-b"
+/** On a phone a tall plate stops at half the screen and shows its whole image inside that. */
+export const PLATE_MEDIA_CLASS = "max-sm:max-h-[50svh]"
+export const PLATE_IMAGE_CLASS = "size-full object-cover object-top max-sm:object-contain"
 export const POST_DIALOG_CLASS =
   "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-y-auto overscroll-contain p-0 sm:max-w-xl lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:overflow-hidden"
+/** On touch the close button stays put while the post scrolls under it. */
+export const POST_DIALOG_HEADER_CLASS =
+  "p-4 pointer-coarse:max-lg:sticky pointer-coarse:max-lg:top-0 pointer-coarse:max-lg:z-10 pointer-coarse:max-lg:-mb-px pointer-coarse:max-lg:border-b pointer-coarse:max-lg:bg-popover"
+/** Media fits the open post whole; on touch, whole below the header that stays over it, so a
+    video's controls are on screen on a phone held sideways. */
+export const POST_DIALOG_FIT_CLASS =
+  "block max-h-[calc(100dvh-2rem)] w-full object-contain pointer-coarse:max-lg:max-h-[calc(100dvh-4rem-var(--title-line-height)-2px)]"
 export const POST_DIALOG_MEDIA_CLASS =
   "border-border bg-muted flex shrink-0 flex-col gap-px max-lg:border-y lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:justify-center-safe lg:overflow-y-auto lg:border-r"
 export const POST_DIALOG_BODY_CLASS =
   "flex flex-col gap-4 p-4 lg:col-start-2 lg:overflow-y-auto lg:pt-0"
 export const CAPTION_CLASS = "@container flex min-w-0 grow flex-col gap-1 px-2.5 pt-2 pb-2.5"
+/** A finger-high link on a phone. `CREDIT_ROW_CLASS` lets it reach into the caption's padding. */
 export const CREDIT_LINK_CLASS =
-  "text-muted-foreground hover:text-foreground text-2xs relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm"
+  "text-muted-foreground hover:text-foreground text-2xs max-sm:text-control max-sm:min-h-control-sm relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm max-sm:[&_svg]:size-3.5"
+export const CREDIT_ROW_CLASS = "max-sm:-mb-2.5"
 export const POST_STATS_CLASS = cn(
   COUNT_TEXT_CLASS,
   "text-muted-foreground text-control flex items-center gap-3",
@@ -153,7 +166,10 @@ export function PostModels({
           ) : null}
           <span className="flex min-w-0 items-center gap-1.5">
             <ModelLogo logoUrl={model.logoUrl} color={model.chartColor} className="size-3.5" />
-            <span className="min-w-0" style={{ color: seriesLabelColor(model.chartColor) }}>
+            <span
+              className="min-w-0 max-sm:in-[figcaption]:truncate"
+              style={{ color: seriesLabelColor(model.chartColor) }}
+            >
               {model.displayName}
             </span>
           </span>
@@ -163,21 +179,22 @@ export function PostModels({
   )
 }
 
-/** Two lines of a post's text, growing into whatever height the card's row leaves spare. The
-    hidden copy sizes the box, so a card shows no more than two lines when it sets the row. */
-/** More than two lines of the widest card hold: a long post's whole text is only in its preview. */
+/** More than three lines of the widest phone card hold: a long post's whole text is only in its preview. */
 const CAPTION_CHARACTERS = 280
 
 const captionOf = (text: string) => Array.from(text).slice(0, CAPTION_CHARACTERS).join("")
 
+/** Two lines of a post's text, growing into whatever height the card's row leaves spare. The
+    hidden copy sizes the box, so a card shows no more than two lines when it sets the row. A
+    phone's card has a row to itself, so there the text is simply cut at three lines. */
 export function CaptionText({ children }: { children: string }) {
   const caption = captionOf(children)
   return (
     <div className="text-muted-foreground text-control/relaxed pointer-events-none relative grow wrap-anywhere">
-      <p aria-hidden="true" className="invisible line-clamp-2">
+      <p aria-hidden="true" className="invisible line-clamp-2 max-sm:hidden">
         {caption}
       </p>
-      <p className="fade-overflow absolute inset-0">{caption}</p>
+      <p className="sm:fade-overflow max-sm:line-clamp-3 sm:absolute sm:inset-0">{caption}</p>
     </div>
   )
 }
@@ -212,7 +229,6 @@ function Avatar({ url, className }: { url: string; className: string }) {
 }
 
 function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
-  const className = "block max-h-[calc(100dvh-2rem)] w-full object-contain"
   const style = { aspectRatio: `${media.width} / ${media.height}` }
 
   if (media.videoUrl) {
@@ -226,7 +242,7 @@ function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
         muted={media.kind === "gif"}
         loop={media.kind === "gif"}
         playsInline
-        className={className}
+        className={POST_DIALOG_FIT_CLASS}
         style={style}
       />
     )
@@ -236,7 +252,7 @@ function PostMedia({ media, autoPlay }: { media: Media; autoPlay: boolean }) {
     <img
       src={fullImageUrl(media.previewUrl)}
       alt={media.alt ?? ""}
-      className={className}
+      className={POST_DIALOG_FIT_CLASS}
       style={style}
     />
   )
@@ -266,7 +282,7 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
           type="button"
           className={cn(
             QUOTE_CLASS,
-            "bg-muted hover:border-foreground/40 text-2xs relative cursor-pointer flex-row items-start gap-2 border-transparent p-1.5 transition-colors @max-[11rem]:flex-col",
+            "bg-muted hover:border-foreground/40 text-2xs max-sm:text-control relative cursor-pointer flex-row items-start gap-2 border-transparent p-1.5 transition-colors @max-[11rem]:flex-col",
           )}
         />
       }
@@ -351,7 +367,9 @@ export function XPostCard({
           <span
             className={cn(
               PLATE_CLASS,
-              (excerpt || !cover) && "flex aspect-auto min-h-(--row) items-center p-4",
+              excerpt || !cover
+                ? "flex aspect-auto min-h-(--row) items-center p-4"
+                : PLATE_MEDIA_CLASS,
             )}
           >
             {excerpt ? (
@@ -361,7 +379,7 @@ export function XPostCard({
                 {...plateImage(cover)}
                 alt={cover.alt ?? ""}
                 loading="lazy"
-                className="size-full object-cover object-top"
+                className={PLATE_IMAGE_CLASS}
               />
             ) : (
               <span className="text-field/relaxed line-clamp-8 wrap-anywhere whitespace-pre-wrap">
@@ -381,10 +399,12 @@ export function XPostCard({
         </DialogTrigger>
         <DialogContent
           className={
-            cover ? POST_DIALOG_CLASS : "max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-xl"
+            cover
+              ? POST_DIALOG_CLASS
+              : "max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-xl pointer-coarse:max-lg:flex pointer-coarse:max-lg:flex-col"
           }
         >
-          <DialogHeader className={cn("p-4", cover && "lg:col-start-2")}>
+          <DialogHeader className={cn(POST_DIALOG_HEADER_CLASS, cover && "lg:col-start-2")}>
             <DialogTitle render={<h2 />} className="text-field">
               <PostModels models={models} />
             </DialogTitle>
@@ -440,7 +460,7 @@ export function XPostCard({
             target="_blank"
             rel="noreferrer"
             aria-label={`${credit} on ${site.name}, opens in a new tab`}
-            className={CREDIT_LINK_CLASS}
+            className={cn(CREDIT_LINK_CLASS, CREDIT_ROW_CLASS)}
           >
             <site.Icon aria-hidden="true" className="size-3 shrink-0" />
             <span className="truncate">{credit}</span>

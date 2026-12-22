@@ -1,30 +1,49 @@
+/** The plot's row of `GRAPHS_PAGE_CLASS`, whether its chart is loading, empty or drawn. */
+const PHONE_PLOT_CLASS = "max-sm:col-span-2 max-sm:row-start-4 max-sm:min-h-[max(24rem,58svh)]"
+
 /**
  * A chart takes whatever height its page leaves below the controls (see `PAGE_FILL_CLASS`), so
  * a tall screen gets a tall plot instead of a guessed height and a gap below it. The floor keeps
- * it a readable plot in a short window, where the page scrolls instead. A phone stacks the
- * controls under the chart, so there the chart takes most of a screen of its own above them.
- * Small-viewport units, so a mobile browser's toolbar showing or hiding never resizes the plot.
- * The bar view keeps its plot at least as wide as its bars need, scrolling sideways past that.
+ * it a readable plot in a short window, where the page scrolls instead. Small-viewport units, so
+ * a mobile browser's toolbar showing or hiding never resizes the plot. The bar view keeps its
+ * plot at least as wide as its bars need, scrolling sideways past that.
  */
-export const CHART_FRAME_CLASS = "min-h-[32rem] max-sm:min-h-[max(32rem,70svh)] flex-1"
+export const CHART_FRAME_CLASS = `min-h-[32rem] flex-1 ${PHONE_PLOT_CLASS}`
+
+/**
+ * The Graphs page. A phone lays it out as a grid: the chips, a toolbar with the Axes button at
+ * its right, any alert, the plot, the model picker, then Examples, Import and Share. A drawn
+ * chart owns three of those rows, and the picker goes between two of them, so its boxes step
+ * aside there (`max-sm:contents`) and its parts take their rows themselves. The last row holds
+ * its height while the chart loads, so the plot doesn't shrink once it fills.
+ */
+export const GRAPHS_PAGE_CLASS =
+  "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:grid-rows-[auto_var(--control-lg)_auto_1fr_auto_minmax(var(--control-lg),auto)]"
+/** A drawn chart's own box: its toolbar over its plot. */
+export const CHART_LOADED_FRAME_CLASS =
+  "relative flex min-h-[32rem] w-full flex-1 flex-col max-sm:contents"
+/** The plot inside that box, which takes the frame's row on a phone. */
+export const CHART_PLOT_CLASS = `relative min-h-0 flex-1 ${PHONE_PLOT_CLASS}`
+
 /**
  * Every chart's toolbar, above the plot rather than over it, since the plot's corners are
  * where points land. From `sm` up it is one row: the chart's controls on the left, Import and
- * Share on the right. A phone has no room for both, so there each group takes a centered row,
- * Import and Share first, so the chart's own controls sit next to the plot.
+ * Share on the right. On a phone the views lead the toolbar's row and the actions go last on
+ * the page.
  */
-export const CHART_TOOLBAR_CLASS = "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2"
-export const CHART_TOOLBAR_CONTROLS_CLASS =
-  "flex flex-wrap items-center gap-2 max-sm:basis-full max-sm:justify-center"
+export const CHART_TOOLBAR_CLASS =
+  "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2 max-sm:contents"
+/** The chart's views on a phone, at the start of the row the Axes button ends. */
+const PHONE_VIEWS_CLASS = "max-sm:col-start-1 max-sm:row-start-2 max-sm:flex-nowrap"
+export const CHART_TOOLBAR_CONTROLS_CLASS = `flex flex-wrap items-center gap-2 ${PHONE_VIEWS_CLASS}`
 export const CHART_TOOLBAR_ACTIONS_CLASS =
-  "ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:order-first max-sm:ml-0 max-sm:basis-full max-sm:justify-center"
+  "ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:col-span-2 max-sm:row-start-6 max-sm:ml-0 max-sm:justify-center"
 /**
  * A toolbar with something between its two groups, such as the 2D chart's view switch, splits
- * into three columns from `sm` up so the middle stays centred whatever the sides hold. On a
- * phone the middle takes its own row, under Import and Share and over the chart's controls.
+ * into three columns from `sm` up so the middle stays centred whatever the sides hold.
  */
 export const CHART_TOOLBAR_SPLIT_CLASS = "sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-export const CHART_TOOLBAR_MIDDLE_CLASS = "flex justify-center max-sm:order-[-1] max-sm:basis-full"
+export const CHART_TOOLBAR_MIDDLE_CLASS = `flex justify-center max-sm:justify-start ${PHONE_VIEWS_CLASS}`
 /**
  * Grey and bare at rest, as a toolbar toggle is when off; hover and an open menu take the fill
  * and full ink a toggle has when on. A toggle has no border, so neither does this, and its icon
@@ -32,7 +51,7 @@ export const CHART_TOOLBAR_MIDDLE_CLASS = "flex justify-center max-sm:order-[-1]
  * dark-only one.
  */
 export const CHART_TOOLBAR_BUTTON_CLASS =
-  "text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
+  "max-sm:px-3 max-[22.5rem]:px-2 text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
 export const TABLE_WIDTH_CLASS = "w-full min-w-[52rem]"
 /**
  * Every leaderboard cell, heading row included, shared with its skeleton so the loading
@@ -57,13 +76,10 @@ export const PAGE_FILL_CLASS = "flex min-h-[calc(100svh-var(--header-height))] f
 
 /**
  * A link in the footer, a fainter grey than the app bar's until hovered, so the footer stays
- * quiet. From `sm` up it is an icon and its name; a phone has room for the icon alone, on a
- * square the size of a touch target.
+ * quiet. On a phone it is the height of a touch target.
  */
 export const FOOTER_LINK_CLASS =
-  "text-muted-foreground/85 hover:text-foreground gap-1.5 max-sm:size-control-lg max-sm:px-0 [&_svg]:size-3.5!"
-/** A footer link's name, read out but not shown where there is only room for its icon. */
-export const FOOTER_LINK_LABEL_CLASS = "max-sm:sr-only"
+  "text-muted-foreground/85 hover:text-foreground gap-1.5 [&_svg]:size-3.5!"
 
 /**
  * A checkable row in a list: the model checklist and the settings' provider list are the

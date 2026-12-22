@@ -177,6 +177,22 @@ const page = extract((state) => {
       if (typeof on === "boolean") savedLog[metric] = on
     }
   }
+  const axesSheet = document.querySelector('[data-slot="axes-sheet-controls"]')
+  // On a phone the toolbar's own copy stays in the page, unseen, beside the sheet's.
+  const toolbarControls = frame?.querySelector('[data-slot="chart-controls"]') ?? null
+  const switchesIn = (root: Element | null) =>
+    root == null
+      ? null
+      : Array.from(
+          root.querySelectorAll("button[aria-pressed]"),
+          (button) => `${button.textContent?.trim()} ${button.getAttribute("aria-pressed")}`,
+        )
+  // Each axis has a picker in the page and, on a phone, another in the open Axes sheet.
+  const pickersOf = (axis: "X" | "Y") =>
+    Array.from(
+      document.querySelectorAll(`[role="combobox"][aria-label="${axis}-axis metric"]`),
+      (picker) => picker.textContent ?? "",
+    )
   const frontierToggle = Array.from(document.querySelectorAll("button[aria-pressed]")).find(
     (button) => button.textContent?.trim() === "Pareto frontier",
   )
@@ -205,13 +221,14 @@ const page = extract((state) => {
     axes: {
       x: url.searchParams.get("x"),
       y: url.searchParams.get("y"),
-      xPicker:
-        document.querySelector('[role="combobox"][aria-label="X-axis metric"]')?.textContent ??
-        null,
-      yPicker:
-        document.querySelector('[role="combobox"][aria-label="Y-axis metric"]')?.textContent ??
-        null,
+      xPickers: pickersOf("X"),
+      yPickers: pickersOf("Y"),
     },
+    sheetSwitches: switchesIn(axesSheet),
+    toolbarSwitches: switchesIn(toolbarControls),
+    heldKeyEntries: document.querySelectorAll(
+      '[data-slot="model-picker-entry"] button[aria-pressed="true"]',
+    ).length,
     width: window.innerWidth,
     pageWidth: document.documentElement.scrollWidth,
     layout: layoutFaults(document, window),
@@ -335,23 +352,40 @@ export const savedFrontierApplies = always(
 const isMetric = (value: string | null): value is keyof typeof METRIC_CONFIG =>
   METRICS.some((metric) => metric === value)
 
-/** A picker shows the metric the link names, when the link names one this build knows. */
-const pickerShows = (metric: string | null, picker: string | null) =>
-  picker == null || !isMetric(metric) || picker.includes(METRIC_CONFIG[metric].shortLabel)
+/** Every picker of an axis shows the metric the link names, when the link names one this build knows. */
+const pickersShow = (metric: string | null, pickers: ReadonlyArray<string>) =>
+  !isMetric(metric) || pickers.every((picker) => picker.includes(METRIC_CONFIG[metric].shortLabel))
 
 const pickersMatch = () => {
-  const { x, y, xPicker, yPicker } = page.current.axes
+  const { x, y, xPickers, yPickers } = page.current.axes
 
-  return pickerShows(x, xPicker) && pickerShows(y, yPicker)
+  return pickersShow(x, xPickers) && pickersShow(y, yPickers)
 }
 
 /**
- * Each axis picker shows the metric the link puts on that axis. The router writes the link a
+ * Each axis picker, in the page and in a phone's Axes sheet, shows the metric the link puts on
+ * that axis. The router writes the link a
  * moment before the page redraws from it, so the pickers get a second to catch up.
  */
 export const axisPickersMatchTheLink = always(
   now(() => !pickersMatch()).implies(eventually(pickersMatch).within(1, "seconds")),
 )
+
+// The sheet asks the drawn 2D chart for its switches, so it has them all, each as the chart does.
+const sheetSwitchesMatch = () => {
+  const { sheetSwitches, toolbarSwitches } = page.current
+  if (sheetSwitches == null || toolbarSwitches == null) return true
+
+  return sheetSwitches.join() === toolbarSwitches.join()
+}
+
+/** A phone's Axes sheet offers the chart's own log and Pareto switches, set as the chart is. */
+export const axesSheetSwitchesMatchTheChart = always(
+  now(() => !sheetSwitchesMatch()).implies(eventually(sheetSwitchesMatch).within(1, "seconds")),
+)
+
+/** At most one entry of a phone's model key is held, since the chart highlights one model. */
+export const oneKeyEntryIsHeld = always(() => page.current.heldKeyEntries <= 1)
 
 /** Nothing on the page reads as a value that failed to compute or format. */
 export const noBrokenValues = always(
@@ -591,21 +625,22 @@ const openLink = registerCustomAction("openLink", async (_document, window, link
   window.location.assign(link)
 })
 
-/** Up to a dozen of the plot's marks, as places to click to pin a point's card. */
-const plotMarks = extract((state) =>
-  Array.from(state.document.querySelectorAll(".ts-chart__marks [data-ts-key]"))
-    .slice(0, 12)
+/**
+ * Up to a dozen of the plot's marks, as places to click to pin a point's card. A mark scrolled out
+ * of sight has none, and Bombadil fails the run over a point left of or above the page.
+ */
+const plotMarks = extract(({ document, window }) =>
+  Array.from(document.querySelectorAll(".ts-chart__marks [data-ts-key]"))
     .flatMap((mark) => {
       const { left, top, width, height } = mark.getBoundingClientRect()
-      if (width <= 0 || height <= 0) return []
+      const point = { x: left + width / 2, y: top + height / 2 }
+      const inSight =
+        point.x >= 0 && point.y >= 0 && point.x < window.innerWidth && point.y < window.innerHeight
+      if (width <= 0 || height <= 0 || !inSight) return []
 
-      return [
-        {
-          fingerprint: getFingerprint(mark),
-          point: { x: left + width / 2, y: top + height / 2 },
-        },
-      ]
-    }),
+      return [{ fingerprint: getFingerprint(mark), point }]
+    })
+    .slice(0, 12),
 )
 
 const SCREENS = [

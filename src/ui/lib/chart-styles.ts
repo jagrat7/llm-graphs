@@ -27,6 +27,8 @@ export const CHART_RULING_OPACITY = 0.09
 export const CHART_RULING_CLASS = "chart-paper-ruling"
 /** How much a point grows when it becomes the active one. */
 export const CHART_ACTIVE_SCALE = 1.4
+/** Opacity of everything outside the highlighted model while one is highlighted. */
+export const DIMMED_OPACITY = 0.28
 export const CHART_TOOLTIP_WIDTH = 200
 export const CHART_TOOLTIP_GAP = 12
 /** The floating point readout's card, shared by both chart renderers. */

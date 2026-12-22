@@ -91,9 +91,12 @@ const MEASURES = [
   { measure: "mentions", label: "Mentions", Icon: RiChat3Line },
 ] as const
 
-/** A segment of the switch: muted at rest, and the pick raised on the card colour. */
+/**
+ * A segment of the switch: muted at rest, and the pick raised on the card colour. Under 384px the
+ * switch and the source picker beside it tighten, so the longest source name still fits whole.
+ */
 const MEASURE_ITEM_CLASS =
-  "h-control-lg text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:ring-border/70 gap-1.5 px-3 hover:bg-transparent aria-pressed:shadow-xs aria-pressed:ring-1 max-sm:flex-1 [&_svg]:size-3.5!"
+  "h-control-lg text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:ring-border/70 gap-1.5 px-3 hover:bg-transparent aria-pressed:shadow-xs aria-pressed:ring-1 max-[24rem]:px-2 max-[24rem]:text-xs [&_svg]:size-3.5! max-sm:[&_svg]:hidden"
 
 function pickable(model: UsageModel, logo: string | undefined): PickableModel {
   return {
@@ -179,7 +182,7 @@ function UsagePage() {
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
       <h1 className="sr-only">Usage</h1>
       {/* The controls set the block's width and the chips take it, paging past it, as on the
-          Graphs page. A phone stacks the controls at full width. */}
+          Graphs page. A phone gives the switch and the source one row and the search the next. */}
       <div className="mx-auto mb-6 w-full max-w-full max-sm:mb-4 sm:w-fit">
         <CategoryTabs
           target="usage"
@@ -187,7 +190,7 @@ function UsagePage() {
           unavailable={categoriesWithout(view, CATEGORY_KEYS)}
           className="sm:w-0 sm:min-w-full"
         />
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 max-sm:flex-col max-sm:items-stretch">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 max-sm:gap-x-2">
           <ToggleGroup
             aria-label="Measure"
             spacing={0.5}
@@ -198,7 +201,7 @@ function UsagePage() {
                 update({ measure: next === "api" ? undefined : next, via: undefined })
               }
             }}
-            className="bg-foreground/6 rounded-md p-0.5 max-sm:w-full"
+            className="bg-foreground/6 rounded-md p-0.5"
           >
             {MEASURES.map(({ measure, label, Icon }) => {
               const off = measure === "mentions" && !choice.mentionsOffered
@@ -291,8 +294,10 @@ function ViaSelect({
   const label = (via: UsageSourceName | "all") =>
     via === "all" ? "All" : (sources.get(via)?.displayName ?? via)
   return (
-    <p className="text-muted-foreground text-control flex items-center gap-1.5 max-sm:-ms-0">
-      <span aria-hidden="true">via</span>
+    <p className="text-muted-foreground text-control flex items-center gap-1.5 max-sm:min-w-0 max-sm:flex-1 max-sm:justify-end">
+      <span aria-hidden="true" className="max-[24rem]:hidden">
+        via
+      </span>
       <Select
         value={value}
         onValueChange={(next) => {
@@ -304,7 +309,7 @@ function ViaSelect({
         <SelectTrigger
           size="lg"
           aria-label="Usage source"
-          className="text-foreground hover:border-input hover:bg-muted! min-w-0 gap-1.5 border-transparent bg-transparent! px-2 shadow-none"
+          className="text-foreground hover:border-input hover:bg-muted! min-w-0 gap-1.5 border-transparent bg-transparent! px-2 shadow-none max-[24rem]:px-1 max-[24rem]:text-xs"
         >
           <SelectValue className="min-w-0">
             {(selected: UsageSourceName | "all" | null) =>

@@ -2,7 +2,7 @@ import { describe, expect } from "vitest"
 import { fc, it } from "@fast-check/vitest"
 import { PerspectiveCamera, Vector3 } from "three"
 
-import { PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
+import { lensWidening, PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
 
 const aspect = fc.double({ min: 0.2, max: 5, noNaN: true })
 
@@ -31,6 +31,19 @@ describe("perspective chart framing", () => {
     expect(plotCameraFov(narrow)).toBeLessThan(180)
     if (narrow >= 1) expect(plotCameraFov(narrow)).toBeCloseTo(PLOT_CAMERA_FOV)
   })
+
+  it.prop([aspect, fc.double({ min: 0, max: 0.5, noNaN: true })])(
+    "clears a gutter beside the cube without closing in on a wide viewport",
+    (ratio, gutter) => {
+      const fov = plotCameraFov(ratio, gutter)
+
+      expect(fov).toBeGreaterThanOrEqual(plotCameraFov(ratio) - 1e-9)
+      if (ratio * (1 - gutter) < 1) {
+        // The cube's half-width on screen, as a share of the usual lens's square frame.
+        expect(1 / lensWidening(fov) / ratio).toBeCloseTo(1 - gutter)
+      }
+    },
+  )
 
   it.prop([fc.oneof(fc.constantFrom(0, NaN, Infinity, -Infinity), fc.double({ max: 0 }))])(
     "keeps desktop framing for an unmeasured viewport",

@@ -8,6 +8,7 @@ import { LogToggles } from "#/ui/components/chart-toggles"
 import { axisDescription } from "#/ui/lib/chart-axes"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
 import { bestEffortData, quadrantDefinition } from "#/ui/lib/quadrant-definition"
+import { usePointReach } from "#/ui/lib/use-point-reach"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 
 function describeQuadrants(data: PlotData) {
@@ -40,13 +41,21 @@ export function QuadrantChart({
   const logoClass = useLogoClass(data)
   const best = useMemo(() => bestEffortData(data), [data])
   const pinnable = frame.examples != null
+  const reach = usePointReach()
   const plot = useMemo(
     () => ({
-      definition: quadrantDefinition(best, { highlight, info, logoClass, sources, pinnable }),
+      definition: quadrantDefinition(best, {
+        highlight,
+        info,
+        logoClass,
+        sources,
+        pinnable,
+        reach,
+      }),
       label: describeQuadrants(best),
       description: `${axisDescription(best, sources, info)} ${describeCross(best)}`,
     }),
-    [best, highlight, info, logoClass, sources, pinnable],
+    [best, highlight, info, logoClass, sources, pinnable, reach],
   )
 
   return (

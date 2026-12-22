@@ -21,7 +21,7 @@ export function ChartSkeleton() {
       aria-label="Loading comparison chart"
       role="status"
     >
-      <div className="border-border absolute top-10 right-10 bottom-10 left-20 overflow-hidden border-b border-l">
+      <div className="border-border absolute top-10 right-10 bottom-10 left-20 overflow-hidden border-b border-l max-sm:top-3 max-sm:right-4 max-sm:bottom-14 max-sm:left-12">
         <Skeleton className="absolute inset-0 rounded-none opacity-70" />
         {Array.from({ length: CHART_GRID_LINES }, (_, index) => (
           <div
@@ -31,7 +31,7 @@ export function ChartSkeleton() {
           />
         ))}
       </div>
-      <Skeleton className="absolute bottom-2 left-1/2 h-3 w-24 -translate-x-1/2 rounded-sm opacity-70" />
+      <Skeleton className="absolute bottom-2 left-1/2 h-3 w-24 -translate-x-1/2 rounded-sm opacity-70 max-sm:bottom-4" />
       <Skeleton className="absolute top-1/2 left-2 h-24 w-3 -translate-y-1/2 rounded-sm opacity-70" />
       <span className="sr-only">Loading model data</span>
     </div>

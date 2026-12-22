@@ -1,5 +1,5 @@
 /**
- * The footer's Feedback dialog sends a message to Watchtower as a `feedback` event without
+ * The footer's Feedback dialog, which a phone opens from its menu, sends a message to Watchtower as a `feedback` event without
  * leaving the page. Start the server with a made-up `VITE_WATCHTOWER_WEBSITE_ID` so the real
  * tracker loads; the journey answers its `/api/send` calls itself, so nothing reaches
  * Watchtower. `BLOCKED=1` blocks the tracker, as an ad blocker would, and checks the dialog
@@ -30,8 +30,11 @@ export default async function footerFeedback({ page, context, step, check }) {
     if (!BLOCKED) await page.waitForFunction(() => Boolean(window.umami), null, { timeout: 15_000 })
     await footer.scrollIntoViewIfNeeded()
   }
-  const openDialog = async () => {
-    await footer.getByRole("button", { name: "Feedback" }).click()
+  /** A phone's footer has no room for Feedback, so there it opens from the menu. */
+  const openDialog = async ({ phone = false } = {}) => {
+    if (phone) await page.getByRole("button", { name: "Graphs menu" }).click()
+    const from = phone ? page.getByRole("dialog", { name: "Menu" }) : footer
+    await from.getByRole("button", { name: "Feedback" }).click()
     await dialog.waitFor()
     await page.waitForTimeout(300)
   }
@@ -75,7 +78,7 @@ export default async function footerFeedback({ page, context, step, check }) {
   await step("open feedback on a phone", async () => {
     await load({ width: 390, height: 844 })
     await shot(footer, "footer-phone")
-    await openDialog()
+    await openDialog({ phone: true })
     await shot(page, "dialog-phone")
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -90,21 +90,22 @@ export function DataAge() {
             variant="ghost"
             size="sm"
             aria-label={range ? `Benchmark activity, checked ${range}` : "Benchmark activity"}
-            className="text-muted-foreground/85 hover:text-foreground max-sm:h-control-lg gap-1.5 font-normal tabular-nums [&_svg]:size-3.5!"
+            className="text-muted-foreground/85 hover:text-foreground gap-1.5 font-normal tabular-nums max-sm:-me-2 [&_svg]:size-3.5!"
           />
         }
       >
         <RiHistoryLine aria-hidden="true" />
         {/* The server and the browser can round the age a minute apart. */}
         <span>
-          {range && <span className="max-sm:hidden">Checked </span>}
+          {range && "Checked "}
           <span suppressHydrationWarning>{range ?? "No data"}</span>
         </span>
       </PopoverTrigger>
       <PopoverContent
         side="top"
         align="end"
-        className="w-[min(23rem,calc(100vw-2rem))] gap-0 p-1.5"
+        // The button pulls out of the gutter on a phone; this puts the popover back inside it.
+        className="w-[min(23rem,calc(100vw-2rem))] gap-0 p-1.5 max-sm:-translate-x-2"
       >
         <div className="border-border flex items-center justify-between border-b px-2 py-1.5 font-medium">
           <span>Benchmark activity</span>
