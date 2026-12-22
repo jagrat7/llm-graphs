@@ -68,7 +68,7 @@ export const SCREENS_AT_ONCE = 6
 export const FILTERS_VERSION = 11
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
-export const MAX_SEEN = 20_000
+export const MAX_SEEN = 10_000
 
 /** How long `job_runs` keeps a claimed run. */
 export const JOB_RUNS_KEEP_MS = 30 * DAY_MS
