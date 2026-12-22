@@ -956,18 +956,18 @@ export async function discover(
     site: string,
     gapMs: number,
     searches: ReadonlyArray<Search>,
-    find: (search: Search) => Promise<ReadonlyArray<string | XPost>>,
+    find: (planned: Search) => Promise<ReadonlyArray<string | XPost>>,
   ) =>
-    searches.map(async (search, index) => {
+    searches.map(async (planned, index) => {
       await after(index * gapMs)
       try {
-        const found = await find(search)
+        const found = await find(planned)
         run.report.searches++
         run.steps.worked(`Searching ${site}`)
-        run.offer(found, search.model, siblings(search.model, models))
+        run.offer(found, planned.model, siblings(planned.model, models))
       } catch (error) {
         run.steps.failed(`Searching ${site}`, messageOf(error))
-        run.report.errors.push(`${site} ${search.query}: ${messageOf(error)}`)
+        run.report.errors.push(`${site} ${planned.query}: ${messageOf(error)}`)
       }
     })
 

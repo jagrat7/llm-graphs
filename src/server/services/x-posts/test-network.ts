@@ -45,7 +45,15 @@ export function xStatus(
     width = 1280,
     height = 720,
     preview = `https://pbs.twimg.com/media/${id}.jpg`,
-    type = "video" as "photo" | "video",
+    type = "video",
+  }: {
+    handle?: string
+    text?: string
+    likes?: number
+    width?: number
+    height?: number
+    preview?: string
+    type?: "photo" | "video"
   } = {},
 ) {
   return {
