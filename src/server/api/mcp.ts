@@ -20,7 +20,7 @@ import { ModelAggregatorService } from "../services/model-aggregator"
 import { ProvidersService } from "../services/providers"
 import { XPostsService, type SubmittedBy } from "../services/x-posts"
 import { refreshSources, snapshot } from "./models"
-import { discoveryModels } from "./x-posts"
+import { currentReleases } from "./x-posts"
 
 const CATEGORIES = [
   "coding",
@@ -79,11 +79,11 @@ function examplesServer() {
       annotations: { readOnlyHint: true },
     },
     async ({ withinDays, makes }) => {
-      const [models, stats] = await Promise.all([discoveryModels(), XPostsService.stats()])
+      const [{ entries }, stats] = await Promise.all([currentReleases(), XPostsService.stats()])
       const kept = new Map(stats.models.map((entry) => [entry.model, entry]))
       const now = Date.now()
       return reply(
-        models
+        entries
           .map((model) => ({
             ...model,
             ageDays: Math.floor(
@@ -137,7 +137,7 @@ function examplesServer() {
     },
     async ({ model, posts, from, category, screen }) =>
       reply(
-        await XPostsService.submit(posts, model, await discoveryModels(), {
+        await XPostsService.submit(posts, model, await currentReleases(), {
           from,
           screen,
           category,
@@ -199,7 +199,7 @@ function examplesServer() {
       description:
         "Runs the daily search now. It counts a week of Bluesky posts naming each new model, then searches for the 20 most mentioned: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits), and free Bluesky and Show HN searches. About 3 minutes. `trending` is what it searched for, and of the new posts found for each, how many show its output and how many were kept.",
     },
-    async () => reply(await XPostsService.discover(await discoveryModels())),
+    async () => reply(await XPostsService.discover(await currentReleases())),
   )
 
   server.registerTool(

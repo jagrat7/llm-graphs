@@ -3,9 +3,15 @@ import { z } from "zod"
 
 import type { Connection } from "../db/client"
 import { blocks, discoveryRuns, graphPins, posts, revisions, seenPosts } from "../db/schema"
-import { idOf, linkAuthor } from "./discovery"
 import { hnKey } from "./hn-posts"
-import type { PostContent } from "./store"
+import { scoreOf, type PostContent } from "./post"
+
+/** The post id an app-made link ends with. */
+const idOf = (url: string) => url.split(/\/|\?id=/).at(-1) ?? ""
+
+/** The handle or DID in an X or Bluesky post's link. */
+const linkAuthor = (url: string) =>
+  /^https:\/\/(?:x\.com|bsky\.app\/profile)\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? ""
 
 const keptSchema = z.object({
   url: z.string(),
@@ -104,7 +110,8 @@ export function rowsFromRedis(redis: RedisExamples) {
       return []
     }
     const post = parsed.data
-    const id = idOf(post.url)
+    const hn = post.source === "hn"
+    const id = hn ? hnKey(idOf(post.url)) : idOf(post.url)
     if (ids.has(id)) {
       duplicates++
       return []
@@ -112,7 +119,6 @@ export function rowsFromRedis(redis: RedisExamples) {
     ids.add(id)
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page's copy, as the app saved it
     const content = (contents.get(id) ?? null) as PostContent | null
-    const hn = post.source === "hn"
     const source = hn ? "hn" : post.url.startsWith("https://bsky.app/") ? "bluesky" : "x"
     return [
       {
@@ -127,11 +133,7 @@ export function rowsFromRedis(redis: RedisExamples) {
         alt: post.alt,
         pOutput: post.pOutput,
         // The page's copy has the counts from its last load; the record, those from discovery.
-        score: content
-          ? content.source === "hn"
-            ? content.points
-            : content.likes
-          : ((hn ? post.points : post.likes) ?? 0),
+        score: content ? scoreOf(content) : ((hn ? post.points : post.likes) ?? 0),
         postedAt: content?.postedAt ?? null,
         foundAt: post.foundAt,
         content,
@@ -230,7 +232,10 @@ export async function redisFromDatabase(connection: Connection) {
       filters,
       blockedPosts: blockRows.filter((row) => row.kind === "post").map((row) => row.key),
       blockedAuthors: blockRows.filter((row) => row.kind === "author").map((row) => row.key),
-      runs: runs.map(({ id: _id, model, ...run }) => ({ ...run, ...(model ? { model } : {}) })),
+      runs: runs.map(({ id: _id, trending: _trending, model, ...run }) => ({
+        ...run,
+        ...(model ? { model } : {}),
+      })),
     },
     pins: Object.fromEntries(pins.map((row) => [row.tab, JSON.stringify(row.models)])),
   }

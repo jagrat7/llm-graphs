@@ -8,6 +8,7 @@ import { runInBackground } from "../background"
 import { sharedSourceCache, StoreUnreachableError } from "../cache/cache"
 import { database, type Connection } from "../db/client"
 import { selectRevision } from "../db/revisions"
+import type { PostContent, XPostsPayload } from "./post"
 import { shownPosts, type BlockLists, type KeptPost } from "./shown"
 import {
   NotMigratedError,
@@ -16,9 +17,7 @@ import {
   selectShowable,
   selectUnloaded,
   showable,
-  type PostContent,
 } from "./store"
-import type { XPostsPayload } from "./x-posts"
 
 type View = { revision: number; payload: XPostsPayload }
 

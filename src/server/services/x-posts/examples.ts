@@ -1,16 +1,27 @@
 export type ExamplePost = { url: string; alt: string }
 
-export type ExampleCategory =
-  | "coding"
-  | "agents"
-  | "reasoning"
-  | "chat"
-  | "speed"
-  | "image"
-  | "video"
-  | "text-to-speech"
-  | "speech-to-speech"
-  | "speech-to-text"
+/** The media a model can make. One on several arenas files under the first. */
+export const MEDIA_CATEGORIES = [
+  "image",
+  "video",
+  "text-to-speech",
+  "speech-to-speech",
+  "speech-to-text",
+] as const
+export const CATEGORIES = [
+  "coding",
+  "agents",
+  "reasoning",
+  "chat",
+  "speed",
+  ...MEDIA_CATEGORIES,
+] as const
+
+export type MediaCategory = (typeof MEDIA_CATEGORIES)[number]
+export type ExampleCategory = (typeof CATEGORIES)[number]
+
+export const isCategory = (value: string): value is ExampleCategory =>
+  CATEGORIES.some((category) => category === value)
 
 export type ModelExamples = {
   label: string

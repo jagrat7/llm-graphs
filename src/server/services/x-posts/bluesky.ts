@@ -1,13 +1,26 @@
 import { z } from "zod"
 
+import { BLUESKY_GAP_MS } from "#/packages/contracts"
+
 import { fetchOk } from "../providers/utils"
-import type { XPost, XPostBody } from "./x-posts"
+import { withLeadAlt, type PostContent, type XPost, type XPostBody } from "./post"
+import { looseNames } from "./releases"
+import {
+  chunks,
+  missing,
+  socialCandidate,
+  type Lead,
+  type Outcome,
+  type Site,
+  type Stored,
+} from "./site"
+import { messageOf } from "./steps"
 
 /** Bluesky's public AppView: it reads posts without auth, but answers search only on this host. */
 const THREAD_URL = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread"
 const POSTS_URL = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts"
 /** The most posts getPosts answers at once. */
-export const POSTS_AT_ONCE = 25
+const POSTS_AT_ONCE = 25
 const RESOLVE_URL = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle"
 const SEARCH_URL = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts"
 
@@ -15,10 +28,10 @@ const POST_LINK =
   /^(?:https?:\/\/)?(?:www\.)?bsky\.app\/profile\/([A-Za-z0-9.:_-]{3,253})\/post\/([a-z2-7]{13})(?:[/?#]|$)/
 
 /** The longest side of the resize Bluesky serves as a post's thumbnail. */
-export const THUMBNAIL_SIDE = 1000
+const THUMBNAIL_SIDE = 1000
 const THUMBNAIL = "https://cdn.bsky.app/img/feed_thumbnail/"
 
-export type BlueskyPostRef = { actor: string; rkey: string }
+type BlueskyPostRef = { actor: string; rkey: string }
 
 /** The author (handle or DID) and record key in a bsky.app post link, or null. */
 export function blueskyPostRef(input: string): BlueskyPostRef | null {
@@ -28,8 +41,6 @@ export function blueskyPostRef(input: string): BlueskyPostRef | null {
 
 export const blueskyLink = ({ actor, rkey }: BlueskyPostRef) =>
   `https://bsky.app/profile/${actor}/post/${rkey}`
-
-export const isBlueskyThumbnail = (url: string) => url.startsWith(THUMBNAIL)
 
 const aspectSchema = z.object({ width: z.number().positive(), height: z.number().positive() })
 const SQUARE = { width: THUMBNAIL_SIDE, height: THUMBNAIL_SIDE }
@@ -206,7 +217,7 @@ export async function playlistDurationMs(playlist: string) {
   return seconds > 0 ? Math.round(seconds * 1000) : null
 }
 
-export async function withDurations(body: XPostBody): Promise<XPostBody> {
+async function withDurations(body: XPostBody): Promise<XPostBody> {
   const media = await Promise.all(
     body.media.map(async (item) =>
       item.videoUrl
@@ -218,7 +229,7 @@ export async function withDurations(body: XPostBody): Promise<XPostBody> {
 }
 
 /** getPostThread, unlike getPosts, takes a link's handle as well as a DID. */
-export async function loadBlueskyPost({ actor, rkey }: BlueskyPostRef): Promise<XPost> {
+async function loadBlueskyPost({ actor, rkey }: BlueskyPostRef): Promise<XPost> {
   const uri = `at://${actor}/app.bsky.feed.post/${rkey}`
   const response = await fetchOk(
     "Bluesky",
@@ -243,8 +254,7 @@ const POST_URI = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
  * in the answer this build can't read is in `unreadable`; `unidentified` counts those it couldn't
  * even tell apart, which leaves every post missing from the answer in doubt.
  */
-export async function loadBlueskyPosts(refs: ReadonlyArray<BlueskyPostRef>) {
-  if (refs.length > POSTS_AT_ONCE) throw new Error(`getPosts takes at most ${POSTS_AT_ONCE} posts`)
+async function loadBlueskyPosts(refs: ReadonlyArray<BlueskyPostRef>) {
   const params = new URLSearchParams(
     refs.map(({ actor, rkey }) => ["uris", `at://${actor}/app.bsky.feed.post/${rkey}`]),
   )
@@ -281,19 +291,128 @@ export async function resolveBlueskyHandle(handle: string) {
   }
 }
 
+/** The post with its videos' lengths, which only their playlists give, and its cover described. */
+async function complete(
+  post: XPost,
+  alt: string,
+  measure: (body: XPostBody, stored?: XPostBody | null) => Promise<XPostBody>,
+  stored?: XPost | null,
+): Promise<PostContent> {
+  const [body, quote] = await Promise.all([
+    measure(post, stored),
+    post.quote ? measure(post.quote, stored?.quote) : null,
+  ])
+  return withLeadAlt({ ...post, ...body, quote }, alt)
+}
+
+/** Lengths kept from the last copy where the video is the same, measured again otherwise. */
+async function keepDurations(body: XPostBody, stored: XPostBody | null | undefined) {
+  const media = body.media.map((item) => {
+    const known = stored?.media.find(
+      (old) => old.videoUrl === item.videoUrl && old.durationMs != null,
+    )
+    return known ? { ...item, durationMs: known.durationMs } : item
+  })
+  const kept = { ...body, media }
+  return media.some((item) => item.videoUrl && item.durationMs == null) ? withDurations(kept) : kept
+}
+
+const candidate = (post: XPost) =>
+  socialCandidate(post, {
+    called: "A Bluesky",
+    sizes: (previewUrl) =>
+      previewUrl.startsWith(THUMBNAIL)
+        ? [[`${previewUrl}@jpeg`, THUMBNAIL_SIDE]]
+        : [[previewUrl, Infinity]],
+    authorKey: blueskyPostRef(post.url)?.actor ?? "",
+    authorHandle: post.author.handle.toLowerCase(),
+    copy: (alt) => complete(post, alt, withDurations),
+  })
+
+function lead(input: string): Lead | null {
+  const ref = blueskyPostRef(input)
+  if (!ref) return null
+  return {
+    id: ref.rkey,
+    source: "bluesky",
+    url: blueskyLink(ref),
+    load: async () => candidate(await loadBlueskyPost(ref)),
+  }
+}
+
+async function reload(posts: ReadonlyArray<Stored>) {
+  const outcomes = new Map<string, Outcome>()
+  const failed = (post: Stored, error: unknown) =>
+    outcomes.set(post.id, { kind: "failed", error: messageOf(error) })
+
+  const linked = posts.map((post) => ({ post, ref: blueskyPostRef(post.url) }))
+  const byDid = linked.flatMap(({ post, ref }) =>
+    ref?.actor.startsWith("did:") ? [{ post, ref }] : [],
+  )
+  for (const batch of chunks(byDid, POSTS_AT_ONCE)) {
+    try {
+      const refs = batch.map(({ ref }) => ref)
+      const { found, unreadable, unidentified } = await loadBlueskyPosts(refs)
+      for (const { post } of batch) {
+        const answer = found.get(post.url)
+        const stored = post.content?.source === "bluesky" ? post.content : null
+        outcomes.set(
+          post.id,
+          answer
+            ? {
+                kind: "loaded",
+                content: await complete(answer, post.alt, keepDurations, stored),
+              }
+            : missing("Bluesky", unreadable.has(post.url), unidentified),
+        )
+      }
+    } catch (error) {
+      for (const { post } of batch) failed(post, error)
+    }
+  }
+  for (const { post, ref } of linked) {
+    if (ref?.actor.startsWith("did:")) continue
+    try {
+      if (!ref) throw new Error(`Not a Bluesky post link: ${post.url}`)
+      const content = withLeadAlt(await loadBlueskyPost(ref), post.alt)
+      outcomes.set(post.id, { kind: "loaded", content })
+    } catch (error) {
+      failed(post, error)
+    }
+  }
+  return outcomes
+}
+
 const searchSchema = z.object({ posts: z.array(z.unknown()) })
 
 /** Bluesky's top posts for `query` since `since`, skipping any it can't read. */
-export async function searchBluesky(query: string, since: string): Promise<Array<XPost>> {
-  const params = new URLSearchParams({ q: query, sort: "top", limit: "100", since })
+async function search(query: string, since: number): Promise<Array<Lead>> {
+  const params = new URLSearchParams({
+    q: query,
+    sort: "top",
+    limit: "100",
+    since: new Date(since).toISOString(),
+  })
   const response = await fetchOk("Bluesky search", `${SEARCH_URL}?${params}`, {
     timeoutMs: 15_000,
   })
   return searchSchema.parse(await response.json()).posts.flatMap((raw) => {
     try {
-      return [readBlueskyPost(raw)]
+      const post = candidate(readBlueskyPost(raw))
+      if (post.score < post.minimum) return []
+      return [{ id: post.id, source: post.source, url: post.url, load: async () => post }]
     } catch {
       return []
     }
   })
+}
+
+export const bluesky: Site = {
+  name: "Bluesky",
+  lead,
+  allowance: null,
+  gapMs: BLUESKY_GAP_MS,
+  queries: looseNames,
+  search,
+  reload,
 }

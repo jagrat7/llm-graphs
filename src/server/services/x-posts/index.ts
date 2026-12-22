@@ -7,25 +7,28 @@ import { runInBackground } from "../background"
 import { sharedSourceCache } from "../cache/cache"
 import { requireDatabase } from "../db/client"
 import { claimRun } from "../db/job-runs"
+import type { ModelSnapshot } from "../model-aggregator"
 import { copyToDatabase, redisFromDatabase, type RedisExamples } from "./copy"
+import { discover } from "./discovery"
+import { replayLedger } from "./ledger"
 import {
-  discover,
   discoveryStats,
   listPosts,
+  refilePosts,
   setBlocked,
   submit,
   type BlockTarget,
-  type DiscoveryModel,
   type PostFilter,
   type SubmitOptions,
-} from "./discovery"
-import { OpenRouterModels } from "./open-router-models"
-import { refilePosts, refreshPosts, type RefreshScope } from "./refresh"
-import { openRouterAdds, unlistedOnPage } from "./roster"
+} from "./library"
+import { OpenRouterModels, type OpenRouterModel } from "./open-router-models"
+import { refreshPosts, type RefreshScope } from "./refresh"
+import { releasesFrom, type Releases } from "./releases"
 import { examplesView } from "./view"
-import type { XPostsPayload } from "./x-posts"
+import type { XPostsPayload } from "./post"
 
 const openRouterModels = new OpenRouterModels()
+const NONE_LISTED: ReadonlyArray<OpenRouterModel> = []
 
 export const XPostsService = {
   async examples() {
@@ -36,24 +39,25 @@ export const XPostsService = {
     return examplesView()
   },
 
-  /** Every model OpenRouter lists, or none until the first copy lands. */
-  async openRouterModels() {
+  /**
+   * Every model posts can be filed under, from the app's snapshot and OpenRouter's catalog, which is
+   * left out until its first copy lands.
+   */
+  async releases(snapshot: ModelSnapshot): Promise<Releases> {
     const cached = await sharedSourceCache().read(openRouterModels, runInBackground)
-    return cached?.payload.rows ?? []
+    return releasesFrom(snapshot, cached?.payload.rows ?? NONE_LISTED)
   },
-  openRouterAdds,
-  unlistedOnPage,
 
   /** Finds new example posts on X, Bluesky and Hacker News; the examples show them straight away. */
-  discover: (models: ReadonlyArray<DiscoveryModel>) => discover(models),
+  discover: (releases: Releases) => discover(releases),
 
   /** Keeps a user's links for one model, or screens an agent's finds and keeps the sure outputs. */
   submit: (
     posts: ReadonlyArray<string>,
     modelId: string,
-    models: ReadonlyArray<DiscoveryModel>,
+    releases: Releases,
     options: SubmitOptions,
-  ) => submit(posts, modelId, models, options),
+  ) => submit(posts, modelId, releases, options),
 
   setBlocked: (target: BlockTarget, blocked: boolean) => setBlocked(target, blocked),
 
@@ -68,6 +72,8 @@ export const XPostsService = {
 
   list: (filter: PostFilter) => listPosts(filter),
   stats: () => discoveryStats(),
+  /** What today's rules make of every post seen, per release; scripts/replay-examples.ts prints it. */
+  replay: () => replayLedger(),
 
   /** Where the examples lived in Redis before Neon, for the scripts that copy them across. */
   redisKeys: LEGACY_REDIS_KEYS,
@@ -78,12 +84,7 @@ export const XPostsService = {
   forRollback: () => redisFromDatabase(requireDatabase()),
 }
 
-export type { XPost, XPostsPayload } from "./x-posts"
-export type {
-  BlockTarget,
-  DiscoveryModel,
-  DiscoveryReport,
-  PostFilter,
-  SubmittedBy,
-} from "./discovery"
+export type { DiscoveryReport } from "./intake"
+export type { BlockTarget, PostFilter, SubmittedBy } from "./library"
+export type { XPost, XPostsPayload } from "./post"
 export type { RefreshReport, RefreshScope } from "./refresh"

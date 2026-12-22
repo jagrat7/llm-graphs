@@ -1,0 +1,240 @@
+import { CHANGE_RECORDS, SCREENS_AT_ONCE, STARVED_OUTPUTS } from "#/packages/contracts"
+
+import { bumpRevision } from "../db/revisions"
+import { posts } from "../db/schema"
+import type { ExampleCategory } from "./examples"
+import { judge, showsOutputOf, unfit } from "./judge"
+import { recordRun, recordSeen, selectSeen, type Coverage, type Seen } from "./ledger"
+import { PostGoneError } from "./post"
+import { type Entry, type Release, type Releases } from "./releases"
+import { requireJev, screen } from "./screening"
+import { blocklist, type KeptPost } from "./shown"
+import type { Candidate, Lead } from "./site"
+import { SITES } from "./sites"
+import { limited, messageOf, stepTally } from "./steps"
+import { readBlockRows, requireCopied, selectBlocks } from "./store"
+import { refreshView } from "./view"
+
+/** What a post's site counts it by: likes on X and Bluesky, points on Hacker News. */
+type Standing = { likes: number } | { source: "hn"; author: string; points: number }
+
+export type DiscoveredPost = Pick<
+  KeptPost,
+  "url" | "alt" | "model" | "modelName" | "category" | "pOutput" | "foundAt"
+> &
+  Standing
+
+export type DiscoveryReport = {
+  searches: number
+  candidates: number
+  screened: number
+  accepted: Array<DiscoveredPost>
+  errors: Array<string>
+  /** Each site or service that failed every time, and each model whose every output was dropped. */
+  broken: Array<string>
+  /** The models a search run looked for, most mentioned first, and what became of their posts. */
+  trending: Array<Coverage>
+}
+
+/** A kept post as reports and the MCP give it. */
+export function reported(
+  post: Pick<KeptPost, keyof DiscoveredPost | "source" | "score">,
+  author: string,
+): DiscoveredPost {
+  const { url, alt, model, modelName, category, pOutput, foundAt, source, score } = post
+  const standing: Standing = source === "hn" ? { source, author, points: score } : { likes: score }
+  return { url, alt, model, modelName, category, pOutput, foundAt, ...standing }
+}
+
+/** Where a post is filed, and as what. */
+type Filing = Pick<KeptPost, "alt" | "model" | "modelName" | "category" | "pOutput" | "foundAt">
+
+/** The kept post's row, with the page's copy of it. */
+async function rowOf(post: Candidate, filing: Filing) {
+  const { id, source, url, authorKey, authorHandle, score, postedAt } = post
+  const content = await post.copy(filing.alt).catch(() => null)
+  return {
+    id,
+    source,
+    url,
+    authorKey,
+    authorHandle,
+    score,
+    postedAt,
+    ...filing,
+    content,
+    loadedAt: content ? filing.foundAt : null,
+    checkedAt: filing.foundAt,
+  }
+}
+
+/**
+ * Takes the posts a run finds: loads, filters and screens each one not seen before, then saves the
+ * sure outputs. Media posts a user `picked` for a category are kept without asking Jev or counting
+ * likes, including ones Jev turned down before.
+ */
+export async function openIntake(
+  source: "search" | "submitted",
+  releases: Releases,
+  now: number,
+  picked?: ExampleCategory,
+) {
+  if (!picked) requireJev()
+
+  const at = new Date(now).toISOString()
+  const connection = await requireCopied()
+  const { db } = connection
+  const [kept, seen, blockRows] = await Promise.all([
+    db.select({ id: posts.id, model: posts.model }).from(posts),
+    picked ? [] : selectSeen(db),
+    selectBlocks(db),
+  ])
+  const blocked = blocklist(readBlockRows(blockRows))
+  const known = new Set([...[...seen, ...kept].map(({ id }) => id), ...blocked.posts])
+  const seenNow: Array<Seen> = []
+  const accepted: Array<{ post: Candidate; filing: Filing }> = []
+  const pool = limited(SCREENS_AT_ONCE)
+  const steps = stepTally()
+  const report: DiscoveryReport = {
+    searches: 0,
+    candidates: 0,
+    screened: 0,
+    accepted: [],
+    errors: [],
+    broken: [],
+    trending: [],
+  }
+  const coverage = new Map<string, Coverage>()
+  const coverageOf = (model: Entry) => {
+    const held = coverage.get(model.id) ?? { model: model.name, found: 0, outputs: 0, kept: 0 }
+    coverage.set(model.id, held)
+    return held
+  }
+
+  function accept(post: Candidate, model: Entry, category: ExampleCategory, pOutput: number) {
+    const filing = {
+      alt: post.alt ?? `Output from ${model.name}`,
+      model: model.id,
+      modelName: model.name,
+      category,
+      pOutput,
+      foundAt: at,
+    }
+    accepted.push({ post, filing })
+    report.accepted.push(reported({ ...post, ...filing }, post.author))
+  }
+
+  /** What becomes of a post found for `model`, or null to look at it again another day. */
+  async function consider(
+    lead: Lead,
+    model: Entry,
+  ): Promise<Pick<Seen, "ruling" | "evidence"> | null> {
+    const loading = `Loading posts from ${SITES[lead.source].name}`
+    let post: Candidate
+    try {
+      post = await lead.load()
+      steps.worked(loading)
+    } catch (error) {
+      report.errors.push(`${lead.url}: ${messageOf(error)}`)
+      if (error instanceof PostGoneError) {
+        steps.worked(loading)
+        return { ruling: "gone", evidence: { models: [model] } }
+      }
+      steps.failed(loading, error)
+      return null
+    }
+
+    const models = [model, ...releases.rivals(post.text, model)]
+    const from = { models, postedAt: post.postedAt, plays: post.plays, picked }
+    const drop = unfit(post, models, blocked, picked != null)
+    // A growing post of words alone gets another chance on the next search.
+    if (drop === "few likes" && post.words != null) return null
+    if (drop) return { ruling: drop, evidence: from }
+
+    report.screened++
+    if (picked && post.words == null) {
+      accept(post, model, picked, 1)
+      return { ruling: "kept", evidence: { ...from, filed: model } }
+    }
+    try {
+      const answers = await screen(post, models)
+      steps.worked("Screening")
+      if (showsOutputOf(model, answers)) coverageOf(model).outputs++
+      const evidence = { ...from, answers }
+      const ruling = judge(evidence)
+      if ("drop" in ruling) return { ruling: ruling.drop, evidence }
+      coverageOf(ruling.model).kept++
+      accept(post, ruling.model, ruling.category, answers.pOutput)
+      return { ruling: "kept", evidence: { ...evidence, filed: ruling.model } }
+    } catch (error) {
+      steps.failed("Screening", error)
+      report.errors.push(`${lead.url}: ${messageOf(error)}`)
+      return null
+    }
+  }
+
+  function queue(lead: Lead, model: Entry) {
+    if (known.has(lead.id)) return
+    known.add(lead.id)
+    report.candidates++
+    coverageOf(model).found++
+    pool.run(async () => {
+      const seenAs = await consider(lead, model)
+      if (seenAs) seenNow.push({ id: lead.id, ...seenAs })
+    })
+  }
+
+  return {
+    report,
+    steps,
+    /** How many posts are kept for a release already. */
+    keptFor: ({ model }: Release) => kept.filter((post) => post.model === model.id).length,
+    /** Queues the posts not seen before, found for `model`. */
+    offer(leads: ReadonlyArray<Lead>, model: Entry) {
+      for (const lead of leads) queue(lead, model)
+    },
+    /**
+     * Saves the accepted posts with their content, the posts seen, and the run, in one step. A
+     * search run says which releases it `searched` for, a submitted one for which `model`.
+     */
+    async finish({ model, searched = [] }: { model?: string; searched?: ReadonlyArray<Release> }) {
+      await pool.done()
+      report.trending = searched.map((release) => coverageOf(release.model))
+      report.broken = [
+        ...steps.broken(),
+        ...report.trending.flatMap(({ model: name, outputs, kept: got }) =>
+          got === 0 && outputs >= STARVED_OUTPUTS
+            ? [`${name} got no example from ${outputs} posts showing its output`]
+            : [],
+        ),
+      ]
+      const rows = await Promise.all(accepted.map(({ post, filing }) => rowOf(post, filing)))
+      await connection.atomic([
+        ...recordRun(db, {
+          at,
+          source,
+          model: model ?? null,
+          searches: report.searches,
+          candidates: report.candidates,
+          screened: report.screened,
+          accepted: report.accepted.length,
+          errors: report.errors.length,
+          trending: searched.map(({ model: entry }) => ({
+            ...coverageOf(entry),
+            releaseDate: entry.releaseDate,
+            listedAt: entry.listedAt,
+          })),
+        }),
+        ...recordSeen(db, seenNow, at),
+        ...(rows.length > 0
+          ? [
+              db.insert(posts).values(rows).onConflictDoNothing(),
+              bumpRevision(db, CHANGE_RECORDS.examples),
+            ]
+          : []),
+      ])
+      if (rows.length > 0) await refreshView(connection)
+      return report
+    },
+  }
+}

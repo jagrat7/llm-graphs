@@ -1,34 +1,24 @@
 import { z } from "zod"
 
+import { HN_AT_ONCE, HN_SEARCH_GAP_MS, MIN_POINTS } from "#/packages/contracts"
+
 import { fetchOk } from "../providers/utils"
+import type { HnCover, HnStory } from "./post"
 import { fetchPublic } from "./public-fetch"
+import {
+  chunks,
+  missing,
+  type Candidate,
+  type Lead,
+  type Outcome,
+  type Site,
+  type Stored,
+} from "./site"
+import { messageOf } from "./steps"
 
 const ALGOLIA = "https://hn.algolia.com/api/v1/search"
-const ITEM_URL = /^https:\/\/news\.ycombinator\.com\/item\?id=(\d{1,10})$/
+const ITEM_LINK = /^(?:https?:\/\/)?news\.ycombinator\.com\/item\?id=(\d{1,10})(?:[&#]|$)/
 const MAX_TEXT = 2_000
-
-export type HnCover = { url: string; width: number; height: number; alt: string | null }
-
-/** A Hacker News story and the site it links to, which is what the poster made. */
-export type HnStory = {
-  source: "hn"
-  /** `hn:` and the item id, so it can't meet an X post's id. */
-  id: string
-  /** The discussion. */
-  url: string
-  site: string
-  title: string
-  text: string
-  author: string
-  postedAt: string
-  points: number
-  comments: number
-  /** The site's own preview image, or null when it has none this server could read. */
-  cover: HnCover | null
-}
-
-/** A story the page shows: like an X post without media, one without a preview image isn't. */
-export type HnPost = HnStory & { cover: HnCover }
 
 export const hitSchema = z.object({
   objectID: z.string().regex(/^\d{1,10}$/),
@@ -41,15 +31,10 @@ export const hitSchema = z.object({
   story_text: z.string().nullish(),
 })
 
-export type HnHit = z.infer<typeof hitSchema>
+type HnHit = z.infer<typeof hitSchema>
 
 export const hnKey = (id: string) => `hn:${id}`
-export const hnItemUrl = (id: string) => `https://news.ycombinator.com/item?id=${id}`
-
-/** The item id in a discussion link, or null. */
-export function hnItemId(url: string) {
-  return ITEM_URL.exec(url)?.[1] ?? null
-}
+const hnItemUrl = (id: string) => `https://news.ycombinator.com/item?id=${id}`
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }
 
@@ -73,7 +58,7 @@ export function plainText(html: string) {
   return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text
 }
 
-export function readHit(hit: HnHit): Omit<HnStory, "cover"> {
+function readHit(hit: HnHit): Omit<HnStory, "cover"> {
   return {
     source: "hn",
     id: hnKey(hit.objectID),
@@ -96,7 +81,7 @@ const objectIdSchema = z.object({ objectID: z.string() })
  * Algolia's search: the hits this reads, the item ids of those it can't, and how many it can't
  * even tell apart.
  */
-export async function searchHnAnswers(params: Record<string, string>) {
+async function askAlgolia(params: Record<string, string>) {
   const query = new URLSearchParams(params)
   const response = await fetchOk("Hacker News", `${ALGOLIA}?${query}`, { timeoutMs: 10_000 })
   const hits: Array<z.infer<typeof hitSchema>> = []
@@ -112,11 +97,6 @@ export async function searchHnAnswers(params: Record<string, string>) {
     }
   }
   return { hits, unreadable, unidentified }
-}
-
-/** Algolia's search; hits without a link or a field this reads are left out. */
-export async function searchHn(params: Record<string, string>) {
-  return (await searchHnAnswers(params)).hits
 }
 
 type ImageSize = { width: number; height: number; format: "png" | "jpeg" | "gif" | "webp" }
@@ -211,7 +191,7 @@ export function coverLink(tags: ReadonlyMap<string, string>, pageUrl: string) {
 }
 
 /** The site's preview image and its size, read without loading the whole image. */
-export async function loadCover(site: string): Promise<HnCover | null> {
+async function loadCover(site: string): Promise<HnCover | null> {
   const page = await fetchPublic(site, {
     accept: "text/html,application/xhtml+xml",
     maxBytes: PAGE_BYTES,
@@ -236,13 +216,142 @@ export async function loadCover(site: string): Promise<HnCover | null> {
   }
 }
 
-/** Reads a story by its discussion link, and its site's preview image when it has one. */
-export async function loadHnPost(url: string): Promise<HnStory> {
-  const id = hnItemId(url)
-  if (!id) throw new Error(`Not a Hacker News link: ${url}`)
-  const [hit] = await searchHn({ tags: `story,story_${id}`, hitsPerPage: "1" })
-  if (!hit) throw new Error(`Hacker News has no story with a link at ${url}`)
-  const post = readHit(hit)
-  const cover = await loadCover(post.site).catch(() => null)
-  return { ...post, cover }
+/** Reads a story by its item id, and its site's preview image when it has one. */
+async function loadStory(id: string): Promise<HnStory> {
+  const { hits } = await askAlgolia({ tags: `story,story_${id}`, hitsPerPage: "1" })
+  if (!hits[0]) throw new Error(`Hacker News has no story with a link at ${hnItemUrl(id)}`)
+  const story = readHit(hits[0])
+  return { ...story, cover: await loadCover(story.site).catch(() => null) }
+}
+
+/** The most of a site's preview image downloaded: anything up to it can be refitted for Jev. */
+const SITE_IMAGE_BYTES = 15 * 1024 * 1024
+
+async function loadSiteImage(url: string) {
+  const { body } = await fetchPublic(url, {
+    accept: "image/png,image/jpeg",
+    maxBytes: SITE_IMAGE_BYTES,
+    timeoutMs: 10_000,
+  })
+  return body.length < SITE_IMAGE_BYTES ? body : null
+}
+
+function candidate(story: HnStory): Candidate {
+  const { cover } = story
+  return {
+    id: story.id,
+    source: "hn",
+    url: story.url,
+    author: story.author,
+    authorKey: hnKey(story.author.toLowerCase()),
+    authorHandle: null,
+    postedAt: story.postedAt,
+    score: story.points,
+    minimum: MIN_POINTS,
+    words: null,
+    text: [story.title, story.text, cover?.alt ?? ""].join("\n"),
+    alt: cover?.alt ?? null,
+    description: [
+      "A Show HN post on Hacker News, a candidate for a gallery of real AI model outputs.",
+      "Its link goes to the site the poster made or shows; that site is the post's media.",
+      `author: ${story.author}`,
+      `posted: ${story.postedAt.slice(0, 10)}  points: ${story.points}  comments: ${story.comments}`,
+      `link: ${story.site}`,
+      `title: """${story.title}"""`,
+      `text: """${story.text.slice(0, 1200)}"""`,
+    ].join("\n"),
+    previews: cover
+      ? [
+          {
+            label: "gallery photo (site preview)",
+            photo: true,
+            gallery: true,
+            needed: false,
+            width: cover.width,
+            height: cover.height,
+            sizes: [[cover.url, Infinity]],
+            load: loadSiteImage,
+          },
+        ]
+      : [],
+    plays: true,
+    copy: async (alt) => cover && { ...story, cover: { ...cover, alt: cover.alt ?? alt } },
+  }
+}
+
+const leadTo = (id: string): Lead => ({
+  id: hnKey(id),
+  source: "hn",
+  url: hnItemUrl(id),
+  load: async () => candidate(await loadStory(id)),
+})
+
+/** The item id in a kept story's. */
+const itemOf = (story: Stored) => story.id.replace(/^hn:/, "")
+
+/** Stories' points and text from Algolia, keeping the cover read from each site when it was found. */
+async function reload(posts: ReadonlyArray<Stored>) {
+  const outcomes = new Map<string, Outcome>()
+  const failed = (post: Stored, error: unknown) =>
+    outcomes.set(post.id, { kind: "failed", error: messageOf(error) })
+
+  const known = posts.flatMap((post) =>
+    post.content?.source === "hn" ? [{ post, cover: post.content.cover }] : [],
+  )
+  for (const batch of chunks(known, HN_AT_ONCE)) {
+    try {
+      const ids = batch.map(({ post }) => `story_${itemOf(post)}`)
+      const { hits, unreadable, unidentified } = await askAlgolia({
+        tags: `story,(${ids.join(",")})`,
+        hitsPerPage: String(batch.length),
+      })
+      const found = new Map(hits.map((hit) => [hnKey(hit.objectID), readHit(hit)]))
+      for (const { post, cover } of batch) {
+        const story = found.get(post.id)
+        outcomes.set(
+          post.id,
+          story
+            ? { kind: "loaded", content: { ...story, cover } }
+            : missing("Hacker News", unreadable.has(itemOf(post)), unidentified),
+        )
+      }
+    } catch (error) {
+      for (const { post } of batch) failed(post, error)
+    }
+  }
+
+  for (const post of posts.filter((each) => each.content?.source !== "hn")) {
+    try {
+      const { cover, ...story } = await loadStory(itemOf(post))
+      if (!cover) throw new Error(`${story.site} has no preview image`)
+      const content = { ...story, cover: { ...cover, alt: cover.alt ?? post.alt } }
+      outcomes.set(post.id, { kind: "loaded", content })
+    } catch (error) {
+      failed(post, error)
+    }
+  }
+  return outcomes
+}
+
+/** Show HN posts on Hacker News, through Algolia's search. */
+export const hackerNews: Site = {
+  name: "Hacker News",
+  lead(input) {
+    const id = ITEM_LINK.exec(input)?.[1]
+    return id ? leadTo(id) : null
+  },
+  allowance: null,
+  gapMs: HN_SEARCH_GAP_MS,
+  // Algolia allows for typos and other orders itself.
+  queries: ({ says }) => [says],
+  async search(query, since) {
+    const { hits } = await askAlgolia({
+      query,
+      tags: "show_hn",
+      numericFilters: `created_at_i>${Math.floor(since / 1000)},points>=${MIN_POINTS}`,
+      hitsPerPage: "30",
+    })
+    return hits.map((hit) => leadTo(hit.objectID))
+  },
+  reload,
 }

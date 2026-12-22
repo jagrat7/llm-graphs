@@ -2,7 +2,7 @@ import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
 import { blueskyLink, blueskyPostRef, readBlueskyPost } from "./bluesky"
-import { leadMedia } from "./x-posts"
+import { leadMedia } from "./post"
 
 const DID = "did:plc:727oeq2js3j7ukz3tndao4sd"
 const CDN = `https://cdn.bsky.app/img/feed_thumbnail/plain/${DID}`

@@ -1,9 +1,9 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import type { DiscoveryModel } from "./discovery"
-import { knownDate, releasesOf } from "./releases"
-import { looseQueries, trendingReleases, xQueries } from "./trending"
+import { knownDate, type Entry } from "./releases"
+import { releasesOf } from "./test-releases"
+import { trendingReleases } from "./trending"
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse("2026-12-22")
@@ -12,15 +12,24 @@ const VAGUE = ["Studio", "Step 5"]
 
 const isoDay = (age: number) => new Date(NOW - age * DAY).toISOString().slice(0, 10)
 
-const modelsArb = fc.array(
-  fc.record({
-    name: fc.constantFrom(...TELLING, ...VAGUE),
-    age: fc.oneof(fc.integer({ min: 0, max: 200 }), fc.constant(null)),
-    datedBy: fc.constantFrom("board", "OpenRouter"),
-    makes: fc.constantFrom(null, "image", "video"),
-  }),
-  { maxLength: 15 },
-)
+const modelsArb = fc
+  .array(
+    fc.record({
+      name: fc.constantFrom(...TELLING, ...VAGUE),
+      age: fc.oneof(fc.integer({ min: 0, max: 200 }), fc.constant(null)),
+      datedBy: fc.constantFrom("board", "board", "OpenRouter"),
+      makes: fc.constantFrom(null, "image", "video"),
+    }),
+    { maxLength: 15 },
+  )
+  // A model a board lists isn't taken from OpenRouter too.
+  .map((made) =>
+    made.filter(
+      (model) =>
+        model.datedBy === "board" ||
+        !made.some((other) => other !== model && other.name === model.name),
+    ),
+  )
 /** How many posts name each model and no longer name. */
 const mentionsArb = fc.record(
   Object.fromEntries([...TELLING, ...VAGUE].map((name) => [name, fc.nat(5)])),
@@ -29,7 +38,7 @@ const mentionsArb = fc.record(
 it.prop([modelsArb, mentionsArb])(
   "ranks new models by the posts that name them and not a longer name, then newest, one per name",
   async (made, mentions) => {
-    const models = made.map(({ name, age, datedBy, makes }, index): DiscoveryModel => {
+    const models = made.map(({ name, age, datedBy, makes }, index): Entry => {
       const date = age == null ? null : isoDay(age)
       const dates =
         datedBy === "board" || date == null
@@ -72,51 +81,5 @@ it.prop([modelsArb, mentionsArb])(
       expect(before).toBeGreaterThanOrEqual(posts)
       if (before === posts) expect(dateBefore >= date).toBe(true)
     })
-  },
-)
-
-/** Whether a post with these words answers a search for words in any order. */
-const answers = (query: string, post: string) => {
-  const words = post.toLowerCase().split(/[\s-]+/)
-  return query
-    .toLowerCase()
-    .split(/[\s-]+/)
-    .every((word) => words.includes(word))
-}
-const releaseNamed = (name: string, makes: DiscoveryModel["makes"] = null) =>
-  releasesOf([{ id: "m", name, vendor: null, releaseDate: null, makes }]).all[0]
-
-it.prop([
-  fc.constantFrom("GPT", "Muse", "Kimi", "Gemini", "Claude"),
-  fc.constantFrom("6.3", "K3.2", "4", "5.6"),
-  fc.constantFrom("Astra", "Flash", "Opus"),
-  fc.constantFrom(" ", "-"),
-  fc.boolean(),
-])(
-  "finds posts that say a name's words in another order, and leaves its first word out only when a word and a point version are left",
-  (family, version, word, joint, versionLast) => {
-    const rest = versionLast ? [word, version] : [version, word]
-    const queries = looseQueries(releaseNamed([family, ...rest].join(joint)))
-    const found = (post: string) => queries.some((query) => answers(query, post))
-    expect(found(`${word} ${version} by ${family}`)).toBe(true)
-    if (family !== "Claude") expect(found(`${word} ${version}`)).toBe(version.includes("."))
-    expect(found(`${family} ${version}`)).toBe(false)
-    expect(found(`${family} ${word}`)).toBe(false)
-  },
-)
-
-it.prop([
-  fc.constantFrom("Muse Video 2", "Opus 5.6"),
-  fc.constantFrom(null, "image", "video"),
-  fc.nat(400),
-])(
-  "asks X both loosely and by exact name, exactly first for a model that makes media, and changes a writing model's other words daily",
-  (name, makes, day) => {
-    const release = releaseNamed(name, makes)
-    const today = xQueries(release, NOW + day * DAY)
-    expect(today.map((query) => query.startsWith(`"${name}" `))).toEqual(
-      makes ? [true, false] : [false, true],
-    )
-    if (!makes) expect(today).not.toEqual(xQueries(release, NOW + (day + 1) * DAY))
   },
 )

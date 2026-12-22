@@ -5,16 +5,7 @@ import { isIP } from "node:net"
 
 import { expect } from "vitest"
 
-import {
-  coverLink,
-  decodeEntities,
-  hitSchema,
-  hnItemId,
-  hnItemUrl,
-  imageSize,
-  metaTags,
-  plainText,
-} from "./hn-posts"
+import { coverLink, decodeEntities, hitSchema, imageSize, metaTags, plainText } from "./hn-posts"
 import { fetchPublic, isPublicAddress } from "./public-fetch"
 
 const story = {
@@ -33,17 +24,6 @@ it.prop([
   expect(hitSchema.safeParse({ ...story, url: url.replace(/^https?/, scheme) }).success).toBe(false)
   expect(hitSchema.safeParse({ ...story, url: null }).success).toBe(false)
 })
-
-const itemId = fc.stringMatching(/^[1-9]\d{0,9}$/)
-
-it.prop([itemId, fc.constantFrom("&p=2", "#comments", "/", "x")])(
-  "reads the item id from a discussion link only",
-  (id, tail) => {
-    expect(hnItemId(hnItemUrl(id))).toBe(id)
-    expect(hnItemId(hnItemUrl(id) + tail)).toBeNull()
-    expect(hnItemId(`https://evil.dev/item?id=${id}`)).toBeNull()
-  },
-)
 
 const NAMED: Record<string, ReadonlyArray<string>> = {
   "&": ["&amp;", "&AMP;"],
