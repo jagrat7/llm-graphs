@@ -138,16 +138,16 @@ const kept = (id: string, model: string, modelName: string) => ({
 })
 
 it("moves posts kept before a board listed their model to the board's id, in the page and the MCP, and leaves dated builds' alone", async () => {
-  const builds = ["1216", "12-16", "2026-12-16"].map((date, index) => ({
+  const builds = ["1216", "(1217)", "12-16", "2026-12-16"].map((date, index) => ({
     post: `205900000000000021${index}`,
-    model: `happy-horse-1-1-${date}`,
+    model: `happy-horse-1-1-${date.replace(/[()]/g, "")}`,
     name: `Happy Horse 1.1 ${date}`,
   }))
   for (const { post } of builds) network.x.set(post, xStatus(post))
   await db
     .insert(posts)
     .values([
-      kept(FIRST, "happyhorse-1-1", "HappyHorse 1.1"),
+      kept(FIRST, "happyhorse-1-1", "HappyHorse (1.1)"),
       kept(SECOND, "happy-horse-1-1", "Happy Horse 1.1"),
       ...builds.map(({ post, model, name }) => kept(post, model, name)),
     ])
