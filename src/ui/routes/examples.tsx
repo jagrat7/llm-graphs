@@ -132,6 +132,12 @@ function ExamplesPage() {
         .filter((id) => id != null),
     ),
   ]
+  const pick = (next: ReadonlyArray<string>) =>
+    void navigate({
+      search: (previous) => ({ ...previous, models: next.length > 0 ? [...next] : undefined }),
+      replace: true,
+      resetScroll: false,
+    })
   const sort = search.sort ?? "newest"
   const open = search.category ?? []
   const withPosts = (examples?.groups ?? []).filter((group) => group.posts.length > 0)
@@ -166,13 +172,7 @@ function ExamplesPage() {
           <ModelPicker
             models={offered}
             selected={picked}
-            onChange={(next) =>
-              void navigate({
-                search: (previous) => ({ ...previous, models: next.length > 0 ? next : undefined }),
-                replace: true,
-                resetScroll: false,
-              })
-            }
+            onChange={pick}
             shortcut
             emptyMeansAll
             onClear={
@@ -256,6 +256,11 @@ function ExamplesPage() {
               ),
             ].flatMap((id) => models.get(id) ?? [])}
             picked={picked}
+            onToggle={(model) =>
+              pick(
+                picked.includes(model) ? picked.filter((id) => id !== model) : [...picked, model],
+              )
+            }
             models={models}
             posts={posts}
             sort={sort}
@@ -271,6 +276,7 @@ function CategoryExamples({
   groups,
   ranked,
   picked,
+  onToggle,
   models,
   posts,
   sort,
@@ -279,6 +285,7 @@ function CategoryExamples({
   groups: ReadonlyArray<ExampleGroup>
   ranked: ReadonlyArray<ExampleModel>
   picked: ReadonlyArray<string>
+  onToggle: (model: string) => void
   models: ReadonlyMap<string, ExampleModel>
   posts: ReadonlyMap<string, ExamplePost>
   sort: ExampleSort
@@ -359,22 +366,14 @@ function CategoryExamples({
             .toSorted((left, right) => (reading(right) ?? -Infinity) - (reading(left) ?? -Infinity))
             .map((model) => (
               <li key={model.model}>
-                <Link
-                  to="/examples"
-                  search={(previous) => {
-                    const next = picked.includes(model.model)
-                      ? picked.filter((id) => id !== model.model)
-                      : [...picked, model.model]
-
-                    return { ...previous, models: next.length > 0 ? next : undefined }
-                  }}
-                  replace
-                  resetScroll={false}
+                <button
+                  type="button"
+                  onClick={() => onToggle(model.model)}
                   data-model={model.model}
-                  aria-current={picked.includes(model.model) ? "page" : undefined}
+                  aria-pressed={picked.includes(model.model)}
                   className={cn(
                     CHECK_ROW_CLASS,
-                    "aria-[current=page]:bg-foreground/10 -outline-offset-2 transition-colors",
+                    "aria-pressed:bg-foreground/10 w-full text-start -outline-offset-2 transition-colors",
                   )}
                 >
                   <ModelLogo
@@ -393,7 +392,7 @@ function CategoryExamples({
                       !picked.includes(model.model) && "invisible",
                     )}
                   />
-                </Link>
+                </button>
               </li>
             ))}
         </ul>
