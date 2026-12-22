@@ -25,6 +25,7 @@ import {
 } from "./bluesky"
 import { hnItemId, loadHnPost, readHit, searchHnAnswers, type HnPost } from "./hn-posts"
 import { blocklist } from "./shown"
+import { messageOf, stepTally } from "./steps"
 import { readBlockRows, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import {
@@ -51,6 +52,8 @@ export type RefreshReport = {
   /** Posts not tried because X started refusing requests. */
   skipped: number
   errors: Array<string>
+  /** Each site that failed every post asked of it. */
+  broken: Array<string>
 }
 
 type Row = {
@@ -67,8 +70,6 @@ type Outcome =
   | { kind: "loaded"; content: PostContent }
   | { kind: "gone"; error: string }
   | { kind: "failed"; error: string }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 function chunks<T>(items: ReadonlyArray<T>, size: number) {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
@@ -89,10 +90,10 @@ async function loadXPosts(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcom
       } catch (error) {
         if (error instanceof PostGoneError) {
           outcomes.set(row.id, { kind: "gone", error: error.message })
-        } else if (message(error).endsWith(" 429")) {
+        } else if (messageOf(error).endsWith(" 429")) {
           refused = true
         } else {
-          outcomes.set(row.id, { kind: "failed", error: message(error) })
+          outcomes.set(row.id, { kind: "failed", error: messageOf(error) })
         }
       }
     }
@@ -163,7 +164,7 @@ async function loadBluesky(rows: ReadonlyArray<Row>, outcomes: Map<string, Outco
         )
       }
     } catch (error) {
-      for (const { row } of batch) outcomes.set(row.id, { kind: "failed", error: message(error) })
+      for (const { row } of batch) outcomes.set(row.id, { kind: "failed", error: messageOf(error) })
     }
   }
   for (const row of single) {
@@ -175,7 +176,7 @@ async function loadBluesky(rows: ReadonlyArray<Row>, outcomes: Map<string, Outco
         content: withLeadAlt(await loadBlueskyPost(ref), row.alt),
       })
     } catch (error) {
-      outcomes.set(row.id, { kind: "failed", error: message(error) })
+      outcomes.set(row.id, { kind: "failed", error: messageOf(error) })
     }
   }
 }
@@ -203,7 +204,7 @@ async function loadHnStories(rows: ReadonlyArray<Row>, outcomes: Map<string, Out
         )
       }
     } catch (error) {
-      for (const { row } of batch) outcomes.set(row.id, { kind: "failed", error: message(error) })
+      for (const { row } of batch) outcomes.set(row.id, { kind: "failed", error: messageOf(error) })
     }
   }
 
@@ -216,7 +217,7 @@ async function loadHnStories(rows: ReadonlyArray<Row>, outcomes: Map<string, Out
         content: { ...story, cover: { ...cover, alt: cover.alt ?? row.alt } },
       })
     } catch (error) {
-      outcomes.set(row.id, { kind: "failed", error: message(error) })
+      outcomes.set(row.id, { kind: "failed", error: messageOf(error) })
     }
   }
 }
@@ -235,6 +236,20 @@ function distrustMassGone(rows: ReadonlyArray<Row>, outcomes: Map<string, Outcom
       }
     }
   }
+}
+
+const SITES: Record<string, string> = { x: "X", bluesky: "Bluesky", hn: "Hacker News" }
+
+function brokenSites(rows: ReadonlyArray<Row>, outcomes: ReadonlyMap<string, Outcome>) {
+  const steps = stepTally()
+  for (const { id, source } of rows) {
+    const outcome = outcomes.get(id)
+    const step = `Loading posts from ${SITES[source] ?? source}`
+    if (!outcome) steps.failed(step, "refused with 429")
+    else if (outcome.kind === "failed") steps.failed(step, outcome.error)
+    else steps.worked(step)
+  }
+  return steps.broken()
 }
 
 /** A refresh can update counts, but cannot qualify a new text-only sample. */
@@ -334,6 +349,7 @@ export async function refreshPosts(scope: RefreshScope, now = Date.now()): Promi
     gone: 0,
     skipped: rows.length - outcomes.size,
     errors: [],
+    broken: brokenSites(rows, outcomes),
   }
   const writes = []
   const unchanged: Array<string> = []

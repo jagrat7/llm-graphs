@@ -3,14 +3,14 @@ import { PNG } from "pngjs"
 import { beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
 
-import { MIN_TEXT_CONFIDENCE, MIN_TEXT_LIKES } from "#/packages/contracts"
+import { BROKEN_AFTER, MIN_TEXT_CONFIDENCE, MIN_TEXT_LIKES } from "#/packages/contracts"
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { XPostsService } from "./index"
 import { forgetView } from "./view"
 import { useTestDatabase } from "../db/test-database"
 import { submit } from "./discovery"
 import { imageSize } from "./hn-posts"
-import { blueskyView, fetch, network, xEmbed } from "./test-network"
+import { blueskyView, fetch, network, xMedia, xStatus } from "./test-network"
 
 vi.hoisted(() => {
   process.env.TYPESAFE_API_KEY = "test"
@@ -66,12 +66,12 @@ beforeEach(async () => {
   network.sites.set(CLIP, { contentType: "image/jpeg", body: jpeg(1920, 1080) })
   network.x.set(
     "2059000000000000010",
-    xEmbed("2059000000000000010", { likes: 20, preview: TALL, width: 335, height: 1584 }),
+    xStatus("2059000000000000010", { likes: 20, preview: TALL, width: 335, height: 1584 }),
   )
   network.sites.set(TALL, { contentType: "image/jpeg", body: jpeg(335, 1584) })
   network.x.set(
     "2059000000000000011",
-    xEmbed("2059000000000000011", { likes: 20, preview: TINY, width: 256, height: 256 }),
+    xStatus("2059000000000000011", { likes: 20, preview: TINY, width: 256, height: 256 }),
   )
   network.sites.set(TINY, { contentType: "image/jpeg", body: jpeg(256, 256) })
   network.hn.set("50200000", {
@@ -163,12 +163,12 @@ function textAnswers() {
 
 it("admits a text sample after it gains likes and publishes the original X and Bluesky text", async () => {
   const id = "2059000000000000012"
-  const embed = xEmbed(id, { text: passage, likes: MIN_TEXT_LIKES - 1 })
-  network.x.set(id, { ...embed, mediaDetails: [] })
+  const status = xStatus(id, { text: passage, likes: MIN_TEXT_LIKES - 1 })
+  network.x.set(id, { ...status, media: null })
   network.jev = () => ({ answers: textAnswers() })
   const submitX = () => submit([id], writer.id, [writer], { screen: true })
   expect(await submitX()).toMatchObject({ screened: 0, accepted: [] })
-  network.x.set(id, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES })
+  network.x.set(id, { ...status, media: null, likes: MIN_TEXT_LIKES })
   expect(await submitX()).toMatchObject({ screened: 1, accepted: [{ category: "chat" }] })
 
   const key = "3n3lxewjoa22y"
@@ -197,12 +197,12 @@ it("admits a text sample after it gains likes and publishes the original X and B
 it("requires strong independent evidence for text even on directly submitted links", async () => {
   const id = "2059000000000000013"
   const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
-  const embed = xEmbed(id, { text: passage, likes: MIN_TEXT_LIKES })
-  network.x.set(id, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES - 1 })
+  const status = xStatus(id, { text: passage, likes: MIN_TEXT_LIKES })
+  network.x.set(id, { ...status, media: null, likes: MIN_TEXT_LIKES - 1 })
   expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
-  network.x.set(id, { ...embed, mediaDetails: [], text: "A short reaction" })
+  network.x.set(id, { ...status, media: null, text: "A short reaction" })
   expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
-  network.x.set(id, { ...embed, mediaDetails: [] })
+  network.x.set(id, { ...status, media: null })
   const weak = MIN_TEXT_CONFIDENCE - 0.01
   for (const change of [
     { sample: { noul: weak } },
@@ -221,11 +221,7 @@ it("requires strong independent evidence for text even on directly submitted lin
 })
 
 function offerMedia(id: string, type: "photo" | "video") {
-  const embed = xEmbed(id, { likes: 20, preview: TALL })
-  network.x.set(id, {
-    ...embed,
-    mediaDetails: embed.mediaDetails.map((item) => ({ ...item, type })),
-  })
+  network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type }))
   return submit([id], writer.id, [writer], { from: "agent" })
 }
 
@@ -252,20 +248,18 @@ it("requires readable writing on a screenshot and visible actions for automation
   })
 })
 
-it("screens intentional ellipses but skips padded or explicitly truncated samples", async () => {
+it("screens intentional ellipses but skips padded samples", async () => {
   const id = "2059000000000000019"
   const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
   const post = (text: string) => ({
-    ...xEmbed(id, { text, likes: MIN_TEXT_LIKES }),
-    mediaDetails: [],
+    ...xStatus(id, { text, likes: MIN_TEXT_LIKES }),
+    media: null,
   })
   network.jev = () => ({ answers: textAnswers() })
   network.x.set(
     id,
     post(`Writer ${" ".repeat(150)} wrote this https://example.org/${"a".repeat(150)}`),
   )
-  expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
-  network.x.set(id, { ...post(passage), truncated: true })
   expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
   network.x.set(id, post(`${passage} Perhaps the sea remembered…`))
   expect(await direct()).toMatchObject({
@@ -284,11 +278,7 @@ it("screens the credited language sibling even when the searched media model cam
     releaseDate: "2026-11-25",
   }
   const id = "2059000000000000022"
-  const embed = xEmbed(id, { likes: 20, preview: TALL })
-  network.x.set(id, {
-    ...embed,
-    mediaDetails: embed.mediaDetails.map((item) => ({ ...item, type: "photo" })),
-  })
+  network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type: "photo" }))
   network.jev = () => ({
     answers: {
       ...textAnswers(),
@@ -303,16 +293,13 @@ it("screens the credited language sibling even when the searched media model cam
 
 it("can credit automation shown in a later screenshot after a video title card", async () => {
   const id = "2059000000000000023"
-  const embed = xEmbed(id, { likes: 20, preview: TALL })
+  const titleCard = xStatus(id, { likes: 20, preview: TALL })
   const screenshot = png(640, 480)
   const preview = "https://pbs.twimg.com/media/run.png"
   network.sites.set(preview, { contentType: "image/png", body: screenshot })
   network.x.set(id, {
-    ...embed,
-    mediaDetails: [
-      ...embed.mediaDetails,
-      { type: "photo", media_url_https: preview, original_info: { width: 640, height: 480 } },
-    ],
+    ...titleCard,
+    media: { all: [...titleCard.media.all, xMedia("photo", preview, 640, 480)] },
   })
   network.jev = (request) => {
     const images = Object.values(requestSchema.parse(request).assets ?? {})
@@ -336,20 +323,20 @@ it("can credit automation shown in a later screenshot after a video title card",
 it("refreshes counts without replacing a screened sample with an unchecked caption or edit", async () => {
   const shot = "2059000000000000020"
   const text = "2059000000000000021"
-  const embed = xEmbed(text, { text: passage, likes: MIN_TEXT_LIKES })
+  const status = xStatus(text, { text: passage, likes: MIN_TEXT_LIKES })
   network.jev = () => ({
     answers: { ...textAnswers(), writing: { noul: 1 }, automation: { noul: 0 } },
   })
   await offerMedia(shot, "photo")
-  network.x.set(text, { ...embed, mediaDetails: [] })
+  network.x.set(text, { ...status, media: null })
   await submit([text], writer.id, [writer], { from: "agent" })
 
-  network.x.set(shot, { ...xEmbed(shot), mediaDetails: [] })
-  network.x.set(text, { ...embed, mediaDetails: [], favorite_count: MIN_TEXT_LIKES + 1 })
+  network.x.set(shot, { ...xStatus(shot), media: null })
+  network.x.set(text, { ...status, media: null, likes: MIN_TEXT_LIKES + 1 })
   expect(await XPostsService.refresh("all")).toMatchObject({ failed: 1, updated: 1 })
   network.x.set(text, {
-    ...xEmbed(text, { text: "New caption", likes: MIN_TEXT_LIKES }),
-    mediaDetails: [],
+    ...xStatus(text, { text: "New caption", likes: MIN_TEXT_LIKES }),
+    media: null,
   })
   expect(await XPostsService.refresh("all")).toMatchObject({ failed: 2, updated: 0 })
 
@@ -357,5 +344,44 @@ it("refreshes counts without replacing a screened sample with an unchecked capti
   expect(gallery?.posts).toMatchObject([
     { id: text, text: passage, likes: MIN_TEXT_LIKES + 1 },
     { id: shot, media: [{ kind: "photo" }] },
+  ])
+})
+
+it("offers a post again after its site or Jev failed, but not once it was judged", async () => {
+  const id = "2059000000000000024"
+  const offer = () => submit([id], writer.id, [writer], { from: "agent" })
+  const post = xStatus(id, { likes: 20, preview: TALL, type: "photo" })
+  const failed = { candidates: 1, accepted: [], errors: [expect.any(String)] }
+
+  network.x.set(id, { ...post, author: null })
+  expect(await offer()).toMatchObject({ ...failed, screened: 0 })
+  network.x.set(id, post)
+  network.jev = () => ({ answers: {} })
+  expect(await offer()).toMatchObject({ ...failed, screened: 1 })
+  network.jev = () => ({
+    answers: { ...textAnswers(), writing: { noul: 0 }, automation: { noul: 0 } },
+  })
+  expect(await offer()).toMatchObject({ screened: 1, accepted: [], errors: [] })
+  expect(await offer()).toMatchObject({ candidates: 0, alreadySeen: 1 })
+})
+
+it("says a run is broken when Jev or a site fails every post, but not for one bad post", async () => {
+  const ids = Array.from({ length: BROKEN_AFTER }, (_, index) => `20590000000000001${index}0`)
+  const offer = () => submit(ids, writer.id, [writer], { from: "agent" })
+  for (const id of ids) {
+    network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type: "photo" }))
+  }
+  network.jev = () => ({ answers: {} })
+  expect((await offer()).broken).toEqual([
+    expect.stringContaining(`Screening failed ${BROKEN_AFTER} times: `),
+  ])
+
+  const [bad, ...rest] = ids
+  for (const id of rest) network.x.set(id, { id })
+  network.x.set(bad, xStatus(bad, { likes: 20, preview: TALL, type: "photo" }))
+  expect(await offer()).toMatchObject({ errors: ids.map(() => expect.any(String)), broken: [] })
+  network.x.set(bad, { id: bad })
+  expect((await offer()).broken).toEqual([
+    expect.stringContaining(`Loading posts from X failed ${BROKEN_AFTER} times: `),
   ])
 })

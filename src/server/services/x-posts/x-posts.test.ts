@@ -1,16 +1,17 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import { leadMedia, parseEmbed, postId, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import { xMedia } from "./test-network"
+import { leadMedia, parsePost, postId, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
 
-const embedArb = fc
+const statusArb = fc
   .record({
     id: fc.stringMatching(/^\d{5,25}$/),
-    shown: fc.string({ unit: "grapheme", maxLength: 40 }),
-    link: fc.constantFrom("", " https://t.co/dmH0AAdk2z"),
-    postedAt: fc
-      .date({ min: new Date("2006-03-21"), max: new Date("2100-01-01"), noInvalidDate: true })
-      .map((date) => date.toISOString()),
+    text: fc.string({ unit: "grapheme", maxLength: 40 }),
+    postedAt: fc.integer({
+      min: Date.parse("2006-03-21") / 1000,
+      max: Date.parse("2100-01-01") / 1000,
+    }),
     likes: fc.nat(),
     name: fc.string(),
     handle: fc.stringMatching(/^[A-Za-z0-9_]{1,15}$/),
@@ -18,55 +19,50 @@ const embedArb = fc
   })
   .map((post) => ({
     post,
-    embed: {
-      id_str: post.id,
-      text: `${post.shown}${post.link}`,
-      // X counts the range in code points, so an emoji is one.
-      display_text_range: [0, Array.from(post.shown).length],
-      created_at: post.postedAt,
-      favorite_count: post.likes,
-      user: {
+    status: {
+      type: "status",
+      id: post.id,
+      text: post.text,
+      created_timestamp: post.postedAt,
+      likes: post.likes,
+      author: {
         name: post.name,
         screen_name: post.handle,
-        profile_image_url_https: `${post.avatar}/a_normal.jpg`,
+        avatar_url: `${post.avatar}/a_200x200.jpg`,
       },
     },
   }))
 
-it.prop([embedArb])(
-  "reads a post's text within X's display range, without its trailing link, and its author, count and link",
-  ({ post, embed }) => {
-    const read = parseEmbed(embed)
-    expect(read).toMatchObject({
-      source: "x",
-      id: post.id,
-      text: post.shown.trim(),
-      postedAt: post.postedAt,
-      likes: post.likes,
-      author: { name: post.name, handle: post.handle, avatarUrl: `${post.avatar}/a_bigger.jpg` },
-      media: [],
-      quote: null,
-    })
-    expect(postId(read.url)).toBe(post.id)
-  },
-)
+it.prop([statusArb])("reads a post's text, author, count, date and link", ({ post, status }) => {
+  const read = parsePost({ code: 200, status })
+  expect(read).toMatchObject({
+    source: "x",
+    id: post.id,
+    text: post.text.trim(),
+    likes: post.likes,
+    author: { name: post.name, handle: post.handle, avatarUrl: `${post.avatar}/a_bigger.jpg` },
+    media: [],
+    quote: null,
+  })
+  expect(Date.parse(read.postedAt)).toBe(post.postedAt * 1000)
+  expect(postId(read.url)).toBe(post.id)
+})
 
 it.prop([
-  embedArb,
+  statusArb,
   fc.oneof(
-    embedArb.map(({ embed }) => embed),
-    fc.constant({ __typename: "TweetTombstone" }),
-    fc.constant({}),
+    statusArb.map(({ status }) => status),
+    fc.constant({ type: "tombstone", reason: "deleted" }),
     fc.anything(),
   ),
 ])(
-  "reads the post a post quotes as it reads the post itself, and keeps the post when X can't show the quote",
-  ({ embed }, quoted) => {
-    const unquoted = parseEmbed(embed)
-    const read = parseEmbed({ ...embed, quoted_tweet: quoted })
+  "reads the post a post quotes as it reads the post itself, and keeps the post when the quote can't be shown",
+  ({ status }, quoted) => {
+    const unquoted = parsePost({ status })
+    const read = parsePost({ status: { ...status, quote: quoted } })
     const readable = (() => {
       try {
-        const { source: _source, quote: _quote, ...body } = parseEmbed(quoted)
+        const { source: _source, quote: _quote, ...body } = parsePost({ status: quoted })
         return body
       } catch {
         return null
@@ -88,49 +84,38 @@ it.prop([
   },
 )
 
-const bitrate = (variant: { bitrate?: number }) => variant.bitrate ?? 0
+const bitrate = (format: { bitrate?: number }) => format.bitrate ?? 0
 
-const variantsArb = fc.uniqueArray(
+const formatsArb = fc.uniqueArray(
   fc.record(
     {
-      content_type: fc.constantFrom("video/mp4", "video/mp4", "application/x-mpegURL"),
+      container: fc.constantFrom("mp4", "mp4", "m3u8"),
       url: fc.webUrl(),
       bitrate: fc.oneof(
         fc.constantFrom(832_000, 2_176_000, 10_368_000),
         fc.integer({ min: 0, max: 12_000_000 }),
       ),
     },
-    { requiredKeys: ["content_type", "url"] },
+    { requiredKeys: ["container", "url"] },
   ),
-  { selector: (variant) => variant.url, maxLength: 6 },
+  { selector: (format) => format.url, maxLength: 6 },
 )
 
-it.prop([variantsArb])("plays a video's sharpest mp4, and nothing without an mp4", (variants) => {
-  const [media] = parseEmbed({
-    id_str: "2059000000000000001",
-    text: "",
-    display_text_range: [0, 0],
-    created_at: "2026-11-30T00:00:00.000Z",
-    favorite_count: 0,
-    user: { name: "Maker", screen_name: "maker", profile_image_url_https: "https://x.com/a.jpg" },
-    mediaDetails: [
-      {
-        type: "video",
-        media_url_https: "https://pbs.twimg.com/a.jpg",
-        original_info: { width: 1280, height: 720 },
-        video_info: { variants },
-      },
-    ],
-  }).media
-  const mp4s = variants.filter((variant) => variant.content_type === "video/mp4")
-  const chosen = mp4s.find((variant) => variant.url === media?.videoUrl)
+it.prop([statusArb, formatsArb])(
+  "plays a video's sharpest mp4, and nothing without an mp4",
+  ({ status }, formats) => {
+    const video = { ...xMedia("video", "https://pbs.twimg.com/a.jpg", 1280, 720), formats }
+    const [media] = parsePost({ status: { ...status, media: { all: [video] } } }).media
+    const mp4s = formats.filter((format) => format.container === "mp4")
+    const chosen = mp4s.find((format) => format.url === media?.videoUrl)
 
-  if (mp4s.length === 0) {
-    expect(media?.videoUrl).toBeNull()
-    return
-  }
-  expect(chosen && bitrate(chosen)).toBe(Math.max(...mp4s.map(bitrate)))
-})
+    if (mp4s.length === 0) {
+      expect(media?.videoUrl).toBeNull()
+      return
+    }
+    expect(chosen && bitrate(chosen)).toBe(Math.max(...mp4s.map(bitrate)))
+  },
+)
 
 const mediaArb = fc.array(
   fc.record({

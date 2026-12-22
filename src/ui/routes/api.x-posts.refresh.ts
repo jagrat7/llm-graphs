@@ -28,8 +28,12 @@ export const Route = createFileRoute("/api/x-posts/refresh")({
         console.info(
           `[x-posts] refresh (${scope}): ${report.checked} checked, ${report.updated} updated, ${report.failed} failed, ${report.gone} gone, ${report.skipped} skipped`,
         )
+        if (report.broken.length > 0) {
+          console.error(`[x-posts] refresh is broken: ${report.broken.join("; ")}`)
+        }
         const everyLoadFailed = report.checked > 0 && report.failed === report.checked
-        return Response.json(report, { status: everyLoadFailed ? 502 : 200 })
+        const failed = everyLoadFailed || report.broken.length > 0
+        return Response.json(report, { status: failed ? 502 : 200 })
       },
     },
   },

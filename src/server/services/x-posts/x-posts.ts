@@ -4,51 +4,51 @@ import { blueskyPostRef, loadBlueskyPost } from "./bluesky"
 import type { ModelExamples } from "./examples"
 import type { HnPost } from "./hn-posts"
 
-const EMBED_DATA = "https://cdn.syndication.twimg.com/tweet-result"
+/** Reads X posts without a key; X closed its own embed data on Dec 18, 2026. */
+const POST_DATA = "https://api.fxtwitter.com/2/status"
+const OEMBED = "https://publish.x.com/oembed"
+const X_TIMEOUT_MS = 10_000
 const STATUS_URL = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(\d{5,25})$/
 
-const mediaSchema = z.object({
-  type: z.enum(["photo", "video", "animated_gif"]),
-  media_url_https: z.url(),
-  original_info: z.object({ width: z.number().positive(), height: z.number().positive() }),
-  ext_alt_text: z.string().trim().min(1).nullish(),
-  video_info: z
-    .object({
-      duration_millis: z.number().nonnegative().optional(),
-      variants: z.array(
-        z.object({ content_type: z.string(), url: z.url(), bitrate: z.number().optional() }),
-      ),
-    })
-    .optional(),
-})
+const sizeSchema = { width: z.number().positive(), height: z.number().positive() }
+const altSchema = z.string().trim().nullish()
 
-type VideoVariants = NonNullable<z.infer<typeof mediaSchema>["video_info"]>["variants"]
+const mediaSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("photo"), url: z.url(), altText: altSchema, ...sizeSchema }),
+  z.object({
+    type: z.enum(["video", "gif"]),
+    thumbnail_url: z.url(),
+    duration: z.number().nonnegative().nullish(),
+    formats: z.array(
+      z.object({ container: z.string().optional(), url: z.url(), bitrate: z.number().optional() }),
+    ),
+    altText: altSchema,
+    ...sizeSchema,
+  }),
+])
+
+type VideoFormats = Extract<z.infer<typeof mediaSchema>, { type: "video" | "gif" }>["formats"]
 
 /** The sharpest mp4 X offers: the video only plays in the viewer, which shows it full size. */
-function videoUrl(variants: VideoVariants = []) {
-  const [sharpest] = variants
-    .filter((variant) => variant.content_type === "video/mp4")
+function videoUrl(formats: VideoFormats) {
+  const [sharpest] = formats
+    .filter((format) => format.container === "mp4")
     .toSorted((left, right) => (right.bitrate ?? 0) - (left.bitrate ?? 0))
   return sharpest?.url ?? null
 }
 
 const postSchema = z.object({
-  id_str: z.string(),
+  type: z.literal("status"),
+  id: z.string(),
   text: z.string(),
-  truncated: z.boolean().optional(),
-  display_text_range: z.tuple([z.number().int(), z.number().int()]),
-  created_at: z.iso.datetime(),
-  favorite_count: z.number().int().nonnegative(),
-  user: z.object({
-    name: z.string(),
-    screen_name: z.string(),
-    profile_image_url_https: z.url(),
-  }),
-  mediaDetails: z.array(mediaSchema).default([]),
+  created_timestamp: z.number().int(),
+  likes: z.number().int().nonnegative(),
+  author: z.object({ name: z.string(), screen_name: z.string(), avatar_url: z.url() }),
+  media: z.object({ all: z.array(mediaSchema).default([]) }).nullish(),
 })
 
-const embedSchema = postSchema.extend({
-  quoted_tweet: postSchema.optional().catch(undefined),
+const answerSchema = z.object({
+  status: postSchema.extend({ quote: postSchema.nullish().catch(null) }),
 })
 
 export type XPostBody = {
@@ -56,7 +56,6 @@ export type XPostBody = {
   url: string
   author: { name: string; handle: string; avatarUrl: string }
   text: string
-  truncated?: boolean
   postedAt: string
   likes: number
   media: Array<{
@@ -89,45 +88,50 @@ export function postId(url: string) {
   return id
 }
 
-/** The token X's own embed script sends with an embed data request. */
-export function embedToken(id: string) {
-  return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "")
-}
+type Media = XPostBody["media"][number]
 
-function readPost(embed: z.infer<typeof postSchema>): XPostBody {
-  const [start, end] = embed.display_text_range
-  const handle = embed.user.screen_name
-
+function readMedia(media: z.infer<typeof mediaSchema>): Media {
+  const { width, height } = media
+  const alt = media.altText || null
+  if (media.type === "photo") {
+    const previewUrl = media.url.replace(/\?.*$/, "")
+    return { kind: "photo", previewUrl, width, height, alt, videoUrl: null, durationMs: null }
+  }
   return {
-    id: embed.id_str,
-    url: `https://x.com/${handle}/status/${embed.id_str}`,
-    author: {
-      name: embed.user.name,
-      handle,
-      avatarUrl: embed.user.profile_image_url_https.replace("_normal.", "_bigger."),
-    },
-    ...(embed.truncated ? { truncated: true } : {}),
-    text: Array.from(embed.text).slice(start, end).join("").trim(),
-    postedAt: embed.created_at,
-    likes: embed.favorite_count,
-    media: embed.mediaDetails.map((media) => ({
-      kind: media.type === "animated_gif" ? "gif" : media.type,
-      previewUrl: media.media_url_https,
-      width: media.original_info.width,
-      height: media.original_info.height,
-      alt: media.ext_alt_text ?? null,
-      videoUrl: videoUrl(media.video_info?.variants),
-      durationMs: media.video_info?.duration_millis ?? null,
-    })),
+    kind: media.type,
+    previewUrl: media.thumbnail_url,
+    width,
+    height,
+    alt,
+    videoUrl: videoUrl(media.formats),
+    durationMs: media.duration ? Math.round(media.duration * 1000) : null,
   }
 }
 
-export function parseEmbed(raw: unknown): XPost {
-  const embed = embedSchema.parse(raw)
+function readPost(post: z.infer<typeof postSchema>): XPostBody {
+  const handle = post.author.screen_name
+
+  return {
+    id: post.id,
+    url: `https://x.com/${handle}/status/${post.id}`,
+    author: {
+      name: post.author.name,
+      handle,
+      avatarUrl: post.author.avatar_url.replace("_200x200.", "_bigger."),
+    },
+    text: post.text.trim(),
+    postedAt: new Date(post.created_timestamp * 1000).toISOString(),
+    likes: post.likes,
+    media: (post.media?.all ?? []).map(readMedia),
+  }
+}
+
+export function parsePost(raw: unknown): XPost {
+  const { status } = answerSchema.parse(raw)
   return {
     source: "x",
-    ...readPost(embed),
-    quote: embed.quoted_tweet ? readPost(embed.quoted_tweet) : null,
+    ...readPost(status),
+    quote: status.quote ? readPost(status.quote) : null,
   }
 }
 
@@ -144,26 +148,22 @@ export class PostGoneError extends Error {
   }
 }
 
-const tombstoneSchema = z.object({ __typename: z.literal("TweetTombstone") })
-
-const isEmptyObject = (value: unknown) =>
-  typeof value === "object" &&
-  value != null &&
-  !Array.isArray(value) &&
-  Object.keys(value).length === 0
+/** Whether X itself refuses to embed the post, as it does one deleted, private or withheld. */
+async function goneFromX(id: string) {
+  const link = encodeURIComponent(`https://x.com/i/status/${id}`)
+  const response = await fetch(`${OEMBED}?url=${link}`, {
+    signal: AbortSignal.timeout(X_TIMEOUT_MS),
+  })
+  return response.status === 403 || response.status === 404
+}
 
 export async function loadPost(id: string): Promise<XPost> {
-  const response = await fetch(`${EMBED_DATA}?id=${id}&token=${embedToken(id)}&lang=en`, {
-    signal: AbortSignal.timeout(10_000),
-  })
-  if (response.status === 404) throw new PostGoneError(`X post ${id}`)
-  if (!response.ok) throw new Error(`X returned ${response.status}`)
-  const raw: unknown = await response.json()
-  // X answers a deleted post with a tombstone, or with nothing at all.
-  if (isEmptyObject(raw) || tombstoneSchema.safeParse(raw).success) {
-    throw new PostGoneError(`X post ${id}`)
-  }
-  return parseEmbed(raw)
+  const response = await fetch(`${POST_DATA}/${id}`, { signal: AbortSignal.timeout(X_TIMEOUT_MS) })
+  if (response.ok) return parsePost(await response.json())
+  // FxTwitter also answers 404 for the odd post that is still up, so X has the last word.
+  const missing = response.status === 401 || response.status === 404
+  if (missing && (await goneFromX(id))) throw new PostGoneError(`X post ${id}`)
+  throw new Error(`FxTwitter returned ${response.status}`)
 }
 
 /** Loads a post from its link on X or Bluesky. */

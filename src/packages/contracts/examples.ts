@@ -14,9 +14,11 @@ export const GONE_AFTER = 2
 /** When this share of one site's posts, and at least `MASS_GONE_MIN`, look gone at once, the site is failing, not the posts. */
 export const MASS_GONE_SHARE = 0.2
 export const MASS_GONE_MIN = 5
+/** A site or service that fails this often in a run, and never works, is down. */
+export const BROKEN_AFTER = 5
 /** The evening refresh loads posts from this far back. */
 export const RECENT_MS = 7 * DAY_MS
-/** X publishes no limit for its embed data, so a few at a time, stopping at the first refusal. */
+/** FxTwitter allows 1,000 requests a minute, so a few at a time, stopping at the first refusal. */
 export const X_AT_ONCE = 4
 /** Algolia's tag filter grows with each story; this many keeps the query short. */
 export const HN_AT_ONCE = 50
@@ -48,7 +50,7 @@ export const SWITCH_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-export const FILTERS_VERSION = 8
+export const FILTERS_VERSION = 9
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
 export const MAX_SEEN = 20_000
