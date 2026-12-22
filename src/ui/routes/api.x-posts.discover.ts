@@ -22,6 +22,7 @@ export const Route = createFileRoute("/api/x-posts/discover")({
         console.info(
           `[x-posts] discovery: ${report.searches} searches, ${report.candidates} new posts, ${report.screened} screened, ${report.accepted.length} accepted, ${report.errors.length} errors`,
         )
+        console.info(`[x-posts] searched for: ${report.trending.join(", ")}`)
         if (report.broken.length > 0) {
           console.error(`[x-posts] discovery is broken: ${report.broken.join("; ")}`)
         }

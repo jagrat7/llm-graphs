@@ -23,7 +23,14 @@ export const X_AT_ONCE = 4
 /** Algolia's tag filter grows with each story; this many keeps the query short. */
 export const HN_AT_ONCE = 50
 
-/** Firecrawl's free plan allows 500 searches a month. */
+/** Discovery looks for models out this long or less, and ranks them by a week of mentions. */
+export const NEW_MODEL_MS = 90 * DAY_MS
+export const MENTIONS_MS = 7 * DAY_MS
+export const MENTIONS_AT_ONCE = 4
+/** How many of the most mentioned models each run searches for, and how far back. */
+export const TRENDING_MODELS = 20
+export const LOOK_BACK_MS = 30 * DAY_MS
+/** On X, fewer: Firecrawl's free plan allows 500 searches a month. */
 export const DAILY_SEARCHES = 15
 export const SEARCH_GAP_MS = 7 * SECOND_MS
 export const BLUESKY_GAP_MS = 3 * SECOND_MS

@@ -39,8 +39,6 @@ const oldAstra = model("gpt-6-astra", "GPT-6 Astra", "2026-09-22")
 const DAY = 24 * 60 * 60 * 1000
 const MEDIA = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"] as const
 const TEXT_CATEGORIES = ["coding", "agents", "reasoning", "chat", "speed"] as const
-const NAMES = ["GPT-6.2 Astra", "Claude Opus 5.5", "Claude Haiku 5", "Gemini 4 Carbon", "MAGI-2"]
-
 const isoDay = (day: number) => new Date(day * DAY).toISOString().slice(0, 10)
 
 /** Today, as a day since the epoch and a moment within it. */
@@ -49,77 +47,54 @@ const today = fc.record({
   within: fc.nat({ max: DAY - 1 }),
 })
 
-/** Models released `age` days before today, a few still to come, and some with no date to read. */
-const releases = fc.array(
+const rankedArb = fc.array(
   fc.record({
-    name: fc.constantFrom(...NAMES),
-    age: fc.oneof(fc.integer({ min: -5, max: 120 }), fc.constant(null)),
+    name: fc.constantFrom("GPT-6.2 Astra", "Claude Opus 5.5", "Claude Haiku 5", "MAGI-2"),
+    age: fc.oneof(fc.integer({ min: 0, max: 90 }), fc.constant(null)),
+    makes: fc.constantFrom(null, ...MEDIA),
   }),
-  { maxLength: 25 },
+  { maxLength: 20 },
 )
 
-function lineup(day: number, released: ReadonlyArray<{ name: string; age: number | null }>) {
-  return released.map(({ name, age }, index) =>
-    model(`m${index}`, name, age == null ? "" : isoDay(day - age)),
-  )
-}
-
-/** Daily for the first month after release, then weekly until three months. */
-const isDue = (age: number | null) =>
-  age != null && age >= 0 && age <= 90 && (age <= 30 || age % 7 === 0)
-
-function dueNewestFirst(
-  models: ReadonlyArray<DiscoveryModel>,
-  released: ReadonlyArray<{ age: number | null }>,
-) {
-  return models
-    .filter((_, index) => isDue(released[index].age))
-    .toSorted((left, right) => (right.releaseDate ?? "").localeCompare(left.releaseDate ?? ""))
-}
-
-it.prop([today, releases])(
-  "searches Bluesky and Hacker News for exactly the models due today, newest first",
-  ({ day, within }, released) => {
-    const models = lineup(day, released)
-    const due = dueNewestFirst(models, released)
+it.prop([today, rankedArb])(
+  "searches each site for the models it's given, in their order: X once each inside its allowance, Hacker News by short name too",
+  ({ day, within }, ranked) => {
     const now = day * DAY + within
+    const models = ranked.map(({ name, age, makes: kind }, index) =>
+      model(`m${index}`, name, age == null ? "" : isoDay(day - age), { makes: kind }),
+    )
 
-    const bluesky = scheduledBlueskySearches(models, now)
-    expect(bluesky.map((search) => search.model)).toEqual(due.slice(0, 20))
-    for (const search of bluesky) {
-      expect(search.query).toBe(`"${search.model.name}"`)
-      expect(Date.parse(search.model.releaseDate ?? "") - Date.parse(search.since)).toBe(DAY)
+    const onX = scheduledSearches(models, now)
+    expect(onX.map((search) => search.model)).toEqual(models.slice(0, 15))
+    for (const { model: searched, query } of onX) {
+      expect(query.startsWith(`"${searched.name}" `)).toBe(true)
     }
 
+    const bluesky = scheduledBlueskySearches(models, now)
+    expect(bluesky.map((search) => search.model)).toEqual(models)
+    bluesky.forEach(({ since }, index) => {
+      const age = ranked[index].age
+      const released = age == null ? null : (day - age - 1) * DAY
+      expect(Date.parse(since)).toBe(Math.max(now - 30 * DAY, released ?? 0))
+    })
+
     const hn = scheduledHnSearches(models, now)
-    expect([...new Set(hn.map((search) => search.model))]).toEqual(due)
-    for (const searched of due) {
+    for (const searched of models) {
+      const queries = hn.filter((search) => search.model === searched).map(({ query }) => query)
       const short = searched.name.replace(/^Claude /, "")
-      expect(
-        hn.filter((search) => search.model === searched).map((search) => search.query),
-      ).toEqual([...new Set([searched.name, short])].map((name) => `"${name}"`))
+      expect(queries).toEqual([...new Set([searched.name, short])].map((name) => `"${name}"`))
     }
   },
 )
 
-it.prop([today, releases])(
-  "stays inside the free X search allowance, newest model first, and searches every due model three ways when few are",
-  ({ day, within }, released) => {
-    const models = lineup(day, released)
-    const due = dueNewestFirst(models, released)
-    const searches = scheduledSearches(models, day * DAY + within)
-
-    expect(searches).toHaveLength(Math.min(15, 3 * due.length))
-    expect(searches[0]?.model).toBe(due[0])
-    for (const search of searches) {
-      expect(due).toContain(search.model)
-      expect(search.query.startsWith(`"${search.model.name}" `)).toBe(true)
-    }
-    if (due.length <= 5) {
-      for (const searched of due) {
-        const queries = searches.filter((search) => search.model.id === searched.id)
-        expect(new Set(queries.map((search) => search.query)).size).toBe(3)
-      }
+it.prop([today])(
+  "words an X search for what the model makes, and changes a writing model's words every day for three days",
+  ({ day }) => {
+    const wordsOn = (offset: number, kind: DiscoveryModel["makes"]) =>
+      scheduledSearches([{ ...astra, makes: kind }], (day + offset) * DAY)[0]?.query
+    expect(new Set([0, 1, 2].map((offset) => wordsOn(offset, null))).size).toBe(3)
+    for (const kind of MEDIA) {
+      expect([0, 1, 2].map((offset) => wordsOn(offset, null))).not.toContain(wordsOn(0, kind))
     }
   },
 )

@@ -11,8 +11,10 @@ import {
   HN_SEARCH_GAP_MS,
   KEEP_PER_AUTHOR,
   KEEP_PER_MODEL,
+  LOOK_BACK_MS,
   MAX_RUNS,
   MAX_SEEN,
+  MENTIONS_MS,
   MIN_LIKES,
   MIN_POINTS,
   MIN_TEXT_CHARACTERS,
@@ -25,6 +27,7 @@ import {
   MIN_VISIBLE_EVIDENCE,
   SCREENS_AT_ONCE,
   SEARCH_GAP_MS,
+  TRENDING_MODELS,
   SWITCH_MARGIN,
 } from "#/packages/contracts"
 
@@ -32,6 +35,7 @@ import { database } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { blocks, discoveryRuns, posts as postsTable, seenPosts } from "../db/schema"
 import { fetchOk } from "../providers/utils"
+import { blueskyCount } from "../usage/mentions/mentions"
 import {
   blueskyLink,
   resolveBlueskyHandle,
@@ -58,6 +62,7 @@ import { blocklist, shownPosts, type KeptPost } from "./shown"
 import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
 import { messageOf, stepTally } from "./steps"
+import { knownDate, phraseOf, trendingModels, wordingFor } from "./trending"
 import {
   leadMedia,
   loadLinkedPost,
@@ -72,6 +77,8 @@ export type DiscoveryModel = {
   name: string
   vendor: string | null
   releaseDate: string | null
+  /** When OpenRouter first listed a model no board or catalog has yet. */
+  listedAt?: string
   /**
    * The media its board scores, which the post must actually demonstrate. Speech to text
    * and speech to speech count only for a model no language benchmark scores, as Gemini's posts
@@ -103,15 +110,9 @@ export type DiscoveryReport = {
   errors: Array<string>
   /** Each site or service that failed every time it was asked. */
   broken: Array<string>
+  /** The models a search run looked for, most mentioned first. */
+  trending: Array<string>
 }
-
-const PHRASES = [
-  '(one-shot OR "wrote" OR "poem" OR "short story")',
-  '("built with" OR "made with" OR "tool calls")',
-  "prompt",
-]
-/** Bluesky's search is free and needs no key, so its pace is set by politeness alone. */
-const BLUESKY_SEARCHES = 20
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
 const FIRECRAWL_URL = "https://api.firecrawl.dev/v2/search"
@@ -165,45 +166,38 @@ const TEXT_VERDICTS = {
   pointer: "The output is only described, linked, quoted from another post or promised in a reply.",
 }
 
-/** Newest models daily, the next two months weekly, older ones not at all; newest first. */
-function dueModels(models: ReadonlyArray<DiscoveryModel>, now: number) {
-  const due = models.flatMap((model) => {
-    const age = Math.floor((now - Date.parse(model.releaseDate ?? "")) / DAY_MS)
-    if (!Number.isFinite(age) || age < 0 || age > 90 || (age > 30 && age % 7 !== 0)) return []
-    return [{ model, age }]
-  })
-  return due.toSorted((left, right) => left.age - right.age).map(({ model }) => model)
+/** From the day before a model came out, but a month back at most. */
+function searchSince(model: DiscoveryModel, now: number) {
+  const known = Date.parse(knownDate(model))
+  return Math.max(now - LOOK_BACK_MS, Number.isNaN(known) ? 0 : known - DAY_MS)
 }
 
-export function scheduledSearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
-  const due = dueModels(models, now)
-  return PHRASES.flatMap((phrase) =>
-    due.map((model) => ({ model, query: `"${model.name}" ${phrase}` })),
-  ).slice(0, DAILY_SEARCHES)
+/** One search of X per model, worded for what it makes. */
+export function scheduledSearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
+  return ranked
+    .slice(0, DAILY_SEARCHES)
+    .map((model) => ({ model, query: `"${phraseOf(model.name)}" ${wordingFor(model, now)}` }))
 }
 
-/** One search of Bluesky's top posts per due model, from the day before its release. */
-export function scheduledBlueskySearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
-  return dueModels(models, now)
-    .slice(0, BLUESKY_SEARCHES)
-    .map((model) => ({
-      model,
-      query: `"${model.name}"`,
-      since: new Date(Date.parse(model.releaseDate ?? "") - DAY_MS).toISOString(),
-    }))
+/** One search of Bluesky's top posts per model. */
+export function scheduledBlueskySearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
+  return ranked.map((model) => ({
+    model,
+    query: `"${phraseOf(model.name)}"`,
+    since: new Date(searchSince(model, now)).toISOString(),
+  }))
 }
 
 /** Hacker News calls Anthropic's models by their family name alone, as in "Opus 5.5". */
 const DROPPED_BRANDS = ["Claude"]
 
-/**
- * A Show HN search for each due model: Algolia is free, so every due model gets one, and one
- * more under its short name.
- */
-export function scheduledHnSearches(models: ReadonlyArray<DiscoveryModel>, now: number) {
-  return dueModels(models, now).flatMap((model) => {
-    const short = model.name.replace(new RegExp(`^(?:${DROPPED_BRANDS.join("|")})\\s+`), "")
-    return [...new Set([model.name, short])].map((name) => ({ model, query: `"${name}"` }))
+/** A Show HN search per model, and one more under its short name. */
+export function scheduledHnSearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
+  return ranked.flatMap((model) => {
+    const name = phraseOf(model.name)
+    const short = name.replace(new RegExp(`^(?:${DROPPED_BRANDS.join("|")})\\s+`), "")
+    const since = searchSince(model, now)
+    return [...new Set([name, short])].map((phrase) => ({ model, query: `"${phrase}"`, since }))
   })
 }
 
@@ -211,14 +205,14 @@ const familyWord = (name: string) => name.split(/[\s-]/)[0].toLowerCase()
 
 /** Same lab and first word ("GPT", "Gemini"), released within a year of `model`. */
 export function siblings(model: DiscoveryModel, models: ReadonlyArray<DiscoveryModel>) {
-  const released = Date.parse(model.releaseDate ?? "")
+  const released = Date.parse(knownDate(model))
 
   return models.filter(
     (other) =>
       other.id !== model.id &&
       other.vendor === model.vendor &&
       familyWord(other.name) === familyWord(model.name) &&
-      Math.abs(Date.parse(other.releaseDate ?? "") - released) < 365 * DAY_MS,
+      Math.abs(Date.parse(knownDate(other)) - released) < 365 * DAY_MS,
   )
 }
 
@@ -744,6 +738,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     accepted: [],
     errors: [],
     broken: [],
+    trending: [],
   }
   const steps = stepTally()
 
@@ -929,27 +924,38 @@ async function screening(source: RunSource, now: number, checked?: { category: E
 
 const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Links to the Show HN posts about `model` since the day before it came out. */
-async function searchShowHn(query: string, model: DiscoveryModel) {
-  const since = Math.floor((Date.parse(model.releaseDate ?? "") - DAY_MS) / 1000)
+/** Links to the Show HN posts about a model since `since`. */
+async function searchShowHn(query: string, since: number) {
   const hits = await searchHn({
     query,
     tags: "show_hn",
-    numericFilters: `created_at_i>${since},points>=${MIN_POINTS}`,
+    numericFilters: `created_at_i>${Math.floor(since / 1000)},points>=${MIN_POINTS}`,
     hitsPerPage: "30",
   })
   return hits.map((hit) => readHit(hit).url)
 }
 
 /**
- * Searches X, Bluesky and Hacker News for each due model, screens new posts with Jev, and keeps
- * the sure outputs. X is searched only with a Firecrawl key.
+ * Searches X, Bluesky and Hacker News for the most mentioned new models, screens new posts with
+ * Jev, and keeps the sure outputs. X is searched only with a Firecrawl key.
  */
 export async function discover(
   models: ReadonlyArray<DiscoveryModel>,
   now = Date.now(),
 ): Promise<DiscoveryReport> {
   const run = await screening("search", now)
+  const trending = await trendingModels(models, now, async (phrase) => {
+    try {
+      const posts = await blueskyCount(phrase, now - MENTIONS_MS, now)
+      run.steps.worked("Counting mentions")
+      return posts
+    } catch (error) {
+      run.steps.failed("Counting mentions", messageOf(error))
+      return 0
+    }
+  })
+  const ranked = trending.slice(0, TRENDING_MODELS)
+  run.report.trending = ranked.map((model) => model.name)
 
   // Started a gap apart rather than one after another, so a slow answer doesn't add to the wait.
   const searchEach = <Search extends { model: DiscoveryModel; query: string }>(
@@ -971,14 +977,14 @@ export async function discover(
       }
     })
 
-  const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(models, now) : []
+  const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(ranked, now) : []
   if (!env.FIRECRAWL_API_KEY) run.report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")
   await Promise.all([
     ...searchEach("X", SEARCH_GAP_MS, onX, ({ query }) => search(query)),
     ...searchEach(
       "Bluesky",
       BLUESKY_GAP_MS,
-      scheduledBlueskySearches(models, now),
+      scheduledBlueskySearches(ranked, now),
       async ({ query, since }) => {
         const found = await searchBluesky(query, since)
         // Only likely keepers count as seen, so a post that gains likes later gets its look.
@@ -990,8 +996,8 @@ export async function discover(
     ...searchEach(
       "Hacker News",
       HN_SEARCH_GAP_MS,
-      scheduledHnSearches(models, now),
-      ({ query, model }) => searchShowHn(query, model),
+      scheduledHnSearches(ranked, now),
+      ({ query, since }) => searchShowHn(query, since),
     ),
   ])
   return run.finish()
