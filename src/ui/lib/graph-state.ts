@@ -59,13 +59,13 @@ export function axisSettings(search: GraphSearch, info: ProvidersInfo): AxisStat
 }
 
 /** Removed boards whose old links open on the board that measures the same thing. */
-const SUCCESSORS: Record<string, ProviderName> = { higgsfieldArenaText: "arena" }
+const SUCCESSORS = new Map<string, ProviderName>([["higgsfieldArenaText", "arena"]])
 
 /** Old links that explicitly picked AA's former Cost meant token pricing. */
 export function upgradeLegacySearch<T extends GraphSearch>(search: T): T {
   for (const axis of ["x", "y", "z"] as const) {
     const key = AXIS_SOURCE_KEY[axis]
-    const successor = SUCCESSORS[search[key] ?? ""]
+    const successor = SUCCESSORS.get(search[key] ?? "")
     if (successor) search[key] = successor
     if (search[axis] === "cost" && search[key] === "artificialAnalysis") {
       search[axis] = "price"
