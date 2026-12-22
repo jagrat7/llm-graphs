@@ -218,7 +218,6 @@ it.prop([
   },
 )
 
-// Regression: 034e60b, a Star Wars film clip was filed under MAGI-2 without crediting it.
 it.prop([screened, fc.constantFrom(...TEXT_CATEGORIES, ...MEDIA)])(
   "keeps what a user submitted only for the model and category they gave, and otherwise rules the same",
   ({ screen, searched, versions }, picked) => {
@@ -234,6 +233,7 @@ it.prop([screened, fc.constantFrom(...TEXT_CATEGORIES, ...MEDIA)])(
   },
 )
 
+// Regression: 034e60b, a Star Wars film clip was filed under MAGI-2 without crediting it.
 it("drops a post that doesn't credit the model it was found for", () => {
   const magi = model("magi-2", "MAGI-2", "2026-11-28", { makes: "video" })
   const filmClip = {
