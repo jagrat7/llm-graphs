@@ -66,6 +66,7 @@ export default async function usageTab({ page, step, check }) {
       via: (await via.textContent())?.trim(),
       sites: await (async () => {
         await via.click()
+        await page.getByRole("option").first().waitFor()
         const offered = await page.getByRole("option").allTextContents()
         await page.keyboard.press("Escape")
         return offered.map((text) => text.trim())
