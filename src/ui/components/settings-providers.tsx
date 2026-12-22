@@ -59,7 +59,7 @@ export default function SettingsProviders() {
               variant="ghost"
               disabled={shownCount === providers.length}
               onClick={() => setHidden([])}
-              className="text-muted-foreground"
+              className="text-muted-foreground max-sm:h-control-lg"
             >
               Select all
             </Button>
@@ -67,7 +67,7 @@ export default function SettingsProviders() {
               variant="ghost"
               disabled={shownCount === 0}
               onClick={() => setHidden(providers.map((provider) => provider.vendor))}
-              className="text-muted-foreground"
+              className="text-muted-foreground max-sm:h-control-lg"
             >
               Deselect all
             </Button>
@@ -103,7 +103,7 @@ export default function SettingsProviders() {
 
             return (
               <li key={provider.vendor}>
-                <label className={CHECK_ROW_CLASS}>
+                <label className={cn(CHECK_ROW_CLASS, "max-sm:min-h-control-lg")}>
                   <Checkbox
                     checked={shown}
                     onCheckedChange={(next) => toggleProvider(provider.vendor, next)}

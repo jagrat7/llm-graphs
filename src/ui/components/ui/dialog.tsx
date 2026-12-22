@@ -74,7 +74,7 @@ function DialogContent({
       >
         {children}
         {showCornerCloseButton && (
-          <DialogCloseButton size="icon-sm" className="absolute top-2 right-2" />
+          <DialogCloseButton size="icon-sm" className="max-sm:size-control-lg absolute top-2 right-2 max-sm:top-1.5 max-sm:right-0.5" />
         )}
       </DialogPrimitive.Popup>
     </DialogPortal>

@@ -15,6 +15,7 @@ import { Switch } from "#/ui/components/ui/switch"
 import SettingsProviders from "#/ui/components/settings-providers"
 import { SettingsSection } from "#/ui/components/settings-section"
 import { usePhone } from "#/ui/lib/device"
+import { settingsDialog } from "#/ui/lib/site-dialogs"
 import { DEFAULT_SETTINGS, isDefaultSettings, useSetting, useSettings } from "#/ui/lib/settings"
 
 /**
@@ -33,13 +34,13 @@ function SettingRow({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+    <div className="flex items-center justify-between gap-4 py-3.5 sm:gap-8">
       <div className="min-w-0">
         <label id={`${id}-label`} htmlFor={id} className="text-foreground text-field block">
           {label}
         </label>
         {description ? (
-          <p className="text-muted-foreground text-control mt-0.5">{description}</p>
+          <p className="text-muted-foreground text-control mt-0.5 text-pretty">{description}</p>
         ) : null}
       </div>
       <div className="shrink-0">{children}</div>
@@ -81,14 +82,14 @@ export default function SettingsMenu() {
   const isDefault = isDefaultSettings(settings)
 
   return (
-    <Dialog>
+    <Dialog handle={settingsDialog}>
       <DialogTrigger
         render={
           <Button
             variant="ghost"
             size="icon-lg"
             aria-label="Settings"
-            className="text-muted-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground"
+            className="text-muted-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground max-sm:hidden"
           >
             <RiEqualizer2Line aria-hidden="true" />
           </Button>
@@ -96,11 +97,11 @@ export default function SettingsMenu() {
       />
       {/* The body scrolls between a fixed header and footer, never the page behind. */}
       <DialogContent className="flex max-h-[min(52rem,calc(100dvh-2rem))] flex-col gap-0 p-0 sm:max-w-3xl">
-        <DialogHeader className="border-border/60 border-b px-6 py-3.5">
+        <DialogHeader className="border-border/60 border-b px-4 py-3.5 sm:px-6">
           <DialogTitle>Settings</DialogTitle>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
           <SettingsSection title="Chart">
             <div className="divide-border/60 divide-y">
               <SettingSwitch
@@ -130,14 +131,14 @@ export default function SettingsMenu() {
           <SettingsProviders />
         </div>
 
-        <DialogFooter className="border-border/60 border-t px-6 py-4 sm:justify-between">
-          {/* Meets the column's edge once the footer is a row, as the provider actions do. */}
+        <DialogFooter className="border-border/60 flex-row justify-between border-t px-4 py-3 sm:justify-between sm:px-6 sm:py-4">
+          {/* Meets the column's edge, as the provider actions do. */}
           <Button
             variant="ghost"
             size="lg"
             disabled={isDefault}
             onClick={() => setSettings(DEFAULT_SETTINGS)}
-            className="sm:-ms-2.5"
+            className="-ms-2.5"
           >
             Reset to defaults
           </Button>

@@ -13,7 +13,8 @@ import {
 } from "#/ui/components/ui/dialog"
 import { Textarea } from "#/ui/components/ui/textarea"
 import { NEW_ISSUE_URL } from "#/ui/lib/app-meta"
-import { FOOTER_LINK_CLASS, FOOTER_LINK_LABEL_CLASS } from "#/ui/lib/layout-styles"
+import { FOOTER_LINK_CLASS } from "#/ui/lib/layout-styles"
+import { feedbackDialog } from "#/ui/lib/site-dialogs"
 import { cn } from "#/ui/lib/utils"
 
 /** Umami stores an event's text in a `varchar(500)` and cuts anything longer. */
@@ -37,7 +38,7 @@ function IssueLink() {
       rel="noreferrer"
       className={cn(
         buttonVariants({ variant: "ghost", size: "sm" }),
-        "text-muted-foreground -ml-2",
+        "text-muted-foreground max-sm:h-control-lg -ml-2",
       )}
     >
       <RiGithubFill aria-hidden="true" />
@@ -84,7 +85,7 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
               {message.length}/{FEEDBACK_MAX_LENGTH}
             </span>
           )}
-          <Button type="submit" disabled={sending || !message.trim()}>
+          <Button type="submit" disabled={sending || !message.trim()} className="max-sm:h-control-lg">
             Send
           </Button>
         </div>
@@ -113,7 +114,7 @@ function FeedbackBody() {
  */
 export default function FeedbackDialog() {
   return (
-    <Dialog>
+    <Dialog handle={feedbackDialog}>
       <DialogTrigger
         render={
           <Button
@@ -121,15 +122,16 @@ export default function FeedbackDialog() {
             size="sm"
             className={cn(
               FOOTER_LINK_CLASS,
-              "aria-expanded:bg-foreground/12 aria-expanded:text-foreground",
+              "aria-expanded:bg-foreground/12 aria-expanded:text-foreground max-sm:hidden",
             )}
           >
             <RiFeedbackLine aria-hidden="true" />
-            <span className={FOOTER_LINK_LABEL_CLASS}>Feedback</span>
+            Feedback
           </Button>
         }
       />
-      <DialogContent className="sm:max-w-md">
+      {/* At the top of a phone, where the keyboard can't cover Send. */}
+      <DialogContent className="max-sm:top-4 max-sm:translate-y-0 sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Feedback</DialogTitle>
         </DialogHeader>
