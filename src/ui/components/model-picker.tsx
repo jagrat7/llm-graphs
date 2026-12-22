@@ -55,11 +55,11 @@ const LEGEND_RULE_CLASS = cn(COLUMN_RULE_CLASS, "*:nth-[3n]:after:hidden")
 const OVERFLOW_RULE_CLASS = cn(COLUMN_RULE_CLASS, "*:nth-[2n]:after:hidden")
 
 /**
- * On a phone a key for the chart above it holds whole names, wrapped where they must be, and each
+ * On a phone the key of the chart above holds whole names, wrapped where they must be, and each
  * cell is tapped to light its model up. A filter keeps the compact cells and their remove buttons.
  */
 const PHONE_KEY_CLASS =
-  "max-sm:order-first max-sm:mb-1 max-sm:auto-rows-[minmax(var(--control-lg),auto)] max-sm:grid-cols-2 max-sm:gap-y-0 max-sm:*:after:hidden"
+  "max-sm:auto-rows-[minmax(var(--control-lg),auto)] max-sm:grid-cols-2 max-sm:gap-y-0 max-sm:*:after:hidden"
 
 /** Uneven on purpose: model names differ in length, so equal blocks read as fake. */
 const SKELETON_WIDTHS = ["w-20", "w-16", "w-24", "w-14", "w-20", "w-16", "w-24", "w-12", "w-20"]
@@ -232,13 +232,7 @@ export function ModelPicker({
   const all = emptyMeansAll && value.length === 0
 
   return (
-    <div
-      className={cn(
-        "@container flex w-full flex-col gap-1",
-        isKey && "max-sm:[reading-flow:flex-visual]",
-        className,
-      )}
-    >
+    <div className={cn("@container flex w-full flex-col gap-1", className)}>
       <label htmlFor={inputId} className="sr-only">
         Models
       </label>

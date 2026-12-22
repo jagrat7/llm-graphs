@@ -48,10 +48,10 @@ export const CHART_TOOLBAR_MIDDLE_CLASS = `flex justify-center max-sm:justify-st
  * Grey and bare at rest, as a toolbar toggle is when off; hover and an open menu take the fill
  * and full ink a toggle has when on. A toggle has no border, so neither does this, and its icon
  * is the height of their swatches. The hover fill is `!` so it also beats the ghost variant's
- * dark-only one. A phone drops the icon, except while a busy button's is spinning.
+ * dark-only one.
  */
 export const CHART_TOOLBAR_BUTTON_CLASS =
-  "max-sm:px-3 max-sm:not-aria-busy:[&_svg]:hidden text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
+  "max-sm:px-3 max-[22.5rem]:px-2 text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
 export const TABLE_WIDTH_CLASS = "w-full min-w-[52rem]"
 /**
  * Every leaderboard cell, heading row included, shared with its skeleton so the loading

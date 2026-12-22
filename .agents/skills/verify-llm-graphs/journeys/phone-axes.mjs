@@ -65,8 +65,8 @@ export default async function phoneAxes({ page, step, check }) {
   check(order.views === order.axes, "the views and Axes share a row")
   check(order.plot <= 170, `the plot starts near the top, got ${order.plot}px`)
   check(
-    order.axes < order.plot && order.plot < order.key && order.key < order.search && order.search < order.share,
-    `toolbar, plot, key, search, then Share: ${JSON.stringify(order)}`,
+    order.axes < order.plot && order.plot < order.search && order.search < order.key && order.key < order.share,
+    `toolbar, plot, search, key, then Share: ${JSON.stringify(order)}`,
   )
   check(/Scatter\s+Bars\s+Quadrant/.test(order.words), `the views are words, got ${order.words}`)
   check(order.pickers === 0, "the axis pickers aren't on the page")

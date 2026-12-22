@@ -67,7 +67,7 @@ export function CategoryIcon({
 function ChipContent({ category, label }: { category: CategoryKey; label: string }) {
   return (
     <>
-      <CategoryIcon category={category} className="max-sm:hidden" />
+      <CategoryIcon category={category} />
       {label}
     </>
   )
