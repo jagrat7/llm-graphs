@@ -117,11 +117,18 @@ export type UsageModel = {
   vendor: string | null
   hue: number | null
   shade?: number
-  logo: string | null
 }
 
 export type UsageView = {
   boards: Array<RankedBoard>
   models: Array<UsageModel>
+  /** Vendor slug → logo SVG, for the models' vendors that have one. */
+  logos: Record<string, string>
   sources: Array<UsageSourceInfo>
 }
+
+/** What tells one board from another. */
+export type UsageBoardKey = Pick<RankedBoard, "source" | "kind" | "category">
+
+/** The view with its boards only named, so the page downloads the ones it shows. */
+export type UsageIndex = Omit<UsageView, "boards"> & { boards: Array<UsageBoardKey> }

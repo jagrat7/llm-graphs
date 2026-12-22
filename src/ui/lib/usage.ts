@@ -5,18 +5,26 @@ import type { CategoryKey } from "#/ui/lib/category-graphs"
 import {
   api,
   type RankedBoard,
+  type UsageBoardKey,
   type UsageChange,
+  type UsageIndex,
   type UsageSourceName,
   type UsageUnit,
-  type UsageView,
 } from "#/server/api"
 import { USAGE_WINDOW_DAYS } from "#/packages/contracts"
 
 export const usageQuery = queryOptions({
   queryKey: ["usage"],
-  queryFn: () => api.usage.view(),
+  queryFn: () => api.usage.index(),
   staleTime: 5 * 60 * 1000,
 })
+
+export const usageBoardQuery = ({ source, kind, category }: UsageBoardKey) =>
+  queryOptions({
+    queryKey: ["usage", "board", kind, source, category],
+    queryFn: () => api.usage.board({ data: { source, kind, category } }),
+    staleTime: 5 * 60 * 1000,
+  })
 
 export const USAGE_MEASURES = ["api", "mentions"] as const
 
@@ -36,7 +44,7 @@ export type UsageSearch = {
 }
 
 /** One entry of the "via" menu: the combined board or a source, and its boards here. */
-export type ViaOption = { via: UsageSourceName | "all"; boards: Array<RankedBoard> }
+export type ViaOption = { via: UsageSourceName | "all"; boards: Array<UsageBoardKey> }
 
 export type UsageChoice = {
   /** The open chips that have a usage board, in the order they were picked. */
@@ -48,7 +56,7 @@ export type UsageChoice = {
   /** Whether any site's mentions can be shown: they are, only without a category. */
   mentionsOffered: boolean
   /** One board per open chip, or the one for every model with none open. */
-  boards: Array<RankedBoard>
+  boards: Array<UsageBoardKey>
 }
 
 /**
@@ -57,7 +65,7 @@ export type UsageChoice = {
  * here to the first one that has one, and an open chip without the chosen source to its own
  * combined board or else its first.
  */
-export function chooseBoard(view: UsageView | null, search: UsageSearch): UsageChoice {
+export function chooseBoard(view: UsageIndex | null, search: UsageSearch): UsageChoice {
   const boards = view?.boards ?? []
   const boardsOf = (measure: UsageMeasure, category: string | null) =>
     boards.filter((board) => board.kind === measure && board.category === category)
@@ -122,7 +130,7 @@ export function fitRows(heights: ReadonlyArray<number>, room: number, fewest = 0
 }
 
 /** The categories with no API board, whose chips the page shows disabled. */
-export function categoriesWithout(view: UsageView | null, keys: ReadonlyArray<CategoryKey>) {
+export function categoriesWithout(view: UsageIndex | null, keys: ReadonlyArray<CategoryKey>) {
   return keys.filter(
     (key) => !view?.boards.some((board) => board.kind === "api" && board.category === key),
   )
