@@ -112,6 +112,12 @@ Instances share parts in one Redis hash per deploy: an `index` field naming the 
 
 `/usage` ranks models by how much they are used. `UsageService` reads each source in `USAGE_SOURCES` (`src/server/services/usage/sources.ts`) through `SourceCache`, like a benchmark source, and turns its payload into boards: one source, one kind (API usage or mentions), one category or none. It matches each row to the snapshot's models by name, then by id, and it adds a combined board, the mean day by day of the daily token shares of every source that publishes them, even when only one does, so the page always opens on "All". A source that fails is left out; the others still show.
 
+The view is built once and kept until the snapshot or a source's payload changes. The page's HTML carries an index, which names every board and holds the models, one logo per vendor and the credits, plus only the boards on screen. The browser downloads the other boards when it is first idle, so a switch to one is instant.
+
+## Crawlers
+
+`public/robots.txt` keeps crawlers off `/examples?…`. The page's filters combine into endless addresses for the same posts, and in December 2026 crawlers following them made up nine in ten requests and slowed every page. The model filters on Examples are buttons, not links, for the same reason. The bots that preview a shared link are still let in.
+
 ## The examples
 
 Every change to the examples is one Neon transaction that also adds one to the `examples` row of `revisions`. Changes include discovery's new posts, a refresh's new counts, and a block. The server that made the change then reads the view from Neon once, keeps it, and publishes it to Redis with its revision. Every other instance sees the new revision in `changed:examples` at its next stamps check, within 10 seconds. It downloads the copy in the background and goes on answering from memory until it has it.
