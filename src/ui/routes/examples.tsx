@@ -124,7 +124,14 @@ function ExamplesPage() {
   }))
   const models = new Map(options.map((option) => [option.model, option]))
   const posts = new Map((examples?.posts ?? []).map((post) => [post.id, post]))
-  const picked = (search.models ?? []).filter((id) => models.has(id))
+  const current = new Map((examples?.models ?? []).map((model) => [model.formerId, model.id]))
+  const picked = [
+    ...new Set(
+      (search.models ?? [])
+        .map((id) => (models.has(id) ? id : current.get(id)))
+        .filter((id) => id != null),
+    ),
+  ]
   const sort = search.sort ?? "newest"
   const open = search.category ?? []
   const withPosts = (examples?.groups ?? []).filter((group) => group.posts.length > 0)
@@ -281,6 +288,8 @@ function CategoryExamples({
   const source = search ? axisSettings(search, info).y.source : null
   const reading = (model: ExampleModel) =>
     (source ? model.best[source]?.[METRIC_CONFIG[graph.y].dataKey] : null) ?? null
+  // A model no board has scored can't be drawn; with none that can, the chart opens on its own picks.
+  const charted = ranked.flatMap(({ model, best }) => (Object.keys(best).length > 0 ? [model] : []))
   const headingId = `examples-${graph.key}`
   // Every model's posts together, so a new post never waits below another model's old ones.
   const entries = groups.flatMap((group) =>
@@ -327,7 +336,7 @@ function CategoryExamples({
           {search ? (
             <Link
               to="/"
-              search={{ ...search, models: ranked.map((model) => model.model) }}
+              search={{ ...search, models: charted.length > 0 ? charted : undefined }}
               aria-label={`${graph.label} chart`}
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ms-auto")}
             >

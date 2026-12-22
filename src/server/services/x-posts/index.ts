@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises"
 import { env } from "#/env"
 import { LEGACY_REDIS_KEYS } from "#/packages/contracts"
 
+import { runInBackground } from "../background"
+import { sharedSourceCache } from "../cache/cache"
 import { requireDatabase } from "../db/client"
 import { claimRun } from "../db/job-runs"
 import { copyToDatabase, redisFromDatabase, type RedisExamples } from "./copy"
@@ -17,9 +19,13 @@ import {
   type PostFilter,
   type SubmitOptions,
 } from "./discovery"
-import { refreshPosts, type RefreshScope } from "./refresh"
+import { OpenRouterModels } from "./open-router-models"
+import { refilePosts, refreshPosts, type RefreshScope } from "./refresh"
+import { openRouterAdds, unlistedOnPage } from "./roster"
 import { examplesView } from "./view"
 import type { XPostsPayload } from "./x-posts"
+
+const openRouterModels = new OpenRouterModels()
 
 export const XPostsService = {
   async examples() {
@@ -29,6 +35,14 @@ export const XPostsService = {
     }
     return examplesView()
   },
+
+  /** Every model OpenRouter lists, or none until the first copy lands. */
+  async openRouterModels() {
+    const cached = await sharedSourceCache().read(openRouterModels, runInBackground)
+    return cached?.payload.rows ?? []
+  },
+  openRouterAdds,
+  unlistedOnPage,
 
   /** Finds new example posts on X, Bluesky and Hacker News; the examples show them straight away. */
   discover: (models: ReadonlyArray<DiscoveryModel>) => discover(models),
@@ -45,6 +59,8 @@ export const XPostsService = {
 
   /** Loads the kept posts again from their sites, for new counts and posts that went. */
   refresh: (scope: RefreshScope) => refreshPosts(scope),
+
+  refile: refilePosts,
 
   /** Claims a scheduled job's run, so of several instances only one runs it in each slot. */
   claim: (job: "discover" | `refresh-${RefreshScope}`, slot: string) =>

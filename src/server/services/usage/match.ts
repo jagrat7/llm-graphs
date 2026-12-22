@@ -27,6 +27,13 @@ export function nameKey(name: string) {
   return keyOfWords(matchWords(name, NO_HOSTS))
 }
 
+/** Whether two names are one model's, date included, however they're spaced and punctuated. */
+export function sameName(left: string, right: string) {
+  const [exact, spaced] = keysOf(nameId(left))
+  const [otherExact, otherSpaced] = keysOf(nameId(right))
+  return exact === otherExact || spaced === otherSpaced
+}
+
 /** An id for a model the app doesn't list, made from the source's name. */
 export function nameId(name: string) {
   return normalizeId(name.replaceAll(/[^\p{L}\p{N}._:\s-]+/gu, "-"))

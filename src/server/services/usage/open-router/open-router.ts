@@ -64,7 +64,7 @@ function dateAt(timestamp: number, days: number) {
 }
 
 /** "Vendor: Model (free)" as the model's own name. */
-function modelName(name: string) {
+export function modelName(name: string) {
   return name.replace(/^[^:]+: /, "").replace(/ \((?:TEE|batch|free)\)$/, "")
 }
 

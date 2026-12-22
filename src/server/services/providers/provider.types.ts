@@ -25,7 +25,7 @@ export type BenchmarkActivity = {
 }
 
 export type SourceDefinition<TPayload> = {
-  readonly name: SourceName | "xPosts" | UsageSourceName
+  readonly name: SourceName | "xPosts" | "openRouterModels" | UsageSourceName
   readonly cacheKey: string
   readonly refreshWindowMs: number
   /** A fetch too slow for a request to wait on: with no copy yet, it runs after the response. */

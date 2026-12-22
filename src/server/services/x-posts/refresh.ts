@@ -12,6 +12,9 @@ import {
   X_AT_ONCE,
 } from "#/packages/contracts"
 
+import { sameName } from "../usage/match"
+import type { UsageCatalog } from "../usage/usage.types"
+import { matcherFor } from "../usage/view"
 import { requireDatabase } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { posts } from "../db/schema"
@@ -265,6 +268,30 @@ function checkedUpdate(stored: PostContent | null, outcome: Outcome): Outcome {
     return { kind: "failed", error: "This text-only post has no matching screened sample" }
   }
   return outcome
+}
+
+/**
+ * Moves kept posts to the id their model has now, as a board can list a model under another id than
+ * the one its posts were kept with. Answers how many models moved.
+ */
+export async function refilePosts(catalog: UsageCatalog) {
+  const connection = requireDatabase()
+  const { db } = connection
+  const known = new Set(catalog.entries.map((entry) => entry.id))
+  const match = matcherFor(catalog)
+  const kept = await db.selectDistinct({ id: posts.model, name: posts.modelName }).from(posts)
+  const [first, ...rest] = kept.flatMap(({ id, name }) => {
+    const entry = known.has(id) ? null : match({ id, name })
+    // The matcher also pairs a dated build with the undated name, which may be another build.
+    if (!entry || !sameName(entry.name, name)) return []
+    return [
+      db.update(posts).set({ model: entry.id, modelName: entry.name }).where(eq(posts.model, id)),
+    ]
+  })
+  if (!first) return 0
+  await connection.atomic([first, ...rest, bumpRevision(db, CHANGE_RECORDS.examples)])
+  await refreshView(connection)
+  return rest.length + 1
 }
 
 /** Postgres keeps jsonb keys in its own order, and drops the ones left undefined. */
