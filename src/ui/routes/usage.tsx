@@ -1,5 +1,5 @@
 import { RiChat3Line, RiCodeSSlashLine, RiStackLine } from "@remixicon/react"
-import { useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query"
+import { noop, useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 import { z } from "zod"
@@ -7,6 +7,7 @@ import { z } from "zod"
 import type {
   RankedBoard,
   RankedRow,
+  UsageBoardKey,
   UsageIndex,
   UsageModel,
   UsageSourceInfo,
@@ -42,6 +43,7 @@ import {
   categoriesWithout,
   chooseBoard,
   isUsageMeasure,
+  OPENING_BOARD,
   usageBoardQuery,
   usageQuery,
   type UsageMeasure,
@@ -75,12 +77,12 @@ export const Route = createFileRoute("/usage")({
   validateSearch: (search) => usageSearchSchema.parse(search),
   loaderDeps: ({ search: { category, measure, via } }) => ({ category, measure, via }),
   loader: async ({ context: { queryClient }, deps }) => {
-    const view = await queryClient.ensureQueryData(usageQuery)
-    await Promise.all(
-      chooseBoard(view, deps).boards.map((board) =>
-        queryClient.ensureQueryData(usageBoardQuery(board)),
-      ),
-    )
+    const loadBoard = (board: UsageBoardKey) =>
+      queryClient.query({ ...usageBoardQuery(board), staleTime: "static" })
+    const nothingChosen = deps.category == null && deps.measure == null && deps.via == null
+    if (nothingChosen) void loadBoard(OPENING_BOARD).catch(noop)
+    const view = await queryClient.query({ ...usageQuery, staleTime: "static" })
+    await Promise.all(chooseBoard(view, deps).boards.map(loadBoard))
   },
   head: () => ({ meta: [{ title: `Usage — ${APP_NAME}` }] }),
   component: UsagePage,
@@ -123,7 +125,7 @@ function usePrefetchedBoards(view: UsageIndex | null) {
     () =>
       whenIdle(() => {
         for (const board of view?.boards ?? [])
-          void queryClient.prefetchQuery(usageBoardQuery(board))
+          void queryClient.query(usageBoardQuery(board)).catch(noop)
       }),
     [view, queryClient],
   )

@@ -4,7 +4,7 @@ import { expect } from "vitest"
 import type { UsageIndex, UsageSourceName } from "#/server/api"
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
-import { chooseBoard, fitRows } from "#/ui/lib/usage"
+import { chooseBoard, fitRows, OPENING_BOARD } from "#/ui/lib/usage"
 
 const CATEGORIES = ["coding", "image", "video"] as const satisfies ReadonlyArray<CategoryKey>
 const API_SOURCES = ["openRouter", "vercel"] as const satisfies ReadonlyArray<UsageSourceName>
@@ -59,6 +59,18 @@ it.prop([
       if (own.some((each) => each.source === choice.via)) expect(shown.source).toBe(choice.via)
       else if (own.some((each) => each.source === "all")) expect(shown.source).toBe("all")
     }
+  },
+)
+
+it.prop([viewArbitrary])(
+  "with nothing chosen, it shows the opening board when there is one",
+  (view) => {
+    const offered = view.boards.some(
+      (board) => board.source === "all" && board.kind === "api" && board.category == null,
+    )
+    fc.pre(offered)
+
+    expect(chooseBoard(view, {}).boards).toEqual([OPENING_BOARD])
   },
 )
 

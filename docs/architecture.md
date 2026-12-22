@@ -112,7 +112,7 @@ Instances share parts in one Redis hash per deploy: an `index` field naming the 
 
 `/usage` ranks models by how much they are used. `UsageService` reads each source in `USAGE_SOURCES` (`src/server/services/usage/sources.ts`) through `SourceCache`, like a benchmark source, and turns its payload into boards: one source, one kind (API usage or mentions), one category or none. It matches each row to the snapshot's models by name, then by id, and it adds a combined board, the mean day by day of the daily token shares of every source that publishes them, even when only one does, so the page always opens on "All". A source that fails is left out; the others still show.
 
-The view is built once and kept until the snapshot or a source's payload changes. The page's HTML carries an index, which names every board and holds the models, one logo per vendor and the credits, plus only the boards on screen. The browser downloads the other boards when it is first idle, so a switch to one is instant.
+The view is built once and kept until the snapshot or a source's payload changes. The page's HTML carries an index, which names every board and holds the models, one logo per vendor and the credits, plus only the boards on screen. The browser downloads the other boards when it is first idle, so a switch to one is instant. A move to Usage from another page asks for the index and the opening board together, not one after the other.
 
 ## Crawlers
 
