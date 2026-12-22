@@ -56,7 +56,7 @@ async function searchJson(label: string, url: string, params: Record<string, str
   }
 }
 
-async function blueskyCount(phrase: string, since: number, until: number) {
+export async function blueskyCount(phrase: string, since: number, until: number) {
   const answer = await searchJson("Bluesky", BLUESKY_SEARCH, {
     q: `"${phrase}"`,
     limit: "1",
@@ -79,7 +79,7 @@ async function hnCount(phrase: string, since: number, until: number) {
 }
 
 /** Names that posts use for something else: a recipe's step, a comic's issue, a planet's degree. */
-const EVERYDAY_PHRASES = new Set(["arrow 2", "mercury 2", "mercury 3", "step 5", "toast 1"])
+export const EVERYDAY_PHRASES = new Set(["arrow 2", "mercury 2", "mercury 3", "step 5", "toast 1"])
 
 const day = (time: number) => new Date(time).toISOString().slice(0, 10)
 

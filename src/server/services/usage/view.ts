@@ -15,7 +15,7 @@ import type {
 /** The snapshot is the same object until it changes, so its index is built once per change. */
 const matchers = new WeakMap<UsageCatalog["entries"], ReturnType<typeof catalogMatcher>>()
 
-function matcherFor(catalog: UsageCatalog) {
+export function matcherFor(catalog: UsageCatalog) {
   const held = matchers.get(catalog.entries)
   if (held) return held
   const made = catalogMatcher(catalog)
@@ -57,7 +57,7 @@ function lastOfEach(boards: ReadonlyArray<UsageBoard>, test: (board: UsageBoard)
 }
 
 /** Each vendor's colour and logo, and the vendor each model family's first word belongs to. */
-function vendorTable(catalog: UsageCatalog) {
+export function vendorTable(catalog: UsageCatalog) {
   const styles = new Map<string, { hue: number | null; shade?: number }>()
   const families = new Map<string, string | null>()
   for (const entry of catalog.entries) {

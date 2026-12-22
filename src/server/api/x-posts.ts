@@ -6,17 +6,17 @@ import { bestReadings } from "./example-readings"
 import { snapshot } from "./models"
 
 export const examples = createServerFn({ method: "GET" }).handler(async () => {
-  const [payload, { entries, logos, variants }] = await Promise.all([
+  const [payload, { entries, logos, variants }, listed] = await Promise.all([
     XPostsService.examples(),
     snapshot(),
+    XPostsService.openRouterModels(),
   ])
   if (payload == null) return null
 
-  const covered = new Set(
-    payload.groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])),
-  )
+  const groups = XPostsService.fileUnderBoards(payload.groups, { entries, logos })
+  const covered = new Set(groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])))
   const best = bestReadings(variants, covered)
-  const models = entries.flatMap((entry) =>
+  const onBoards = entries.flatMap((entry) =>
     covered.has(entry.id)
       ? [
           {
@@ -33,12 +33,21 @@ export const examples = createServerFn({ method: "GET" }).handler(async () => {
       : [],
   )
 
-  return { ...payload, models }
+  const unlisted = XPostsService.unlistedOnPage(groups, { entries, logos }, listed)
+  const models = [
+    ...onBoards,
+    ...unlisted.map((model) => ({ ...model, best: best.get(model.id) ?? {} })),
+  ]
+  return { ...payload, groups, models }
 })
 
-/** Every benchmarked model, as discovery sees it. */
+/** Every model posts can be filed under: the app's own, then those only OpenRouter lists so far. */
 export const discoveryModels = createServerOnlyFn(async (): Promise<Array<DiscoveryModel>> => {
-  const { entries, variants } = await snapshot()
+  const [{ entries, logos, variants }, listed] = await Promise.all([
+    snapshot(),
+    XPostsService.openRouterModels(),
+  ])
+  const added = XPostsService.openRouterAdds({ entries, logos }, listed)
   const benchmarked = new Set(
     Object.values(variants).flatMap((rows) => rows.map((row) => row.entryId)),
   )
@@ -82,7 +91,7 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
     ].map((row) => [row.entryId, "image"] as const),
   ])
 
-  return entries.flatMap((entry) =>
+  const known = entries.flatMap((entry) =>
     benchmarked.has(entry.id)
       ? [
           {
@@ -90,14 +99,15 @@ export const discoveryModels = createServerOnlyFn(async (): Promise<Array<Discov
             name: entry.name,
             vendor: entry.vendor,
             releaseDate: entry.releaseDate,
-            makes: makes.get(entry.id) ?? null,
+            makes: makes.get(entry.id) ?? added.makes.get(entry.id) ?? null,
           },
         ]
       : [],
   )
+  return [...known, ...added.unlisted]
 })
 
-/** Searches X, Bluesky and Hacker News for new examples of every benchmarked model. Run daily through the discover route. */
+/** Searches X, Bluesky and Hacker News for new examples of the most mentioned new models. Run daily through the discover route. */
 export const discoverPosts = createServerOnlyFn(async () =>
   XPostsService.discover(await discoveryModels()),
 )

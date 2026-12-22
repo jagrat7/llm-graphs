@@ -62,7 +62,7 @@ function examplesServer() {
     "list_models",
     {
       description:
-        "Benchmarked models released recently, newest first, with how many example posts each has. Use an id from here for submit_posts. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
+        "Models released recently, newest first, with how many example posts each has. Use an id from here for submit_posts. One with `listedAt` is on no board yet: OpenRouter first listed it that day. With `makes`, every model that makes that kind of media instead, release date or not: most media models have none.",
       inputSchema: {
         withinDays: z
           .number()
@@ -86,7 +86,9 @@ function examplesServer() {
         models
           .map((model) => ({
             ...model,
-            ageDays: Math.floor((now - Date.parse(model.releaseDate ?? "")) / DAY_MS),
+            ageDays: Math.floor(
+              (now - Date.parse(model.releaseDate ?? model.listedAt ?? "")) / DAY_MS,
+            ),
             kept: kept.get(model.id)?.kept ?? 0,
             shown: kept.get(model.id)?.shown ?? 0,
           }))
@@ -195,7 +197,7 @@ function examplesServer() {
     "run_discovery",
     {
       description:
-        "Runs the daily search now: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits), up to 20 free Bluesky searches and free Show HN searches through Algolia, about 2 minutes.",
+        "Runs the daily search now. It counts a week of Bluesky posts naming each new model, then searches for the 20 most mentioned: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits), and free Bluesky and Show HN searches. About 3 minutes. `trending` is what it searched for.",
     },
     async () => reply(await XPostsService.discover(await discoveryModels())),
   )

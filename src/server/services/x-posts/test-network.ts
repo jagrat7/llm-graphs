@@ -11,6 +11,7 @@ export const network = {
   handles: new Map<string, string>(),
   hn: new Map<string, unknown>(),
   sites: new Map<string, { contentType: string; body: Buffer }>(),
+  openRouter: new Array<ReturnType<typeof openRouterModel>>(),
   jev: (_body: unknown): unknown => {
     throw new Error("Jev isn't expected here")
   },
@@ -18,7 +19,18 @@ export const network = {
   reset() {
     for (const map of [this.x, this.bluesky, this.handles, this.hn, this.sites]) map.clear()
     this.requested.length = 0
+    this.openRouter.length = 0
   },
+}
+
+/** A model as OpenRouter's catalog lists it. */
+export function openRouterModel(id: string, name: string, outputs: Array<string>, listed: string) {
+  return {
+    id,
+    name,
+    created: Date.parse(listed) / 1000,
+    architecture: { output_modalities: outputs },
+  }
 }
 
 /** A post's media as FxTwitter answers it. */
@@ -104,6 +116,7 @@ export async function fetch(input: string | URL | Request, init?: RequestInit) {
   network.requested.push(url.href)
   const params = url.searchParams
 
+  if (url.host === "openrouter.ai") return json({ data: network.openRouter })
   if (url.host === "api.fxtwitter.com") {
     const status = network.x.get(url.pathname.split("/").at(-1) ?? "")
     return status ? json({ code: 200, status }) : missing()
