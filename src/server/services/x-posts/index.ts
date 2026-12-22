@@ -9,21 +9,22 @@ import { requireDatabase } from "../db/client"
 import { claimRun } from "../db/job-runs"
 import type { ModelSnapshot } from "../model-aggregator"
 import { copyToDatabase, redisFromDatabase, type RedisExamples } from "./copy"
+import { discover } from "./discovery"
 import {
-  discover,
   discoveryStats,
   listPosts,
+  refilePosts,
   setBlocked,
   submit,
   type BlockTarget,
   type PostFilter,
   type SubmitOptions,
-} from "./discovery"
+} from "./library"
 import { OpenRouterModels, type OpenRouterModel } from "./open-router-models"
-import { refilePosts, refreshPosts, type RefreshScope } from "./refresh"
+import { refreshPosts, type RefreshScope } from "./refresh"
 import { releasesFrom, type Releases } from "./releases"
 import { examplesView } from "./view"
-import type { XPostsPayload } from "./x-posts"
+import type { XPostsPayload } from "./post"
 
 const openRouterModels = new OpenRouterModels()
 const NONE_LISTED: ReadonlyArray<OpenRouterModel> = []
@@ -80,6 +81,7 @@ export const XPostsService = {
   forRollback: () => redisFromDatabase(requireDatabase()),
 }
 
-export type { XPost, XPostsPayload } from "./x-posts"
-export type { BlockTarget, DiscoveryReport, PostFilter, SubmittedBy } from "./discovery"
+export type { DiscoveryReport } from "./intake"
+export type { BlockTarget, PostFilter, SubmittedBy } from "./library"
+export type { XPost, XPostsPayload } from "./post"
 export type { RefreshReport, RefreshScope } from "./refresh"

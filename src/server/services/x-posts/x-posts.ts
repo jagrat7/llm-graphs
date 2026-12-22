@@ -1,14 +1,22 @@
 import { z } from "zod"
 
-import { blueskyPostRef, loadBlueskyPost } from "./bluesky"
-import type { ModelExamples } from "./examples"
-import type { HnPost } from "./hn-posts"
+import { env } from "#/env"
+import { DAILY_SEARCHES, DAY_MS, SEARCH_GAP_MS, X_AT_ONCE } from "#/packages/contracts"
+
+import { fetchOk } from "../providers/utils"
+import { PostGoneError, withLeadAlt, type XPost, type XPostBody } from "./post"
+import type { Entry, Release } from "./releases"
+import { phrase, socialCandidate, type Lead, type Outcome, type Site, type Stored } from "./site"
+import { messageOf } from "./steps"
 
 /** Reads X posts without a key; X closed its own embed data on Dec 18, 2026. */
 const POST_DATA = "https://api.fxtwitter.com/2/status"
 const OEMBED = "https://publish.x.com/oembed"
 const X_TIMEOUT_MS = 10_000
-const STATUS_URL = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(\d{5,25})$/
+const FIRECRAWL_URL = "https://api.firecrawl.dev/v2/search"
+const POST_ID = /^\d{5,25}$/
+const POST_LINK =
+  /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/status\/(\d{5,25})(?!\d)/
 
 const sizeSchema = { width: z.number().positive(), height: z.number().positive() }
 const altSchema = z.string().trim().nullish()
@@ -50,43 +58,6 @@ const postSchema = z.object({
 const answerSchema = z.object({
   status: postSchema.extend({ quote: postSchema.nullish().catch(null) }),
 })
-
-export type XPostBody = {
-  id: string
-  url: string
-  author: { name: string; handle: string; avatarUrl: string }
-  text: string
-  postedAt: string
-  likes: number
-  media: Array<{
-    kind: "photo" | "video" | "gif"
-    previewUrl: string
-    width: number
-    height: number
-    alt: string | null
-    videoUrl: string | null
-    durationMs: number | null
-  }>
-}
-
-export type XPost = XPostBody & {
-  /** The site it's on; both share this shape. */
-  source: "x" | "bluesky"
-  /** Absent from posts stored before quotes were read, until the next refresh. */
-  quote?: XPostBody | null
-}
-
-export type XPostsPayload = {
-  groups: Array<Omit<ModelExamples, "posts"> & { posts: Array<string> }>
-  posts: Array<XPost | HnPost>
-  dropped: Array<{ url: string; reason: string }>
-}
-
-export function postId(url: string) {
-  const id = STATUS_URL.exec(url)?.[1]
-  if (!id) throw new Error(`Not an X post link: ${url}`)
-  return id
-}
 
 type Media = XPostBody["media"][number]
 
@@ -135,19 +106,6 @@ export function parsePost(raw: unknown): XPost {
   }
 }
 
-/** The media a post leads with: its own, or the post it quotes when it has none. */
-export function leadMedia(post: XPost) {
-  return post.media.length > 0 ? post.media : (post.quote?.media ?? [])
-}
-
-/** The site says the post no longer exists: deleted, withheld, or its account gone. */
-export class PostGoneError extends Error {
-  constructor(url: string) {
-    super(`${url} no longer exists`)
-    this.name = "PostGoneError"
-  }
-}
-
 /** Whether X itself refuses to embed the post, as it does one deleted, private or withheld. */
 async function goneFromX(id: string) {
   const link = encodeURIComponent(`https://x.com/i/status/${id}`)
@@ -157,7 +115,7 @@ async function goneFromX(id: string) {
   return response.status === 403 || response.status === 404
 }
 
-export async function loadPost(id: string): Promise<XPost> {
+async function loadPost(id: string): Promise<XPost> {
   const response = await fetch(`${POST_DATA}/${id}`, { signal: AbortSignal.timeout(X_TIMEOUT_MS) })
   if (response.ok) return parsePost(await response.json())
   // FxTwitter also answers 404 for the odd post that is still up, so X has the last word.
@@ -166,19 +124,103 @@ export async function loadPost(id: string): Promise<XPost> {
   throw new Error(`FxTwitter returned ${response.status}`)
 }
 
-/** Loads a post from its link on X or Bluesky. */
-export async function loadLinkedPost(url: string): Promise<XPost> {
-  const bluesky = blueskyPostRef(url)
-  return bluesky ? loadBlueskyPost(bluesky) : loadPost(postId(url))
+/** The JPEG or PNG resizes X serves an image at, each with the longest side it fits in. */
+function sizes(previewUrl: string): ReadonlyArray<readonly [string, number]> {
+  if (!previewUrl.startsWith("https://pbs.twimg.com/")) return [[previewUrl, Infinity]]
+  return [
+    [`${previewUrl}?name=small`, 680],
+    [`${previewUrl}?name=medium`, 1200],
+    [`${previewUrl}?name=large`, 2048],
+  ]
 }
 
-function withCoverAlt<T extends XPostBody>(post: T, alt: string): T {
-  const [cover, ...rest] = post.media
-  return cover ? { ...post, media: [{ ...cover, alt: cover.alt ?? alt }, ...rest] } : post
+function lead(input: string): Lead | null {
+  const id = POST_ID.test(input) ? input : POST_LINK.exec(input)?.[1]
+  if (!id) return null
+  return {
+    id,
+    source: "x",
+    url: `https://x.com/i/status/${id}`,
+    async load() {
+      const post = await loadPost(id)
+      return socialCandidate(post, {
+        called: "An X",
+        sizes,
+        authorKey: post.author.handle.toLowerCase(),
+        authorHandle: null,
+        copy: async (alt) => withLeadAlt(post, alt),
+      })
+    },
+  }
 }
 
-/** The post with `alt` describing the media it leads with, when its site gives no description. */
-export function withLeadAlt(post: XPost, alt: string): XPost {
-  if (post.media.length > 0 || !post.quote) return withCoverAlt(post, alt)
-  return { ...post, quote: withCoverAlt(post.quote, alt) }
+/** What posts showing each kind of output say. Several take turns, one a day. */
+const WORDINGS: Record<NonNullable<Entry["makes"]> | "text", ReadonlyArray<string>> = {
+  text: [
+    "(game OR three.js OR html OR animation OR demo)",
+    '("one-shot" OR "built with" OR "made with" OR "wrote")',
+  ],
+  image: ['(prompt OR "made with" OR generated)'],
+  video: ['(prompt OR "made with" OR generated)'],
+  "text-to-speech": ["(voice OR narration OR listen)"],
+  "speech-to-speech": ['("voice mode" OR conversation OR demo)'],
+  "speech-to-text": ["(transcript OR transcribed OR captions)"],
+}
+
+function query(release: Release, now: number) {
+  const wordings = WORDINGS[release.model.makes ?? "text"]
+  return `${phrase(release)} ${wordings[Math.floor(now / DAY_MS) % wordings.length]}`
+}
+
+const foundSchema = z.object({
+  data: z.object({ web: z.array(z.object({ url: z.string() })).default([]) }),
+})
+
+function askFirecrawl(words: string) {
+  return fetchOk("Firecrawl", FIRECRAWL_URL, {
+    timeoutMs: 30_000,
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.FIRECRAWL_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ query: words, limit: 10, includeDomains: ["x.com"], tbs: "qdr:m" }),
+  })
+}
+
+/** Loads a few at a time, stopping at X's first refusal. */
+async function reload(posts: ReadonlyArray<Stored>) {
+  const outcomes = new Map<string, Outcome>()
+  let refused = false
+  const queue = [...posts]
+  const worker = async () => {
+    for (let post = queue.shift(); post && !refused; post = queue.shift()) {
+      try {
+        const content = withLeadAlt(await loadPost(post.id), post.alt)
+        outcomes.set(post.id, { kind: "loaded", content })
+      } catch (error) {
+        const reason = messageOf(error)
+        if (error instanceof PostGoneError) outcomes.set(post.id, { kind: "gone", error: reason })
+        else if (reason.endsWith(" 429")) refused = true
+        else outcomes.set(post.id, { kind: "failed", error: reason })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: X_AT_ONCE }, worker))
+  return outcomes
+}
+
+/** X, searched through Firecrawl, whose searches are paid for, a month back. */
+export const x: Site = {
+  name: "X",
+  lead,
+  allowance: DAILY_SEARCHES,
+  gapMs: SEARCH_GAP_MS,
+  query,
+  async search(words) {
+    const response = await askFirecrawl(words).catch(() => askFirecrawl(words))
+    const { data } = foundSchema.parse(await response.json())
+    return data.web.flatMap(({ url }) => lead(url) ?? [])
+  },
+  reload,
 }

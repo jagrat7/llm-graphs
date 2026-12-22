@@ -58,8 +58,8 @@ export const MIN_P_CREDITED = 0.7
 export const MIN_P_AGENT_SHOWN = 0.5
 /** A category must win outright and independently clear this bar. */
 export const MIN_P_CATEGORY = 0.7
-/** How much more credit another model the post names needs to take the post instead. */
-export const SWITCH_MARGIN = 0.1
+/** How much more credit a model needs than any other the post names. */
+export const CREDIT_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
 /** Bumped whenever the filters change, so posts they rejected are screened again. */

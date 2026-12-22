@@ -1,6 +1,6 @@
-import { DAY_MS, MENTIONS_AT_ONCE, NEW_MODEL_MS } from "#/packages/contracts"
+import { MENTIONS_AT_ONCE, NEW_MODEL_MS } from "#/packages/contracts"
 
-import { furtherVersion, knownDate, type Entry, type Release } from "./releases"
+import { furtherVersion, knownDate, type Release } from "./releases"
 
 /** The arenas date few of the media models they rank, so one without a date may be new. */
 function mayBeNew({ entries }: Release, now: number) {
@@ -41,22 +41,4 @@ export async function trendingReleases(
       (own.get(right) ?? 0) - (own.get(left) ?? 0) ||
       knownDate(right.model).localeCompare(knownDate(left.model)),
   )
-}
-
-/** What posts showing each kind of output say. Several take turns, one a day. */
-const WORDINGS: Record<NonNullable<Entry["makes"]> | "text", ReadonlyArray<string>> = {
-  text: [
-    "(game OR three.js OR html OR animation OR demo)",
-    '("one-shot" OR "built with" OR "made with" OR "wrote")',
-  ],
-  image: ['(prompt OR "made with" OR generated)'],
-  video: ['(prompt OR "made with" OR generated)'],
-  "text-to-speech": ["(voice OR narration OR listen)"],
-  "speech-to-speech": ['("voice mode" OR conversation OR demo)'],
-  "speech-to-text": ["(transcript OR transcribed OR captions)"],
-}
-
-export function wordingFor(model: Entry, now: number) {
-  const wordings = WORDINGS[model.makes ?? "text"]
-  return wordings[Math.floor(now / DAY_MS) % wordings.length]
 }

@@ -9,9 +9,9 @@ import { database, useDatabase, type Database } from "../db/client"
 import { blocks, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { XPostsService } from "./index"
+import type { XPost } from "./post"
 import { xStatus } from "./test-network"
 import { forgetView } from "./view"
-import type { XPost } from "./x-posts"
 
 /** How FxTwitter and X answer for a post. In "still up", X embeds a post FxTwitter can't find. */
 type XAnswer =

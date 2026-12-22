@@ -6,12 +6,13 @@ import {
   BLOCKED_POSTS,
   type ExampleCategory,
 } from "./examples"
+import type { Source } from "./post"
 
 /** A kept post as the database lists it, without its content. */
 export type KeptPost = {
   id: string
   url: string
-  source: "x" | "bluesky" | "hn"
+  source: Source
   authorKey: string
   authorHandle: string | null
   model: string

@@ -15,15 +15,41 @@ export function stepTally() {
     worked(step: string) {
       of(step).worked++
     },
-    failed(step: string, reason: string) {
+    failed(step: string, error: unknown) {
       const known = of(step)
       known.failed++
-      known.reason = reason
+      known.reason = messageOf(error)
     },
     broken() {
       return [...steps].flatMap(([step, { worked, failed, reason }]) =>
         worked === 0 && failed >= BROKEN_AFTER ? [`${step} failed ${failed} times: ${reason}`] : [],
       )
     },
+  }
+}
+
+/** Runs at most `limit` tasks at once; `done` waits for every task started so far. */
+export function limited(limit: number) {
+  let active = 0
+  const waiting: Array<() => void> = []
+  const started: Array<Promise<void>> = []
+  return {
+    run(task: () => Promise<void>) {
+      started.push(
+        (async () => {
+          // A finishing task hands its slot straight to the next waiting one.
+          if (active < limit) active++
+          else await new Promise<void>((resolve) => waiting.push(resolve))
+          try {
+            await task()
+          } finally {
+            const next = waiting.shift()
+            if (next) next()
+            else active--
+          }
+        })(),
+      )
+    },
+    done: () => Promise.all(started),
   }
 }

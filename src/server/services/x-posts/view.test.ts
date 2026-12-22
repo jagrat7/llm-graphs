@@ -2,8 +2,8 @@ import { fc, it } from "@fast-check/vitest"
 import { describe, expect } from "vitest"
 
 import type { ExampleCategory } from "./examples"
+import type { PostContent } from "./post"
 import { shownPosts, type KeptPost } from "./shown"
-import type { PostContent } from "./store"
 import { buildPayload } from "./view"
 
 const MODELS = ["veo-3-1", "kling-2-5", "sora-2"]

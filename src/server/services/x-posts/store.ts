@@ -7,15 +7,9 @@ import { requireDatabase, type Database } from "../db/client"
 import { selectRevision } from "../db/revisions"
 import { blocks, posts } from "../db/schema"
 import { isCategory } from "./examples"
-import type { HnPost } from "./hn-posts"
+import type { PostContent } from "./post"
 import type { BlockLists, KeptPost } from "./shown"
-import type { XPost } from "./x-posts"
-
-const SOURCES: ReadonlyArray<string> = ["x", "bluesky", "hn"] satisfies ReadonlyArray<
-  KeptPost["source"]
->
-
-export type PostContent = XPost | HnPost
+import { isSource } from "./sites"
 
 /** The database has no revisions yet: it was never migrated, which is never the same as empty. */
 export class NotMigratedError extends Error {
@@ -43,8 +37,6 @@ const keptColumns = {
 }
 
 type KeptRow = Omit<KeptPost, "category" | "source"> & { category: string; source: string }
-
-const isSource = (value: string): value is KeptPost["source"] => SOURCES.includes(value)
 
 /** A row this build reads, or null for one a newer build filed under a value it doesn't know. */
 function kept(row: KeptRow): KeptPost | null {

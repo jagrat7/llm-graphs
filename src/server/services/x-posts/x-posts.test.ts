@@ -2,7 +2,8 @@ import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
 import { xMedia } from "./test-network"
-import { leadMedia, parsePost, postId, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import { leadMedia, withLeadAlt, type XPost, type XPostBody } from "./post"
+import { parsePost, x } from "./x-posts"
 
 const statusArb = fc
   .record({
@@ -45,7 +46,7 @@ it.prop([statusArb])("reads a post's text, author, count, date and link", ({ pos
     quote: null,
   })
   expect(Date.parse(read.postedAt)).toBe(post.postedAt * 1000)
-  expect(postId(read.url)).toBe(post.id)
+  expect(x.lead(read.url)?.id).toBe(post.id)
 })
 
 it.prop([
@@ -69,18 +70,6 @@ it.prop([
       }
     })()
     expect(read).toEqual({ ...unquoted, quote: readable })
-  },
-)
-
-it.prop([
-  fc.stringMatching(/^[A-Za-z0-9_]{1,15}$/),
-  fc.stringMatching(/^\d{5,25}$/),
-  fc.domain().filter((domain) => domain !== "x.com"),
-])(
-  "reads the id back from any link to a post on x.com, and refuses the same link elsewhere",
-  (handle, id, elsewhere) => {
-    expect(postId(`https://x.com/${handle}/status/${id}`)).toBe(id)
-    expect(() => postId(`https://${elsewhere}/${handle}/status/${id}`)).toThrow()
   },
 )
 

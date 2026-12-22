@@ -5,7 +5,7 @@ import { nameId, sameName } from "../usage/match"
 import { matcherFor, vendorTable } from "../usage/view"
 import { MEDIA_CATEGORIES, type MediaCategory } from "./examples"
 import type { OpenRouterModel } from "./open-router-models"
-import type { XPostsPayload } from "./x-posts"
+import type { XPostsPayload } from "./post"
 
 /** One listing of a model: the app's own, or OpenRouter's until a source here has it. */
 export type Entry = {

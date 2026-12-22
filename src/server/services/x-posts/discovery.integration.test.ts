@@ -1,435 +1,523 @@
-import { fc, it } from "@fast-check/vitest"
-import { beforeEach, describe, expect, vi } from "vitest"
+import { encode } from "jpeg-js"
+import { PNG } from "pngjs"
+import { beforeEach, expect, it, vi } from "vitest"
+import { z } from "zod"
 
+import {
+  BROKEN_AFTER,
+  MIN_TEXT_CONFIDENCE,
+  MIN_TEXT_LIKES,
+  STARVED_OUTPUTS,
+} from "#/packages/contracts"
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
-import type { Database } from "../db/client"
-import { blocks, posts, seenPosts } from "../db/schema"
-import { useTestDatabase } from "../db/test-database"
-
-import { discoveryStats, idOf, listPosts, setBlocked, submit } from "./discovery"
 import { XPostsService } from "./index"
-import { blueskyView, fetch, network, xStatus } from "./test-network"
-import type { Entry } from "./releases"
 import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
+import { useTestDatabase } from "../db/test-database"
+import { discover } from "./discovery"
+import { submit } from "./library"
+import { imageSize } from "./hn-posts"
+import { blueskyView, fetch, network, xMedia, xStatus } from "./test-network"
 
-let db: Database
-
+vi.hoisted(() => {
+  process.env.TYPESAFE_API_KEY = "test"
+})
 vi.mock("node:https", async () => {
   const { request } = await import("./test-network")
   return { request }
 })
 
-const ARTIST = "did:plc:artist"
-const X_IDS = ["2059000000000000101", "2059000000000000102", "2059000000000000103"]
-const RKEYS = ["3n3kgrlewxc2f", "3n3kgrlewxc2g"]
-const HN_IDS = ["49928566", "49928567"]
+const requestSchema = z.object({
+  assets: z.record(z.string(), z.object({ data_base64: z.string() })).optional(),
+})
+
+const jpeg = (width: number, height: number) =>
+  Buffer.from(
+    encode({ width, height, data: new Uint8Array(width * height * 4).fill(128) }, 80).data,
+  )
 
 function png(width: number, height: number) {
-  const header = Buffer.alloc(24)
-  header.writeUInt32BE(0x89504e47, 0)
-  header.writeUInt32BE(width, 16)
-  header.writeUInt32BE(height, 20)
-  return header
+  const image = new PNG({ width, height })
+  image.data.fill(200)
+  return PNG.sync.write(image)
 }
 
-const page = (head: string) => ({
-  contentType: "text/html; charset=utf-8",
-  body: Buffer.from(`<html><head>${head}</head></html>`),
-})
-
-/** A Show HN story whose site has a preview image at `/card.png`. */
-function showHn(id: string, site = `https://stillwet.art/${id}/`) {
-  network.hn.set(id, {
-    objectID: id,
-    title: "Show HN: A film made with it",
-    url: site,
-    author: "Alstonite",
-    created_at: "2026-11-20T00:00:00Z",
-    points: 3,
-    num_comments: 0,
-  })
-  network.sites.set(site, page(`<meta property="og:image" content="${site}card.png">`))
-  network.sites.set(`${site}card.png`, { contentType: "image/png", body: png(1200, 630) })
+const magi = {
+  id: "magi-2",
+  name: "MAGI-2",
+  vendor: null,
+  releaseDate: "2026-11-01",
+  makes: "video" as const,
 }
 
-async function freshStores() {
+const DID = "did:plc:artist"
+const CLIP = "https://video.bsky.app/watch/did%3Aplc%3Aartist/bafkreiclip/thumbnail.jpg"
+const TALL = "https://pbs.twimg.com/media/tall.jpg"
+const TINY = "https://pbs.twimg.com/tweet_video_thumb/tiny.jpg"
+const SITE = "https://stillwet.art/"
+
+beforeEach(async () => {
+  await useTestDatabase()
   useSourceCache(new SourceCache(new MemoryStore()))
   forgetView()
-  ;({ db } = await useTestDatabase())
   network.reset()
   vi.stubGlobal("fetch", fetch)
-  for (const id of X_IDS) network.x.set(id, xStatus(id))
-  network.handles.set("artist.bsky.social", ARTIST)
-  for (const rkey of RKEYS)
-    network.bluesky.set(`${ARTIST}/${rkey}`, blueskyView(ARTIST, "artist.bsky.social", rkey))
-  for (const id of HN_IDS) showHn(id)
-}
-
-/** A kept X post's row, loaded, as discovery stores it. */
-function xRow(url: string, extra: Partial<typeof posts.$inferInsert> = {}) {
-  const id = url.split("/").at(-1) ?? url
-  return {
-    id,
-    source: "x",
-    url,
-    authorKey: /x\.com\/([^/]+)/.exec(url)?.[1]?.toLowerCase() ?? "i",
-    model: "veo-3-1",
-    modelName: "Veo 3.1",
-    category: "video",
-    alt: "",
-    pOutput: 0.9,
-    score: 10,
-    foundAt: "2026-11-30T00:00:00.000Z",
-    content: { source: "x", id, url },
-    ...extra,
-  }
-}
-
-function model(id: string, name: string, releaseDate: string, extra: Partial<Entry> = {}) {
-  return { id, name, vendor: "openai", releaseDate, makes: null, ...extra }
-}
-
-const veo = model("veo-3-1", "Veo 3.1", "2026-10-01", { makes: "video" })
-const opus = model("claude-opus-5-5", "Claude Opus 5.5", "2026-10-01", { vendor: "anthropic" })
-
-/** An entry an agent might submit: a post in one of its forms, or something that isn't a post. */
-const submitted = fc.oneof(
-  fc
-    .record({ id: fc.constantFrom(...X_IDS), form: fc.constantFrom("bare", "link", "twitter") })
-    .map(({ id, form }) => ({
-      input: {
-        bare: id,
-        link: `https://x.com/maker/status/${id}?s=20`,
-        twitter: `twitter.com/i/status/${id}`,
-      }[form],
-      id: id as string | null,
-    })),
-  fc
-    .record({
-      rkey: fc.constantFrom(...RKEYS),
-      author: fc.constantFrom("Artist.bsky.social", "artist.bsky.social", ARTIST),
-    })
-    .map(({ rkey, author }) => ({
-      input: `https://bsky.app/profile/${author}/post/${rkey}`,
-      id: rkey as string | null,
-    })),
-  fc.constantFrom(...HN_IDS).map((item) => ({
-    input: `news.ycombinator.com/item?id=${item}#comments`,
-    id: `hn:${item}` as string | null,
-  })),
-  fc
-    .constantFrom("not a post", "https://x.com/someone", "https://bsky.app/profile/theo.io")
-    .map((input) => ({ input, id: null as string | null })),
-)
-
-it.prop([fc.array(submitted, { maxLength: 12 })], { numRuns: 15 })(
-  "screens each submitted post once, however often and in whatever form, and counts every entry that isn't a post",
-  async (entries) => {
-    await freshStores()
-    const inputs = entries.map((entry) => entry.input)
-    const ids = new Set(entries.flatMap((entry) => entry.id ?? []))
-    const invalid = entries.filter((entry) => entry.id == null).length
-
-    const first = await submit(inputs, veo.id, releasesOf([veo]), { from: "user" })
-    expect(first).toMatchObject({ candidates: ids.size, invalid })
-    // A post linked both by handle and by DID is one new post, not one new and one seen.
-    expect(first.alreadySeen).toBe(0)
-    expect(new Set(first.accepted.map((post) => idOf(post.url)))).toEqual(ids)
-
-    const again = await submit(inputs, veo.id, releasesOf([veo]), { from: "user" })
-    expect(again).toMatchObject({ candidates: 0, alreadySeen: ids.size, invalid, accepted: [] })
-  },
-)
-
-it("keeps a post's DID link over a handle its author no longer uses, in either order", async () => {
-  const rkey = RKEYS[0]
-  const byDid = `https://bsky.app/profile/${ARTIST}/post/${rkey}`
-  const byOldHandle = `https://bsky.app/profile/old-name.bsky.social/post/${rkey}`
-
-  for (const links of [
-    [byDid, byOldHandle],
-    [byOldHandle, byDid],
-  ]) {
-    await freshStores()
-    const report = await submit(links, veo.id, releasesOf([veo]), { from: "user" })
-    expect(report.accepted.map((post) => idOf(post.url))).toEqual([rkey])
-  }
+  network.bluesky.set(
+    `${DID}/3n3lxewjoa22x`,
+    blueskyView(DID, "artist.bsky.social", "3n3lxewjoa22x", {
+      thumb: CLIP,
+      width: 1920,
+      height: 1080,
+    }),
+  )
+  network.sites.set(CLIP, { contentType: "image/jpeg", body: jpeg(1920, 1080) })
+  network.x.set(
+    "2059000000000000010",
+    xStatus("2059000000000000010", { likes: 20, preview: TALL, width: 335, height: 1584 }),
+  )
+  network.sites.set(TALL, { contentType: "image/jpeg", body: jpeg(335, 1584) })
+  network.x.set(
+    "2059000000000000011",
+    xStatus("2059000000000000011", { likes: 20, preview: TINY, width: 256, height: 256 }),
+  )
+  network.sites.set(TINY, { contentType: "image/jpeg", body: jpeg(256, 256) })
+  network.hn.set("50200000", {
+    objectID: "50200000",
+    title: "Show HN: A film made with MAGI-2",
+    url: SITE,
+    author: "artist",
+    created_at: "2026-12-01T00:00:00Z",
+    points: 30,
+    num_comments: 2,
+  })
+  network.sites.set(SITE, {
+    contentType: "text/html",
+    body: Buffer.from(`<meta property="og:image" content="${SITE}card.png">`),
+  })
+  network.sites.set(`${SITE}card.png`, { contentType: "image/png", body: png(2400, 1260) })
 })
 
-describe("with the examples database", () => {
-  beforeEach(freshStores)
+it("shows Jev each post's cover refitted to its limits, from the resize the site serves", async () => {
+  const covers = [
+    {
+      what: "a Bluesky video's full-size cover",
+      link: `https://bsky.app/profile/${DID}/post/3n3lxewjoa22x`,
+      width: 1568,
+      height: 882,
+      from: CLIP,
+    },
+    {
+      what: "a tall X image, from X's largest resize",
+      link: "https://x.com/i/status/2059000000000000010",
+      width: 332,
+      height: 1568,
+      from: `${TALL}?name=large`,
+    },
+    {
+      what: "a tiny X cover, enlarged",
+      link: "https://x.com/i/status/2059000000000000011",
+      width: 280,
+      height: 280,
+      from: `${TINY}?name=large`,
+    },
+    {
+      what: "a Hacker News site's large PNG preview",
+      link: "https://news.ycombinator.com/item?id=50200000",
+      width: 1568,
+      height: 823,
+      from: `${SITE}card.png`,
+    },
+  ]
 
-  it("blocks and unblocks posts and authors", async () => {
-    await setBlocked({ post: "https://x.com/someone/status/2059000000000000001" }, true)
-    await setBlocked({ author: "@Spammer" }, true)
-    expect(await discoveryStats()).toMatchObject({
-      blockedPosts: ["2059000000000000001"],
-      blockedAuthors: ["spammer"],
-    })
-
-    await setBlocked({ author: "spammer" }, false)
-    expect((await discoveryStats()).blockedAuthors).toEqual([])
-    await setBlocked({ post: "https://bsky.app/profile/theo.io/post/3n3kgrlewxc2a" }, true)
-    expect((await discoveryStats()).blockedPosts).toContain("3n3kgrlewxc2a")
-    await expect(setBlocked({ post: "not a post" }, true)).rejects.toThrow("Not a post id or link")
-  })
-
-  it("blocks a Bluesky handle's DID with it, since kept Bluesky posts link by DID", async () => {
-    await setBlocked({ author: "@Artist.bsky.social" }, true)
-    expect((await discoveryStats()).blockedAuthors).toEqual(
-      expect.arrayContaining(["artist.bsky.social", ARTIST]),
-    )
-    await setBlocked({ author: "artist.bsky.social" }, false)
-    expect((await discoveryStats()).blockedAuthors).not.toContain(ARTIST)
-
-    await setBlocked({ author: "@Artist.bsky.social" }, true)
-    network.handles.clear()
-    await setBlocked({ author: "artist.bsky.social" }, false)
-    expect((await discoveryStats()).blockedAuthors).toEqual([ARTIST])
-    await setBlocked({ author: ARTIST }, false)
-    expect((await discoveryStats()).blockedAuthors).toEqual([])
-  })
-
-  it("keeps a post filed under a category it doesn't know, and the blocklists, through a write", async () => {
-    const known = xRow("https://x.com/someone/status/2059000000000000002")
-    // A newer build filed this under a category this one doesn't know.
-    const newer = xRow("https://x.com/someone/status/2059000000000000003", { category: "music" })
-    await db.insert(posts).values([known, newer])
-    await db.insert(blocks).values({ kind: "author", key: "kept" })
-
-    await setBlocked({ author: "another" }, true)
-
-    expect(await discoveryStats()).toMatchObject({ kept: 1, blockedAuthors: ["kept", "another"] })
-    const stored = await db.select({ url: posts.url }).from(posts).orderBy(posts.url)
-    expect(stored.map((post) => post.url)).toEqual([known.url, newer.url])
-  })
-
-  it("keeps a submitted post without Jev or the like minimum, even one Jev turned down", async () => {
-    const [id] = X_IDS
-    await db.insert(seenPosts).values({ id, filters: 5 })
-
-    // No TYPESAFE_API_KEY here, so asking Jev would throw.
-    const report = await submit([id], veo.id, releasesOf([veo]), { from: "user" })
-    expect(report).toMatchObject({ alreadySeen: 0, screened: 1 })
-    expect(report.accepted).toMatchObject([
-      {
-        url: `https://x.com/maker/status/${id}`,
-        model: "veo-3-1",
-        category: "video",
-        pOutput: 1,
-        likes: 2,
-      },
-    ])
-
-    await expect(submit([id], opus.id, releasesOf([opus]), { from: "user" })).rejects.toThrow(
-      "Give a category",
-    )
-  })
-
-  it("screens an agent's finds with Jev, keeps the user's without, and turns down a call that doesn't say", async () => {
-    const [id] = X_IDS
-    const before = await db.$count(posts)
-
-    // No TYPESAFE_API_KEY here, so only a call that asks Jev throws for it.
-    for (const options of [{ from: "agent" }, { screen: true }] as const) {
-      await expect(submit([id], veo.id, releasesOf([veo]), options)).rejects.toThrow(
-        "TYPESAFE_API_KEY",
-      )
-    }
-    for (const options of [{}, { from: "user", screen: true }] as const) {
-      await expect(submit([id], veo.id, releasesOf([veo]), options)).rejects.toThrow(
-        /Say who found|disagree/,
-      )
-    }
-    expect(await db.$count(posts)).toBe(before)
-
-    const legacy = await submit([id], veo.id, releasesOf([veo]), { screen: false })
-    expect(legacy.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${id}`])
-  })
-
-  it("skips Bluesky bots that repost X", async () => {
-    const [mirror, person] = ["3n3kgrlewxc2b", "3n3kgrlewxc2c"]
-    network.handles.set("someone.xmirror.bot", "did:plc:mirror")
-    network.handles.set("someone.bsky.social", "did:plc:person")
-    network.bluesky.set(
-      `did:plc:mirror/${mirror}`,
-      blueskyView("did:plc:mirror", "someone.xmirror.bot", mirror),
-    )
-    network.bluesky.set(
-      `did:plc:person/${person}`,
-      blueskyView("did:plc:person", "someone.bsky.social", person),
-    )
-
-    const report = await submit(
-      [
-        `https://bsky.app/profile/someone.xmirror.bot/post/${mirror}`,
-        `https://bsky.app/profile/someone.bsky.social/post/${person}`,
-      ],
-      veo.id,
-      releasesOf([veo]),
-      { from: "user" },
-    )
-    expect(report.accepted.map((post) => post.url)).toEqual([
-      `https://bsky.app/profile/did:plc:person/post/${person}`,
-    ])
-  })
-
-  it("keeps a submitted Show HN story by its points, with its text and the site's preview image, and shows it", async () => {
-    const site = "https://tkgally.github.io/500-clocks/"
-    network.hn.set("50137820", {
-      objectID: "50137820",
-      title: "Show HN: 500 clocks in one 6.3 MB HTML file by Opus 5.5",
-      url: site,
-      author: "tkgally",
-      created_at: "2026-10-18T04:04:58Z",
-      points: 75,
-      num_comments: 32,
-      story_text:
-        'I&#x27;ve been testing models.<p>Summary: <a href="https:&#x2F;&#x2F;github.com&#x2F;a" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;a</a>',
-    })
-    network.sites.set(
-      site,
-      page(`<meta charset="utf-8">
-        <meta content="/img/card.jpg?a=1&amp;b=2" property="og:image">
-        <meta property='og:image:alt' content='A wall of clocks'>
-        <meta name="twitter:image" content="http://cdn.dev/other.png">`),
-    )
-    const cover = "https://tkgally.github.io/img/card.jpg?a=1&b=2"
-    network.sites.set(cover, { contentType: "image/png", body: png(1200, 630) })
-    const link = "https://news.ycombinator.com/item?id=50137820"
-
-    const report = await submit([link], opus.id, releasesOf([opus]), {
-      from: "user",
-      category: "coding",
-    })
-    expect(report.accepted).toEqual([
-      expect.objectContaining({ url: link, source: "hn", author: "tkgally", points: 75 }),
-    ])
-    expect(await db.select().from(posts)).toMatchObject([
-      {
-        id: "hn:50137820",
-        source: "hn",
-        authorKey: "hn:tkgally",
-        score: 75,
-        content: {
-          title: "500 clocks in one 6.3 MB HTML file by Opus 5.5",
-          text: "I've been testing models.\n\nSummary: https://github.com/a",
-          postedAt: "2026-10-18T04:04:58.000Z",
-          comments: 32,
-          cover: { url: cover, width: 1200, height: 630, alt: "A wall of clocks" },
+  for (const { what, link, width, height, from } of covers) {
+    const sent: Array<ReturnType<typeof imageSize>> = []
+    network.requested.length = 0
+    network.jev = (body) => {
+      for (const asset of Object.values(requestSchema.parse(body).assets ?? {})) {
+        sent.push(imageSize(Buffer.from(asset.data_base64, "base64")))
+      }
+      return {
+        answers: {
+          verdict: { choice: "output", probabilities: { output: 0.95 } },
+          category: { choice: "video", probabilities: { video: 0.9 } },
+          suitable: { noul: 0.2 },
+          "m:magi-2": { noul: 0.9 },
         },
-      },
-    ])
-    expect(await XPostsService.examples()).toMatchObject({
-      groups: [{ label: opus.name, category: "coding", posts: ["hn:50137820"] }],
-      posts: [{ id: "hn:50137820" }],
-    })
+      }
+    }
 
-    expect((await listPosts({})).posts).toMatchObject([{ url: link, shown: true }])
-    await setBlocked({ author: "hn:tkgally" }, true)
-    expect((await listPosts({})).posts).toMatchObject([{ url: link, shown: false, blocked: true }])
-    expect(await XPostsService.examples()).toMatchObject({ groups: [], posts: [] })
-    await setBlocked({ author: "hn:tkgally" }, false)
-    await setBlocked({ post: link }, true)
-    expect(await discoveryStats()).toMatchObject({ blockedPosts: ["hn:50137820"], shown: 0 })
+    const report = await submit([link], magi.id, releasesOf([magi]), { from: "agent" })
+
+    expect(sent, what).toEqual([{ width, height, format: "jpeg" }])
+    expect(report, what).toMatchObject({ screened: 1, accepted: [], errors: [] })
+    expect(network.requested, what).toContain(from)
+  }
+})
+
+const writer = { ...magi, id: "writer", name: "Writer", makes: null }
+const passage =
+  "Writer wrote this:\n“The ferry left at six. She watched it round the headland, then unfolded the timetable and drew a line through Tuesday.”"
+
+function textAnswers() {
+  return {
+    verdict: { choice: "output", probabilities: { output: MIN_TEXT_CONFIDENCE } },
+    category: { choice: "chat", probabilities: { chat: MIN_TEXT_CONFIDENCE } },
+    suitable: { noul: MIN_TEXT_CONFIDENCE },
+    sample: { noul: MIN_TEXT_CONFIDENCE },
+    "credited:writer": { noul: MIN_TEXT_CONFIDENCE },
+  }
+}
+
+it("admits a text sample after it gains likes and publishes the original X and Bluesky text", async () => {
+  const id = "2059000000000000012"
+  const status = xStatus(id, { text: passage, likes: MIN_TEXT_LIKES - 1 })
+  network.x.set(id, { ...status, media: null })
+  network.jev = () => ({ answers: textAnswers() })
+  const submitX = () => submit([id], writer.id, releasesOf([writer]), { screen: true })
+  expect(await submitX()).toMatchObject({ screened: 0, accepted: [] })
+  network.x.set(id, { ...status, media: null, likes: MIN_TEXT_LIKES })
+  expect(await submitX()).toMatchObject({ screened: 1, accepted: [{ category: "chat" }] })
+
+  const key = "3n3lxewjoa22y"
+  const view = blueskyView(DID, "artist.bsky.social", key)
+  network.bluesky.set(`${DID}/${key}`, {
+    ...view,
+    embed: undefined,
+    likeCount: MIN_TEXT_LIKES,
+    record: { ...view.record, text: passage },
   })
-
-  it("skips a Hacker News story whose site has no preview image, even a submitted one", async () => {
-    const [id] = HN_IDS
-    network.sites.set(`https://stillwet.art/${id}/`, page(`<title>No card</title>`))
-
-    const report = await submit(
-      [`https://news.ycombinator.com/item?id=${id}`],
-      opus.id,
-      releasesOf([opus]),
-      {
-        from: "user",
-        category: "coding",
-      },
-    )
-    expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
+  await submit([`https://bsky.app/profile/${DID}/post/${key}`], writer.id, releasesOf([writer]), {
+    from: "user",
+    category: "chat",
   })
+  const gallery = await XPostsService.examples()
+  expect(gallery?.posts).toHaveLength(2)
+  expect(gallery?.posts).toEqual(
+    expect.arrayContaining(
+      ["x", "bluesky"].map((source) =>
+        expect.objectContaining({ source, text: passage, media: [] }),
+      ),
+    ),
+  )
+})
 
-  it("skips a fetish post, even a submitted one", async () => {
-    const magi = model("magi-2", "MAGI-2", "2026-11-01", { makes: "video" })
-    const [fetish, fine] = X_IDS
-    network.x.set(
-      fetish,
-      xStatus(fetish, { text: "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI" }),
-    )
+it("requires strong independent evidence for text even on directly submitted links", async () => {
+  const id = "2059000000000000013"
+  const direct = () =>
+    submit([id], writer.id, releasesOf([writer]), { from: "user", category: "chat" })
+  const status = xStatus(id, { text: passage, likes: MIN_TEXT_LIKES })
+  network.x.set(id, { ...status, media: null, likes: MIN_TEXT_LIKES - 1 })
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
+  network.x.set(id, { ...status, media: null, text: "A short reaction" })
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
+  network.x.set(id, { ...status, media: null })
+  const weak = MIN_TEXT_CONFIDENCE - 0.01
+  for (const change of [
+    { sample: { noul: weak } },
+    { suitable: { noul: weak } },
+    { "credited:writer": { noul: weak } },
+    { verdict: { choice: "output", probabilities: { output: weak } } },
+    { category: { choice: "chat", probabilities: { chat: weak } } },
+    { category: { choice: "reasoning", probabilities: { reasoning: 1 } } },
+  ]) {
+    network.jev = () => ({ answers: { ...textAnswers(), ...change } })
+    expect(await direct()).toMatchObject({ screened: 1, accepted: [], errors: [] })
+  }
+  network.jev = () => ({ answers: { ...textAnswers(), sample: undefined } })
+  expect(await direct()).toMatchObject({ accepted: [], errors: [expect.any(String)] })
+  expect((await XPostsService.list({})).total).toBe(0)
+})
 
-    const report = await submit([fetish, fine], magi.id, releasesOf([magi]), { from: "user" })
-    expect(report.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${fine}`])
+function offerMedia(id: string, type: "photo" | "video") {
+  network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type }))
+  return submit([id], writer.id, releasesOf([writer]), { from: "agent" })
+}
+
+it("requires readable writing on a screenshot and visible actions for automation", async () => {
+  const answers = { ...textAnswers(), writing: { noul: 1 }, automation: { noul: 1 } }
+  const rejected = { screened: 1, accepted: [], errors: [] }
+  network.jev = () => ({ answers })
+  expect(await offerMedia("2059000000000000014", "video")).toMatchObject(rejected)
+  network.jev = () => ({ answers: { ...answers, writing: { noul: 0.1 } } })
+  expect(await offerMedia("2059000000000000015", "photo")).toMatchObject(rejected)
+
+  const run = { ...answers, category: { choice: "agents", probabilities: { agents: 1 } } }
+  network.jev = () => ({ answers: { ...run, automation: { noul: 0.2 } } })
+  expect(await offerMedia("2059000000000000016", "video")).toMatchObject(rejected)
+  network.jev = () => ({ answers: run })
+  expect(await offerMedia("2059000000000000017", "video")).toMatchObject({
+    accepted: [{ category: "agents" }],
+    errors: [],
   })
-
-  it("saves a few of a model's places for its best posts off X, whatever their likes", async () => {
-    const stored = { model: opus.id, modelName: opus.name, category: "coding", pOutput: 1 }
-    const xPosts = Array.from({ length: 30 }, (_, index) =>
-      xRow(`https://x.com/maker${index}/status/20590000000000${String(index).padStart(5, "0")}`, {
-        ...stored,
-        score: 1_000 - index,
-      }),
-    )
-    const offX = [
-      {
-        id: "hn:50681407",
-        url: "https://news.ycombinator.com/item?id=50681407",
-        source: "hn",
-        authorKey: "hn:a",
-        score: 32,
-      },
-      {
-        id: "hn:50681408",
-        url: "https://news.ycombinator.com/item?id=50681408",
-        source: "hn",
-        authorKey: "hn:b",
-        score: 12,
-      },
-      {
-        id: "3n3kgrlewxc2d",
-        url: "https://bsky.app/profile/c.bsky.social/post/3n3kgrlewxc2d",
-        source: "bluesky",
-        authorKey: "c.bsky.social",
-        score: 20,
-      },
-      {
-        id: "3n3kgrlewxc2e",
-        url: "https://bsky.app/profile/d.bsky.social/post/3n3kgrlewxc2e",
-        source: "bluesky",
-        authorKey: "d.bsky.social",
-        score: 6,
-      },
-    ].map((post) => ({ ...xRow(post.url, stored), ...post }))
-    await db.insert(posts).values([...xPosts, ...offX])
-
-    const shown = (await listPosts({ limit: 100 })).posts.filter((post) => post.shown)
-    expect(shown).toHaveLength(24)
-    expect(
-      shown.filter((post) => !post.url.startsWith("https://x.com/")).map((post) => post.url),
-    ).toEqual([offX[0].url, offX[2].url, offX[1].url])
-    expect(shown.filter((post) => post.url.startsWith("https://x.com/"))).toEqual(
-      xPosts.slice(0, 21).map((post) => expect.objectContaining({ url: post.url })),
-    )
+  network.jev = () => ({ answers })
+  expect(await offerMedia("2059000000000000018", "photo")).toMatchObject({
+    accepted: [{ category: "chat" }],
+    errors: [],
   })
 })
 
-it("shows a video once when a post quotes another kept post for it", async () => {
-  await freshStores()
-  const [original, quoting] = X_IDS
-  const status = xStatus(original)
-  network.x.set(original, status)
-  network.x.set(quoting, {
-    ...xStatus(quoting, { handle: "fan", likes: 90 }),
+it("screens intentional ellipses but skips padded samples", async () => {
+  const id = "2059000000000000019"
+  const direct = () =>
+    submit([id], writer.id, releasesOf([writer]), { from: "user", category: "chat" })
+  const post = (text: string) => ({
+    ...xStatus(id, { text, likes: MIN_TEXT_LIKES }),
     media: null,
-    quote: status,
   })
-  await submit([quoting, original], veo.id, releasesOf([veo]), { from: "user" })
+  network.jev = () => ({ answers: textAnswers() })
+  network.x.set(
+    id,
+    post(`Writer ${" ".repeat(150)} wrote this https://example.org/${"a".repeat(150)}`),
+  )
+  expect(await direct()).toMatchObject({ screened: 0, accepted: [], errors: [] })
+  network.x.set(id, post(`${passage} Perhaps the sea remembered…`))
+  expect(await direct()).toMatchObject({
+    screened: 1,
+    accepted: [{ category: "chat" }],
+    errors: [],
+  })
+})
 
-  expect((await XPostsService.examples())?.posts.map((post) => post.id)).toEqual([original])
-  const { posts: listed } = await listPosts({})
-  expect(listed.filter((post) => post.shown).map((post) => post.url)).toEqual([
-    expect.stringContaining(original),
+it("files a post under the model it names and credits, even when the searched media model came out later", async () => {
+  const image = {
+    ...writer,
+    id: "writer-image",
+    name: "Writer Image",
+    makes: "image" as const,
+    releaseDate: "2026-11-25",
+  }
+  const mini = { ...writer, name: "Writer Mini" }
+  const id = "2059000000000000022"
+  const text = "Writer Mini wrote this"
+  network.x.set(id, xStatus(id, { text, likes: 20, preview: TALL, type: "photo" }))
+  network.jev = () => ({
+    answers: {
+      ...textAnswers(),
+      "credited:writer-image": { noul: 0 },
+      writing: { noul: 1 },
+      automation: { noul: 0 },
+    },
+  })
+  const report = await submit([id], image.id, releasesOf([image, mini]), { from: "agent" })
+  expect(report).toMatchObject({ accepted: [{ model: writer.id, category: "chat" }], errors: [] })
+})
+
+it("can credit automation shown in a later screenshot after a video title card", async () => {
+  const id = "2059000000000000023"
+  const titleCard = xStatus(id, { likes: 20, preview: TALL })
+  const screenshot = png(640, 480)
+  const preview = "https://pbs.twimg.com/media/run.png"
+  network.sites.set(preview, { contentType: "image/png", body: screenshot })
+  network.x.set(id, {
+    ...titleCard,
+    media: { all: [...titleCard.media.all, xMedia("photo", preview, 640, 480)] },
+  })
+  network.jev = (request) => {
+    const images = Object.values(requestSchema.parse(request).assets ?? {})
+    const visible = images.some((image) => image.data_base64 === screenshot.toString("base64"))
+    return {
+      answers: {
+        ...textAnswers(),
+        category: { choice: "agents", probabilities: { agents: 1 } },
+        writing: { noul: 0 },
+        automation: { noul: visible ? 1 : 0 },
+      },
+    }
+  }
+  const report = await submit([id], writer.id, releasesOf([writer]), { from: "agent" })
+  expect(report).toMatchObject({ accepted: [{ category: "agents" }], errors: [] })
+  expect((await XPostsService.examples())?.posts).toMatchObject([
+    { id, media: [{ kind: "video" }, { kind: "photo", previewUrl: preview }] },
   ])
-  expect(await discoveryStats()).toMatchObject({ kept: 2, shown: 1 })
+})
+
+it("refreshes counts without replacing a screened sample with an unchecked caption or edit", async () => {
+  const shot = "2059000000000000020"
+  const text = "2059000000000000021"
+  const status = xStatus(text, { text: passage, likes: MIN_TEXT_LIKES })
+  network.jev = () => ({
+    answers: { ...textAnswers(), writing: { noul: 1 }, automation: { noul: 0 } },
+  })
+  await offerMedia(shot, "photo")
+  network.x.set(text, { ...status, media: null })
+  await submit([text], writer.id, releasesOf([writer]), { from: "agent" })
+
+  network.x.set(shot, { ...xStatus(shot), media: null })
+  network.x.set(text, { ...status, media: null, likes: MIN_TEXT_LIKES + 1 })
+  expect(await XPostsService.refresh("all")).toMatchObject({ failed: 1, updated: 1 })
+  network.x.set(text, {
+    ...xStatus(text, { text: "New caption", likes: MIN_TEXT_LIKES }),
+    media: null,
+  })
+  expect(await XPostsService.refresh("all")).toMatchObject({ failed: 2, updated: 0 })
+
+  const gallery = await XPostsService.examples()
+  expect(gallery?.posts).toMatchObject([
+    { id: text, text: passage, likes: MIN_TEXT_LIKES + 1 },
+    { id: shot, media: [{ kind: "photo" }] },
+  ])
+})
+
+it("offers a post again after its site or Jev failed, but not once it was judged", async () => {
+  const id = "2059000000000000024"
+  const offer = () => submit([id], writer.id, releasesOf([writer]), { from: "agent" })
+  const post = xStatus(id, { likes: 20, preview: TALL, type: "photo" })
+  const failed = { candidates: 1, accepted: [], errors: [expect.any(String)] }
+
+  network.x.set(id, { ...post, author: null })
+  expect(await offer()).toMatchObject({ ...failed, screened: 0 })
+  network.x.set(id, post)
+  network.jev = () => ({ answers: {} })
+  expect(await offer()).toMatchObject({ ...failed, screened: 1 })
+  network.jev = () => ({
+    answers: { ...textAnswers(), writing: { noul: 0 }, automation: { noul: 0 } },
+  })
+  expect(await offer()).toMatchObject({ screened: 1, accepted: [], errors: [] })
+  expect(await offer()).toMatchObject({ candidates: 0, alreadySeen: 1 })
+})
+
+it("says a run is broken when Jev or a site fails every post, but not for one bad post", async () => {
+  const ids = Array.from({ length: BROKEN_AFTER }, (_, index) => `20590000000000001${index}0`)
+  const offer = () => submit(ids, writer.id, releasesOf([writer]), { from: "agent" })
+  for (const id of ids) {
+    network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type: "photo" }))
+  }
+  network.jev = () => ({ answers: {} })
+  expect((await offer()).broken).toEqual([
+    expect.stringContaining(`Screening failed ${BROKEN_AFTER} times: `),
+  ])
+
+  const [bad, ...rest] = ids
+  for (const id of rest) network.x.set(id, { id })
+  network.x.set(bad, xStatus(bad, { likes: 20, preview: TALL, type: "photo" }))
+  expect(await offer()).toMatchObject({ errors: ids.map(() => expect.any(String)), broken: [] })
+  network.x.set(bad, { id: bad })
+  expect((await offer()).broken).toEqual([
+    expect.stringContaining(`Loading posts from X failed ${BROKEN_AFTER} times: `),
+  ])
+})
+
+it("offers Jev a media category only when the model, or one the post names, makes that media", async () => {
+  const offered: Array<Array<string>> = []
+  const question = z.object({
+    questions: z.object({ category: z.object({ criteria: z.record(z.string(), z.string()) }) }),
+  })
+  network.jev = (body) => {
+    offered.push(Object.keys(question.parse(body).questions.category.criteria))
+    return { answers: textAnswers() }
+  }
+  const media = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"]
+  const offer = async (id: string, text: string) => {
+    network.x.set(id, xStatus(id, { text, likes: 20, preview: TALL }))
+    const models = [writer, { ...magi, name: "Film Maker" }]
+    await submit([id], writer.id, releasesOf(models), { from: "agent" })
+    return offered.at(-1)?.filter((key) => media.includes(key))
+  }
+
+  expect(await offer("2059000000000000030", "Writer coded this game")).toEqual([])
+  expect(await offer("2059000000000000031", "Writer's script, shot in Film Maker")).toEqual([
+    "video",
+  ])
+  for (const keys of offered) expect(keys).toEqual(expect.arrayContaining(["coding", "none"]))
+})
+
+/** A model its board lists once for each way it was run, as with GPT-6.3 Astra. */
+const runs = ["nova-2", "nova-2-persistent", "nova-2-default-prompt"].map((id) => ({
+  id,
+  name: "Claude Nova 2",
+  vendor: "anthropic",
+  releaseDate: "2026-11-30",
+  makes: null,
+}))
+
+function novaPosts(count: number) {
+  for (let index = 0; index < count; index++) {
+    const rkey = `3n3lxewjo${String.fromCharCode(97 + index)}222`
+    const view = blueskyView(DID, "artist.bsky.social", rkey, {
+      thumb: CLIP,
+      width: 1920,
+      height: 1080,
+    })
+    network.bluesky.set(`${DID}/${rkey}`, {
+      ...view,
+      likeCount: 20,
+      record: { ...view.record, text: "One prompt, one game, by Nova 2", createdAt: NOVA_DAY },
+    })
+  }
+}
+const NOVA_DAY = "2026-12-01T00:00:00.000Z"
+const DISCOVERED_AT = Date.parse("2026-12-02T06:00:00Z")
+
+const novaAnswers =
+  (category: Record<string, number>, credit = 0.95) =>
+  (body: unknown) => {
+    const { questions } = z.object({ questions: z.record(z.string(), z.unknown()) }).parse(body)
+    const credits = Object.keys(questions).filter((key) => key.startsWith("credited:"))
+    return {
+      answers: {
+        verdict: { choice: "output", probabilities: { output: 0.95 } },
+        category: { choice: "coding", probabilities: category },
+        suitable: { noul: 0.9 },
+        writing: { noul: 0 },
+        automation: { noul: 0 },
+        ...Object.fromEntries(credits.map((key) => [key, { noul: credit }])),
+      },
+    }
+  }
+
+it("finds a new model's posts by the name people use and keeps them, however many times a board lists it", async () => {
+  network.bluesky.clear()
+  novaPosts(1)
+  network.jev = novaAnswers({ coding: 0.95 })
+  const report = await discover(releasesOf(runs), DISCOVERED_AT)
+  expect(report).toMatchObject({
+    accepted: [{ model: "nova-2", category: "coding" }],
+    trending: [{ model: "Claude Nova 2", found: 1, outputs: 1, kept: 1 }],
+    broken: [],
+  })
+  expect((await XPostsService.examples())?.posts).toHaveLength(1)
+})
+
+it("says a run is broken when a model's posts show its output and every one is dropped", async () => {
+  network.bluesky.clear()
+  novaPosts(STARVED_OUTPUTS)
+  network.jev = novaAnswers({ coding: 0.4, none: 0.6 })
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({
+    accepted: [],
+    trending: [{ outputs: STARVED_OUTPUTS, kept: 0 }],
+    broken: [expect.stringContaining("Claude Nova 2 got no example")],
+  })
+})
+
+it("doesn't blame the filters for posts that credit another model, and counts a post for the one that got it", async () => {
+  network.bluesky.clear()
+  novaPosts(STARVED_OUTPUTS)
+  network.jev = novaAnswers({ coding: 0.95 }, 0.2)
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({
+    accepted: [],
+    trending: [{ found: STARVED_OUTPUTS, outputs: 0, kept: 0 }],
+    broken: [],
+  })
+
+  const rival = { ...runs[0], id: "vega-3", name: "Vega 3" }
+  const [key, post] = [...network.bluesky][0] ?? []
+  const view = z.looseObject({ record: z.looseObject({}) }).parse(post)
+  network.bluesky.clear()
+  network.bluesky.set(`${key}x`, {
+    ...view,
+    uri: `at://${DID}/app.bsky.feed.post/3n3lxewjoz222`,
+    record: { ...view.record, text: "I asked Nova 2 and Vega 3, and Vega 3 made this game" },
+  })
+  network.jev = (body) => {
+    const { answers } = novaAnswers({ coding: 0.95 })(body)
+    return { answers: { ...answers, "credited:nova-2": { noul: 0.1 } } }
+  }
+  const { trending, accepted } = await discover(releasesOf([...runs, rival]), DISCOVERED_AT)
+  expect(accepted).toMatchObject([{ model: "vega-3" }])
+  expect(new Map(trending.map(({ model, kept }) => [model, kept]))).toEqual(
+    new Map([
+      ["Claude Nova 2", 0],
+      ["Vega 3", 1],
+    ]),
+  )
 })
