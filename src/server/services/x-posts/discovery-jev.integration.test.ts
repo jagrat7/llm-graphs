@@ -385,3 +385,25 @@ it("says a run is broken when Jev or a site fails every post, but not for one ba
     expect.stringContaining(`Loading posts from X failed ${BROKEN_AFTER} times: `),
   ])
 })
+
+it("offers Jev a media category only when the model or its family makes that media", async () => {
+  const offered: Array<Array<string>> = []
+  const question = z.object({
+    questions: z.object({ category: z.object({ criteria: z.record(z.string(), z.string()) }) }),
+  })
+  network.jev = (body) => {
+    offered.push(Object.keys(question.parse(body).questions.category.criteria))
+    return { answers: textAnswers() }
+  }
+  const media = ["image", "video", "text-to-speech", "speech-to-speech", "speech-to-text"]
+  const offer = async (id: string, models: Array<typeof magi | typeof writer>) => {
+    network.x.set(id, xStatus(id, { likes: 20, preview: TALL }))
+    await submit([id], writer.id, models, { from: "agent" })
+    return offered.at(-1)?.filter((key) => media.includes(key))
+  }
+
+  expect(await offer("2059000000000000030", [writer])).toEqual([])
+  const filmmaker = { ...magi, name: "Writer Video" }
+  expect(await offer("2059000000000000031", [writer, filmmaker])).toEqual(["video"])
+  for (const keys of offered) expect(keys).toEqual(expect.arrayContaining(["coding", "none"]))
+})

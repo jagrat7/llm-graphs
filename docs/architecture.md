@@ -128,8 +128,9 @@ Every change to the examples is one Neon transaction that also adds one to the `
 Discovery looks for the new models people post about, not the newest ones:
 
 1. **The models** are the snapshot's, plus those only [OpenRouter's catalog](https://openrouter.ai/api/v1/models?output_modalities=all) lists, which has most models the day they launch. `OpenRouterModels` caches it for 6 hours like any source. A model out for 90 days or less counts as new, and so does a media model with no date, as arenas give few.
-2. **The ranking** is by the last 7 days' Bluesky posts that name the model, about 500 searches, 4 at a time. Names that mean other things, such as "Step 5" or "Studio", are left out.
+2. **The ranking** is by the last 7 days' Bluesky posts that name the model, about 500 searches, 4 at a time. Names that mean other things, such as "Step 5" or "Studio", are left out. Claude models are counted and searched by their short name, as in "Opus 5.6", which finds the full name too.
 3. **The searches** are for the 20 most mentioned: X for the first 15, worded for what the model makes, then Bluesky and Hacker News for all of them, a month back at most.
+4. **Jev screens** each post it finds. It's offered the image, video and speech categories only when the model, or another from its family, makes that kind of media. Otherwise it files a recording of a game Opus coded as a video.
 
 A post keeps the model id and name it was found under. When a board later lists that model under another id, the next refresh matches the name and moves its posts there (`refilePosts`). A link made with the old id still works.
 

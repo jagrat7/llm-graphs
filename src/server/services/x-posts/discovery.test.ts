@@ -57,21 +57,23 @@ const rankedArb = fc.array(
 )
 
 it.prop([today, rankedArb])(
-  "searches each site for the models it's given, in their order: X once each inside its allowance, Hacker News by short name too",
+  "searches each site for the models it's given, in their order, by the name people use: X once each inside its allowance",
   ({ day, within }, ranked) => {
     const now = day * DAY + within
     const models = ranked.map(({ name, age, makes: kind }, index) =>
       model(`m${index}`, name, age == null ? "" : isoDay(day - age), { makes: kind }),
     )
 
+    const phrase = (searched: DiscoveryModel) => `"${searched.name.replace(/^Claude /, "")}"`
     const onX = scheduledSearches(models, now)
     expect(onX.map((search) => search.model)).toEqual(models.slice(0, 15))
     for (const { model: searched, query } of onX) {
-      expect(query.startsWith(`"${searched.name}" `)).toBe(true)
+      expect(query.startsWith(`${phrase(searched)} `)).toBe(true)
     }
 
     const bluesky = scheduledBlueskySearches(models, now)
     expect(bluesky.map((search) => search.model)).toEqual(models)
+    expect(bluesky.map(({ query }) => query)).toEqual(models.map(phrase))
     bluesky.forEach(({ since }, index) => {
       const age = ranked[index].age
       const released = age == null ? null : (day - age - 1) * DAY
@@ -79,11 +81,8 @@ it.prop([today, rankedArb])(
     })
 
     const hn = scheduledHnSearches(models, now)
-    for (const searched of models) {
-      const queries = hn.filter((search) => search.model === searched).map(({ query }) => query)
-      const short = searched.name.replace(/^Claude /, "")
-      expect(queries).toEqual([...new Set([searched.name, short])].map((name) => `"${name}"`))
-    }
+    expect(hn.map((search) => search.model)).toEqual(models)
+    expect(hn.map(({ query }) => query)).toEqual(models.map(phrase))
   },
 )
 

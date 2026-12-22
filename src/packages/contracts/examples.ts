@@ -57,7 +57,7 @@ export const SWITCH_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-export const FILTERS_VERSION = 9
+export const FILTERS_VERSION = 10
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
 export const MAX_SEEN = 20_000

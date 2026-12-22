@@ -143,6 +143,17 @@ const MEDIA: ReadonlyArray<string> = [
   "speech-to-text",
 ]
 
+/**
+ * The categories a post crediting one of `models` can file under. Offered "video", Jev picks it for
+ * a recording of a game Opus coded, which then files nowhere.
+ */
+function categoriesFor(models: ReadonlyArray<DiscoveryModel>) {
+  const made = new Set<string | null>(models.map((model) => model.makes))
+  return Object.fromEntries(
+    Object.entries(CATEGORIES).filter(([key]) => !MEDIA.includes(key) || made.has(key)),
+  )
+}
+
 function isCategory(key: string): key is ExampleCategory {
   return Object.hasOwn(CATEGORIES, key)
 }
@@ -188,17 +199,13 @@ export function scheduledBlueskySearches(ranked: ReadonlyArray<DiscoveryModel>, 
   }))
 }
 
-/** Hacker News calls Anthropic's models by their family name alone, as in "Opus 5.5". */
-const DROPPED_BRANDS = ["Claude"]
-
-/** A Show HN search per model, and one more under its short name. */
+/** One Show HN search per model. */
 export function scheduledHnSearches(ranked: ReadonlyArray<DiscoveryModel>, now: number) {
-  return ranked.flatMap((model) => {
-    const name = phraseOf(model.name)
-    const short = name.replace(new RegExp(`^(?:${DROPPED_BRANDS.join("|")})\\s+`), "")
-    const since = searchSince(model, now)
-    return [...new Set([name, short])].map((phrase) => ({ model, query: `"${phrase}"`, since }))
-  })
+  return ranked.map((model) => ({
+    model,
+    query: `"${phraseOf(model.name)}"`,
+    since: searchSince(model, now),
+  }))
 }
 
 const familyWord = (name: string) => name.split(/[\s-]/)[0].toLowerCase()
@@ -502,7 +509,10 @@ async function screenPost(
     category: {
       type: "choice",
       instructions: "If this post shows a model's output, which kind of output is it?",
-      criteria: { ...CATEGORIES, none: "No category clearly describes the demonstrated output." },
+      criteria: {
+        ...categoriesFor(models),
+        none: "No category clearly describes the demonstrated output.",
+      },
     },
     suitable: {
       type: "noul",

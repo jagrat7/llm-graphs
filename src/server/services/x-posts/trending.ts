@@ -12,7 +12,15 @@ function mayBeNew(model: DiscoveryModel, now: number) {
   return Number.isNaN(age) ? model.makes != null : age >= 0 && age <= NEW_MODEL_MS
 }
 
-export const phraseOf = (name: string) => name.replace(/\s*\([^)]*\)/g, "").trim()
+/**
+ * What posts call a model. They say "Opus 5.6" more often than "Claude Opus 5.6", and a search for
+ * the short name finds both.
+ */
+export const phraseOf = (name: string) =>
+  name
+    .replace(/\s*\([^)]*\)/g, "")
+    .trim()
+    .replace(/^Claude\s+(?=\p{L})/u, "")
 
 /** Whether posts using these words mean the model: "Muse Video 2" does, "Studio" or "Step 5" don't. */
 const isTelling = (phrase: string) =>
