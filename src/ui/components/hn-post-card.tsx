@@ -15,11 +15,16 @@ import {
   CAPTION_CLASS,
   CaptionText,
   CREDIT_LINK_CLASS,
+  CREDIT_ROW_CLASS,
   PLATE_CLASS,
+  PLATE_IMAGE_CLASS,
+  PLATE_MEDIA_CLASS,
   PLATE_TRIGGER_CLASS,
   POST_CARD_CLASS,
   POST_DIALOG_BODY_CLASS,
   POST_DIALOG_CLASS,
+  POST_DIALOG_FIT_CLASS,
+  POST_DIALOG_HEADER_CLASS,
   POST_DIALOG_MEDIA_CLASS,
   POST_STATS_CLASS,
   PostModels,
@@ -64,18 +69,18 @@ export function HnPostCard({
     <figure style={style} className={cn(POST_CARD_CLASS, className)}>
       <Dialog>
         <DialogTrigger render={<button type="button" className={PLATE_TRIGGER_CLASS} />}>
-          <span className={PLATE_CLASS}>
+          <span className={cn(PLATE_CLASS, PLATE_MEDIA_CLASS)}>
             <img
               src={cover.url}
               alt={cover.alt ?? ""}
               loading="lazy"
               referrerPolicy="no-referrer"
-              className="size-full object-cover object-top"
+              className={PLATE_IMAGE_CLASS}
             />
           </span>
         </DialogTrigger>
         <DialogContent className={POST_DIALOG_CLASS}>
-          <DialogHeader className="p-4 lg:col-start-2">
+          <DialogHeader className={cn(POST_DIALOG_HEADER_CLASS, "lg:col-start-2")}>
             <DialogTitle render={<h2 />} className="text-field">
               <PostModels models={models} />
             </DialogTitle>
@@ -85,7 +90,7 @@ export function HnPostCard({
               src={cover.url}
               alt={cover.alt ?? ""}
               referrerPolicy="no-referrer"
-              className="block max-h-[calc(100dvh-2rem)] w-full object-contain"
+              className={POST_DIALOG_FIT_CLASS}
               style={{ aspectRatio: `${cover.width} / ${cover.height}` }}
             />
           </div>
@@ -138,7 +143,7 @@ export function HnPostCard({
         <figcaption className={CAPTION_CLASS}>
           <PostModels models={models} className="text-field font-medium" />
           <CaptionText>{post.title}</CaptionText>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-3">
+          <span className={cn(CREDIT_ROW_CLASS, "flex min-w-0 flex-wrap items-center gap-x-3")}>
             <a
               href={post.url}
               target="_blank"

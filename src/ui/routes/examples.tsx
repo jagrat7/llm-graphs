@@ -186,7 +186,7 @@ function ExamplesPage() {
                 : undefined
             }
             placeholder="Filter by model"
-            className="min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] min-w-0 flex-1"
+            className="min-w-0 flex-1 sm:min-h-[calc(var(--control-xl)+var(--chip)+0.5rem)] [&_input]:text-ellipsis"
           />
           <Select
             value={sort}
@@ -206,13 +206,13 @@ function ExamplesPage() {
             <SelectTrigger
               size="xl"
               aria-label="Sort posts"
-              className="text-muted-foreground hover:text-foreground shrink-0 px-3"
+              className="text-muted-foreground hover:text-foreground shrink-0 px-3 max-sm:px-2.5"
             >
               <SelectValue className="text-foreground">
                 {SORT_OPTIONS.filter((option) => option.sort === sort).map(({ label, Icon }) => (
                   <span key={label} className="flex items-center gap-2">
-                    <Icon aria-hidden="true" className="size-4" />
-                    <span className="max-sm:sr-only">{label}</span>
+                    <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
+                    {label}
                   </span>
                 ))}
               </SelectValue>
@@ -320,14 +320,14 @@ function CategoryExamples({
     <section
       id={graph.key}
       aria-labelledby={headingId}
-      className="border-border/60 grid scroll-mt-(--header-height) grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 border-t py-6 lg:grid-cols-[15rem_minmax(0,1fr)]"
+      className="border-border/60 grid scroll-mt-(--header-height) grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 border-t py-6 max-sm:gap-y-3 max-sm:py-5 lg:grid-cols-[15rem_minmax(0,1fr)]"
     >
       <div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
         <div className="flex items-center gap-2">
           <h2 id={headingId} className="text-title font-medium">
             <a
               href={`#${graph.key}`}
-              className="flex items-center gap-2 underline-offset-4 hover:underline"
+              className="max-sm:min-h-control-sm flex items-center gap-2 underline-offset-4 hover:underline"
             >
               <CategoryIcon category={graph.key} className="size-4" />
               {graph.label}
@@ -398,7 +398,7 @@ function CategoryExamples({
             ))}
         </ul>
       </div>
-      <ShowMore>
+      <ShowMore className="max-sm:max-h-[49rem]">
         <div className={X_POST_ROW_CLASS}>
           {cards.slice(0, FIRST_CARDS)}
           <ShowMoreRest>{cards.slice(FIRST_CARDS)}</ShowMoreRest>
