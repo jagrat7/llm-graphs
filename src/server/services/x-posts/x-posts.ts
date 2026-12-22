@@ -169,7 +169,8 @@ const WORDINGS: Record<NonNullable<Entry["makes"]> | "text", ReadonlyArray<strin
 
 /**
  * By the name's words in any order, and by exact name. Loose words find more posts of a writing
- * model, "Astra 6.3" too, and next to none of one that makes media, so those go by name first.
+ * model and next to none of one that makes media, so those go by name first. Asking for "Astra 6.3"
+ * as well kept no more posts.
  */
 function queries({ says, model }: Release, now: number) {
   const wordings = WORDINGS[model.makes ?? "text"]
