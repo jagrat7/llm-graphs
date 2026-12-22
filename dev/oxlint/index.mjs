@@ -4,7 +4,7 @@ import noServerDeepImports from "./rules/no-server-deep-imports.mjs"
 import noThemeVariants from "./rules/no-theme-variants.mjs"
 import noUnitTestMocks from "./rules/no-unit-test-mocks.mjs"
 import onlyServiceExport from "./rules/only-service-export.mjs"
-import pagesInRedisCheck from "./rules/pages-in-redis-check.mjs"
+import pagesInChecks from "./rules/pages-in-checks.mjs"
 import testKind from "./rules/test-kind.mjs"
 import uiComponentsHaveDemos from "./rules/ui-components-have-demos.mjs"
 import useShowMore from "./rules/use-show-more.mjs"
@@ -22,7 +22,7 @@ const plugin = {
     "no-theme-variants": noThemeVariants,
     "no-unit-test-mocks": noUnitTestMocks,
     "only-service-export": onlyServiceExport,
-    "pages-in-redis-check": pagesInRedisCheck,
+    "pages-in-checks": pagesInChecks,
     "test-kind": testKind,
     "ui-components-have-demos": uiComponentsHaveDemos,
     "use-show-more": useShowMore,

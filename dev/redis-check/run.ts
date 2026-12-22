@@ -9,28 +9,19 @@
  * project of its own on REDIS_CHECK_PORT (default 8089), so the dev Redis is never touched.
  * Needs `bun run build` and Docker.
  */
-import { execFileSync, spawn } from "node:child_process"
-import { existsSync } from "node:fs"
-import { createServer } from "node:net"
+import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
+import { PAGES } from "../pages"
+import { requireBuild, serveBuild } from "../serve-build"
+
 const ROOT = fileURLToPath(new URL("../..", import.meta.url))
-const BUILD = fileURLToPath(new URL("../../.output/server/index.mjs", import.meta.url))
 const OFFLINE = fileURLToPath(new URL("../mcp-stream-check/offline.mjs", import.meta.url))
 const PROJECT = "llm-graphs-redis-check"
 const REDIS_PORT = process.env.REDIS_CHECK_PORT ?? "8089"
 /** compose.yaml's token for serverless-redis-http. */
 const TOKEN = "local-dev-token"
 
-/** What a visitor opens, each with its own server reads. */
-const PAGES = [
-  "/",
-  "/?category=coding",
-  "/examples",
-  "/usage",
-  "/usage?measure=mentions",
-  "/usage?category=image",
-]
 /** Long enough for several stamps checks and a failing source's retry. */
 const LOAD_FOR_MS = 75_000
 const VIEWS_AT_ONCE = 4
@@ -40,7 +31,6 @@ const VIEWS_PER_COMMAND = 10
 /** Redis is quiet once its count holds this long with no one loading a page. */
 const QUIET_MS = 10_000
 const SETTLE_WITHIN_MS = 120_000
-const READY_WITHIN_MS = 60_000
 /** Commands the check and Compose's health check send, not the app. */
 const NOT_THE_APP = new Set(["info", "config", "ping", "flushall", "hello", "client"])
 
@@ -69,50 +59,16 @@ function commandCounts() {
 const total = (counts: ReadonlyMap<string, number>) =>
   [...counts.values()].reduce((sum, calls) => sum + calls, 0)
 
-function freePort() {
-  return new Promise<number>((done, fail) => {
-    const probe = createServer().listen(0, "127.0.0.1", () => {
-      const address = probe.address()
-      probe.close(() =>
-        typeof address === "object" && address ? done(address.port) : fail(new Error("No port")),
-      )
-    })
-  })
-}
-
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-async function startBuild() {
-  const port = await freePort()
-  const server = spawn("node", ["--import", OFFLINE, BUILD], {
-    env: {
-      PATH: process.env.PATH,
-      NODE_ENV: "production",
-      HOST: "127.0.0.1",
-      PORT: String(port),
+function startBuild() {
+  return serveBuild(
+    {
       UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${REDIS_PORT}`,
       UPSTASH_REDIS_REST_TOKEN: TOKEN,
     },
-    stdio: ["ignore", "pipe", "pipe"],
-  })
-  let output = ""
-  server.stdout.on("data", (chunk: Buffer) => (output += chunk))
-  server.stderr.on("data", (chunk: Buffer) => (output += chunk))
-  const origin = `http://127.0.0.1:${port}`
-  const deadline = Date.now() + READY_WITHIN_MS
-  while (
-    (await fetch(origin).then(
-      (response) => response.status,
-      () => null,
-    )) !== 200
-  ) {
-    if (server.exitCode != null || Date.now() > deadline) {
-      server.kill("SIGKILL")
-      throw new Error(`The build didn't answer / with 200:\n${output}`)
-    }
-    await sleep(250)
-  }
-  return { origin, stop: () => server.kill("SIGKILL") }
+    ["--import", OFFLINE],
+  )
 }
 
 async function view(origin: string, page: string) {
@@ -134,7 +90,7 @@ async function settle() {
   }
 }
 
-if (!existsSync(BUILD)) throw new Error(`${BUILD} is missing: run \`bun run build\` first`)
+requireBuild()
 
 compose("up", "-d", "--wait")
 let stop = () => {}

@@ -118,7 +118,7 @@
     {
       "files": ["src/ui/routes/*.tsx"],
       "rules": {
-        "local/pages-in-redis-check": [
+        "local/pages-in-checks": [
           "error",
           {
             "skip": ["design"]
