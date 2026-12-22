@@ -8,7 +8,7 @@ import {
 } from "@remixicon/react"
 import { useRef, useState } from "react"
 
-import { PageLinks, usePageName } from "#/ui/components/page-links"
+import { PageLinks, useOpenPage } from "#/ui/components/page-links"
 import { Button } from "#/ui/components/ui/button"
 import { Separator } from "#/ui/components/ui/separator"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "#/ui/components/ui/sheet"
@@ -25,7 +25,7 @@ export default function PhoneMenu() {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const theme = useTheme()
-  const pageName = usePageName()
+  const page = useOpenPage()
   const close = () => setOpen(false)
 
   function replaceWith(dialog: typeof settingsDialog) {
@@ -48,7 +48,12 @@ export default function PhoneMenu() {
           />
         }
       >
-        {pageName}
+        {page ? (
+          <span className="flex items-center gap-1.5">
+            <page.icon aria-hidden="true" className="size-4" />
+            {page.label}
+          </span>
+        ) : null}
         <span className="sr-only">menu</span>
         <RiMenuLine aria-hidden="true" className="text-foreground size-5" />
       </SheetTrigger>

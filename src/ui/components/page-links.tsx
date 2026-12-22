@@ -9,10 +9,10 @@ const PAGES = [
   { to: "/usage", label: "Usage", icon: RiFireLine },
 ] as const
 
-/** The open page's name, or nothing on a page the links don't list, such as a 404. */
-export function usePageName() {
+/** The open page's name and icon, or nothing on a page the links don't list, such as a 404. */
+export function useOpenPage() {
   return useRouterState({
-    select: (state) => PAGES.find((page) => page.to === state.location.pathname)?.label,
+    select: (state) => PAGES.find((page) => page.to === state.location.pathname),
   })
 }
 
