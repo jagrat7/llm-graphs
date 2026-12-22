@@ -40,6 +40,8 @@ export function AxesSheet({
       <SheetContent
         side="bottom"
         showCloseButton={false}
+        // Each pick redraws the chart behind it, so nothing dims or blurs the plot.
+        overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
         className="max-h-[85svh] overflow-y-auto overscroll-contain px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="mb-1 flex items-center justify-between">
