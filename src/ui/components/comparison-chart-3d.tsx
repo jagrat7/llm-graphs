@@ -155,6 +155,11 @@ const NARROW_GUTTER = 32
 const PLACED_NAMES_WIDTH = 960
 /** An axis title wider than this share of a narrow frame drops its unit; its ticks carry it. */
 const NARROW_TITLE_SHARE = 0.5
+/**
+ * Camera movement too small to see, by the orbit controls' own measure. Their damping shrinks for
+ * ever without reaching zero, so an exact comparison would never let the chart stop drawing.
+ */
+const CAMERA_STILL = 1e-6
 /** Room a narrow frame keeps between a name and its edge. */
 const POINT_LABEL_INSET = 4
 /** Lifts the card so it sits beside the point rather than under the cursor. */
@@ -1094,8 +1099,12 @@ function LabelProjector({
   /** The names last placed beside their points, by run; null while the frame is a desktop's. */
   const held = useRef<ReadonlyMap<string, PlacedLabel> | null>(null)
   const fittedWidth = useRef(0)
-  /** The camera and depth of the last frame, to tell a turning cube from a still one. */
-  const lastView = useRef({ camera: new THREE.Matrix4(), depth: -1 })
+  /** Where the camera and depth last visibly moved to, to tell a turning cube from a still one. */
+  const lastView = useRef({
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    depth: -1,
+  })
   const anchor = useMemo(() => new THREE.Vector3(), [])
   const alongStart = useMemo(() => new THREE.Vector3(), [])
   const alongEnd = useMemo(() => new THREE.Vector3(), [])
@@ -1120,11 +1129,17 @@ function LabelProjector({
     const besidePoints = width < PLACED_NAMES_WIDTH
     const placed: Array<LabelBounds> = []
     const { camera } = state
+    const last = lastView.current
     const moving =
-      depth !== lastView.current.depth || !camera.matrixWorld.equals(lastView.current.camera)
+      depth !== last.depth ||
+      last.position.distanceToSquared(camera.position) > CAMERA_STILL ||
+      8 * (1 - last.quaternion.dot(camera.quaternion)) > CAMERA_STILL
 
-    lastView.current.depth = depth
-    lastView.current.camera.copy(camera.matrixWorld)
+    if (moving) {
+      last.depth = depth
+      last.position.copy(camera.position)
+      last.quaternion.copy(camera.quaternion)
+    }
     if (fittedWidth.current !== width) {
       // How much of a title fits depends on the frame.
       if (narrow || fittedWidth.current < NARROW_CHART_WIDTH) sizes.current = items.map(() => null)

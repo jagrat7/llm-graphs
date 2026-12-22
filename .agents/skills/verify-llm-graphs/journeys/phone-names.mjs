@@ -1,7 +1,7 @@
 /**
  * Checks that a phone can tell the plotted models apart in every view: names are drawn, stay
  * inside the plot and off each other (while the cube turns, too), a model held in the key always
- * gets its name, a tap that just misses a point still opens its card on screen, and a finger
+ * gets its name, the cube goes idle after a swipe, a tap that just misses a point still opens its card on screen, and a finger
  * dragged up the cube scrolls the page.
  * Run it with `--phone`. Set the width with W and the models with MODELS (entry ids,
  * comma-separated); it reports how many of the plotted models got a name in each view.
@@ -117,6 +117,12 @@ export default async function phoneNames({ page, context, step, check }) {
     await page.waitForTimeout(600)
   }
 
+  /** Where to drag across the cube: below the dev server's own floating button, which takes a touch. */
+  async function turningHeight() {
+    const canvas = await page.locator("canvas").boundingBox()
+    return canvas.y + canvas.height * 0.7
+  }
+
   function checkNames(names, where) {
     check(names.outside.length === 0, `${where}: names inside the plot, not ${names.outside}`)
     check(names.collisions.length === 0, `${where}: no names collide, got ${names.collisions}`)
@@ -178,17 +184,47 @@ export default async function phoneNames({ page, context, step, check }) {
 
   await step("the cube turns with its names", async () => {
     await open("3d")
-    const canvas = await page.locator("canvas").boundingBox()
-    const y = canvas.y + canvas.height / 2
+    const y = await turningHeight()
+    const spots = () =>
+      page.evaluate(() =>
+        Array.from(
+          document.querySelectorAll('[data-chart-frame="loaded"] [aria-hidden] > .font-semibold'),
+          (name) => name.style.transform,
+        ).join(),
+      )
     const counts = []
     for (let turn = 0; turn < 6; turn += 1) {
       const names = await page.evaluate(readNames)
       checkNames(names, `3D turn ${turn}`)
       counts.push(names.named)
+      const before = await spots()
       await drag({ x: WIDTH - 60, y }, { x: 60, y })
+      check((await spots()) !== before, `3D turn ${turn}: the cube turned`)
     }
     check((await page.evaluate(() => window.scrollY)) === 0, "dragging across keeps the page still")
     return counts
+  })
+
+  await step("the cube stops drawing after a swipe", async () => {
+    await page.addInitScript(() => {
+      const request = window.requestAnimationFrame.bind(window)
+      window.framesAsked = 0
+      window.requestAnimationFrame = (callback) => {
+        window.framesAsked += 1
+        return request(callback)
+      }
+    })
+    await open("3d")
+    const y = await turningHeight()
+    const before = await page.evaluate(() => window.framesAsked)
+    await drag({ x: WIDTH - 60, y }, { x: WIDTH - 160, y: y - 8 })
+    await page.waitForTimeout(3000)
+    const settled = await page.evaluate(() => window.framesAsked)
+    await page.waitForTimeout(1500)
+    const after = await page.evaluate(() => window.framesAsked)
+    check(settled > before, `the swipe draws, from ${before} to ${settled}`)
+    check(after === settled, `the cube is idle 3s after a swipe, not ${after - settled} draws later`)
+    return { swipe: settled - before, idle: after - settled }
   })
 
   await step("a finger up the cube scrolls the page", async () => {

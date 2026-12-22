@@ -193,15 +193,23 @@ export function ChartFrame({
 
   useEffect(() => {
     const scroll = frameRef.current?.querySelector<HTMLElement>("[data-slot=chart-scroll]")
-    const caption =
-      reveal == null ? null : scroll?.querySelector(`[data-ts-key*=":${CSS.escape(reveal)}:name:"]`)
-    if (!scroll || !caption) return
+    if (!scroll || reveal == null) return
 
-    const box = caption.getBoundingClientRect()
+    // A long name takes two lines, each its own element and as wide as its words.
+    const lines = Array.from(
+      scroll.querySelectorAll(`[data-ts-key*=":${CSS.escape(reveal)}:name:"]`),
+      (line) => line.getBoundingClientRect(),
+    )
+    if (lines.length === 0) return
+
+    const left = Math.min(...lines.map((line) => line.left))
+    const right = Math.max(...lines.map((line) => line.right))
     const view = scroll.getBoundingClientRect()
-    const shift = (box.left + box.right - view.left - view.right) / 2
-    if (box.left >= view.left && box.right <= view.right) return
-    scroll.scrollBy({ left: shift, behavior: reduceMotion ? "auto" : "smooth" })
+    if (left >= view.left && right <= view.right) return
+    scroll.scrollBy({
+      left: (left + right - view.left - view.right) / 2,
+      behavior: reduceMotion ? "auto" : "smooth",
+    })
   }, [reveal, reduceMotion])
 
   return (
