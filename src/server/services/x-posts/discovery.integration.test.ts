@@ -6,16 +6,11 @@ import type { Database } from "../db/client"
 import { blocks, posts, seenPosts } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 
-import {
-  discoveryStats,
-  idOf,
-  listPosts,
-  setBlocked,
-  submit,
-  type DiscoveryModel,
-} from "./discovery"
+import { discoveryStats, idOf, listPosts, setBlocked, submit } from "./discovery"
 import { XPostsService } from "./index"
 import { blueskyView, fetch, network, xStatus } from "./test-network"
+import type { Entry } from "./releases"
+import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
 
 let db: Database
@@ -91,7 +86,7 @@ function xRow(url: string, extra: Partial<typeof posts.$inferInsert> = {}) {
   }
 }
 
-function model(id: string, name: string, releaseDate: string, extra: Partial<DiscoveryModel> = {}) {
+function model(id: string, name: string, releaseDate: string, extra: Partial<Entry> = {}) {
   return { id, name, vendor: "openai", releaseDate, makes: null, ...extra }
 }
 
@@ -136,13 +131,13 @@ it.prop([fc.array(submitted, { maxLength: 12 })], { numRuns: 15 })(
     const ids = new Set(entries.flatMap((entry) => entry.id ?? []))
     const invalid = entries.filter((entry) => entry.id == null).length
 
-    const first = await submit(inputs, veo.id, [veo], { from: "user" })
+    const first = await submit(inputs, veo.id, releasesOf([veo]), { from: "user" })
     expect(first).toMatchObject({ candidates: ids.size, invalid })
     // A post linked both by handle and by DID is one new post, not one new and one seen.
     expect(first.alreadySeen).toBe(0)
     expect(new Set(first.accepted.map((post) => idOf(post.url)))).toEqual(ids)
 
-    const again = await submit(inputs, veo.id, [veo], { from: "user" })
+    const again = await submit(inputs, veo.id, releasesOf([veo]), { from: "user" })
     expect(again).toMatchObject({ candidates: 0, alreadySeen: ids.size, invalid, accepted: [] })
   },
 )
@@ -157,7 +152,7 @@ it("keeps a post's DID link over a handle its author no longer uses, in either o
     [byOldHandle, byDid],
   ]) {
     await freshStores()
-    const report = await submit(links, veo.id, [veo], { from: "user" })
+    const report = await submit(links, veo.id, releasesOf([veo]), { from: "user" })
     expect(report.accepted.map((post) => idOf(post.url))).toEqual([rkey])
   }
 })
@@ -215,7 +210,7 @@ describe("with the examples database", () => {
     await db.insert(seenPosts).values({ id, filters: 5 })
 
     // No TYPESAFE_API_KEY here, so asking Jev would throw.
-    const report = await submit([id], veo.id, [veo], { from: "user" })
+    const report = await submit([id], veo.id, releasesOf([veo]), { from: "user" })
     expect(report).toMatchObject({ alreadySeen: 0, screened: 1 })
     expect(report.accepted).toMatchObject([
       {
@@ -227,7 +222,9 @@ describe("with the examples database", () => {
       },
     ])
 
-    await expect(submit([id], opus.id, [opus], { from: "user" })).rejects.toThrow("Give a category")
+    await expect(submit([id], opus.id, releasesOf([opus]), { from: "user" })).rejects.toThrow(
+      "Give a category",
+    )
   })
 
   it("screens an agent's finds with Jev, keeps the user's without, and turns down a call that doesn't say", async () => {
@@ -236,14 +233,18 @@ describe("with the examples database", () => {
 
     // No TYPESAFE_API_KEY here, so only a call that asks Jev throws for it.
     for (const options of [{ from: "agent" }, { screen: true }] as const) {
-      await expect(submit([id], veo.id, [veo], options)).rejects.toThrow("TYPESAFE_API_KEY")
+      await expect(submit([id], veo.id, releasesOf([veo]), options)).rejects.toThrow(
+        "TYPESAFE_API_KEY",
+      )
     }
     for (const options of [{}, { from: "user", screen: true }] as const) {
-      await expect(submit([id], veo.id, [veo], options)).rejects.toThrow(/Say who found|disagree/)
+      await expect(submit([id], veo.id, releasesOf([veo]), options)).rejects.toThrow(
+        /Say who found|disagree/,
+      )
     }
     expect(await db.$count(posts)).toBe(before)
 
-    const legacy = await submit([id], veo.id, [veo], { screen: false })
+    const legacy = await submit([id], veo.id, releasesOf([veo]), { screen: false })
     expect(legacy.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${id}`])
   })
 
@@ -266,7 +267,7 @@ describe("with the examples database", () => {
         `https://bsky.app/profile/someone.bsky.social/post/${person}`,
       ],
       veo.id,
-      [veo],
+      releasesOf([veo]),
       { from: "user" },
     )
     expect(report.accepted.map((post) => post.url)).toEqual([
@@ -298,7 +299,10 @@ describe("with the examples database", () => {
     network.sites.set(cover, { contentType: "image/png", body: png(1200, 630) })
     const link = "https://news.ycombinator.com/item?id=50137820"
 
-    const report = await submit([link], opus.id, [opus], { from: "user", category: "coding" })
+    const report = await submit([link], opus.id, releasesOf([opus]), {
+      from: "user",
+      category: "coding",
+    })
     expect(report.accepted).toEqual([
       expect.objectContaining({ url: link, source: "hn", author: "tkgally", points: 75 }),
     ])
@@ -335,10 +339,15 @@ describe("with the examples database", () => {
     const [id] = HN_IDS
     network.sites.set(`https://stillwet.art/${id}/`, page(`<title>No card</title>`))
 
-    const report = await submit([`https://news.ycombinator.com/item?id=${id}`], opus.id, [opus], {
-      from: "user",
-      category: "coding",
-    })
+    const report = await submit(
+      [`https://news.ycombinator.com/item?id=${id}`],
+      opus.id,
+      releasesOf([opus]),
+      {
+        from: "user",
+        category: "coding",
+      },
+    )
     expect(report).toMatchObject({ candidates: 1, screened: 0, accepted: [] })
   })
 
@@ -350,7 +359,7 @@ describe("with the examples database", () => {
       xStatus(fetish, { text: "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI" }),
     )
 
-    const report = await submit([fetish, fine], magi.id, [magi], { from: "user" })
+    const report = await submit([fetish, fine], magi.id, releasesOf([magi]), { from: "user" })
     expect(report.accepted.map((post) => post.url)).toEqual([`https://x.com/maker/status/${fine}`])
   })
 
@@ -415,7 +424,7 @@ it("shows a video once when a post quotes another kept post for it", async () =>
     media: null,
     quote: status,
   })
-  await submit([quoting, original], veo.id, [veo], { from: "user" })
+  await submit([quoting, original], veo.id, releasesOf([veo]), { from: "user" })
 
   expect((await XPostsService.examples())?.posts.map((post) => post.id)).toEqual([original])
   const { posts: listed } = await listPosts({})

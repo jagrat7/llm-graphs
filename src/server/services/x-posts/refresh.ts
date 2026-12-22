@@ -12,9 +12,6 @@ import {
   X_AT_ONCE,
 } from "#/packages/contracts"
 
-import { sameName } from "../usage/match"
-import type { UsageCatalog } from "../usage/usage.types"
-import { matcherFor } from "../usage/view"
 import { requireDatabase } from "../db/client"
 import { bumpRevision } from "../db/revisions"
 import { posts } from "../db/schema"
@@ -27,6 +24,7 @@ import {
   type BlueskyPostRef,
 } from "./bluesky"
 import { hnItemId, loadHnPost, readHit, searchHnAnswers, type HnPost } from "./hn-posts"
+import type { Releases } from "./releases"
 import { blocklist } from "./shown"
 import { messageOf, stepTally } from "./steps"
 import { readBlockRows, selectBlocks, type PostContent } from "./store"
@@ -274,19 +272,20 @@ function checkedUpdate(stored: PostContent | null, outcome: Outcome): Outcome {
  * Moves kept posts to the id their model has now, as a board can list a model under another id than
  * the one its posts were kept with. Answers how many models moved.
  */
-export async function refilePosts(catalog: UsageCatalog) {
+export async function refilePosts(releases: Releases) {
   const connection = requireDatabase()
   const { db } = connection
-  const known = new Set(catalog.entries.map((entry) => entry.id))
-  const match = matcherFor(catalog)
   const kept = await db.selectDistinct({ id: posts.model, name: posts.modelName }).from(posts)
-  const [first, ...rest] = kept.flatMap(({ id, name }) => {
-    const entry = known.has(id) ? null : match({ id, name })
-    // The matcher also pairs a dated build with the undated name, which may be another build.
-    if (!entry || !sameName(entry.name, name)) return []
-    return [
-      db.update(posts).set({ model: entry.id, modelName: entry.name }).where(eq(posts.model, id)),
-    ]
+  const [first, ...rest] = kept.flatMap((filed) => {
+    const now = releases.movedTo(filed)
+    return now
+      ? [
+          db
+            .update(posts)
+            .set({ model: now.id, modelName: now.name })
+            .where(eq(posts.model, filed.id)),
+        ]
+      : []
   })
   if (!first) return 0
   await connection.atomic([first, ...rest, bumpRevision(db, CHANGE_RECORDS.examples)])

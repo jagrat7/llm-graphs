@@ -1,14 +1,10 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import type { DiscoveryModel } from "./discovery"
-import { releasesOf } from "./releases"
+import type { Entry } from "./releases"
+import { releasesOf } from "./test-releases"
 
-const entry = (
-  id: string,
-  name: string,
-  releaseDate: string | null = "2026-12-11",
-): DiscoveryModel => ({
+const entry = (id: string, name: string, releaseDate: string | null = "2026-12-11"): Entry => ({
   id,
   name,
   vendor: null,
@@ -105,3 +101,29 @@ it("reads a longer version's name as that version, and the short name beside it 
   expect(named("Kimi K3.2 Flash is out", "Nano Banana 3")).toEqual(["Kimi K3.2 Flash"])
   expect(named("in my studio, step 5 is painting", "Kimi K3")).toEqual([])
 })
+
+it.prop([named, fc.constantFrom("0910", "1214", "1216"), fc.constantFrom(" ", " (", "-")])(
+  "keeps a dated build apart from the model without the date",
+  (model, date, gap) => {
+    const build = `${nameOf(model)}${gap}${date}${gap === " (" ? ")" : ""}`
+    const releases = releasesOf([entry("model", nameOf(model)), entry("build", build)])
+    expect(releases.movedTo({ id: "gone", name: build })).toEqual({ id: "build", name: build })
+    if (gap === " (") return
+    expect(releases.all).toHaveLength(2)
+    const [undated, dated] = releases.entries
+    expect(releases.rivals(`${build} made this`, undated)).toEqual([dated])
+    expect(releases.rivals(`${build} made this`, dated)).toEqual([])
+  },
+)
+
+it.prop([named, fc.stringMatching(/^[a-z]{3,8}-[a-z]{3,8}$/)])(
+  "knows a model by the id it had while only OpenRouter listed it, once a board lists it under another",
+  (model, id) => {
+    const listed = { ...entry("", nameOf(model), null), listedAt: "2026-12-16" }
+    const [{ id: former, name }] = releasesOf([listed]).entries
+    const releases = releasesOf([entry(id, name)])
+    expect(releases.movedTo({ id: former, name })).toEqual({ id, name })
+    const group = { label: name, category: "coding" as const, models: [id], posts: ["1"] }
+    expect(releases.onPage([group])).toMatchObject([{ id, name, formerId: former }])
+  },
+)

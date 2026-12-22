@@ -1,8 +1,8 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import type { DiscoveryModel } from "./discovery"
-import { knownDate, releasesOf } from "./releases"
+import { knownDate, type Entry } from "./releases"
+import { releasesOf } from "./test-releases"
 import { trendingReleases } from "./trending"
 
 const DAY = 24 * 60 * 60 * 1000
@@ -12,15 +12,24 @@ const VAGUE = ["Studio", "Step 5"]
 
 const isoDay = (age: number) => new Date(NOW - age * DAY).toISOString().slice(0, 10)
 
-const modelsArb = fc.array(
-  fc.record({
-    name: fc.constantFrom(...TELLING, ...VAGUE),
-    age: fc.oneof(fc.integer({ min: 0, max: 200 }), fc.constant(null)),
-    datedBy: fc.constantFrom("board", "OpenRouter"),
-    makes: fc.constantFrom(null, "image", "video"),
-  }),
-  { maxLength: 15 },
-)
+const modelsArb = fc
+  .array(
+    fc.record({
+      name: fc.constantFrom(...TELLING, ...VAGUE),
+      age: fc.oneof(fc.integer({ min: 0, max: 200 }), fc.constant(null)),
+      datedBy: fc.constantFrom("board", "board", "OpenRouter"),
+      makes: fc.constantFrom(null, "image", "video"),
+    }),
+    { maxLength: 15 },
+  )
+  // A model a board lists isn't taken from OpenRouter too.
+  .map((made) =>
+    made.filter(
+      (model) =>
+        model.datedBy === "board" ||
+        !made.some((other) => other !== model && other.name === model.name),
+    ),
+  )
 /** How many posts name each model and no longer name. */
 const mentionsArb = fc.record(
   Object.fromEntries([...TELLING, ...VAGUE].map((name) => [name, fc.nat(5)])),
@@ -29,7 +38,7 @@ const mentionsArb = fc.record(
 it.prop([modelsArb, mentionsArb])(
   "ranks new models by the posts that name them and not a longer name, then newest, one per name",
   async (made, mentions) => {
-    const models = made.map(({ name, age, datedBy, makes }, index): DiscoveryModel => {
+    const models = made.map(({ name, age, datedBy, makes }, index): Entry => {
       const date = age == null ? null : isoDay(age)
       const dates =
         datedBy === "board" || date == null

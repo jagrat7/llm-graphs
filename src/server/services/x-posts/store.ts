@@ -6,23 +6,11 @@ import { requireDatabase, type Database } from "../db/client"
 
 import { selectRevision } from "../db/revisions"
 import { blocks, posts } from "../db/schema"
-import type { ExampleCategory } from "./examples"
+import { isCategory } from "./examples"
 import type { HnPost } from "./hn-posts"
 import type { BlockLists, KeptPost } from "./shown"
 import type { XPost } from "./x-posts"
 
-const CATEGORIES: ReadonlyArray<string> = [
-  "coding",
-  "agents",
-  "reasoning",
-  "chat",
-  "speed",
-  "image",
-  "video",
-  "text-to-speech",
-  "speech-to-speech",
-  "speech-to-text",
-] satisfies ReadonlyArray<ExampleCategory>
 const SOURCES: ReadonlyArray<string> = ["x", "bluesky", "hn"] satisfies ReadonlyArray<
   KeptPost["source"]
 >
@@ -56,7 +44,6 @@ const keptColumns = {
 
 type KeptRow = Omit<KeptPost, "category" | "source"> & { category: string; source: string }
 
-const isCategory = (value: string): value is ExampleCategory => CATEGORIES.includes(value)
 const isSource = (value: string): value is KeptPost["source"] => SOURCES.includes(value)
 
 /** A row this build reads, or null for one a newer build filed under a value it doesn't know. */

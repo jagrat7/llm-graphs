@@ -11,6 +11,7 @@ import {
 } from "#/packages/contracts"
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { XPostsService } from "./index"
+import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
 import { useTestDatabase } from "../db/test-database"
 import { discover, submit } from "./discovery"
@@ -144,7 +145,7 @@ it("shows Jev each post's cover refitted to its limits, from the resize the site
       }
     }
 
-    const report = await submit([link], magi.id, [magi], { from: "agent" })
+    const report = await submit([link], magi.id, releasesOf([magi]), { from: "agent" })
 
     expect(sent, what).toEqual([{ width, height, format: "jpeg" }])
     expect(report, what).toMatchObject({ screened: 1, accepted: [], errors: [] })
@@ -171,7 +172,7 @@ it("admits a text sample after it gains likes and publishes the original X and B
   const status = xStatus(id, { text: passage, likes: MIN_TEXT_LIKES - 1 })
   network.x.set(id, { ...status, media: null })
   network.jev = () => ({ answers: textAnswers() })
-  const submitX = () => submit([id], writer.id, [writer], { screen: true })
+  const submitX = () => submit([id], writer.id, releasesOf([writer]), { screen: true })
   expect(await submitX()).toMatchObject({ screened: 0, accepted: [] })
   network.x.set(id, { ...status, media: null, likes: MIN_TEXT_LIKES })
   expect(await submitX()).toMatchObject({ screened: 1, accepted: [{ category: "chat" }] })
@@ -184,7 +185,7 @@ it("admits a text sample after it gains likes and publishes the original X and B
     likeCount: MIN_TEXT_LIKES,
     record: { ...view.record, text: passage },
   })
-  await submit([`https://bsky.app/profile/${DID}/post/${key}`], writer.id, [writer], {
+  await submit([`https://bsky.app/profile/${DID}/post/${key}`], writer.id, releasesOf([writer]), {
     from: "user",
     category: "chat",
   })
@@ -201,7 +202,8 @@ it("admits a text sample after it gains likes and publishes the original X and B
 
 it("requires strong independent evidence for text even on directly submitted links", async () => {
   const id = "2059000000000000013"
-  const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
+  const direct = () =>
+    submit([id], writer.id, releasesOf([writer]), { from: "user", category: "chat" })
   const status = xStatus(id, { text: passage, likes: MIN_TEXT_LIKES })
   network.x.set(id, { ...status, media: null, likes: MIN_TEXT_LIKES - 1 })
   expect(await direct()).toMatchObject({ screened: 0, accepted: [] })
@@ -227,7 +229,7 @@ it("requires strong independent evidence for text even on directly submitted lin
 
 function offerMedia(id: string, type: "photo" | "video") {
   network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type }))
-  return submit([id], writer.id, [writer], { from: "agent" })
+  return submit([id], writer.id, releasesOf([writer]), { from: "agent" })
 }
 
 it("requires readable writing on a screenshot and visible actions for automation", async () => {
@@ -255,7 +257,8 @@ it("requires readable writing on a screenshot and visible actions for automation
 
 it("screens intentional ellipses but skips padded samples", async () => {
   const id = "2059000000000000019"
-  const direct = () => submit([id], writer.id, [writer], { from: "user", category: "chat" })
+  const direct = () =>
+    submit([id], writer.id, releasesOf([writer]), { from: "user", category: "chat" })
   const post = (text: string) => ({
     ...xStatus(id, { text, likes: MIN_TEXT_LIKES }),
     media: null,
@@ -294,7 +297,7 @@ it("files a post under the model it names and credits, even when the searched me
       automation: { noul: 0 },
     },
   })
-  const report = await submit([id], image.id, [image, mini], { from: "agent" })
+  const report = await submit([id], image.id, releasesOf([image, mini]), { from: "agent" })
   expect(report).toMatchObject({ accepted: [{ model: writer.id, category: "chat" }], errors: [] })
 })
 
@@ -320,7 +323,7 @@ it("can credit automation shown in a later screenshot after a video title card",
       },
     }
   }
-  const report = await submit([id], writer.id, [writer], { from: "agent" })
+  const report = await submit([id], writer.id, releasesOf([writer]), { from: "agent" })
   expect(report).toMatchObject({ accepted: [{ category: "agents" }], errors: [] })
   expect((await XPostsService.examples())?.posts).toMatchObject([
     { id, media: [{ kind: "video" }, { kind: "photo", previewUrl: preview }] },
@@ -336,7 +339,7 @@ it("refreshes counts without replacing a screened sample with an unchecked capti
   })
   await offerMedia(shot, "photo")
   network.x.set(text, { ...status, media: null })
-  await submit([text], writer.id, [writer], { from: "agent" })
+  await submit([text], writer.id, releasesOf([writer]), { from: "agent" })
 
   network.x.set(shot, { ...xStatus(shot), media: null })
   network.x.set(text, { ...status, media: null, likes: MIN_TEXT_LIKES + 1 })
@@ -356,7 +359,7 @@ it("refreshes counts without replacing a screened sample with an unchecked capti
 
 it("offers a post again after its site or Jev failed, but not once it was judged", async () => {
   const id = "2059000000000000024"
-  const offer = () => submit([id], writer.id, [writer], { from: "agent" })
+  const offer = () => submit([id], writer.id, releasesOf([writer]), { from: "agent" })
   const post = xStatus(id, { likes: 20, preview: TALL, type: "photo" })
   const failed = { candidates: 1, accepted: [], errors: [expect.any(String)] }
 
@@ -374,7 +377,7 @@ it("offers a post again after its site or Jev failed, but not once it was judged
 
 it("says a run is broken when Jev or a site fails every post, but not for one bad post", async () => {
   const ids = Array.from({ length: BROKEN_AFTER }, (_, index) => `20590000000000001${index}0`)
-  const offer = () => submit(ids, writer.id, [writer], { from: "agent" })
+  const offer = () => submit(ids, writer.id, releasesOf([writer]), { from: "agent" })
   for (const id of ids) {
     network.x.set(id, xStatus(id, { likes: 20, preview: TALL, type: "photo" }))
   }
@@ -406,7 +409,7 @@ it("offers Jev a media category only when the model, or one the post names, make
   const offer = async (id: string, text: string) => {
     network.x.set(id, xStatus(id, { text, likes: 20, preview: TALL }))
     const models = [writer, { ...magi, name: "Film Maker" }]
-    await submit([id], writer.id, models, { from: "agent" })
+    await submit([id], writer.id, releasesOf(models), { from: "agent" })
     return offered.at(-1)?.filter((key) => media.includes(key))
   }
 
@@ -465,7 +468,7 @@ it("finds a new model's posts by the name people use and keeps them, however man
   network.bluesky.clear()
   novaPosts(1)
   network.jev = novaAnswers({ coding: 0.95 })
-  const report = await discover(runs, DISCOVERED_AT)
+  const report = await discover(releasesOf(runs), DISCOVERED_AT)
   expect(report).toMatchObject({
     accepted: [{ model: "nova-2", category: "coding" }],
     trending: [{ model: "Claude Nova 2", found: 1, outputs: 1, kept: 1 }],
@@ -478,7 +481,7 @@ it("says a run is broken when a model's posts show its output and every one is d
   network.bluesky.clear()
   novaPosts(STARVED_OUTPUTS)
   network.jev = novaAnswers({ coding: 0.4, none: 0.6 })
-  expect(await discover(runs, DISCOVERED_AT)).toMatchObject({
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({
     accepted: [],
     trending: [{ outputs: STARVED_OUTPUTS, kept: 0 }],
     broken: [expect.stringContaining("Claude Nova 2 got no example")],
@@ -489,7 +492,7 @@ it("doesn't blame the filters for posts that credit another model, and counts a 
   network.bluesky.clear()
   novaPosts(STARVED_OUTPUTS)
   network.jev = novaAnswers({ coding: 0.95 }, 0.2)
-  expect(await discover(runs, DISCOVERED_AT)).toMatchObject({
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({
     accepted: [],
     trending: [{ found: STARVED_OUTPUTS, outputs: 0, kept: 0 }],
     broken: [],
@@ -508,7 +511,7 @@ it("doesn't blame the filters for posts that credit another model, and counts a 
     const { answers } = novaAnswers({ coding: 0.95 })(body)
     return { answers: { ...answers, "credited:nova-2": { noul: 0.1 } } }
   }
-  const { trending, accepted } = await discover([...runs, rival], DISCOVERED_AT)
+  const { trending, accepted } = await discover(releasesOf([...runs, rival]), DISCOVERED_AT)
   expect(accepted).toMatchObject([{ model: "vega-3" }])
   expect(new Map(trending.map(({ model, kept }) => [model, kept]))).toEqual(
     new Map([

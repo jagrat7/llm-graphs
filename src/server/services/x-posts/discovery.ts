@@ -48,7 +48,8 @@ import {
   THUMBNAIL_SIDE,
   withDurations,
 } from "./bluesky"
-import { BLOCKED_TEXT, type ExampleCategory } from "./examples"
+import { BLOCKED_TEXT, isCategory, MEDIA_CATEGORIES, type ExampleCategory } from "./examples"
+
 import {
   hnItemId,
   hnItemUrl,
@@ -61,7 +62,7 @@ import {
 } from "./hn-posts"
 import { fitImage } from "./fit-image"
 import { fetchPublic } from "./public-fetch"
-import { knownDate, releasesOf, type Release } from "./releases"
+import { knownDate, type Entry, type Release, type Releases } from "./releases"
 import { blocklist, shownPosts, type KeptPost } from "./shown"
 import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
@@ -75,21 +76,6 @@ import {
   type XPost,
   type XPostBody,
 } from "./x-posts"
-
-export type DiscoveryModel = {
-  id: string
-  name: string
-  vendor: string | null
-  releaseDate: string | null
-  /** When OpenRouter first listed a model no board or catalog has yet. */
-  listedAt?: string
-  /**
-   * The media its board scores, which the post must actually demonstrate. Speech to text
-   * and speech to speech count only for a model no language benchmark scores, as Gemini's posts
-   * aren't transcripts or voice calls.
-   */
-  makes: "image" | "video" | "text-to-speech" | "speech-to-speech" | "speech-to-text" | null
-}
 
 /** What a post's site counts it by: likes on X and Bluesky, points on Hacker News. */
 type Standing = { likes: number } | { source: "hn"; author: string; points: number }
@@ -127,6 +113,8 @@ const FIRECRAWL_URL = "https://api.firecrawl.dev/v2/search"
 const JEV_MIN_SIDE = 280
 const JEV_MAX_SIDE = 1568
 
+const MEDIA: ReadonlyArray<string> = MEDIA_CATEGORIES
+
 const CATEGORIES: Record<ExampleCategory, string> = {
   coding: "Source code, apps, games, sites, 3D or visuals written as code.",
   agents:
@@ -141,28 +129,15 @@ const CATEGORIES: Record<ExampleCategory, string> = {
   "speech-to-speech": "A live voice conversation with a speech-to-speech model.",
   "speech-to-text": "A transcript a speech-recognition model wrote from audio.",
 }
-/** Categories only a model a media board scores is filed under. */
-const MEDIA: ReadonlyArray<string> = [
-  "image",
-  "video",
-  "text-to-speech",
-  "speech-to-speech",
-  "speech-to-text",
-]
-
 /**
  * The categories a post crediting one of `models` can file under. Offered "video", Jev picks it for
  * a recording of a game Opus coded, which then files nowhere.
  */
-function categoriesFor(models: ReadonlyArray<DiscoveryModel>) {
+function categoriesFor(models: ReadonlyArray<Entry>) {
   const made = new Set<string | null>(models.map((model) => model.makes))
   return Object.fromEntries(
     Object.entries(CATEGORIES).filter(([key]) => !MEDIA.includes(key) || made.has(key)),
   )
-}
-
-function isCategory(key: string): key is ExampleCategory {
-  return Object.hasOwn(CATEGORIES, key)
 }
 
 const VERDICTS = {
@@ -187,7 +162,7 @@ const TEXT_VERDICTS = {
 }
 
 /** From the day before a model came out, but a month back at most. */
-function searchSince(model: DiscoveryModel, now: number) {
+function searchSince(model: Entry, now: number) {
   const known = Date.parse(knownDate(model))
   return Math.max(now - LOOK_BACK_MS, Number.isNaN(known) ? 0 : known - DAY_MS)
 }
@@ -264,9 +239,9 @@ function possibleCategories({ categories, pAutomation = 1 }: Screen): Record<str
  */
 export function judge(
   screen: Screen,
-  searched: DiscoveryModel,
-  family: ReadonlyArray<DiscoveryModel>,
-): { model: DiscoveryModel; category: ExampleCategory } | null {
+  searched: Entry,
+  family: ReadonlyArray<Entry>,
+): { model: Entry; category: ExampleCategory } | null {
   if (
     screen.verdict !== "output" ||
     screen.pOutput < MIN_P_OUTPUT ||
@@ -280,8 +255,8 @@ export function judge(
   if (textOnly && Math.min(pSample, screen.pOutput, screen.pSuitable) < MIN_TEXT_CONFIDENCE)
     return null
   const minimumCredit = textOnly ? MIN_TEXT_CONFIDENCE : MIN_P_CREDITED
-  const credit = (model: DiscoveryModel) => screen.credited[model.id] ?? 0
-  const rival = family.reduce<DiscoveryModel | null>(
+  const credit = (model: Entry) => screen.credited[model.id] ?? 0
+  const rival = family.reduce<Entry | null>(
     (best, candidate) => (best == null || credit(candidate) > credit(best) ? candidate : best),
     null,
   )
@@ -511,8 +486,8 @@ async function screeningImages(content: Candidate["content"], hasLanguageModel: 
 
 async function screenPost(
   post: Candidate,
-  searched: DiscoveryModel,
-  family: ReadonlyArray<DiscoveryModel>,
+  searched: Entry,
+  family: ReadonlyArray<Entry>,
 ): Promise<Screen> {
   const models = [searched, ...family]
   const hasLanguageModel = models.some((model) => !model.makes)
@@ -738,7 +713,7 @@ function limited(limit: number) {
  */
 async function screening(
   source: RunSource,
-  models: ReadonlyArray<DiscoveryModel>,
+  releases: Releases,
   now: number,
   checked?: { category: ExampleCategory },
 ) {
@@ -778,15 +753,14 @@ async function screening(
     trending: [],
   }
   const steps = stepTally()
-  const releases = releasesOf(models)
   const coverage = new Map<string, Coverage>()
-  const coverageOf = (model: DiscoveryModel) => {
+  const coverageOf = (model: Entry) => {
     const known = coverage.get(model.id) ?? { model: model.name, found: 0, outputs: 0, kept: 0 }
     coverage.set(model.id, known)
     return known
   }
 
-  async function consider(candidate: string | XPost, model: DiscoveryModel) {
+  async function consider(candidate: string | XPost, model: Entry) {
     const url = typeof candidate === "string" ? candidate : candidate.url
     const loading = `Loading posts from ${siteOf(url)}`
     let post: Candidate
@@ -821,7 +795,7 @@ async function screening(
       const minimum = "source" in post.standing ? MIN_POINTS : MIN_LIKES
       if (!checked && scoreOf(post.standing) < minimum) return
     }
-    const predates = (version: DiscoveryModel) =>
+    const predates = (version: Entry) =>
       Date.parse(post.postedAt) < Date.parse(version.releaseDate ?? "") - DAY_MS
     if (
       (predates(model) && (checked || family.every(predates))) ||
@@ -891,14 +865,13 @@ async function screening(
   return {
     report,
     steps,
-    releases: releases.all,
     /** How many posts are kept for an entry already. */
-    keptFor: (model: DiscoveryModel) => keptIds.filter((post) => post.model === model.id).length,
+    keptFor: (model: Entry) => keptIds.filter((post) => post.model === model.id).length,
     /**
      * Queues the posts not seen before, found for `model`. Each is a link, or a post a search
      * already loaded.
      */
-    offer(candidates: ReadonlyArray<string | XPost>, model: DiscoveryModel) {
+    offer(candidates: ReadonlyArray<string | XPost>, model: Entry) {
       for (const candidate of candidates) {
         const id = idOf(typeof candidate === "string" ? candidate : candidate.url)
         if (known.has(id)) continue
@@ -996,12 +969,9 @@ async function searchShowHn(query: string, since: number) {
  * Searches X, Bluesky and Hacker News for the most mentioned new models, screens new posts with
  * Jev, and keeps the sure outputs. X is searched only with a Firecrawl key.
  */
-export async function discover(
-  models: ReadonlyArray<DiscoveryModel>,
-  now = Date.now(),
-): Promise<DiscoveryReport> {
-  const run = await screening("search", models, now)
-  const trending = await trendingReleases(run.releases, now, async (phrase) => {
+export async function discover(releases: Releases, now = Date.now()): Promise<DiscoveryReport> {
+  const run = await screening("search", releases, now)
+  const trending = await trendingReleases(releases.all, now, async (phrase) => {
     try {
       const posts = await blueskyCount(phrase, now - MENTIONS_MS, now)
       run.steps.worked("Counting mentions")
@@ -1115,12 +1085,12 @@ export function submittedBy({ from, screen }: Pick<SubmitOptions, "from" | "scre
 export async function submit(
   posts: ReadonlyArray<string>,
   modelId: string,
-  models: ReadonlyArray<DiscoveryModel>,
+  releases: Releases,
   options: SubmitOptions,
   now = Date.now(),
 ) {
   const screen = submittedBy(options) === "agent"
-  const model = models.find((candidate) => candidate.id === modelId)
+  const model = releases.entry(modelId)
   if (!model) throw new Error(`Unknown model "${modelId}"; list_models gives the ids`)
   const filed = model.makes ?? options.category
   if (!screen && !filed) throw new Error(`Give a category for "${modelId}", which makes no media`)
@@ -1137,7 +1107,7 @@ export async function submit(
 
   const run = await screening(
     "submitted",
-    models,
+    releases,
     now,
     !screen && filed ? { category: filed } : undefined,
   )

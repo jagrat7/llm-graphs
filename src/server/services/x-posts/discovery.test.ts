@@ -23,13 +23,13 @@ import {
   scheduledBlueskySearches,
   submittedBy,
   toPostLink,
-  type DiscoveryModel,
 } from "./discovery"
-import { releasesOf } from "./releases"
+import type { Entry } from "./releases"
+import { releasesOf } from "./test-releases"
 import { blueskyLink } from "./bluesky"
 import { hnItemUrl } from "./hn-posts"
 
-function model(id: string, name: string, releaseDate: string, extra: Partial<DiscoveryModel> = {}) {
+function model(id: string, name: string, releaseDate: string, extra: Partial<Entry> = {}) {
   return { id, name, vendor: "openai", releaseDate, makes: null, ...extra }
 }
 
@@ -47,7 +47,7 @@ const today = fc.record({
   within: fc.nat({ max: DAY - 1 }),
 })
 
-const releaseOf = (entry: DiscoveryModel) => releasesOf([entry]).all[0]
+const releaseOf = (entry: Entry) => releasesOf([entry]).all[0]
 
 const rankedArb = fc.array(
   fc.record({
@@ -95,7 +95,7 @@ it.prop([today, rankedArb])(
 it.prop([today])(
   "words an X search for what the model makes, and changes a writing model's words from one day to the next",
   ({ day }) => {
-    const wordsOn = (offset: number, kind: DiscoveryModel["makes"]) =>
+    const wordsOn = (offset: number, kind: Entry["makes"]) =>
       scheduledSearches([releaseOf({ ...astra, makes: kind })], () => 0, (day + offset) * DAY)[0]
         ?.query
     expect(wordsOn(0, null)).not.toBe(wordsOn(1, null))
@@ -159,7 +159,7 @@ const assured = <Screen extends Screened>(screen: Screen) => ({
   pSuitable: Math.max(screen.pSuitable, MIN_P_SUITABLE),
 })
 
-const creditOf = (screen: { credited: Record<string, number> }, credited: DiscoveryModel) =>
+const creditOf = (screen: { credited: Record<string, number> }, credited: Entry) =>
   screen.credited[credited.id] ?? 0
 
 it.prop([screened])(
@@ -169,7 +169,7 @@ it.prop([screened])(
     const verdict = judge(screen, searched, versions)
     if (!verdict) return
 
-    const credit = (credited: DiscoveryModel) => creditOf(screen, credited)
+    const credit = (credited: Entry) => creditOf(screen, credited)
     expect([searched, ...versions]).toContain(verdict.model)
     expect(credit(verdict.model)).toBeGreaterThanOrEqual(MIN_P_CREDITED)
     if (verdict.model === searched) {
