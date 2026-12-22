@@ -64,8 +64,8 @@ function wordingFor(model: DiscoveryModel, now: number) {
 
 /**
  * X's searches for a release, best first: its name's words in any order, then its exact name. A
- * loose search finds more posts of a writing model, "Astra 6.3" too, and next to none of one that
- * makes media, so those are asked for by name first.
+ * loose search finds more posts of a writing model and next to none of one that makes media, so
+ * those are asked for by name first. Asking for "Astra 6.3" as well kept no more posts.
  */
 export function xQueries({ says, model }: Release, now: number) {
   const queries = [says, `"${says}"`].map((name) => `${name} ${wordingFor(model, now)}`)
