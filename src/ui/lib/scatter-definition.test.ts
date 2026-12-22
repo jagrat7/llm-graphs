@@ -14,10 +14,13 @@ import { drawnFrontier } from "#/ui/lib/pareto"
 import {
   boxesOverlap,
   LABEL_COLLISION_GAP,
-  LABEL_NAME_SIZE,
+  LABEL_TYPE,
   labelBlockSize,
+  NARROW_LABEL_TYPE,
   placeSeriesLabels,
   type LabelBounds,
+  type LabelPosition,
+  type LabelType,
   type PlacedLabel,
 } from "#/ui/lib/plot-labels"
 import { scatterDefinition } from "#/ui/lib/scatter-definition"
@@ -37,7 +40,11 @@ const scored = modelsArb(["cost", "score", "price"], { minLength: 1, maxLength: 
 
 function render(
   data: PlotData,
-  { highlight = null, frontier }: { highlight?: string | null; frontier?: boolean } = {},
+  {
+    highlight = null,
+    frontier,
+    width = SIZE.width,
+  }: { highlight?: string | null; frontier?: boolean; width?: number } = {},
 ) {
   return createChartScene(
     scatterDefinition(data, {
@@ -47,7 +54,7 @@ function render(
       sources: { x: "terminalBench", y: "terminalBench" },
       frontier,
     }),
-    SIZE,
+    { ...SIZE, width },
   )
 }
 
@@ -184,44 +191,84 @@ describe("scatter definition", () => {
       else expect(opacity(point.id)).toBeLessThan(1)
     }
   })
+
+  it.prop(
+    [
+      scored.chain((list) => fc.tuple(fc.constant(list), fc.constantFrom(...list))),
+      fc.integer({ min: 288, max: 1600 }),
+    ],
+    SCENE_RUNS,
+  )("names the highlighted model at any width", ([list, picked], width) => {
+    const data = buildPlotData(list, XY)
+    const nodes = flatten(render(data, { highlight: picked.model, width }).nodes)
+    const run = data.series.find((series) => series.points[0].model.model === picked.model)!
+    const name = nodes.find((node) => node.key === `model-labels-4:${run.key}:name`)
+
+    expect(name).toMatchObject({ kind: "label", text: run.label, style: { opacity: 1 } })
+  })
 })
 
-function labelBox(label: PlacedLabel): LabelBounds {
-  const { width, height } = labelBlockSize(label)
+function labelBox(label: PlacedLabel, type: LabelType): LabelBounds {
+  const { width, height } = labelBlockSize(label, type)
   const left =
     label.anchor === "start"
       ? label.x
       : label.anchor === "end"
         ? label.x - width
         : label.x - width / 2
-  const top = label.nameY - LABEL_NAME_SIZE
+  const top = label.nameY - type.name
 
   return { left, right: left + width, top, bottom: top + height }
 }
 
 describe("label placement", () => {
-  const BOUNDS = { left: 0, top: 0, right: 400, bottom: 300 }
+  const BOUNDS = { left: 0, top: 0, right: 300, bottom: 300 }
   const MARKER_HALF = 5
   const position = fc.record({
     x: fc.integer({ min: BOUNDS.left, max: BOUNDS.right }),
     y: fc.integer({ min: BOUNDS.top, max: BOUNDS.bottom }),
   })
   const placement = scored.chain((list) => {
-    const data = buildPlotData(list, XY)
+    // Names as long as real ones, so a crowded plot runs out of room.
+    const data = buildPlotData(
+      list.map((model) => ({ ...model, displayName: `${model.model} ${model.model} 4.5` })),
+      XY,
+    )
+    const spots = fc.array(position, {
+      minLength: data.points.length,
+      maxLength: data.points.length,
+    })
 
-    return fc
-      .array(position, { minLength: data.points.length, maxLength: data.points.length })
-      .map((spots) => ({
-        data,
-        positions: new Map(data.points.map((point, index) => [point.id, spots[index]])),
-      }))
+    return fc.record({
+      data: fc.constant(data),
+      positions: spots.map(
+        (all) => new Map(data.points.map((point, index) => [point.id, all[index]])),
+      ),
+      picked: fc.constantFrom(...data.series),
+    })
   })
+  const place = (
+    { data, positions }: { data: PlotData; positions: Map<string, LabelPosition> },
+    options: Parameters<typeof placeSeriesLabels>[4],
+  ) => placeSeriesLabels(data, positions, BOUNDS, () => MARKER_HALF, options)
 
-  it.prop([placement])(
+  function expectApartAndInside(boxes: ReadonlyArray<LabelBounds>) {
+    for (const [index, box] of boxes.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(BOUNDS.left - 1e-9)
+      expect(box.right).toBeLessThanOrEqual(BOUNDS.right + 1e-9)
+      expect(box.top).toBeGreaterThanOrEqual(BOUNDS.top - 1e-9)
+      expect(box.bottom).toBeLessThanOrEqual(BOUNDS.bottom + 1e-9)
+      for (const other of boxes.slice(index + 1))
+        expect(boxesOverlap(box, other, LABEL_COLLISION_GAP - 1e-9)).toBe(false)
+    }
+  }
+
+  it.prop([placement, fc.boolean()])(
     "names a model at most once, inside the plot, clear of other names and every marker",
-    ({ data, positions }) => {
-      const placed = placeSeriesLabels(data, positions, BOUNDS, () => MARKER_HALF)
-      const boxes = placed.map(labelBox)
+    (drawn, narrow) => {
+      const { data, positions } = drawn
+      const placed = place(drawn, { narrow })
+      const boxes = placed.map((label) => labelBox(label, narrow ? NARROW_LABEL_TYPE : LABEL_TYPE))
       const markers = [...positions.values()].map(({ x, y }) => ({
         left: x - MARKER_HALF,
         right: x + MARKER_HALF,
@@ -232,15 +279,50 @@ describe("label placement", () => {
       expect(new Set(placed.map((label) => label.key)).size).toBe(placed.length)
       for (const label of placed)
         expect(data.series.map((series) => series.key)).toContain(label.key)
-      for (const [index, box] of boxes.entries()) {
-        expect(box.left).toBeGreaterThanOrEqual(BOUNDS.left - 1e-9)
-        expect(box.right).toBeLessThanOrEqual(BOUNDS.right + 1e-9)
-        expect(box.top).toBeGreaterThanOrEqual(BOUNDS.top - 1e-9)
-        expect(box.bottom).toBeLessThanOrEqual(BOUNDS.bottom + 1e-9)
+      expectApartAndInside(boxes)
+      for (const box of boxes)
         for (const marker of markers) expect(boxesOverlap(box, marker)).toBe(false)
-        for (const other of boxes.slice(index + 1))
-          expect(boxesOverlap(box, other, LABEL_COLLISION_GAP - 1e-9)).toBe(false)
-      }
     },
   )
+
+  it.prop([placement, fc.boolean()])(
+    "always names a highlighted run, still inside the plot and clear of other names",
+    (drawn, narrow) => {
+      const placed = place(drawn, { narrow, forced: (series) => series === drawn.picked })
+
+      expect(placed.map((label) => label.key)).toContain(drawn.picked.key)
+      expectApartAndInside(
+        placed.map((label) => labelBox(label, narrow ? NARROW_LABEL_TYPE : LABEL_TYPE)),
+      )
+    },
+  )
+
+  it.prop([placement])(
+    "leaves the other names alone when the highlighted one is drawn",
+    (drawn) => {
+      const plain = place(drawn, { narrow: true })
+      const highlighted = place(drawn, {
+        narrow: true,
+        forced: (series) => series === drawn.picked,
+      })
+
+      if (plain.some((label) => label.key === drawn.picked.key)) expect(highlighted).toEqual(plain)
+    },
+  )
+
+  it.prop([placement])("never drops a name from a narrow plot to fit an effort tier", (drawn) => {
+    const keys = (efforts: boolean) =>
+      place(drawn, { narrow: true, efforts }).map((label) => label.key)
+
+    expect(keys(true)).toEqual(keys(false))
+  })
+
+  it.prop([placement])("keeps every name where it was while the points stand still", (drawn) => {
+    const spots = (labels: ReadonlyArray<PlacedLabel>) =>
+      labels.map(({ key, pointId, side, gap }) => ({ key, pointId, side, gap }))
+    const first = place(drawn, { narrow: true })
+    const held = new Map(first.map((label) => [label.key, label]))
+
+    expect(spots(place(drawn, { narrow: true, held }))).toEqual(spots(first))
+  })
 })

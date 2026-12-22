@@ -16,31 +16,28 @@ import {
   CHART_RULING_CLASS,
   CHART_RULING_OPACITY,
   CHART_TRANSITION_MS,
+  DIMMED_OPACITY,
 } from "#/ui/lib/chart-styles"
 import { minorRulings } from "#/ui/lib/paper-rulings"
 import {
-  LABEL_EFFORT_SIZE,
-  LABEL_NAME_SIZE,
+  isLit,
+  LABEL_TYPE,
+  NARROW_CHART_WIDTH,
+  NARROW_LABEL_TYPE,
   placeSeriesLabels,
   type LabelBounds,
   type LabelPosition,
+  type Segment,
 } from "#/ui/lib/plot-labels"
 
 export const POINT_RADIUS = 5
 const ACTIVE_POINT_RADIUS = POINT_RADIUS * CHART_ACTIVE_SCALE
 /** Logo markers are square boxes, sized so a vendor's mark stays legible. */
 export const LOGO_SIZE = 16
-/** Opacity of everything outside the highlighted model while one is highlighted. */
-export const DIMMED_OPACITY = 0.28
 const LINE_OPACITY = 0.45
 const ACTIVE_LINE_OPACITY = 0.85
 /** Class every placed label carries; `styles.css` gives it a background halo. */
 export const CHART_LABEL_CLASS = "chart-point-label"
-
-/** Whether a run stays lit: nothing is highlighted from outside, or it is that model. */
-export function isLit(series: PlotSeries, highlight: string | null) {
-  return highlight == null || series.points[0]?.model.model === highlight
-}
 
 /**
  * What stays lit at rest. A model highlighted from outside wins; otherwise a drawn Pareto
@@ -89,7 +86,8 @@ function scatterChannels(data: PlotData) {
   }
 }
 
-function positionsOf(data: PlotData, { scales }: Pick<MarkRenderContext, "scales">) {
+/** Where each point lands in the plot, in scene pixels. */
+export function positionsOf(data: PlotData, { scales }: Pick<MarkRenderContext, "scales">) {
   const positions = new Map<string, LabelPosition>()
 
   for (const point of data.points) {
@@ -272,10 +270,16 @@ export function modelLabelsMark(
   emphasis: Emphasis,
   {
     obstacles,
+    rules,
     efforts = true,
   }: {
     /** Boxes another mark writes in, which the names keep clear of. */
-    obstacles?: (chart: ChartArea) => ReadonlyArray<LabelBounds>
+    obstacles?: (
+      chart: ChartArea,
+      positions: ReadonlyMap<string, LabelPosition>,
+    ) => ReadonlyArray<LabelBounds>
+    /** Lines another mark rules through the plot, which a narrow one moves names off. */
+    rules?: (chart: ChartArea) => ReadonlyArray<Segment>
     /** Whether each name carries its effort tier beneath it. */
     efforts?: boolean
   } = {},
@@ -287,11 +291,15 @@ export function modelLabelsMark(
       id,
       channels: scatterChannels(data),
       render(context) {
-        const { chart } = context
+        const { chart, surface } = context
+        const positions = positionsOf(data, context)
+        const narrow = surface.width < NARROW_CHART_WIDTH
+        const type = narrow ? NARROW_LABEL_TYPE : LABEL_TYPE
+        const { highlight } = emphasis
         const seriesByKey = new Map(data.series.map((series) => [series.key, series]))
         const placed = placeSeriesLabels(
           data,
-          positionsOf(data, context),
+          positions,
           {
             left: chart.x,
             top: chart.y,
@@ -299,7 +307,13 @@ export function modelLabelsMark(
             bottom: chart.y + chart.height,
           },
           markerHalf,
-          { obstacles: obstacles?.(chart), efforts },
+          {
+            obstacles: obstacles?.(chart, positions),
+            rules: rules?.(chart),
+            efforts,
+            narrow,
+            forced: (series) => highlight != null && isLit(series, highlight),
+          },
         )
         const nodes = placed.flatMap((label): Array<SceneLabel> => {
           const series = seriesByKey.get(label.key)
@@ -320,7 +334,7 @@ export function modelLabelsMark(
               key: `${id}:${label.key}:name`,
               y: label.nameY,
               text: label.name,
-              fontSize: LABEL_NAME_SIZE,
+              fontSize: type.name,
               fontWeight: 600,
               style: { fill: label.color, opacity: restingOpacity },
             },
@@ -333,7 +347,7 @@ export function modelLabelsMark(
                     key: `${id}:${label.key}:effort`,
                     y: label.effortY,
                     text: label.effort,
-                    fontSize: LABEL_EFFORT_SIZE,
+                    fontSize: type.effort,
                     fontWeight: 500,
                     style: { fill: "var(--muted-foreground)", opacity: restingOpacity },
                   },

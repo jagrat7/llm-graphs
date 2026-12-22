@@ -330,6 +330,32 @@
   }
 }
 
+/**
+ * On a phone, bars wider than the screen fade out at its right edge until they're scrolled to
+ * the end, so a cut group reads as more to come.
+ */
+@media (width < 40rem) {
+  [data-slot="chart-scroll"] {
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-more)), transparent);
+    animation: fade-more linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+/* Nothing to scroll, or no support for scroll timelines, leaves it at zero: no fade. */
+@property --fade-more {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-more {
+  from,
+  80% {
+    --fade-more: 3rem;
+  }
+}
+
 html,
 body,
 #app {
@@ -488,18 +514,6 @@ textarea {
   }
 }
 
-@media (max-width: 1023px) {
-  .chart-point-label {
-    display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .chart-3d-label {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -519,8 +533,7 @@ textarea {
 }
 
 /* Chart point labels, the quadrant view's axis words and bar values sit on a
-   background-coloured halo so grid lines never cut a name or a number. Unlike point labels,
-   the quadrant's words stay on a phone: they are what the view says. */
+   background-coloured halo so grid lines never cut a name or a number. */
 .chart-point-label,
 .chart-quadrant-label,
 .chart-bar-label {

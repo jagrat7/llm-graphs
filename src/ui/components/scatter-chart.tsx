@@ -10,6 +10,7 @@ import { describePlot } from "#/ui/lib/comparison-plot-data"
 import { drawnFrontier } from "#/ui/lib/pareto"
 import { scatterDefinition } from "#/ui/lib/scatter-definition"
 import { useSetting } from "#/ui/lib/settings"
+import { usePointReach } from "#/ui/lib/use-point-reach"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 
 /** A highlighted model wins over the frontier's emphasis, so the description says which fades. */
@@ -45,6 +46,7 @@ export function ScatterChart({
   const [paperGrid] = useSetting("paperGrid")
   const hasFrontier = frontier.length > 0
   const pinnable = frame.examples != null
+  const reach = usePointReach()
   const plot = useMemo(() => {
     const litLabel =
       data.series.find((series) => series.points[0]?.model.model === highlight)?.label ?? null
@@ -56,6 +58,7 @@ export function ScatterChart({
         logoClass,
         sources,
         pinnable,
+        reach,
         frontier: frontierOn,
         paperGrid,
       }),
@@ -74,6 +77,7 @@ export function ScatterChart({
     logoClass,
     sources,
     pinnable,
+    reach,
     frontierOn,
     paperGrid,
     hasFrontier,

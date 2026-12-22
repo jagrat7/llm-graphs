@@ -3,8 +3,11 @@ import { useMemo } from "react"
 import type { PlotData } from "#/ui/lib/comparison-plot-data"
 
 import { ChartFrame, useLogoClass, type ChartViewProps } from "#/ui/components/chart-frame"
-import { barDefinition, barsMinWidth } from "#/ui/lib/bar-definition"
+import { barDefinition, barsMinWidth, phoneBarsMinWidth } from "#/ui/lib/bar-definition"
 import { barAxisDescription } from "#/ui/lib/chart-axes"
+import { usePhone } from "#/ui/lib/device"
+import { formatMetric } from "#/ui/lib/metrics"
+import { usePointReach } from "#/ui/lib/use-point-reach"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 
 function describeBars(data: PlotData) {
@@ -32,16 +35,34 @@ export function BarChart({
   const info = useProvidersInfo()
   const logoClass = useLogoClass(data)
   const pinnable = frame.examples != null
-  const plot = useMemo(
-    () => ({
-      definition: barDefinition(data, { highlight, info, logoClass, sources, pinnable, flat }),
+  const reach = usePointReach()
+  const phone = usePhone()
+  const plot = useMemo(() => {
+    const spread = flat === "x" ? "y" : "x"
+    // Bars keep a readable width on a narrow screen, which scrolls sideways to reach them.
+    const minWidth = phone
+      ? phoneBarsMinWidth(data, spread, (value) =>
+          formatMetric(value, data.metrics[spread]!, sources[spread], info),
+        )
+      : barsMinWidth(data)
+
+    return {
+      definition: barDefinition(data, {
+        highlight,
+        info,
+        logoClass,
+        sources,
+        pinnable,
+        reach,
+        flat,
+        minWidth,
+        phone,
+      }),
       label: describeBars(data),
       description: barAxisDescription(data, flat, sources, info),
-      // Bars keep a readable width on a narrow screen, which scrolls sideways to reach them.
-      minWidth: barsMinWidth(data),
-    }),
-    [data, highlight, info, logoClass, sources, pinnable, flat],
-  )
+      minWidth,
+    }
+  }, [data, highlight, info, logoClass, sources, pinnable, reach, flat, phone])
 
   return <ChartFrame {...frame} data={data} sources={sources} logoClass={logoClass} plot={plot} />
 }
