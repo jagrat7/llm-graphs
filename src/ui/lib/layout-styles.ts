@@ -1,13 +1,14 @@
+/** The plot's row of `GRAPHS_PAGE_CLASS`, whether its chart is loading, empty or drawn. */
+const PHONE_PLOT_CLASS = "max-sm:col-span-2 max-sm:row-start-4 max-sm:min-h-[max(24rem,58svh)]"
+
 /**
  * A chart takes whatever height its page leaves below the controls (see `PAGE_FILL_CLASS`), so
  * a tall screen gets a tall plot instead of a guessed height and a gap below it. The floor keeps
  * it a readable plot in a short window, where the page scrolls instead. Small-viewport units, so
  * a mobile browser's toolbar showing or hiding never resizes the plot. The bar view keeps its
- * plot at least as wide as its bars need, scrolling sideways past that. On a phone this is the
- * plot's row of `GRAPHS_PAGE_CLASS`.
+ * plot at least as wide as its bars need, scrolling sideways past that.
  */
-export const CHART_FRAME_CLASS =
-  "min-h-[32rem] flex-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:min-h-[max(24rem,58svh)]"
+export const CHART_FRAME_CLASS = `min-h-[32rem] flex-1 ${PHONE_PLOT_CLASS}`
 
 /**
  * The Graphs page. A phone lays it out as a grid: the chips, a toolbar with the Axes button at
@@ -22,8 +23,7 @@ export const GRAPHS_PAGE_CLASS =
 export const CHART_LOADED_FRAME_CLASS =
   "relative flex min-h-[32rem] w-full flex-1 flex-col max-sm:contents"
 /** The plot inside that box, which takes the frame's row on a phone. */
-export const CHART_PLOT_CLASS =
-  "relative min-h-0 flex-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:min-h-[max(24rem,58svh)]"
+export const CHART_PLOT_CLASS = `relative min-h-0 flex-1 ${PHONE_PLOT_CLASS}`
 
 /**
  * Every chart's toolbar, above the plot rather than over it, since the plot's corners are

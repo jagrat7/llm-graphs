@@ -232,7 +232,13 @@ export function ModelPicker({
   const all = emptyMeansAll && value.length === 0
 
   return (
-    <div className={cn("@container flex w-full flex-col gap-1", className)}>
+    <div
+      className={cn(
+        "@container flex w-full flex-col gap-1",
+        isKey && "max-sm:[reading-flow:flex-visual]",
+        className,
+      )}
+    >
       <label htmlFor={inputId} className="sr-only">
         Models
       </label>
@@ -316,7 +322,7 @@ export function ModelPicker({
                         size="sm"
                         disabled={disabled}
                         aria-label={all ? "Models, all shown" : `Models, ${value.length} selected`}
-                        className="text-foreground h-control-md gap-1 px-2 max-sm:h-10"
+                        className="text-foreground h-control-md gap-1 px-2 max-sm:h-[calc(var(--control-xl)-0.25rem)]"
                       />
                     }
                   >
