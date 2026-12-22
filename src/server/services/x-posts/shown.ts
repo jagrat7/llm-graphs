@@ -50,26 +50,24 @@ export function blocklist(lists: BlockLists) {
 }
 
 /**
- * One post per picture or video: of a post and those quoting it for its video, the one that
- * attached it, else the first.
+ * Leaves out a post that attaches nothing and quotes another for its picture or video, when the
+ * post it's from is here too, or a better liked one quoting the same.
  */
 function withoutRepeats<Post extends KeptPost>(ranked: ReadonlyArray<Post>) {
-  const showing = new Map<string, Post>()
-  for (const post of ranked) {
-    const cover = post.ownCover ?? post.quotedCover
-    if (cover == null) continue
-    const held = showing.get(cover)
-    if (!held || (held.ownCover == null && post.ownCover != null)) showing.set(cover, post)
-  }
+  const showing = new Set(ranked.map((post) => post.ownCover))
   return ranked.filter((post) => {
-    const cover = post.ownCover ?? post.quotedCover
-    return cover == null || showing.get(cover) === post
+    const { ownCover, quotedCover } = post
+    if (ownCover != null || quotedCover == null) return true
+    if (showing.has(quotedCover)) return false
+    showing.add(quotedCover)
+    return true
   })
 }
 
 /**
  * The posts the page shows: most liked first, capped per model and per author, blocked ones and
- * repeats of the same video left out. A few of each model and category's places go to the best posts off X first.
+ * repeats of a quoted video left out. A few of each model and category's places go to the best
+ * posts off X first.
  */
 export function shownPosts<Post extends KeptPost>(
   posts: ReadonlyArray<Post>,

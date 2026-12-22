@@ -99,12 +99,13 @@ function unblocked(posts: ReadonlyArray<KeptPost>, lists: BlockLists) {
   return posts.filter((post) => !blocked.hides(post)).toSorted((a, b) => b.score - a.score)
 }
 
-/** The unblocked posts, one per cover: the most liked that attached it, else that quotes it. */
+/** The unblocked posts, less each that only quotes media shown by the post it's from or a better liked one. */
 function eligible(posts: ReadonlyArray<KeptPost>, lists: BlockLists) {
   const ranked = unblocked(posts, lists)
-  return ranked.filter((post) => {
-    const same = ranked.filter((other) => coverOf(other) === coverOf(post))
-    return post === (same.find((other) => other.ownCover != null) ?? same[0])
+  return ranked.filter((post, index) => {
+    if (post.ownCover != null || post.quotedCover == null) return true
+    const attached = ranked.some((other) => other.ownCover === post.quotedCover)
+    return !attached && !ranked.slice(0, index).some((other) => coverOf(other) === coverOf(post))
   })
 }
 
@@ -136,14 +137,21 @@ describe("shownPosts", () => {
   )
 
   it.prop([scenarioArb])(
-    "never shows one video twice, and never a post quoting it in place of the post it's from",
+    "shows a quoted video once, from the post that attached it when it's kept, and every post attaching its own",
     ({ posts, lists }) => {
-      const shown = shownPosts(posts, lists)
-      expect(new Set(shown.map(coverOf)).size).toBe(shown.length)
-      for (const post of shown.filter((candidate) => candidate.ownCover == null)) {
-        const attached = unblocked(posts, lists).map((other) => other.ownCover)
-        expect(attached).not.toContain(post.quotedCover)
-      }
+      const quoting = shownPosts(posts, lists).filter((post) => post.ownCover == null)
+      const covers = quoting.map((post) => post.quotedCover)
+      expect(new Set(covers).size).toBe(covers.length)
+      const attached = unblocked(posts, lists).map((post) => post.ownCover)
+      for (const cover of covers) expect(attached).not.toContain(cover)
+
+      const own = posts.filter((post) => post.ownCover != null)
+      expect(shownPosts(own, lists)).toEqual(
+        shownPosts(
+          own.map((post, index) => ({ ...post, ownCover: String(index) })),
+          lists,
+        ).map((post) => posts.find((other) => other.id === post.id)),
+      )
     },
   )
 

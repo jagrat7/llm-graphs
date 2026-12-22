@@ -121,7 +121,7 @@ Every change to the examples is one Neon transaction that also adds one to the `
 - **A copy older than the marker** means a publish failed after the write. The instance reads Neon in the background.
 - **A marker older than the instance's revision** means its own publish failed. The instance publishes again.
 - **Caps** are `KEEP_PER_MODEL`, `KEEP_PER_AUTHOR` and `KEEP_OFF_X` in the contracts, applied by `shownPosts`: 24 posts per model and category, 4 per author, and the first 3 places for the best posts off X. Changing them changes no data.
-- **One card per video.** When a post quotes another kept post for its picture or video, `shownPosts` leaves the quoting one out.
+- **One card per quoted video.** When a post attaches nothing and quotes another kept post for its picture or video, `shownPosts` leaves the quoting one out.
 
 ### Finding posts
 
