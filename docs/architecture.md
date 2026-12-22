@@ -130,7 +130,7 @@ Discovery looks for the new models people post about, not the newest ones:
 2. **The ranking** is by the last 7 days' Bluesky posts that name the model, about 500 searches, 4 at a time. Names that mean other things, such as "Step 5" or "Studio", are left out.
 3. **The searches** are for the 20 most mentioned: X for the first 15, worded for what the model makes, then Bluesky and Hacker News for all of them, a month back at most.
 
-A post keeps the model id and name it was found under. When a board later lists that model under another id, `fileUnderBoards` matches the name as the page is read, so its posts show under the board's entry and nothing in Neon is rewritten.
+A post keeps the model id and name it was found under. When a board later lists that model under another id, the next refresh matches the name and moves its posts there (`refilePosts`). A link made with the old id still works.
 
 ### Refreshing the posts
 

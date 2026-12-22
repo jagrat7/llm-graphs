@@ -15,7 +15,7 @@ import { forgetView } from "../services/x-posts/view"
 import { parsePost } from "../services/x-posts/x-posts"
 import { handleMcp } from "./mcp"
 import { snapshot } from "./models"
-import { examples } from "./x-posts"
+import { examples, refreshExamples } from "./x-posts"
 
 // Without Start's compiler a server function can't run in a test, so each one runs its handler,
 // as it does on the server.
@@ -137,19 +137,28 @@ const kept = (id: string, model: string, modelName: string) => ({
   content: parsePost({ status: xStatus(id) }),
 })
 
-it("moves posts kept before a board listed their model under the board's entry, beside its own", async () => {
+it("moves posts kept before a board listed their model to the board's id, in the page and the MCP, and leaves another build's alone", async () => {
+  const third = "2059000000000000203"
+  network.x.set(third, xStatus(third))
   await db
     .insert(posts)
     .values([
       kept(FIRST, "happyhorse-1-1", "HappyHorse 1.1"),
       kept(SECOND, "happy-horse-1-1", "Happy Horse 1.1"),
+      kept(third, "happy-horse-1-1-1216", "Happy Horse 1.1 1216"),
     ])
 
+  expect(await refreshExamples("all")).toMatchObject({ refiled: 1, failed: 0 })
+  expect(await refreshExamples("all")).toMatchObject({ refiled: 0 })
+
   const { groups, models } = await page()
-  expect(models.map((model) => model.id)).toEqual(["happy-horse-1-1"])
-  expect(groups).toHaveLength(1)
-  expect(groups[0]).toMatchObject({ category: "video", models: ["happy-horse-1-1"] })
-  expect(groups[0]?.posts.toSorted()).toEqual([FIRST, SECOND])
+  expect(models.map((model) => model.id).toSorted()).toEqual([
+    "happy-horse-1-1",
+    "happy-horse-1-1-1216",
+  ])
+  const moved = groups.find((group) => group.models[0] === "happy-horse-1-1")
+  expect(moved?.posts.toSorted()).toEqual([FIRST, SECOND])
+  expect(await call("list_posts", { model: "happy-horse-1-1" })).toMatchObject({ total: 2 })
 })
 
 it("doesn't list a model again when several of the app's entries share its name", async () => {

@@ -2,6 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start"
 
 import { ProvidersService } from "../services/providers"
 import { XPostsService, type DiscoveryModel, type RefreshScope } from "../services/x-posts"
+import { nameId } from "../services/usage/match"
 import { bestReadings } from "./example-readings"
 import { snapshot } from "./models"
 
@@ -13,8 +14,9 @@ export const examples = createServerFn({ method: "GET" }).handler(async () => {
   ])
   if (payload == null) return null
 
-  const groups = XPostsService.fileUnderBoards(payload.groups, { entries, logos })
-  const covered = new Set(groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])))
+  const covered = new Set(
+    payload.groups.flatMap((group) => (group.posts.length > 0 ? group.models : [])),
+  )
   const best = bestReadings(variants, covered)
   const onBoards = entries.flatMap((entry) =>
     covered.has(entry.id)
@@ -28,17 +30,23 @@ export const examples = createServerFn({ method: "GET" }).handler(async () => {
             ...(entry.shade == null ? {} : { shade: entry.shade }),
             logo: entry.vendor == null ? null : (logos[entry.vendor] ?? null),
             best: best.get(entry.id) ?? {},
+            /** The id it had while only OpenRouter listed it, for links made then. */
+            formerId: nameId(entry.name),
           },
         ]
       : [],
   )
 
-  const unlisted = XPostsService.unlistedOnPage(groups, { entries, logos }, listed)
+  const unlisted = XPostsService.unlistedOnPage(payload.groups, { entries, logos }, listed)
   const models = [
     ...onBoards,
-    ...unlisted.map((model) => ({ ...model, best: best.get(model.id) ?? {} })),
+    ...unlisted.map((model) => ({
+      ...model,
+      best: best.get(model.id) ?? {},
+      formerId: model.id,
+    })),
   ]
-  return { ...payload, groups, models }
+  return { ...payload, models }
 })
 
 /** Every model posts can be filed under: the app's own, then those only OpenRouter lists so far. */
@@ -112,10 +120,15 @@ export const discoverPosts = createServerOnlyFn(async () =>
   XPostsService.discover(await discoveryModels()),
 )
 
-/** Loads the kept posts again from their sites. Run twice a day through the refresh route. */
-export const refreshExamples = createServerOnlyFn((scope: RefreshScope) =>
-  XPostsService.refresh(scope),
-)
+/**
+ * Moves kept posts to their models' current ids, then loads them again from their sites. Run twice
+ * a day through the refresh route.
+ */
+export const refreshExamples = createServerOnlyFn(async (scope: RefreshScope) => {
+  const { entries, logos } = await snapshot()
+  const refiled = await XPostsService.refile({ entries, logos })
+  return { ...(await XPostsService.refresh(scope)), refiled }
+})
 
 /** Of several instances on the same schedule, true for only the first to ask for `slot`. */
 export const claimScheduledRun = createServerOnlyFn(

@@ -39,26 +39,6 @@ export function openRouterAdds(catalog: UsageCatalog, rows: ReadonlyArray<OpenRo
   return { makes, unlisted: [...unlisted.values()] }
 }
 
-/**
- * Files posts kept before a board listed their model under the board's entry, found by the name
- * they were kept with, so a model never shows twice.
- */
-export function fileUnderBoards(groups: Groups, catalog: UsageCatalog): Groups {
-  const known = new Set(catalog.entries.map((entry) => entry.id))
-  const match = matcherFor(catalog)
-  const filed = new Map<string, Groups[number]>()
-  for (const group of groups) {
-    const models = group.models.map((id) =>
-      known.has(id) ? id : (match({ id, name: group.label })?.id ?? id),
-    )
-    const key = `${group.category}:${models.join(" ")}`
-    const held = filed.get(key)
-    const posts = [...new Set([...(held?.posts ?? []), ...group.posts])]
-    filed.set(key, { ...(held ?? group), models, posts })
-  }
-  return [...filed.values()]
-}
-
 /** How the page shows the models with posts that no source here lists. */
 export function unlistedOnPage(
   groups: Groups,

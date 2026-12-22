@@ -20,8 +20,8 @@ import {
   type SubmitOptions,
 } from "./discovery"
 import { OpenRouterModels } from "./open-router-models"
-import { refreshPosts, type RefreshScope } from "./refresh"
-import { fileUnderBoards, openRouterAdds, unlistedOnPage } from "./roster"
+import { refilePosts, refreshPosts, type RefreshScope } from "./refresh"
+import { openRouterAdds, unlistedOnPage } from "./roster"
 import { examplesView } from "./view"
 import type { XPostsPayload } from "./x-posts"
 
@@ -42,7 +42,6 @@ export const XPostsService = {
     return cached?.payload.rows ?? []
   },
   openRouterAdds,
-  fileUnderBoards,
   unlistedOnPage,
 
   /** Finds new example posts on X, Bluesky and Hacker News; the examples show them straight away. */
@@ -60,6 +59,8 @@ export const XPostsService = {
 
   /** Loads the kept posts again from their sites, for new counts and posts that went. */
   refresh: (scope: RefreshScope) => refreshPosts(scope),
+
+  refile: refilePosts,
 
   /** Claims a scheduled job's run, so of several instances only one runs it in each slot. */
   claim: (job: "discover" | `refresh-${RefreshScope}`, slot: string) =>
