@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events"
 
 /**
- * The network as tests see it: X's embed data, Bluesky's AppView, Algolia's Hacker News search,
+ * The network as tests see it: FxTwitter, X's oEmbed, Bluesky's AppView, Algolia's Hacker News search,
  * Jev and any site or file, answered from what a test put here. `fetch` covers the APIs and
  * files; `request` stands in for `node:https`, which `fetchPublic` reads sites with.
  */
@@ -21,32 +21,45 @@ export const network = {
   },
 }
 
-/** X's embed data for a post with one video, as `cdn.syndication.twimg.com` answers it. */
-export function xEmbed(
+/** A post's media as FxTwitter answers it. */
+export function xMedia(type: "photo" | "video", preview: string, width: number, height: number) {
+  if (type === "photo") return { type, url: `${preview}?name=orig`, width, height }
+  const url = `https://video.twimg.com/${width}x${height}.mp4?tag=29`
+  return {
+    type,
+    thumbnail_url: preview,
+    width,
+    height,
+    duration: 4.041,
+    formats: [{ container: "mp4", url }],
+  }
+}
+
+/** An X post with one video, as FxTwitter answers it. */
+export function xStatus(
   id: string,
-  { handle = "maker", text = "", likes = 2, width = 1280, height = 720, preview = "" } = {},
+  {
+    handle = "maker",
+    text = "",
+    likes = 2,
+    width = 1280,
+    height = 720,
+    preview = `https://pbs.twimg.com/media/${id}.jpg`,
+    type = "video" as "photo" | "video",
+  } = {},
 ) {
   return {
-    id_str: id,
+    type: "status",
+    id,
     text,
-    display_text_range: [0, Array.from(text).length],
-    created_at: "2026-11-20T00:00:00.000Z",
-    favorite_count: likes,
-    user: {
+    created_timestamp: Date.parse("2026-11-20T00:00:00.000Z") / 1000,
+    likes,
+    author: {
       name: "Maker",
       screen_name: handle,
-      profile_image_url_https: "https://pbs.twimg.com/a.jpg",
+      avatar_url: "https://pbs.twimg.com/a_200x200.jpg",
     },
-    mediaDetails: [
-      {
-        type: "video",
-        media_url_https: preview || `https://pbs.twimg.com/media/${id}.jpg`,
-        original_info: { width, height },
-        video_info: {
-          variants: [{ content_type: "video/mp4", url: `https://video.twimg.com/${id}.mp4` }],
-        },
-      },
-    ],
+    media: { all: [xMedia(type, preview, width, height)] },
   }
 }
 
@@ -83,9 +96,9 @@ export async function fetch(input: string | URL | Request, init?: RequestInit) {
   network.requested.push(url.href)
   const params = url.searchParams
 
-  if (url.host === "cdn.syndication.twimg.com") {
-    const post = network.x.get(params.get("id") ?? "")
-    return post ? json(post) : missing()
+  if (url.host === "api.fxtwitter.com") {
+    const status = network.x.get(url.pathname.split("/").at(-1) ?? "")
+    return status ? json({ code: 200, status }) : missing()
   }
   if (url.pathname === "/xrpc/app.bsky.feed.getPostThread") {
     const [actor = "", , rkey = ""] = (params.get("uri") ?? "").replace("at://", "").split("/")

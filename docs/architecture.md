@@ -129,7 +129,9 @@ Two Nitro tasks load the kept posts again from their sites, for new like and poi
 - **06:00 UTC**: discovery, then every post.
 - **18:00 UTC**: posts from the last 7 days, posts not loaded yet, and posts a site said were gone.
 
-X answers four at a time, and the refresh stops at X's first `429`. Bluesky answers 25 posts per request. Hacker News answers up to 50 stories per Algolia request, and a story keeps the cover read when it was found. A failed load keeps the last good copy. A post is hidden only after its site says it's gone in two runs in a row. When more than 20% of one site's posts, and at least 5, look gone at once, the site is failing, not the posts, and none of them counts. The view is rebuilt only when a post's content changed or a post went.
+X posts are read through [FxTwitter](https://docs.fxembed.com/api/introduction/), since X closed its own embed data on Dec 18, 2026. They load four at a time, and the refresh stops at the first `429`. FxTwitter sometimes can't find a post that's still up, so an X post counts as gone only when X's oEmbed refuses it too. Bluesky answers 25 posts per request. Hacker News answers up to 50 stories per Algolia request, and a story keeps the cover read when it was found. A failed load keeps the last good copy. A post is hidden only after its site says it's gone in two runs in a row. When more than 20% of one site's posts, and at least 5, look gone at once, the site is failing, not the posts, and none of them counts. The view is rebuilt only when a post's content changed or a post went.
+
+A run fails, with the reason in the service logs, when a site or Jev fails every time it was asked, at least 5 times. Discovery offers a post again the next day when its site or Jev failed on it.
 
 Each task claims its run in `job_runs` by job and hour before starting. When several instances run the same schedule, only the first runs it.
 

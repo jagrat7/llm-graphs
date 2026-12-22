@@ -15,7 +15,7 @@ import {
   type DiscoveryModel,
 } from "./discovery"
 import { XPostsService } from "./index"
-import { blueskyView, fetch, network, xEmbed } from "./test-network"
+import { blueskyView, fetch, network, xStatus } from "./test-network"
 import { forgetView } from "./view"
 
 let db: Database
@@ -64,7 +64,7 @@ async function freshStores() {
   ;({ db } = await useTestDatabase())
   network.reset()
   vi.stubGlobal("fetch", fetch)
-  for (const id of X_IDS) network.x.set(id, xEmbed(id))
+  for (const id of X_IDS) network.x.set(id, xStatus(id))
   network.handles.set("artist.bsky.social", ARTIST)
   for (const rkey of RKEYS)
     network.bluesky.set(`${ARTIST}/${rkey}`, blueskyView(ARTIST, "artist.bsky.social", rkey))
@@ -347,7 +347,7 @@ describe("with the examples database", () => {
     const [fetish, fine] = X_IDS
     network.x.set(
       fetish,
-      xEmbed(fetish, { text: "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI" }),
+      xStatus(fetish, { text: "こんばんは、MAGI-2が好評ですね。 #giantess #ジオラマ破壊 #AI" }),
     )
 
     const report = await submit([fetish, fine], magi.id, [magi], { from: "user" })

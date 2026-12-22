@@ -86,7 +86,7 @@ Two Nitro [scheduled tasks](https://nitro.build/docs/tasks#scheduled-tasks) run 
 - **[`x-posts-discover.ts`](../src/server/tasks/x-posts-discover.ts), at 06:00 UTC:** calls `/api/x-posts/discover`, then `/api/x-posts/refresh?scope=all`, which loads every kept post again.
 - **[`x-posts-refresh.ts`](../src/server/tasks/x-posts-refresh.ts), at 18:00 UTC:** calls `/api/x-posts/refresh?scope=recent`, for the last week's posts and any not loaded or maybe gone.
 
-Each calls its routes in-process with `CRON_SECRET`, so there's no second service and no network hop. Each passes the hour as `?slot=`, and the route claims that slot in Neon's `job_runs` first, so with several instances only one runs. They do nothing outside production, so staging and local servers never search. Each run's summary, or the error when every search or load fails, is in the `llm-graphs` service logs.
+Each calls its routes in-process with `CRON_SECRET`, so there's no second service and no network hop. Each passes the hour as `?slot=`, and the route claims that slot in Neon's `job_runs` first, so with several instances only one runs. They do nothing outside production, so staging and local servers never search. Each run's summary is in the `llm-graphs` service logs, and so is the error when a site, Jev, or every search or load fails.
 
 If a deploy is in progress at the hour, that run is skipped. The MCP's `run_discovery` tool runs discovery by hand. Either route runs by hand with `Authorization: Bearer $CRON_SECRET` and no `slot`.
 

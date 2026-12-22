@@ -57,7 +57,15 @@ import { fetchPublic } from "./public-fetch"
 import { blocklist, shownPosts, type KeptPost } from "./shown"
 import { keptPosts, readBlockRows, requireCopied, selectBlocks, type PostContent } from "./store"
 import { refreshView } from "./view"
-import { leadMedia, loadLinkedPost, withLeadAlt, type XPost, type XPostBody } from "./x-posts"
+import { messageOf, stepTally } from "./steps"
+import {
+  leadMedia,
+  loadLinkedPost,
+  PostGoneError,
+  withLeadAlt,
+  type XPost,
+  type XPostBody,
+} from "./x-posts"
 
 export type DiscoveryModel = {
   id: string
@@ -93,6 +101,8 @@ export type DiscoveryReport = {
   screened: number
   accepted: Array<DiscoveredPost>
   errors: Array<string>
+  /** Each site or service that failed every time it was asked. */
+  broken: Array<string>
 }
 
 const PHRASES = [
@@ -600,6 +610,11 @@ async function search(query: string) {
   return data.web.flatMap(({ url }) => toPostLink(url) ?? [])
 }
 
+function siteOf(url: string) {
+  if (hnItemId(url)) return "Hacker News"
+  return blueskyPostRef(url) ? "Bluesky" : "X"
+}
+
 /** A post's id in the records: X's numeric id, a Bluesky post's record key, or `hn:` and an item id. */
 export function idOf(url: string) {
   const item = hnItemId(url)
@@ -728,7 +743,9 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     screened: 0,
     accepted: [],
     errors: [],
+    broken: [],
   }
+  const steps = stepTally()
 
   async function consider(
     candidate: string | XPost,
@@ -736,15 +753,22 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     family: Array<DiscoveryModel>,
   ) {
     const url = typeof candidate === "string" ? candidate : candidate.url
+    const loading = `Loading posts from ${siteOf(url)}`
     let post: Candidate
     try {
       post = typeof candidate === "string" ? await loadCandidate(candidate) : xCandidate(candidate)
-    } catch {
-      report.errors.push(`${url}: unavailable`)
+      steps.worked(loading)
+    } catch (error) {
+      if (error instanceof PostGoneError) steps.worked(loading)
+      else {
+        fresh.delete(idOf(url))
+        steps.failed(loading, messageOf(error))
+      }
+      report.errors.push(`${url}: ${messageOf(error)}`)
       return
     }
     if (post.textOnly) {
-      if (post.content.source === "hn" || post.content.truncated) return
+      if (post.content.source === "hn") return
       if (model.makes && (checked || !family.some((other) => !other.makes))) return
       if (post.content.likes < MIN_TEXT_LIKES) {
         // Give a growing post another chance on the next search.
@@ -791,6 +815,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     }
     try {
       const screened = await screenPost(post, model, family)
+      steps.worked("Screening")
       const verdict = judge(screened, model, family)
       if (!verdict) return
       if (predates(verdict.model)) return
@@ -814,12 +839,14 @@ async function screening(source: RunSource, now: number, checked?: { category: E
       })
     } catch (error) {
       fresh.delete(idOf(url))
-      report.errors.push(`${url}: ${String(error)}`)
+      steps.failed("Screening", messageOf(error))
+      report.errors.push(`${url}: ${messageOf(error)}`)
     }
   }
 
   return {
     report,
+    steps,
     /**
      * Queues the posts not seen before, judged against `model` and its `family`. Each is a link,
      * or a post a search already loaded.
@@ -841,6 +868,7 @@ async function screening(source: RunSource, now: number, checked?: { category: E
     /** Saves the accepted posts with their content, the posts seen, and the run, in one step. */
     async finish(model?: string) {
       await pool.done()
+      report.broken = steps.broken()
       const at = new Date(now).toISOString()
       const rows = await Promise.all(accepted.map((found) => postRow(found, at)))
       await connection.atomic([
@@ -924,45 +952,48 @@ export async function discover(
   const run = await screening("search", now)
 
   // Started a gap apart rather than one after another, so a slow answer doesn't add to the wait.
+  const searchEach = <Search extends { model: DiscoveryModel; query: string }>(
+    site: string,
+    gapMs: number,
+    searches: ReadonlyArray<Search>,
+    find: (search: Search) => Promise<ReadonlyArray<string | XPost>>,
+  ) =>
+    searches.map(async (search, index) => {
+      await after(index * gapMs)
+      try {
+        const found = await find(search)
+        run.report.searches++
+        run.steps.worked(`Searching ${site}`)
+        run.offer(found, search.model, siblings(search.model, models))
+      } catch (error) {
+        run.steps.failed(`Searching ${site}`, messageOf(error))
+        run.report.errors.push(`${site} ${search.query}: ${messageOf(error)}`)
+      }
+    })
+
   const onX = env.FIRECRAWL_API_KEY ? scheduledSearches(models, now) : []
   if (!env.FIRECRAWL_API_KEY) run.report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")
-  const xSearches = onX.map(async ({ model, query }, index) => {
-    await after(index * SEARCH_GAP_MS)
-    try {
-      const links = await search(query)
-      run.report.searches++
-      run.offer(links, model, siblings(model, models))
-    } catch (error) {
-      run.report.errors.push(`${query}: ${String(error)}`)
-    }
-  })
-  const blueskySearches = scheduledBlueskySearches(models, now).map(
-    async ({ model, query, since }, index) => {
-      await after(index * BLUESKY_GAP_MS)
-      try {
+  await Promise.all([
+    ...searchEach("X", SEARCH_GAP_MS, onX, ({ query }) => search(query)),
+    ...searchEach(
+      "Bluesky",
+      BLUESKY_GAP_MS,
+      scheduledBlueskySearches(models, now),
+      async ({ query, since }) => {
         const found = await searchBluesky(query, since)
-        run.report.searches++
         // Only likely keepers count as seen, so a post that gains likes later gets its look.
-        const likely = found.filter(
+        return found.filter(
           (post) => post.likes >= (leadMedia(post).length ? MIN_LIKES : MIN_TEXT_LIKES),
         )
-        run.offer(likely, model, siblings(model, models))
-      } catch (error) {
-        run.report.errors.push(`Bluesky ${query}: ${String(error)}`)
-      }
-    },
-  )
-  const hnSearches = scheduledHnSearches(models, now).map(async ({ model, query }, index) => {
-    await after(index * HN_SEARCH_GAP_MS)
-    try {
-      const links = await searchShowHn(query, model)
-      run.report.searches++
-      run.offer(links, model, siblings(model, models))
-    } catch (error) {
-      run.report.errors.push(`Hacker News ${query}: ${String(error)}`)
-    }
-  })
-  await Promise.all([...xSearches, ...blueskySearches, ...hnSearches])
+      },
+    ),
+    ...searchEach(
+      "Hacker News",
+      HN_SEARCH_GAP_MS,
+      scheduledHnSearches(models, now),
+      ({ query, model }) => searchShowHn(query, model),
+    ),
+  ])
   return run.finish()
 }
 

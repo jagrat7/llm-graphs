@@ -9,15 +9,15 @@ import { database, useDatabase, type Database } from "../db/client"
 import { blocks, posts, revisions } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { XPostsService } from "./index"
-import { xEmbed } from "./test-network"
+import { xStatus } from "./test-network"
 import { forgetView } from "./view"
 import type { XPost } from "./x-posts"
 
-/** How X's embed data answers for a post: its data, or a gone or failed answer as X sends it. */
+/** How FxTwitter and X answer for a post. In "still up", X embeds a post FxTwitter can't find. */
 type XAnswer =
   | { kind: "post"; post: XPost }
-  | { kind: "gone"; as: "404" | "empty" | "tombstone" }
-  | { kind: "failed"; as: "500" | "unreadable" }
+  | { kind: "gone"; as: "deleted" | "private" }
+  | { kind: "failed"; as: "500" | "unreadable" | "still up" }
   | { kind: "refused" }
 
 const answers = new Map<string, XAnswer>()
@@ -44,33 +44,28 @@ function xPost(id: string, likes: number, postedAt = RECENT): XPost {
   }
 }
 
-/** The answer X's embed data endpoint sends. */
-function answerX(url: string) {
-  const id = new URL(url).searchParams.get("id") ?? ""
-  asked.push(id)
+const status = (code: number) => new Response("", { status: code })
+
+function answerX(link: string) {
+  const url = new URL(link)
+  const fromX = url.host === "publish.x.com"
+  const id = (fromX ? url.searchParams.get("url") : url.pathname)?.split("/").at(-1) ?? ""
   const answer = answers.get(id)
   if (!answer) throw new Error(`No answer for ${id}`)
-  if (answer.kind === "refused") return new Response("", { status: 429 })
-  if (answer.kind === "gone") {
-    if (answer.as === "404") return new Response("", { status: 404 })
-    return Response.json(answer.as === "empty" ? {} : { __typename: "TweetTombstone" })
+  if (fromX) {
+    if (answer.kind !== "gone") return Response.json({})
+    return status(answer.as === "private" ? 403 : 404)
   }
+  asked.push(id)
+  if (answer.kind === "refused") return status(429)
+  if (answer.kind === "gone") return status(answer.as === "private" ? 401 : 404)
   if (answer.kind === "failed") {
-    return answer.as === "500" ? new Response("", { status: 500 }) : Response.json({ id_str: id })
+    if (answer.as === "unreadable") return Response.json({ status: { id } })
+    return status(answer.as === "500" ? 500 : 404)
   }
-  const { post } = answer
+  const { likes, postedAt } = answer.post
   return Response.json({
-    id_str: post.id,
-    text: post.text,
-    display_text_range: [0, 0],
-    created_at: post.postedAt,
-    favorite_count: post.likes,
-    user: {
-      name: post.author.name,
-      screen_name: post.author.handle,
-      profile_image_url_https: post.author.avatarUrl,
-    },
-    mediaDetails: xEmbed(id).mediaDetails,
+    status: { ...xStatus(id, { likes }), created_timestamp: Date.parse(postedAt) / 1000 },
   })
 }
 
@@ -122,8 +117,8 @@ afterEach(() => {
 /** What X says of one post in one run: here with these likes, or the same as last time, or not. */
 type Signal =
   | { kind: "alive"; likes: number | "same" }
-  | { kind: "gone"; as: "404" | "empty" | "tombstone" }
-  | { kind: "failed"; as: "500" | "unreadable" }
+  | { kind: "gone"; as: "deleted" | "private" }
+  | { kind: "failed"; as: "500" | "unreadable" | "still up" }
   | { kind: "refused" }
 
 const signalArb: fc.Arbitrary<Signal> = fc.oneof(
@@ -138,12 +133,15 @@ const signalArb: fc.Arbitrary<Signal> = fc.oneof(
     weight: 3,
     arbitrary: fc.record({
       kind: fc.constant("gone"),
-      as: fc.constantFrom("404", "empty", "tombstone"),
+      as: fc.constantFrom("deleted", "private"),
     }),
   },
   {
     weight: 2,
-    arbitrary: fc.record({ kind: fc.constant("failed"), as: fc.constantFrom("500", "unreadable") }),
+    arbitrary: fc.record({
+      kind: fc.constant("failed"),
+      as: fc.constantFrom("500", "unreadable", "still up"),
+    }),
   },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("refused") }) },
 )
@@ -167,7 +165,7 @@ const scenarioArb = fc.array(storedArb, { minLength: 1, maxLength: 12 }).chain((
         signals: fc.oneof(
           { weight: 4, arbitrary: fc.tuple(...stored.map(() => signalArb)) },
           // X answering every post as gone at once.
-          fc.constant(stored.map((): Signal => ({ kind: "gone", as: "404" }))),
+          fc.constant(stored.map((): Signal => ({ kind: "gone", as: "deleted" }))),
         ),
       }),
       { minLength: 1, maxLength: 4 },
@@ -193,7 +191,7 @@ const shownColumns = (post?: Stored) => ({
 })
 
 it.prop([scenarioArb], { numRuns: 25 })(
-  "hides a post only after X says it's gone twice in a row, distrusts X saying many are gone at once, and moves the revision only when what the page shows changed",
+  "hides a post only after X says it's gone twice in a row, distrusts X saying many are gone at once, says when X fails every post, and moves the revision only when what the page shows changed",
   async ({ stored, runs }) => {
     await fresh()
     const ids = stored.map((_, index) => String(index + 1))
@@ -254,10 +252,15 @@ it.prop([scenarioArb], { numRuns: 25 })(
       const answered = asked.filter((id) => signalOf(id).kind !== "refused")
       const saidGone = answered.filter((id) => signalOf(id).kind === "gone")
       const outage = saidGone.length >= 5 && saidGone.length > answered.length * 0.2
+      const worked = answered.filter((id) => {
+        const { kind } = signalOf(id)
+        return kind === "alive" || (kind === "gone" && !outage)
+      })
       expect(report).toMatchObject({
         checked: answered.length,
         skipped: due.length - answered.length,
       })
+      expect(report.broken).toHaveLength(due.length >= 5 && worked.length === 0 ? 1 : 0)
       expect(
         report.updated + report.unchanged + report.failed + report.goneSignals + report.gone,
       ).toBe(report.checked)
