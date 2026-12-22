@@ -165,13 +165,19 @@ export function PostModels({
 
 /** Two lines of a post's text, growing into whatever height the card's row leaves spare. The
     hidden copy sizes the box, so a card shows no more than two lines when it sets the row. */
+/** More than two lines of the widest card hold: a long post's whole text is only in its preview. */
+const CAPTION_CHARACTERS = 280
+
+const captionOf = (text: string) => Array.from(text).slice(0, CAPTION_CHARACTERS).join("")
+
 export function CaptionText({ children }: { children: string }) {
+  const caption = captionOf(children)
   return (
     <div className="text-muted-foreground text-control/relaxed pointer-events-none relative grow wrap-anywhere">
       <p aria-hidden="true" className="invisible line-clamp-2">
-        {children}
+        {caption}
       </p>
-      <p className="fade-overflow absolute inset-0">{children}</p>
+      <p className="fade-overflow absolute inset-0">{caption}</p>
     </div>
   )
 }
@@ -280,7 +286,9 @@ function CardQuote({ quote, showMedia }: { quote: Quote; showMedia: boolean }) {
       ) : null}
       <span className="@container flex min-w-0 flex-1 flex-col gap-0.5 self-stretch">
         <QuoteAuthor quote={quote} />
-        <span className="text-muted-foreground line-clamp-2 wrap-anywhere">{quote.text}</span>
+        <span className="text-muted-foreground line-clamp-2 wrap-anywhere">
+          {captionOf(quote.text)}
+        </span>
       </span>
     </DialogTrigger>
   )
