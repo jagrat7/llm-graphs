@@ -90,7 +90,7 @@ export function DataAge() {
             variant="ghost"
             size="sm"
             aria-label={range ? `Benchmark activity, checked ${range}` : "Benchmark activity"}
-            className="text-muted-foreground/85 hover:text-foreground max-sm:h-control-lg gap-1.5 font-normal tabular-nums max-sm:-me-2 [&_svg]:size-3.5!"
+            className="text-muted-foreground/85 hover:text-foreground gap-1.5 font-normal tabular-nums max-sm:-me-2 [&_svg]:size-3.5!"
           />
         }
       >

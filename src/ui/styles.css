@@ -175,6 +175,17 @@
   }
 }
 
+/* On a phone every control is a full finger high, whichever step its call site picked, so none
+   restates it. Marks that widen only their hit area keep the smaller reach: they sit side by side
+   there, and two reaches that overlap hand a tap to the wrong one. */
+@media (pointer: coarse) and (width < 40rem) {
+  :root {
+    --hit-area: 2.25rem;
+    --control-sm: 2.75rem;
+    --control-md: 2.75rem;
+  }
+}
+
 @theme inline {
   --spacing-control-sm: var(--control-sm);
   --spacing-control-md: var(--control-md);

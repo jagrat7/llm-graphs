@@ -92,7 +92,7 @@ const SECTIONS: ReadonlyArray<{
 ]
 
 const GRAPH_LINK_CLASS =
-  "text-muted-foreground hover:text-primary text-control max-sm:min-h-control-lg -mx-1 inline-flex items-start gap-1.5 rounded-sm px-1 py-0.5 transition-colors hover:underline max-sm:items-center"
+  "text-muted-foreground hover:text-primary text-control max-sm:min-h-control-sm -mx-1 inline-flex items-start gap-1.5 rounded-sm px-1 py-0.5 transition-colors hover:underline max-sm:items-center"
 
 /** A section's place is its chip's, so the dialog lists subjects in the order the row does. */
 const chipOrder = (key: SourceCategory) =>
@@ -127,7 +127,7 @@ function LeaderboardLink({ href, name }: { href: string; name: string }) {
             aria-label={`Open the ${name} leaderboard (opens in a new tab)`}
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon-sm" }),
-              "text-muted-foreground hover:text-foreground max-sm:size-control-lg -my-0.5 -me-1 max-sm:-my-2.5 max-sm:-me-3.5",
+              "text-muted-foreground hover:text-foreground -my-0.5 -me-1 max-sm:-my-2.5 max-sm:-me-3.5",
             )}
           />
         }

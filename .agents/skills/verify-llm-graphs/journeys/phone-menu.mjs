@@ -82,6 +82,10 @@ export default async function phoneMenu({ page, step, check }) {
   })
   check(back === "duration", `the last graph comes back, got x=${back}`)
 
+  // Without the tracker, Feedback shows no form to take focus.
+  await page.evaluate(() => {
+    window.umami = { track: () => Promise.resolve() }
+  })
   for (const [row, title] of DIALOGS) {
     const dialog = page.getByRole("dialog", { name: title })
     await step(`${row} replaces the menu`, async () => {

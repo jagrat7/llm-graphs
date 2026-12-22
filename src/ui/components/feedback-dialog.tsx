@@ -1,5 +1,7 @@
 import { RiCheckLine, RiFeedbackLine, RiGithubFill } from "@remixicon/react"
-import { useActionState, useState } from "react"
+import { useActionState, useRef, useState } from "react"
+
+import type { RefObject } from "react"
 
 import { Button, buttonVariants } from "#/ui/components/ui/button"
 import {
@@ -38,7 +40,7 @@ function IssueLink() {
       rel="noreferrer"
       className={cn(
         buttonVariants({ variant: "ghost", size: "sm" }),
-        "text-muted-foreground max-sm:h-control-lg -ml-2",
+        "text-muted-foreground -ml-2",
       )}
     >
       <RiGithubFill aria-hidden="true" />
@@ -47,7 +49,13 @@ function IssueLink() {
   )
 }
 
-function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
+function FeedbackForm({
+  watchtower,
+  messageRef,
+}: {
+  watchtower: Watchtower
+  messageRef: RefObject<HTMLTextAreaElement | null>
+}) {
   const [message, setMessage] = useState("")
   const [sent, send, sending] = useActionState(async (_: boolean, form: FormData) => {
     const text = form.get("message")
@@ -71,7 +79,7 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
         name="message"
         aria-label="Feedback"
         placeholder="What should change?"
-        autoFocus
+        ref={messageRef}
         maxLength={FEEDBACK_MAX_LENGTH}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
@@ -85,11 +93,7 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
               {message.length}/{FEEDBACK_MAX_LENGTH}
             </span>
           )}
-          <Button
-            type="submit"
-            disabled={sending || !message.trim()}
-            className="max-sm:h-control-lg"
-          >
+          <Button type="submit" disabled={sending || !message.trim()}>
             Send
           </Button>
         </div>
@@ -98,9 +102,9 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
   )
 }
 
-function FeedbackBody() {
+function FeedbackBody({ messageRef }: { messageRef: RefObject<HTMLTextAreaElement | null> }) {
   const watchtower = window.umami
-  if (watchtower) return <FeedbackForm watchtower={watchtower} />
+  if (watchtower) return <FeedbackForm watchtower={watchtower} messageRef={messageRef} />
 
   return (
     <>
@@ -117,6 +121,8 @@ function FeedbackBody() {
  * and a GitHub issue is there for anyone who wants a reply.
  */
 export default function FeedbackDialog() {
+  const messageRef = useRef<HTMLTextAreaElement>(null)
+
   return (
     <Dialog handle={feedbackDialog}>
       <DialogTrigger
@@ -135,11 +141,15 @@ export default function FeedbackDialog() {
         }
       />
       {/* At the top of a phone, where the keyboard can't cover Send. */}
-      <DialogContent className="max-sm:top-4 max-sm:translate-y-0 sm:max-w-md">
+      <DialogContent
+        // `autoFocus` would move focus before the dialog notes where to hand it back.
+        initialFocus={() => messageRef.current ?? true}
+        className="max-sm:top-4 max-sm:translate-y-0 sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle>Feedback</DialogTitle>
         </DialogHeader>
-        <FeedbackBody />
+        <FeedbackBody messageRef={messageRef} />
       </DialogContent>
     </Dialog>
   )

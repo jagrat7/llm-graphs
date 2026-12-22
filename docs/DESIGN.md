@@ -174,7 +174,7 @@ The page is a centred column, at most 120rem wide, with 16px gutters (24px from 
 
 The controls strip is two equal halves around a vertical rule: the axes on the left, the model picker on the right, each as wide as the wider of the two, centred over the chart. Below 56rem the halves stack.
 
-Control heights follow a four-step ladder: 24, 28, 32 and 36px on a fine pointer (`control-sm` to `control-xl`); 36, 40, 44 and 44px on a coarse pointer. A field that leads its row takes `xl`; a field inside a panel keeps `lg`. Chips are 24px (32px on touch).
+Control heights follow a four-step ladder: 24, 28, 32 and 36px on a fine pointer (`control-sm` to `control-xl`); 36, 40, 44 and 44px on a coarse pointer, and 44px throughout on a phone, so a call site never restates a touch size. A field that leads its row takes `xl`; a field inside a panel keeps `lg`. Chips are 24px (32px on touch).
 
 ## Elevation & Depth
 

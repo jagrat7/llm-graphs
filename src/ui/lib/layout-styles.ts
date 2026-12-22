@@ -60,7 +60,7 @@ export const PAGE_FILL_CLASS = "flex min-h-[calc(100svh-var(--header-height))] f
  * quiet. On a phone it is the height of a touch target.
  */
 export const FOOTER_LINK_CLASS =
-  "text-muted-foreground/85 hover:text-foreground gap-1.5 max-sm:h-control-lg [&_svg]:size-3.5!"
+  "text-muted-foreground/85 hover:text-foreground gap-1.5 [&_svg]:size-3.5!"
 
 /**
  * A checkable row in a list: the model checklist and the settings' provider list are the
