@@ -10,7 +10,7 @@ import type { Metric } from "#/ui/lib/metrics"
 import type { ProviderName } from "#/server/api"
 import type { Model } from "#/ui/lib/model-view"
 import type { ChartExamples } from "#/ui/lib/examples"
-import type { AxisScale, PlotAxis, PlotData } from "#/ui/lib/comparison-plot-data"
+import type { AxisScale, PlotAxis, PlotData, PlotSeries } from "#/ui/lib/comparison-plot-data"
 
 import { ChartImportButton } from "#/ui/components/chart-import-button"
 import { ChartShareMenu } from "#/ui/components/chart-share-menu"
@@ -27,6 +27,7 @@ import {
   CHART_TOOLTIP_GAP,
   CHART_TOOLTIP_WIDTH,
   chartFontRem,
+  DIMMED_OPACITY,
 } from "#/ui/lib/chart-styles"
 import { glPlotImage } from "#/ui/lib/chart-image"
 import { minorRulings } from "#/ui/lib/paper-rulings"
@@ -53,16 +54,24 @@ import {
   metricPresentation,
 } from "#/ui/lib/metrics"
 import {
+  boxesOverlap,
   buildSeriesLabels,
+  isLit,
   LABEL_COLLISION_GAP,
   LABEL_EFFORT_SIZE,
   LABEL_NAME_SIZE,
+  NARROW_CHART_WIDTH,
+  NARROW_LABEL_TYPE,
+  placeSeriesLabels,
+  type LabelBounds,
+  type LabelPosition,
+  type PlacedLabel,
 } from "#/ui/lib/plot-labels"
 import { useSetting } from "#/ui/lib/settings"
 import { useThemeColors } from "#/ui/lib/theme-colors"
 import { cn } from "#/ui/lib/utils"
 import { useReducedMotion } from "#/ui/lib/use-reduced-motion"
-import { PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
+import { lensWidening, PLOT_CAMERA_FOV, plotCameraFov } from "#/ui/lib/plot-camera"
 import { optimalRegion, type OptimalRegion } from "#/ui/lib/optimal-region"
 
 /**
@@ -86,7 +95,7 @@ type LabelItem = {
   /** Axis-attached labels ride whichever edge is currently outermost. */
   axis?: PlotAxis
   fraction?: number
-  pointId?: string
+  series?: PlotSeries
   /** Every effort variant of the labelled model, so hovering any of them lights it. */
   pointIds?: Set<string>
   fadeWithDepth?: boolean
@@ -114,6 +123,7 @@ const LOGO_SPRITE_SIZE = POINT_RADIUS * 2
 /** Logos are rasterized once at this size, then scaled by the GPU. */
 const LOGO_TEXTURE_PIXELS = 128
 const ACTIVE_POINT_SCALE = CHART_ACTIVE_SCALE
+const RUN_OPACITY = 0.55
 const MORPH_DURATION = 0.7
 const PRESET_DURATION = 0.55
 const VIEW_RADIUS = 5.4
@@ -139,7 +149,14 @@ const LABEL_SIZES: Record<LabelItem["kind"], number> = {
  */
 const TICK_LABEL_PIXELS = 20
 const AXIS_TITLE_PIXELS = 54
-const POINT_LABEL_MIN_WIDTH = 640
+/** Pixels a narrow frame gives up from the cube's width so its ticks aren't cut at the edge. */
+const NARROW_GUTTER = 32
+/** Under this width, a tablet's frame or less, names are placed as the 2D chart places them. */
+const PLACED_NAMES_WIDTH = 960
+/** An axis title wider than this share of a narrow frame drops its unit; its ticks carry it. */
+const NARROW_TITLE_SHARE = 0.5
+/** Room a narrow frame keeps between a name and its edge. */
+const POINT_LABEL_INSET = 4
 /** Lifts the card so it sits beside the point rather than under the cursor. */
 const TOOLTIP_RISE = 56
 const TOOLTIP_SAFE_BOTTOM = 190
@@ -519,8 +536,14 @@ function useLogoTextures(urls: ReadonlyArray<string>) {
   return textures
 }
 
+/** Undoes the shrinking a narrow frame's wider lens gives the points, though not the cube. */
+function markerScale(camera: THREE.Camera) {
+  return camera instanceof THREE.PerspectiveCamera ? lensWidening(camera.fov) : 1
+}
+
 function PlotPoints({
   data,
+  highlight,
   positions,
   haloColor,
   resolveColor,
@@ -529,6 +552,7 @@ function PlotPoints({
   onPick,
 }: {
   data: PlotData
+  highlight: string | null
   positions: Array<THREE.Vector3>
   haloColor: string
   resolveColor: (value: string) => string
@@ -542,11 +566,16 @@ function PlotPoints({
   const geometry = useMemo(() => new THREE.SphereGeometry(POINT_RADIUS, 24, 16), [])
   const haloGeometry = useMemo(() => new THREE.SphereGeometry(POINT_RADIUS * 1.75, 24, 16), [])
   const materials = useMemo(() => {
-    const byColor = new Map<string, THREE.MeshBasicMaterial>()
+    const byColor = new Map<string, Record<"lit" | "dimmed", THREE.MeshBasicMaterial>>()
 
     for (const point of data.points) {
       if (byColor.has(point.color)) continue
-      byColor.set(point.color, new THREE.MeshBasicMaterial({ color: resolveColor(point.color) }))
+      const color = resolveColor(point.color)
+
+      byColor.set(point.color, {
+        lit: new THREE.MeshBasicMaterial({ color }),
+        dimmed: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: DIMMED_OPACITY }),
+      })
     }
 
     return byColor
@@ -561,22 +590,24 @@ function PlotPoints({
   const textures = useLogoTextures(logoUrls)
   // One sprite material per vendor colour and logo; the texture is white, so colour tints it.
   const spriteMaterials = useMemo(() => {
-    const byMarker = new Map<string, THREE.SpriteMaterial>()
+    const byMarker = new Map<string, Record<"lit" | "dimmed", THREE.SpriteMaterial>>()
 
     for (const point of data.points) {
       const texture = point.logoUrl ? textures.get(point.logoUrl) : undefined
       const key = `${point.color}\n${point.logoUrl}`
       if (!texture || byMarker.has(key)) continue
 
-      byMarker.set(
-        key,
-        new THREE.SpriteMaterial({
-          map: texture,
-          color: resolveColor(point.color),
-          transparent: true,
-          alphaTest: 0.1,
-        }),
-      )
+      const paint = {
+        map: texture,
+        color: resolveColor(point.color),
+        transparent: true,
+        alphaTest: 0.1,
+      }
+
+      byMarker.set(key, {
+        lit: new THREE.SpriteMaterial(paint),
+        dimmed: new THREE.SpriteMaterial({ ...paint, opacity: DIMMED_OPACITY }),
+      })
     }
 
     return byMarker
@@ -605,7 +636,7 @@ function PlotPoints({
             new THREE.LineBasicMaterial({
               color: resolveColor(series.color),
               transparent: true,
-              opacity: 0.55,
+              opacity: RUN_OPACITY,
             }),
           )
 
@@ -617,7 +648,10 @@ function PlotPoints({
     () => () => {
       geometry.dispose()
       haloGeometry.dispose()
-      for (const material of materials.values()) material.dispose()
+      for (const { lit, dimmed } of materials.values()) {
+        lit.dispose()
+        dimmed.dispose()
+      }
       for (const entry of seriesLines) {
         entry.object.geometry.dispose()
         entry.object.material.dispose()
@@ -628,14 +662,18 @@ function PlotPoints({
   // Sprite materials turn over as each logo loads; that must not dispose the spheres and lines.
   useEffect(
     () => () => {
-      for (const material of spriteMaterials.values()) material.dispose()
+      for (const { lit, dimmed } of spriteMaterials.values()) {
+        lit.dispose()
+        dimmed.dispose()
+      }
     },
     [spriteMaterials],
   )
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const depth = scene.current.depth
     const activeId = scene.current.activeId
+    const markers = markerScale(camera)
     let needsFrame = false
 
     if (appliedDepth.current !== depth) {
@@ -664,7 +702,7 @@ function PlotPoints({
       if (!mesh) continue
 
       // Sprites carry their size in their scale; spheres carry it in their geometry.
-      const base = mesh instanceof THREE.Sprite ? LOGO_SPRITE_SIZE : 1
+      const base = markers * (mesh instanceof THREE.Sprite ? LOGO_SPRITE_SIZE : 1)
       const target = data.points[index]?.id === activeId ? ACTIVE_POINT_SCALE : 1
       const next = THREE.MathUtils.lerp(mesh.scale.x / base, target, 0.24)
 
@@ -682,6 +720,7 @@ function PlotPoints({
       const position = activeIndex === -1 ? null : positions[activeIndex]
 
       halo.visible = position != null
+      halo.scale.setScalar(markers)
       if (position) halo.position.set(position.x, position.y, position.z * depth)
     }
 
@@ -691,7 +730,13 @@ function PlotPoints({
   return (
     <group>
       {seriesLines.map((entry) => (
-        <primitive key={entry.series.key} object={entry.object} />
+        <primitive
+          key={entry.series.key}
+          object={entry.object}
+          material-opacity={
+            isLit(entry.series, highlight) ? RUN_OPACITY : RUN_OPACITY * DIMMED_OPACITY
+          }
+        />
       ))}
 
       {data.points.map((point, index) => {
@@ -700,7 +745,8 @@ function PlotPoints({
           positions[index].y,
           positions[index].z * scene.current.depth,
         ]
-        const spriteMaterial = spriteMaterials.get(`${point.color}\n${point.logoUrl}`)
+        const paint = highlight == null || point.model.model === highlight ? "lit" : "dimmed"
+        const spriteMaterial = spriteMaterials.get(`${point.color}\n${point.logoUrl}`)?.[paint]
         const pointer = {
           onPointerOver: (event: { stopPropagation: () => void }) => {
             event.stopPropagation()
@@ -737,7 +783,7 @@ function PlotPoints({
             userData={{ plotPoint: point.id }}
             ref={ref}
             geometry={geometry}
-            material={materials.get(point.color)}
+            material={materials.get(point.color)?.[paint]}
             position={position}
             {...pointer}
           />
@@ -775,7 +821,10 @@ function CameraDirector({
   const { width, height } = useThree((state) => state.size)
   useEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return
-    camera.fov = plotCameraFov(width / height)
+    camera.fov = plotCameraFov(
+      width / height,
+      width < NARROW_CHART_WIDTH ? NARROW_GUTTER / width : 0,
+    )
     camera.updateProjectionMatrix()
     invalidate()
   }, [camera, width, height])
@@ -936,21 +985,84 @@ function chooseAxisEdge(
   }
 }
 
+/** Pixels a point spans either side of its centre, seen from the camera's present distance. */
+function markerPixels(camera: THREE.Camera, height: number) {
+  if (!(camera instanceof THREE.PerspectiveCamera)) return 0
+  const halfFov = THREE.MathUtils.degToRad(camera.fov / 2)
+
+  return (
+    (POINT_RADIUS * markerScale(camera) * height) /
+    (2 * Math.tan(halfFov) * camera.position.length())
+  )
+}
+
+/** A point label's effort line, its only child element. */
+function setEffort(node: HTMLElement, effort: string | null) {
+  const line = node.firstElementChild
+
+  if (line && line.textContent !== (effort ?? "")) line.textContent = effort
+}
+
+/** Whether a label names the model highlighted from outside the chart, which is always shown. */
+function isHighlighted({ series }: LabelItem, highlight: string | null) {
+  return highlight != null && series != null && isLit(series, highlight)
+}
+
+function restingOpacity({ series }: LabelItem, highlight: string | null) {
+  return series == null || isLit(series, highlight) ? 1 : DIMMED_OPACITY
+}
+
+/** Writes a name where the shared placement put it, at a phone's label size. */
+function drawPlacedLabel(node: HTMLElement, label: PlacedLabel) {
+  const shift = { start: "0", middle: "-50%", end: "-100%" }[label.anchor]
+
+  setEffort(node, label.effort)
+  node.style.fontSize = chartFontRem(NARROW_LABEL_TYPE.name)
+  node.style.lineHeight = "1"
+  node.style.textAlign = label.anchor === "middle" ? "center" : label.anchor
+  node.style.transform = `translate3d(${label.x.toFixed(1)}px, ${label.box.top.toFixed(1)}px, 0) translateX(${shift})`
+}
+
+/** Sets an axis title, without its unit where the whole of it would crowd a narrow frame. */
+function fitTitle(node: HTMLElement, title: string, width: number) {
+  node.textContent = title
+  if (node.offsetWidth > width * NARROW_TITLE_SHARE) {
+    node.textContent = title.replace(/ \([^)]*\)$/, "")
+  }
+}
+
+/** Undoes `drawPlacedLabel`, for a window widened past `PLACED_NAMES_WIDTH`. */
+function resetPointLabel(node: HTMLElement, item: LabelItem) {
+  setEffort(node, item.effort ?? null)
+  node.style.fontSize = chartFontRem(LABEL_SIZES.point)
+  node.style.lineHeight = ""
+  node.style.textAlign = ""
+}
+
 /**
  * Projects label anchors to screen space and writes transforms straight to the DOM.
  * Keeping text in HTML gives crisp theme typography without an `<Html>` per point and
- * without a React render per frame.
+ * without a React render per frame. Short of a desktop's width it places the names as the 2D
+ * chart does, beside whichever of a run's points has room as the cube turns.
  */
 function LabelProjector({
+  data,
+  highlight,
   items,
   nodes,
+  positions,
   scene,
 }: {
+  data: PlotData
+  highlight: string | null
+  positions: Array<THREE.Vector3>
   items: Array<LabelItem>
   nodes: React.RefObject<Array<HTMLElement | null>>
   scene: React.RefObject<SceneRefs>
 }) {
   const sizes = useRef<Array<[number, number] | null>>([])
+  /** The names last placed beside their points, by run; null while the frame is a desktop's. */
+  const held = useRef<ReadonlyMap<string, PlacedLabel> | null>(null)
   const anchor = useMemo(() => new THREE.Vector3(), [])
   const alongStart = useMemo(() => new THREE.Vector3(), [])
   const alongEnd = useMemo(() => new THREE.Vector3(), [])
@@ -971,7 +1083,19 @@ function LabelProjector({
     const depth = scene.current.depth
     const activeId = scene.current.activeId
     const { width, height } = state.size
-    const placed: Array<{ left: number; right: number; top: number; bottom: number }> = []
+    const narrow = width < NARROW_CHART_WIDTH
+    const besidePoints = width < PLACED_NAMES_WIDTH
+    const placed: Array<LabelBounds> = []
+
+    if (!besidePoints && held.current) {
+      held.current = null
+      sizes.current = items.map(() => null)
+      for (const [index, item] of items.entries()) {
+        const node = nodes.current[index]
+
+        if (node && item.kind === "point") resetPointLabel(node, item)
+      }
+    }
 
     origin.set(0, 0, 0).project(state.camera)
     const centerX = (origin.x * 0.5 + 0.5) * width
@@ -1037,8 +1161,8 @@ function LabelProjector({
           screenX,
           screenY,
           angle,
-          // Points sort back-to-front; axis furniture always wins a slot.
-          rank: item.kind === "point" ? anchor.z : -1,
+          // Points sort back-to-front; axis furniture always wins a slot, then a highlight.
+          rank: item.kind !== "point" ? -2 : isHighlighted(item, highlight) ? -1.5 : anchor.z,
           behind: anchor.z > 1,
         }
       })
@@ -1047,9 +1171,12 @@ function LabelProjector({
     for (const entry of order) {
       const node = nodes.current[entry.index]
 
-      if (!node) continue
+      if (!node || (besidePoints && entry.item.kind === "point")) continue
 
-      sizes.current[entry.index] ??= [node.offsetWidth, node.offsetHeight]
+      if (sizes.current[entry.index] == null) {
+        if (entry.item.kind === "axis") fitTitle(node, entry.item.text, narrow ? width : Infinity)
+        sizes.current[entry.index] = [node.offsetWidth, node.offsetHeight]
+      }
       const [measuredWidth, measuredHeight] = sizes.current[entry.index] ?? [0, 0]
       // Exact rotated bounds, including shallow angles where long titles still grow vertically.
       const radians = (entry.angle * Math.PI) / 180
@@ -1057,7 +1184,8 @@ function LabelProjector({
         Math.abs(measuredWidth * Math.cos(radians)) + Math.abs(measuredHeight * Math.sin(radians))
       const labelHeight =
         Math.abs(measuredWidth * Math.sin(radians)) + Math.abs(measuredHeight * Math.cos(radians))
-      if (entry.item.kind === "axis") {
+      const isNamed = isHighlighted(entry.item, highlight)
+      if (entry.item.kind === "axis" || isNamed) {
         const inset = 6
         entry.screenX = clamp(entry.screenX, labelWidth / 2 + inset, width - labelWidth / 2 - inset)
         entry.screenY = clamp(
@@ -1065,6 +1193,10 @@ function LabelProjector({
           labelHeight / 2 + inset,
           height - labelHeight / 2 - inset,
         )
+      }
+      // A long tick keeps to the frame, over the cube's edge if need be, rather than lose a digit.
+      if (narrow && entry.item.kind === "tick") {
+        entry.screenX = clamp(entry.screenX, labelWidth / 2, width - labelWidth / 2)
       }
       const isActive = activeId != null && (entry.item.pointIds?.has(activeId) ?? false)
       const box = {
@@ -1078,21 +1210,63 @@ function LabelProjector({
       const collides =
         entry.item.kind !== "axis" &&
         !isActive &&
-        placed.some(
-          (other) =>
-            box.left < other.right + LABEL_COLLISION_GAP &&
-            box.right > other.left - LABEL_COLLISION_GAP &&
-            box.top < other.bottom + LABEL_COLLISION_GAP &&
-            box.bottom > other.top - LABEL_COLLISION_GAP,
-        )
+        !isNamed &&
+        placed.some((other) => boxesOverlap(box, other, LABEL_COLLISION_GAP))
       const visible = !offscreen && !collides
-      const opacity = entry.item.fadeWithDepth ? depth : 1
+      const opacity = entry.item.fadeWithDepth ? depth : restingOpacity(entry.item, highlight)
 
       if (visible) placed.push(box)
 
       node.style.transform = `translate3d(${entry.screenX.toFixed(1)}px, ${entry.screenY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${entry.angle.toFixed(2)}deg)`
       node.style.opacity = visible ? String(opacity) : "0"
       node.dataset.active = String(isActive)
+    }
+
+    if (!besidePoints) return
+
+    const spots = new Map(
+      data.points.map((point): [string, LabelPosition] => {
+        const position = positions[point.index]
+
+        anchor.set(position.x, position.y, position.z * depth).project(state.camera)
+
+        return [
+          point.id,
+          { x: (anchor.x * 0.5 + 0.5) * width, y: (-anchor.y * 0.5 + 0.5) * height },
+        ]
+      }),
+    )
+    const markerHalf = markerPixels(state.camera, height)
+    const names = new Map(
+      placeSeriesLabels(
+        data,
+        spots,
+        {
+          left: POINT_LABEL_INSET,
+          top: POINT_LABEL_INSET,
+          right: width - POINT_LABEL_INSET,
+          bottom: height - POINT_LABEL_INSET,
+        },
+        () => markerHalf,
+        {
+          obstacles: placed,
+          narrow: true,
+          forced: (series) =>
+            (highlight != null && isLit(series, highlight)) ||
+            series.points.some((point) => point.id === activeId),
+          held: held.current ?? undefined,
+        },
+      ).map((label) => [label.key, label]),
+    )
+
+    held.current = names
+    for (const [index, item] of items.entries()) {
+      const node = nodes.current[index]
+      const label = item.series && names.get(item.series.key)
+
+      if (!node || item.kind !== "point") continue
+      node.style.opacity = label ? String(restingOpacity(item, highlight)) : "0"
+      if (label) drawPlacedLabel(node, label)
     }
   })
 
@@ -1167,6 +1341,7 @@ export function ComparisonChart3D({
   getShareLink,
   logMetrics = [],
   examples,
+  highlight: highlightedModel = null,
 }: {
   models: Array<Model>
   metrics: Record<"x" | "y" | "z", Metric>
@@ -1178,6 +1353,8 @@ export function ComparisonChart3D({
   /** Metrics the link puts on a log scale; every other axis is linear. */
   logMetrics?: ReadonlyArray<Metric>
   examples?: ChartExamples
+  /** Model id to emphasise, e.g. while its picker pill is hovered. */
+  highlight?: string | null
 }) {
   const info = useProvidersInfo()
   const reduceMotion = useReducedMotion()
@@ -1187,7 +1364,6 @@ export function ComparisonChart3D({
   const [pinned, setPinned] = useState(false)
   const [preset, setPreset] = useState({ name: "Perspective", nonce: 0 })
   const [webgl, setWebgl] = useState<boolean | null>(null)
-  const [showPointLabels, setShowPointLabels] = useState(true)
   const plotRef = useRef<HTMLDivElement>(null)
   const labelLayerRef = useRef<HTMLDivElement>(null)
   const frameReader = useRef<FrameReaderFn | null>(null)
@@ -1215,6 +1391,10 @@ export function ComparisonChart3D({
       ),
     [metrics, models, xSource, ySource, zSource, info, xScale, yScale, zScale],
   )
+  // A selected model can lack one of the metrics; emphasising it would only dim the rest.
+  const highlight = data.points.some((point) => point.model.model === highlightedModel)
+    ? highlightedModel
+    : null
   const startsFlat = phase === "in" && !reduceMotion
   const sceneRef = useRef<SceneRefs>({ depth: startsFlat ? 0 : 1, activeId: null })
   const positions = useMemo(
@@ -1280,49 +1460,32 @@ export function ComparisonChart3D({
       }
     }
 
-    if (showPointLabels) {
-      // One name per model, pinned to the same anchor effort the 2D chart labels.
-      for (const label of buildSeriesLabels(data)) {
-        const anchor = data.pointById.get(label.pointId)
+    // One name per model, pinned to the same anchor effort the 2D chart labels.
+    for (const label of buildSeriesLabels(data)) {
+      const anchor = data.pointById.get(label.pointId)
 
-        if (!anchor) continue
+      if (!anchor) continue
 
-        items.push({
-          key: `point-${label.key}`,
-          text: label.name,
-          effort: label.effort,
-          color: label.color,
-          kind: "point",
-          base: positions[anchor.index].clone().setY(positions[anchor.index].y + 0.11),
-          pointId: label.pointId,
-          pointIds: label.ids,
-        })
-      }
+      items.push({
+        key: `point-${label.key}`,
+        text: label.name,
+        effort: label.effort,
+        color: label.color,
+        kind: "point",
+        base: positions[anchor.index].clone().setY(positions[anchor.index].y + 0.11),
+        series: data.series.find((series) => series.key === label.key),
+        pointIds: label.ids,
+      })
     }
 
     return items
-  }, [data, info, metrics, positions, showPointLabels, sources])
+  }, [data, info, metrics, positions, sources])
 
   const activePoint = activeId == null ? null : (data.pointById.get(activeId) ?? null)
   const activeExamples =
     activePoint == null ? undefined : examples?.countByModel.get(activePoint.model.model)
 
   useEffect(() => setWebgl(supportsWebGL()), [])
-
-  useEffect(() => {
-    // The plot, not the frame: a phone lays the frame out as `contents`, which has no width.
-    const container = plotRef.current
-
-    if (!container) return undefined
-
-    const observer = new ResizeObserver(([entry]) => {
-      setShowPointLabels(entry.contentRect.width >= POINT_LABEL_MIN_WIDTH)
-    })
-
-    observer.observe(container)
-
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     sceneRef.current.activeId = activeId
@@ -1459,7 +1622,12 @@ export function ComparisonChart3D({
         ))}
       </div>
 
-      <div ref={plotRef} className={cn(CHART_PLOT_CLASS, "w-full touch-none select-none")}>
+      {/* A finger dragged up or down scrolls the page and one dragged across turns the cube. The
+          orbit controls set `touch-action: none` inline, which would trap the page. */}
+      <div
+        ref={plotRef}
+        className={cn(CHART_PLOT_CLASS, "w-full touch-pan-y select-none **:touch-pan-y!")}
+      >
         {webgl === false ? (
           <div className="text-muted-foreground text-field absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
             <p>3D rendering is unavailable on this device.</p>
@@ -1518,6 +1686,7 @@ export function ComparisonChart3D({
               ) : null}
               <PlotPoints
                 data={data}
+                highlight={highlight}
                 positions={positions}
                 haloColor={colors.ring}
                 resolveColor={resolve}
@@ -1525,7 +1694,14 @@ export function ComparisonChart3D({
                 onHover={hover}
                 onPick={pick}
               />
-              <LabelProjector items={labelItems} nodes={labelNodes} scene={sceneRef} />
+              <LabelProjector
+                data={data}
+                highlight={highlight}
+                items={labelItems}
+                nodes={labelNodes}
+                positions={positions}
+                scene={sceneRef}
+              />
               <TooltipAnchor
                 card={tooltipCard}
                 data={data}
@@ -1582,7 +1758,7 @@ export function ComparisonChart3D({
                   }}
                 >
                   {item.text}
-                  {item.effort ? (
+                  {item.kind === "point" ? (
                     <span
                       className="text-muted-foreground block font-medium tracking-wide"
                       style={{ fontSize: chartFontRem(LABEL_EFFORT_SIZE) }}
