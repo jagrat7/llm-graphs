@@ -26,6 +26,9 @@ export const usageBoardQuery = ({ source, kind, category }: UsageBoardKey) =>
     staleTime: 5 * 60 * 1000,
   })
 
+/** What the page shows with nothing chosen, so it can load alongside the index that names it. */
+export const OPENING_BOARD: UsageBoardKey = { source: "all", kind: "api", category: null }
+
 export const USAGE_MEASURES = ["api", "mentions"] as const
 
 export type UsageMeasure = (typeof USAGE_MEASURES)[number]
