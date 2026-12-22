@@ -1,3 +1,13 @@
 # https://www.robotstxt.org/robotstxt.html
-User-agent: *
+
+# These read a shared link once, to preview it, so they may open a filtered page.
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+User-agent: Slackbot
+User-agent: Discordbot
 Disallow:
+
+# The filters on Examples combine into endless addresses for the same posts.
+User-agent: *
+Disallow: /examples?

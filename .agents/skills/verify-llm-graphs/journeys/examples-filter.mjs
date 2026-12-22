@@ -25,7 +25,7 @@ export default async function examplesFilter({ page, step, check }) {
   }
   const tabModels = (key) =>
     page
-      .locator(`section[id="${key}"] ul a .truncate`)
+      .locator(`section[id="${key}"] ul button .truncate`)
       .evaluateAll((names) => names.map((name) => name.textContent ?? ""))
   const open = async (path) => {
     await page.goto(path)

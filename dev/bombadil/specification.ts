@@ -259,8 +259,8 @@ const page = extract((state) => {
       categoryModels:
         examplesSections.length > 0
           ? examplesSections.flatMap((section) =>
-              Array.from(section.querySelectorAll("a[data-model]"), (link) =>
-                link.getAttribute("data-model"),
+              Array.from(section.querySelectorAll("button[data-model]"), (row) =>
+                row.getAttribute("data-model"),
               ),
             )
           : null,
