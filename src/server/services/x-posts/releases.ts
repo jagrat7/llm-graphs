@@ -33,6 +33,12 @@ const keyOf = (text: string) =>
 /** When a model came out, or else when OpenRouter first listed it. */
 export const knownDate = (model: DiscoveryModel) => model.releaseDate ?? model.listedAt ?? ""
 
+/** A dated entry before one without a date, then the shorter id. */
+function filesBefore(left: DiscoveryModel, right: DiscoveryModel) {
+  const [dated, otherDated] = [knownDate(left) !== "", knownDate(right) !== ""]
+  return dated === otherDated ? left.id.length < right.id.length : dated
+}
+
 const escaped = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 
 /** Whether `longer` is a further version of `key`, as "muse image 2" is of "muse image". */
@@ -47,7 +53,7 @@ export function releasesOf(models: ReadonlyArray<DiscoveryModel>) {
     const held = byKey.get(key)
     const telling = key.includes(" ") && !EVERYDAY_PHRASES.has(key)
     const entries = [...(held?.entries ?? []), model]
-    const filed = held && held.model.id.length <= model.id.length ? held.model : model
+    const filed = held && !filesBefore(model, held.model) ? held.model : model
     byKey.set(key, { key, says: held?.says ?? says, telling, model: filed, entries })
   }
   const all = [...byKey.values()]

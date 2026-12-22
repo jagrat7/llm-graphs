@@ -4,11 +4,15 @@ import { expect } from "vitest"
 import type { DiscoveryModel } from "./discovery"
 import { releasesOf } from "./releases"
 
-const entry = (id: string, name: string): DiscoveryModel => ({
+const entry = (
+  id: string,
+  name: string,
+  releaseDate: string | null = "2026-12-11",
+): DiscoveryModel => ({
   id,
   name,
   vendor: null,
-  releaseDate: "2026-12-11",
+  releaseDate,
   makes: null,
 })
 
@@ -69,6 +73,25 @@ it.prop([
           .toSorted(),
       ).toEqual(expected.toSorted())
     }
+  },
+)
+
+it.prop([
+  fc.uniqueArray(fc.tuple(fc.integer({ min: 1, max: 30 }), fc.boolean()), {
+    selector: ([length]) => length,
+    minLength: 1,
+  }),
+])(
+  "files a release's posts under its shortest id with a date, or its shortest without one",
+  (entries) => {
+    const models = entries.map(([length, dated]) =>
+      entry("m".repeat(length), "Muse Wonder", dated ? "2026-12-11" : null),
+    )
+    const dated = entries.filter(([, isDated]) => isDated)
+    const lengths = (dated.length > 0 ? dated : entries).map(([length]) => length)
+    const [release] = releasesOf(models).all
+    expect(release.model.id).toHaveLength(Math.min(...lengths))
+    expect(release.entries).toEqual(models)
   },
 )
 

@@ -444,20 +444,22 @@ function novaPosts(count: number) {
 const NOVA_DAY = "2026-12-01T00:00:00.000Z"
 const DISCOVERED_AT = Date.parse("2026-12-02T06:00:00Z")
 
-const novaAnswers = (category: Record<string, number>) => (body: unknown) => {
-  const { questions } = z.object({ questions: z.record(z.string(), z.unknown()) }).parse(body)
-  const credits = Object.keys(questions).filter((key) => key.startsWith("credited:"))
-  return {
-    answers: {
-      verdict: { choice: "output", probabilities: { output: 0.95 } },
-      category: { choice: "coding", probabilities: category },
-      suitable: { noul: 0.9 },
-      writing: { noul: 0 },
-      automation: { noul: 0 },
-      ...Object.fromEntries(credits.map((key) => [key, { noul: 0.95 }])),
-    },
+const novaAnswers =
+  (category: Record<string, number>, credit = 0.95) =>
+  (body: unknown) => {
+    const { questions } = z.object({ questions: z.record(z.string(), z.unknown()) }).parse(body)
+    const credits = Object.keys(questions).filter((key) => key.startsWith("credited:"))
+    return {
+      answers: {
+        verdict: { choice: "output", probabilities: { output: 0.95 } },
+        category: { choice: "coding", probabilities: category },
+        suitable: { noul: 0.9 },
+        writing: { noul: 0 },
+        automation: { noul: 0 },
+        ...Object.fromEntries(credits.map((key) => [key, { noul: credit }])),
+      },
+    }
   }
-}
 
 it("finds a new model's posts by the name people use and keeps them, however many times a board lists it", async () => {
   network.bluesky.clear()
@@ -481,4 +483,37 @@ it("says a run is broken when a model's posts show its output and every one is d
     trending: [{ outputs: STARVED_OUTPUTS, kept: 0 }],
     broken: [expect.stringContaining("Claude Nova 2 got no example")],
   })
+})
+
+it("doesn't blame the filters for posts that credit another model, and counts a post for the one that got it", async () => {
+  network.bluesky.clear()
+  novaPosts(STARVED_OUTPUTS)
+  network.jev = novaAnswers({ coding: 0.95 }, 0.2)
+  expect(await discover(runs, DISCOVERED_AT)).toMatchObject({
+    accepted: [],
+    trending: [{ found: STARVED_OUTPUTS, outputs: 0, kept: 0 }],
+    broken: [],
+  })
+
+  const rival = { ...runs[0], id: "vega-3", name: "Vega 3" }
+  const [key, post] = [...network.bluesky][0] ?? []
+  const view = z.looseObject({ record: z.looseObject({}) }).parse(post)
+  network.bluesky.clear()
+  network.bluesky.set(`${key}x`, {
+    ...view,
+    uri: `at://${DID}/app.bsky.feed.post/3n3lxewjoz222`,
+    record: { ...view.record, text: "I asked Nova 2 and Vega 3, and Vega 3 made this game" },
+  })
+  network.jev = (body) => {
+    const { answers } = novaAnswers({ coding: 0.95 })(body)
+    return { answers: { ...answers, "credited:nova-2": { noul: 0.1 } } }
+  }
+  const { trending, accepted } = await discover([...runs, rival], DISCOVERED_AT)
+  expect(accepted).toMatchObject([{ model: "vega-3" }])
+  expect(new Map(trending.map(({ model, kept }) => [model, kept]))).toEqual(
+    new Map([
+      ["Claude Nova 2", 0],
+      ["Vega 3", 1],
+    ]),
+  )
 })

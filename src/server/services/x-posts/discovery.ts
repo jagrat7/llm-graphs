@@ -118,7 +118,7 @@ export type DiscoveryReport = {
   trending: Array<Coverage>
 }
 
-/** Of the new posts found for a model, how many show an output, and how many were kept. */
+/** Of the new posts found for a model, how many show its output, and how many posts it got. */
 export type Coverage = { model: string; found: number; outputs: number; kept: number }
 
 const JEV_URL = "https://api.typesafe.ai/v1/systemone"
@@ -852,7 +852,12 @@ async function screening(
     try {
       const screened = await screenPost(post, model, family)
       steps.worked("Screening")
-      if (screened.verdict === "output" && screened.pOutput >= MIN_P_OUTPUT)
+      const credit = screened.credited[model.id] ?? 0
+      if (
+        screened.verdict === "output" &&
+        screened.pOutput >= MIN_P_OUTPUT &&
+        credit >= MIN_P_CREDITED
+      )
         coverageOf(model).outputs++
       const verdict = judge(screened, model, family)
       if (!verdict) return
@@ -865,7 +870,7 @@ async function screening(
         !leadMedia(post.content).some((item) => item.kind === "video" && item.videoUrl)
       )
         return
-      coverageOf(model).kept++
+      coverageOf(verdict.model).kept++
       accept({
         url: post.url,
         alt: post.alt ?? `Output from ${verdict.model.name}`,
