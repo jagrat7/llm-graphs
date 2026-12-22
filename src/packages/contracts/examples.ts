@@ -74,3 +74,6 @@ export const MAX_SEEN = 10_000
 
 /** How long `job_runs` keeps a claimed run. */
 export const JOB_RUNS_KEEP_MS = 30 * DAY_MS
+
+/** Every post on the examples page, which the browser fetches once the page is up. */
+export const EXAMPLE_POSTS_PATH = "/api/x-posts/posts"

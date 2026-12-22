@@ -129,6 +129,11 @@ Every change to the examples is one Neon transaction that also adds one to the `
 - **Caps** are `KEEP_PER_MODEL`, `KEEP_PER_AUTHOR` and `KEEP_OFF_X` in the contracts, applied by `shownPosts`: 24 posts per model and category, 4 per author, and the first 3 places for the best posts off X. Changing them changes no data.
 - **One card per quoted video.** When a post attaches nothing and quotes another kept post for its picture or video, `shownPosts` leaves the quoting one out.
 
+The page and its posts travel apart:
+
+- **The index** (`api.xPosts.examples`) holds the groups, the models, one logo per vendor, and what orders each post. The Graphs page counts posts from it alone.
+- **The posts** are plain JSON at `/api/x-posts/posts`, tagged by a hash of their content, so a browser asks each visit and gets a `304` until one changes. `/examples` itself carries only the posts it draws, at most `FIRST_CARDS` in each section, and the browser fetches the rest once it has hydrated. Until they arrive a filter waits only when it needs one the page didn't open with, and if they can't be fetched the page keeps the ones it has.
+
 ### Finding posts
 
 Discovery looks for the new models people post about, not the newest ones:

@@ -15,7 +15,7 @@ import { forgetView } from "../services/x-posts/view"
 import { parsePost } from "../services/x-posts/x-posts"
 import { handleMcp } from "./mcp"
 import { snapshot } from "./models"
-import { examples, refreshExamples } from "./x-posts"
+import { examples, refreshExamples, taggedPosts } from "./x-posts"
 
 // Without Start's compiler a server function can't run in a test, so each one runs its handler,
 // as it does on the server.
@@ -115,8 +115,9 @@ it("takes posts for a model only OpenRouter lists, and shows it with its vendor 
 
   await call("submit_posts", { model: "muse-film-9", posts: [FIRST], from: "user" })
 
-  const { groups, models } = await page()
+  const { groups, models, order } = await page()
   expect(groups).toMatchObject([{ category: "video", models: ["muse-film-9"], posts: [FIRST] }])
+  expect(order.map((post) => post.id)).toEqual([FIRST])
   expect(models).toMatchObject([
     { id: "muse-film-9", name: "Muse Film 9", vendor: "meta", best: {} },
   ])
@@ -162,6 +163,20 @@ it("moves posts kept before a board listed their model to the board's id, in the
   const moved = groups.find((group) => group.models[0] === "happy-horse-1-1")
   expect(moved?.posts.toSorted()).toEqual([FIRST, SECOND])
   expect(await call("list_posts", { model: "happy-horse-1-1" })).toMatchObject({ total: 2 })
+})
+
+it("keeps the posts' tag until a post changes, so a browser downloads them only then", async () => {
+  await db.insert(posts).values([kept(FIRST, "happy-horse-1-1", "Happy Horse 1.1")])
+  await refreshExamples("all")
+  const before = await taggedPosts()
+  expect(before?.posts.map((post) => post.id)).toEqual([FIRST])
+  expect((await taggedPosts())?.tag).toBe(before?.tag)
+
+  network.x.set(FIRST, xStatus(FIRST, { likes: 123_456 }))
+  await refreshExamples("all")
+  const after = await taggedPosts()
+  expect(after?.posts).toMatchObject([{ id: FIRST, likes: 123_456 }])
+  expect(after?.tag).not.toBe(before?.tag)
 })
 
 it("doesn't list a model again when several of the app's entries share its name", async () => {
