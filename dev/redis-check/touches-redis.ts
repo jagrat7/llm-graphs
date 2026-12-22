@@ -21,6 +21,8 @@ const CACHE = "src/server/services/cache/cache.ts"
 /** Files that shape how the server reaches Redis, or the check itself, whatever in them changed. */
 const ALWAYS = [
   "dev/redis-check/",
+  "dev/pages.ts",
+  "dev/serve-build.ts",
   ".github/workflows/redis-check.yml",
   "compose.yaml",
   "vite.config.ts",
