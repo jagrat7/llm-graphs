@@ -1,32 +1,13 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import type { RankedBoard, UsageSourceName, UsageView } from "#/server/api"
+import type { UsageIndex, UsageSourceName } from "#/server/api"
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
 import { chooseBoard } from "#/ui/lib/usage"
 
 const CATEGORIES = ["coding", "image", "video"] as const satisfies ReadonlyArray<CategoryKey>
 const API_SOURCES = ["openRouter", "vercel"] as const satisfies ReadonlyArray<UsageSourceName>
-
-function board(
-  source: RankedBoard["source"],
-  kind: RankedBoard["kind"],
-  category: RankedBoard["category"],
-): RankedBoard {
-  return {
-    source,
-    kind,
-    category,
-    unit: kind === "api" ? "tokenShare" : "posts",
-    cadence: null,
-    days: [],
-    window: { from: "2026-12-01", to: "2026-12-07" },
-    asOf: "2026-12-07",
-    sources: source === "all" ? [...API_SOURCES] : [source],
-    rows: [],
-  }
-}
 
 /** Some API boards per category and source, so chips differ in what they have. */
 const viewArbitrary = fc
@@ -36,12 +17,13 @@ const viewArbitrary = fc
     ),
   )
   .map(
-    (cells): UsageView => ({
+    (cells): UsageIndex => ({
       boards: [
-        ...cells.map(({ source, category }) => board(source, "api", category)),
-        board("bluesky", "mentions", null),
+        ...cells.map(({ source, category }) => ({ source, kind: "api" as const, category })),
+        { source: "bluesky", kind: "mentions", category: null },
       ],
       models: [],
+      logos: {},
       sources: [
         ...API_SOURCES.map((name) => ({
           name,

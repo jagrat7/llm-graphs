@@ -151,7 +151,7 @@ describe("UsageService.view", () => {
 
     const sonnet = view.models.find((model) => model.id === "claude-sonnet-5-5")
     expect(sonnet?.vendor).toBe("anthropic")
-    expect(sonnet?.logo).toBe(catalog.logos.anthropic)
+    expect(view.logos.anthropic).toBe(catalog.logos.anthropic)
     expect(view.models.find((model) => model.id === "quokka-2-mini")?.vendor).toBeNull()
 
     expect(view.sources.map((source) => [source.name, source.attribution])).toEqual([
@@ -175,6 +175,52 @@ describe("UsageService.view", () => {
     expect(
       requested.filter((url) => url === "https://usage.test/openrouter/ranking.json"),
     ).toHaveLength(1)
+  })
+
+  it("is built once while its sources stay the same, and again when one changes", async () => {
+    const url = "https://usage.test/openrouter/ranking.json"
+    const publish = (share: number) =>
+      site.set(url, {
+        days: DAYS,
+        models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share }],
+      })
+    const clock = { now: Date.parse("2026-12-04T00:00:00Z") }
+    useSourceCache(new SourceCache(new MemoryStore(() => clock.now), () => clock.now))
+    const request = { catalog, sources: [openRouter] }
+    publish(12)
+    const first = await UsageService.view(request)
+    expect(await UsageService.view(request)).toBe(first)
+
+    publish(20)
+    clock.now += openRouter.refreshWindowMs + 1
+    await vi.waitFor(async () => {
+      expect((await UsageService.view(request)).boards[0].rows[0].value).toBe(20)
+    })
+  })
+})
+
+describe("UsageService.board", () => {
+  it("answers every board the index names, and null for one it doesn't", async () => {
+    for (const source of ["openrouter", "vercel"]) {
+      site.set(`https://usage.test/${source}/ranking.json`, {
+        days: DAYS,
+        models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share: 12 }],
+      })
+    }
+    const request = { catalog, sources: [openRouter, vercel] }
+
+    const { boards } = await UsageService.view(request)
+    const index = await UsageService.index(request)
+
+    expect(
+      await Promise.all(index.boards.map((key) => UsageService.board({ ...request, key }))),
+    ).toEqual(boards)
+    expect(
+      await UsageService.board({
+        ...request,
+        key: { source: "openRouter", kind: "api", category: "video" },
+      }),
+    ).toBeNull()
   })
 })
 

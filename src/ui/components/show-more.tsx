@@ -15,20 +15,12 @@ import { RiArrowDownSLine, RiArrowUpSLine } from "@remixicon/react"
 
 import { Button } from "#/ui/components/ui/button"
 import { cn } from "#/ui/lib/utils"
+import { whenIdle } from "#/ui/lib/when-idle"
 
 const CAP_CLASS = "max-h-[min(44rem,80dvh)]"
 const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])"
 
 const FilledContext = createContext(true)
-
-function whenIdle(task: () => void) {
-  if (!("requestIdleCallback" in window)) {
-    const timer = setTimeout(task, 200)
-    return () => clearTimeout(timer)
-  }
-  const handle = requestIdleCallback(task, { timeout: 2000 })
-  return () => cancelIdleCallback(handle)
-}
 
 /** Content below the cap that the server leaves out of the page. It renders once the browser is
     first idle, or sooner when the reader reaches for the toggle. */

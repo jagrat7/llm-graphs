@@ -18,7 +18,8 @@ export const api = {
     info: providers.info,
   },
   usage: {
-    view: usage.view,
+    index: usage.index,
+    board: usage.board,
   },
   xPosts: {
     examples: xPosts.examples,
@@ -37,10 +38,11 @@ export type GraphPins = Awaited<ReturnType<typeof api.graphs.pins>>
 export type ProviderName = keyof ProvidersInfo["displayNames"]
 export type MetricKey = keyof ProvidersInfo["metricProviders"]
 export type ReasoningMode = ModelSnapshot["variants"][ProviderName][number]["mode"]
-export type UsageView = Awaited<ReturnType<typeof api.usage.view>>
+export type UsageIndex = Awaited<ReturnType<typeof api.usage.index>>
 export type {
   RankedBoard,
   RankedRow,
+  UsageBoardKey,
   UsageCategory,
   UsageChange,
   UsageModel,

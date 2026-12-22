@@ -1,12 +1,13 @@
 import { RiChat3Line, RiCodeSSlashLine, RiStackLine } from "@remixicon/react"
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { z } from "zod"
 
 import type {
   RankedBoard,
   RankedRow,
+  UsageIndex,
   UsageModel,
   UsageSourceInfo,
   UsageSourceName,
@@ -41,10 +42,12 @@ import {
   categoriesWithout,
   chooseBoard,
   isUsageMeasure,
+  usageBoardQuery,
   usageQuery,
   type UsageMeasure,
   type ViaOption,
 } from "#/ui/lib/usage"
+import { whenIdle } from "#/ui/lib/when-idle"
 
 const CATEGORY_KEYS: ReadonlyArray<CategoryKey> = CATEGORY_GRAPHS.map((graph) => graph.key)
 
@@ -70,8 +73,14 @@ const usageSearchSchema = z.object({
 
 export const Route = createFileRoute("/usage")({
   validateSearch: (search) => usageSearchSchema.parse(search),
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(usageQuery)
+  loaderDeps: ({ search: { category, measure, via } }) => ({ category, measure, via }),
+  loader: async ({ context: { queryClient }, deps }) => {
+    const view = await queryClient.ensureQueryData(usageQuery)
+    await Promise.all(
+      chooseBoard(view, deps).boards.map((board) =>
+        queryClient.ensureQueryData(usageBoardQuery(board)),
+      ),
+    )
   },
   head: () => ({ meta: [{ title: `Usage — ${APP_NAME}` }] }),
   component: UsagePage,
@@ -86,14 +95,14 @@ const MEASURES = [
 const MEASURE_ITEM_CLASS =
   "h-control-lg text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:ring-border/70 gap-1.5 px-3 hover:bg-transparent aria-pressed:shadow-xs aria-pressed:ring-1 max-sm:flex-1 [&_svg]:size-3.5!"
 
-function pickable(model: UsageModel): PickableModel {
+function pickable(model: UsageModel, logo: string | undefined): PickableModel {
   return {
     model: model.id,
     displayName: model.name,
     vendor: model.vendor,
     releaseDate: null,
     chartColor: vendorColor(model),
-    logoUrl: logoDataUrl(model.logo ?? undefined),
+    logoUrl: logoDataUrl(logo),
   }
 }
 
@@ -105,6 +114,18 @@ function searchable(text: string) {
     .trim()
 }
 
+function usePrefetchedBoards(view: UsageIndex | null) {
+  const queryClient = useQueryClient()
+  useEffect(
+    () =>
+      whenIdle(() => {
+        for (const board of view?.boards ?? [])
+          void queryClient.prefetchQuery(usageBoardQuery(board))
+      }),
+    [view, queryClient],
+  )
+}
+
 function UsagePage() {
   useMarkRouteHydrated()
   const { data: view } = useSuspenseQuery(usageQuery)
@@ -112,9 +133,16 @@ function UsagePage() {
   const navigate = Route.useNavigate()
   const [query, setQuery] = useState("")
   const choice = chooseBoard(view, search)
+  const boards = useSuspenseQueries({
+    queries: choice.boards.map(usageBoardQuery),
+    combine: (results) => results.flatMap((result) => result.data ?? []),
+  })
+  usePrefetchedBoards(view)
   const models = new Map((view?.models ?? []).map((model) => [model.id, model]))
   const sources = new Map((view?.sources ?? []).map((source) => [source.name, source]))
   const picked = search.models ?? []
+  const logoOf = (model: UsageModel | undefined) =>
+    model?.vendor == null ? undefined : view?.logos[model.vendor]
 
   function update(next: Partial<typeof search>) {
     void navigate({
@@ -126,13 +154,10 @@ function UsagePage() {
 
   // The boards' own models, plus any picked elsewhere, so a pick can still be seen and dropped.
   const offered = [
-    ...new Set([
-      ...choice.boards.flatMap((board) => board.rows.map((row) => row.model)),
-      ...picked,
-    ]),
+    ...new Set([...boards.flatMap((board) => board.rows.map((row) => row.model)), ...picked]),
   ].flatMap((id) => {
     const model = models.get(id)
-    return model ? [pickable(model)] : []
+    return model ? [pickable(model, logoOf(model))] : []
   })
   const words = searchable(query)
   const rowsOf = (board: RankedBoard) =>
@@ -145,7 +170,7 @@ function UsagePage() {
     const model = models.get(row.model)
     return {
       color: vendorColor(model ?? { hue: null }),
-      logoUrl: logoDataUrl(model?.logo ?? undefined),
+      logoUrl: logoDataUrl(logoOf(model)),
       vendorLabel: model?.vendor == null ? null : vendorLabel(model.vendor),
     }
   }
@@ -218,11 +243,11 @@ function UsagePage() {
       </div>
       {view == null ? (
         <DataState className="min-h-80" title="Usage isn't loading right now." />
-      ) : choice.boards.length === 0 ? (
+      ) : boards.length === 0 ? (
         <DataState className="min-h-80" title="No usage data yet." />
       ) : (
         <div className="mx-auto flex w-full max-w-248 flex-col gap-10">
-          {choice.boards.map((board, place) => (
+          {boards.map((board, place) => (
             <UsageBoard
               key={`${board.source}:${board.kind}:${board.category ?? ""}`}
               place={place}

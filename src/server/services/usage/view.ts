@@ -122,7 +122,6 @@ export function buildView(published: UsageBoards, catalog: UsageCatalog): UsageV
         vendor,
         hue: style.hue,
         ...(style.shade == null ? {} : { shade: style.shade }),
-        logo: vendor == null ? null : (catalog.logos[vendor] ?? null),
       }
       if (!models.has(model.id)) models.set(model.id, model)
       return { model, name, version, matched }
@@ -155,9 +154,14 @@ export function buildView(published: UsageBoards, catalog: UsageCatalog): UsageV
   const sites = lastOfEach(published.boards, summable)
   const summed = sites.length > 0 ? summedBoard(sites, identities) : null
 
+  const vendorsShown = new Set([...models.values()].flatMap((model) => model.vendor ?? []))
+
   return {
     boards: [combined, summed, ...boards].filter((board) => board != null),
     models: [...models.values()],
+    logos: Object.fromEntries(
+      Object.entries(catalog.logos).filter(([vendor]) => vendorsShown.has(vendor)),
+    ),
     sources: published.sources,
   }
 }
