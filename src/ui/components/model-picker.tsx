@@ -7,7 +7,7 @@ import {
   RiListCheck,
   RiSearchLine,
 } from "@remixicon/react"
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 
 import type { PickableModel } from "#/ui/lib/model-view"
 
@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/ui/comp
 import { Skeleton } from "#/ui/components/ui/skeleton"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { cn } from "#/ui/lib/utils"
+import { usePhoneLayout } from "#/ui/lib/viewport"
 
 /**
  * The picks are a key, three columns by three rows: fixed cells line up the way the axes'
@@ -59,16 +60,6 @@ const OVERFLOW_RULE_CLASS = cn(COLUMN_RULE_CLASS, "*:nth-[2n]:after:hidden")
  */
 const PHONE_KEY_CLASS =
   "max-sm:order-first max-sm:mb-1 max-sm:auto-rows-[minmax(var(--control-lg),auto)] max-sm:grid-cols-2 max-sm:gap-y-0 max-sm:*:after:hidden"
-
-/** The width below which the page has its phone layout, as Tailwind's `max-sm`. */
-const PHONE_WIDTH_QUERY = "(width < 40rem)"
-
-function watchPhoneWidth(onChange: () => void) {
-  const media = window.matchMedia(PHONE_WIDTH_QUERY)
-  media.addEventListener("change", onChange)
-
-  return () => media.removeEventListener("change", onChange)
-}
 
 /** Uneven on purpose: model names differ in length, so equal blocks read as fake. */
 const SKELETON_WIDTHS = ["w-20", "w-16", "w-24", "w-14", "w-20", "w-16", "w-24", "w-12", "w-20"]
@@ -143,13 +134,9 @@ export function ModelPicker({
   // Held by a tap on a phone's key until the next one. Wider layouts have no toggle to let it go,
   // so turning the phone sideways sets it aside.
   const [heldModel, setHeldModel] = useState<string | null>(null)
-  const phoneWidth = useSyncExternalStore(
-    watchPhoneWidth,
-    () => window.matchMedia(PHONE_WIDTH_QUERY).matches,
-    () => false,
-  )
+  const phoneLayout = usePhoneLayout()
   const highlightedModel =
-    hoveredModel ?? listModel ?? focusedModel ?? (phoneWidth ? heldModel : null)
+    hoveredModel ?? listModel ?? focusedModel ?? (phoneLayout ? heldModel : null)
   const isKey = onHighlightChange != null
 
   // A removed model takes its hold with it, so picking it again doesn't dim the chart.
@@ -329,7 +316,7 @@ export function ModelPicker({
                         size="sm"
                         disabled={disabled}
                         aria-label={all ? "Models, all shown" : `Models, ${value.length} selected`}
-                        className="text-foreground h-control-md gap-1 px-2"
+                        className="text-foreground h-control-md gap-1 px-2 max-sm:h-10"
                       />
                     }
                   >
@@ -448,7 +435,7 @@ export function ModelPicker({
                         aria-label={`Show ${hidden.length} more selected models`}
                         className={cn(
                           "text-muted-foreground h-chip w-full justify-start px-1.5",
-                          isKey && "max-sm:h-control-lg",
+                          isKey && "max-sm:h-control-sm",
                         )}
                       />
                     }

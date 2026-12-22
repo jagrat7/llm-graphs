@@ -35,7 +35,7 @@ export const CHART_TOOLBAR_CLASS =
   "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2 max-sm:contents"
 /** The chart's views on a phone, at the start of the row the Axes button ends. */
 const PHONE_VIEWS_CLASS = "max-sm:col-start-1 max-sm:row-start-2 max-sm:flex-nowrap"
-export const CHART_TOOLBAR_CONTROLS_CLASS = `flex flex-wrap items-center gap-2 max-sm:*:h-control-lg ${PHONE_VIEWS_CLASS}`
+export const CHART_TOOLBAR_CONTROLS_CLASS = `flex flex-wrap items-center gap-2 ${PHONE_VIEWS_CLASS}`
 export const CHART_TOOLBAR_ACTIONS_CLASS =
   "ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:col-span-2 max-sm:row-start-6 max-sm:ml-0 max-sm:justify-center"
 /**
@@ -51,7 +51,7 @@ export const CHART_TOOLBAR_MIDDLE_CLASS = `flex justify-center max-sm:justify-st
  * dark-only one. A phone drops the icon, except while a busy button's is spinning.
  */
 export const CHART_TOOLBAR_BUTTON_CLASS =
-  "max-sm:h-control-lg max-sm:px-3 max-sm:not-aria-busy:[&_svg]:hidden text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
+  "max-sm:px-3 max-sm:not-aria-busy:[&_svg]:hidden text-muted-foreground hover:bg-foreground/12! hover:text-foreground aria-expanded:bg-foreground/12 aria-expanded:text-foreground gap-1.5 border-0 [&_svg]:size-3.5!"
 export const TABLE_WIDTH_CLASS = "w-full min-w-[52rem]"
 /**
  * Every leaderboard cell, heading row included, shared with its skeleton so the loading

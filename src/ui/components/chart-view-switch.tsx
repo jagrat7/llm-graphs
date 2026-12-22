@@ -17,7 +17,7 @@ const VIEW_OPTIONS = [
  * a phone shows it instead of the icon.
  */
 const VIEW_ITEM_CLASS =
-  "size-8 px-0 max-sm:h-control-lg max-sm:w-auto max-sm:px-2.5 text-muted-foreground hover:bg-foreground/12 hover:text-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground"
+  "size-8 px-0 max-sm:h-control-sm max-sm:w-auto max-sm:px-2.5 text-muted-foreground hover:bg-foreground/12 hover:text-foreground aria-pressed:bg-foreground/12 aria-pressed:text-foreground"
 
 /** Redraws the 2D chart as another kind of graph, from the middle of its toolbar. */
 export function ChartViewSwitch({

@@ -1,23 +1,6 @@
-import { useEffect, useState } from "react"
+import { useMediaQuery } from "#/ui/lib/viewport"
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"
-
-function prefersReducedMotion() {
-  return typeof window === "undefined" ? true : window.matchMedia(REDUCED_MOTION_QUERY).matches
-}
-
+/** Still until the browser says otherwise, so nothing moves for a reader who asked it not to. */
 export function useReducedMotion() {
-  const [reduceMotion, setReduceMotion] = useState(prefersReducedMotion)
-
-  useEffect(() => {
-    const media = window.matchMedia(REDUCED_MOTION_QUERY)
-    const update = () => setReduceMotion(media.matches)
-
-    update()
-    media.addEventListener("change", update)
-
-    return () => media.removeEventListener("change", update)
-  }, [])
-
-  return reduceMotion
+  return useMediaQuery("(prefers-reduced-motion: reduce)", true)
 }
