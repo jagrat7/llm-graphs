@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fc, it } from "@fast-check/vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, vi } from "vitest"
 
 import type { Model } from "#/ui/lib/model-view"
 
@@ -26,6 +26,17 @@ function makeModel(model: string): Model {
 }
 
 const models = [makeModel("alpha"), makeModel("beta"), makeModel("gamma")]
+
+/** jsdom has no layout, so the width the picker asks about is set here. */
+function setPhoneWidth(phone: boolean) {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: phone,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+
+beforeEach(() => setPhoneWidth(false))
 
 afterEach(() => {
   cleanup()
@@ -63,24 +74,34 @@ const entry = (id: string) => pill(makeModel(id).displayName)
 describe("model picker highlight", () => {
   const ids = ["alpha", "beta", "gamma"]
   const action = fc.tuple(
-    fc.constantFrom("enter", "leave", "focus", "blur", "blurToRemove", "deselect", "select"),
+    fc.constantFrom("enter", "leave", "focus", "blur", "blurToRemove", "tap", "deselect", "select"),
     fc.constantFrom(...ids),
   )
 
-  it.prop([fc.array(action, { maxLength: 14 })], {
-    numRuns: 30,
+  it.prop([fc.array(action, { maxLength: 14 }), fc.boolean()], {
+    numRuns: 40,
     examples: [
       [
         [
           ["focus", "beta"],
           ["blurToRemove", "beta"],
         ],
+        false,
+      ],
+      [
+        [
+          ["tap", "beta"],
+          ["tap", "gamma"],
+          ["tap", "gamma"],
+        ],
+        true,
       ],
     ],
   })(
-    "reports the hovered pill, else the focused one, and forgets a pill once it is removed",
-    (actions) => {
+    "reports the hovered pill, else the focused one, else on a phone the tapped one, and forgets a pill once it is removed",
+    (actions, phone) => {
       cleanup()
+      setPhoneWidth(phone)
       const pickable = ids.map(makeModel)
       const onHighlightChange = vi.fn()
       const element = (picked: Array<string>) => (
@@ -95,6 +116,9 @@ describe("model picker highlight", () => {
       let selected = [...ids]
       let hovered: string | null = null
       let focused: string | null = null
+      let held: string | null = null
+      const toggle = (id: string) =>
+        screen.getByRole("button", { name: `Highlight ${makeModel(id).displayName}` })
 
       for (const [kind, id] of actions) {
         const shown = selected.includes(id)
@@ -107,6 +131,15 @@ describe("model picker highlight", () => {
           view.rerender(element(selected))
           if (hovered === id) hovered = null
           if (focused === id) focused = null
+          if (held === id) held = null
+        } else if (kind === "tap" && shown) {
+          // A tap also reports the finger arriving and leaving, and may leave focus behind.
+          fireEvent.pointerEnter(entry(id), { pointerType: "touch" })
+          fireEvent.pointerLeave(entry(id), { pointerType: "touch" })
+          if (hovered === id) hovered = null
+          fireEvent.focus(toggle(id))
+          fireEvent.click(toggle(id))
+          held = held === id ? null : id
         } else if (kind === "enter" && shown) {
           fireEvent.pointerEnter(entry(id))
           hovered = id
@@ -124,7 +157,12 @@ describe("model picker highlight", () => {
           fireEvent.blur(entry(id), { relatedTarget: entry(id).querySelector("button") })
         }
 
-        expect(onHighlightChange.mock.lastCall?.[0] ?? null).toBe(hovered ?? focused)
+        expect(onHighlightChange.mock.lastCall?.[0] ?? null).toBe(
+          hovered ?? focused ?? (phone ? held : null),
+        )
+        expect(selected.filter((each) => toggle(each).ariaPressed === "true")).toEqual(
+          selected.filter((each) => each === held),
+        )
       }
     },
   )

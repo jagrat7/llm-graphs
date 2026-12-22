@@ -170,9 +170,9 @@ Model marks take their hue from the vendor's brand; lightness and chroma come fr
 
 ## Layout
 
-The page is a centred column, at most 120rem wide, with 16px gutters (24px from `sm`, 40px from `2xl`). The comparison page fills the viewport: the controls strip sits on top and the chart takes the remaining height, with a 32rem floor (70svh on phones).
+The page is a centred column, at most 120rem wide, with 16px gutters (24px from `sm`, 40px from `2xl`). The comparison page fills the viewport: the controls strip sits on top and the chart takes the remaining height, with a 32rem floor. On a phone the page reads chips, a row with the chart's views and an **Axes** button, the plot (at least 58svh), the model key, the model search, then Examples, Import and Share. Axes opens a bottom sheet with the axis pickers and the chart's log and Pareto switches; it leaves the page behind it undimmed, since every pick redraws the plot.
 
-The controls strip is two equal halves around a vertical rule: the axes on the left, the model picker on the right, each as wide as the wider of the two, centred over the chart. Below 56rem the halves stack.
+The controls strip is two equal halves around a vertical rule: the axes on the left, the model picker on the right, each as wide as the wider of the two, centred over the chart. Below 56rem the halves stack; a phone keeps only the picker, under the chart.
 
 Control heights follow a four-step ladder: 24, 28, 32 and 36px on a fine pointer (`control-sm` to `control-xl`); 36, 40, 44 and 44px on a coarse pointer, and 44px throughout on a phone, so a call site never restates a touch size. A field that leads its row takes `xl`; a field inside a panel keeps `lg`. Chips are 24px (32px on touch).
 
@@ -216,7 +216,7 @@ Tight drafted corners: 0.3rem in light (sm is 0.3rem − 3px, md 0.3rem − 1px,
 
 ### Model picker (signature)
 
-A search bar at `xl` with a `/` shortcut hint and a count button that opens the full checklist, over a three-by-three key of the picks. Each pick is an open cell at chip height, with no outline, so the key reads as a legend on the paper rather than nine more controls: its vendor's logo and its name, with a muted fill and a remove button over the end of the name on hover. The logo rests in grey so the key doesn't compete with the chart, and takes its vendor colour on hover or focus, when the chart highlights that model too (touch keeps the colour, having no hover). More than nine picks give the last cell to "+N more". Search results say **Add** or **Remove**.
+A search bar at `xl` with a `/` shortcut hint and a count button that opens the full checklist, over a three-by-three key of the picks. Each pick is an open cell at chip height, with no outline, so the key reads as a legend on the paper rather than nine more controls: its vendor's logo and its name, with a muted fill and a remove button over the end of the name on hover. The logo rests in grey so the key doesn't compete with the chart, and takes its vendor colour on hover or focus, when the chart highlights that model too (touch keeps the colour, having no hover). On a phone the key has two columns of whole names and no remove buttons; a tap holds a model's highlight until the next tap. More than nine picks give the last cell to "+N more". Search results say **Add** or **Remove**.
 
 ### Popovers / Menus
 

@@ -191,7 +191,12 @@ export function ChartFrame({
     <div ref={frameRef} className={CHART_LOADED_FRAME_CLASS} data-chart-frame="loaded">
       <LogoMasks logoClass={logoClass} />
       <div className={cn(CHART_TOOLBAR_CLASS, viewSwitch != null && CHART_TOOLBAR_SPLIT_CLASS)}>
-        <div className={cn(CHART_TOOLBAR_CONTROLS_CLASS, "max-sm:hidden")}>{controls}</div>
+        <div
+          data-slot="chart-controls"
+          className={cn(CHART_TOOLBAR_CONTROLS_CLASS, "max-sm:hidden")}
+        >
+          {controls}
+        </div>
         {controlsSlot ? createPortal(controls, controlsSlot) : null}
         {viewSwitch != null ? <div className={CHART_TOOLBAR_MIDDLE_CLASS}>{viewSwitch}</div> : null}
         <div className={CHART_TOOLBAR_ACTIONS_CLASS}>

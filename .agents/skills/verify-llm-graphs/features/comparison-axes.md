@@ -19,6 +19,7 @@ A reader chooses which metric each axis plots and which benchmark supplies it. T
 
 - Open `X-axis metric`, `Y-axis metric`, or `Add Z axis` and choose a metric.
 - Open `Y-axis data source` (or the X/Z one when shown) and choose a benchmark.
+- On a phone, open the pickers from the toolbar's `Axes` button first; they and the log and Pareto switches are in its sheet.
 - Choose `Swap the X and Y axes` between two rows.
 - Choose `Remove Z axis and return to the 2D chart`.
 - Open a link carrying `x`, `y`, `z`, and `*Source` params.
@@ -39,6 +40,7 @@ Preconditions:
 - **Unknown metric.** Run `llmg page '/?x=bogus&y=score' --name axes-invalid`. `axes.x.metric` is `cost`, the default.
 - **Interactive changes (browser).** Choose a metric from `X-axis metric`, a benchmark from `Y-axis data source`, `Swap the X and Y axes`, `Add Z axis`, then `Remove Z axis and return to the 2D chart`. After each step the URL params match the control, `[data-chart-frame="loaded"]` redraws, and the Z steps animate between 2D and the cube. Choosing `Compare token price` on the unavailable state lands on `x=price`.
 - **Category row (browser).** Run `CHIP=Video SOURCE=designArenaVideo llmg browse category-row.mjs`. On a 390px phone the row is one line wider than it shows and the page doesn't scroll sideways; choosing the chip lands on `ySource=<SOURCE>` with the chip filled and in view, still after a reload. The Examples page's row (`Examples by category`) is checked for one line too.
+- **Phone sheet (browser).** Run `llmg browse phone-axes.mjs --phone`, and again with `W=320`. The plot starts near the top, the pickers are only in the `Axes` sheet, each change there reaches the link with the sheet still open, and its menus stay on screen.
 - **Rating arena (browser).** Run `SOURCE=artificialAnalysisVideo LABEL='Artificial Analysis Video Arena' CHIP=Video BOARD=designArenaVideo BOARD_LABEL='DesignArena Video' llmg browse rating-arena.mjs`. Choosing the arena from the Video chart keeps X on cost, now via DesignArena Video, draws points with no empty state, and keeps the chip filled; choosing the chip again goes back to DesignArena. `llmg page '/?x=cost&y=score&ySource=artificialAnalysisVideo'` shows the same `via` under each axis.
 - **A subject going live (browser).** Copy `journeys/category-chip.mjs` out of the checkout first, since the commit before has none. On the commit before, run `CHIP='Text to speech' EXPECT=soon llmg browse <copied path>`; back on this commit, run `CHIP='Text to speech' SOURCE=designArenaTts llmg browse category-chip.mjs`. Before, the chip is a disabled `soon` span; after, it is a link that opens its chart with points and vendor logos, filled, in light, dark and on a phone without page overflow.
 - **Proof.** Keep `axes-default` and `axes-source` facts side by side, plus the `axes-unavailable` facts with the recovery action.
