@@ -5,10 +5,10 @@ import type { PlotData } from "#/ui/lib/comparison-plot-data"
 import { ChartFrame, useLogoClass, type ChartViewProps } from "#/ui/components/chart-frame"
 import { barDefinition, barsMinWidth, phoneBarsMinWidth } from "#/ui/lib/bar-definition"
 import { barAxisDescription } from "#/ui/lib/chart-axes"
-import { usePhone } from "#/ui/lib/device"
 import { formatMetric } from "#/ui/lib/metrics"
 import { usePointReach } from "#/ui/lib/use-point-reach"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
+import { usePhoneLayout } from "#/ui/lib/viewport"
 
 function describeBars(data: PlotData) {
   const modelNoun = data.modelCount === 1 ? "model" : "models"
@@ -36,7 +36,7 @@ export function BarChart({
   const logoClass = useLogoClass(data)
   const pinnable = frame.examples != null
   const reach = usePointReach()
-  const phone = usePhone()
+  const phone = usePhoneLayout()
   const plot = useMemo(() => {
     const spread = flat === "x" ? "y" : "x"
     // Bars keep a readable width on a narrow screen, which scrolls sideways to reach them.

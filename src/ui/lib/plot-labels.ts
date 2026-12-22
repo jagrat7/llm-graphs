@@ -1,6 +1,7 @@
 import type { PlotData, PlotPoint, PlotSeries } from "#/ui/lib/comparison-plot-data"
 
 import { CHART_POINT_LABEL_SIZE } from "#/ui/lib/chart-styles"
+import { PHONE_LAYOUT_WIDTH } from "#/ui/lib/viewport"
 
 /**
  * One annotation per model, pinned to the run's anchor effort: the model name over a
@@ -43,7 +44,7 @@ export const NARROW_LABEL_TYPE: LabelType = {
   width: (text, size) => Array.from(text).reduce((sum, glyph) => sum + glyphRatio(glyph), 0) * size,
 }
 /** A chart narrower than this is a phone's: names step up and search harder for room. */
-export const NARROW_CHART_WIDTH = 640
+export const NARROW_CHART_WIDTH = PHONE_LAYOUT_WIDTH
 /** Baseline-to-baseline slack between the name and its effort line. */
 export const LABEL_LINE_GAP = 1
 /** Distance from the anchor marker's edge to the nearest edge of the label block. */
