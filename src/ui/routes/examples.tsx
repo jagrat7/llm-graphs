@@ -327,7 +327,7 @@ function CategoryExamples({
           <h2 id={headingId} className="text-title font-medium">
             <a
               href={`#${graph.key}`}
-              className="max-sm:min-h-control-lg flex items-center gap-2 underline-offset-4 hover:underline"
+              className="max-sm:min-h-control-sm flex items-center gap-2 underline-offset-4 hover:underline"
             >
               <CategoryIcon category={graph.key} className="size-4" />
               {graph.label}
@@ -338,10 +338,7 @@ function CategoryExamples({
               to="/"
               search={{ ...search, models: charted.length > 0 ? charted : undefined }}
               aria-label={`${graph.label} chart`}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "max-sm:h-control-lg ms-auto",
-              )}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ms-auto")}
             >
               <RiLineChartLine aria-hidden="true" />
               Chart

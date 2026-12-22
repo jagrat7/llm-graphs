@@ -95,7 +95,7 @@ export const POST_DIALOG_BODY_CLASS =
 export const CAPTION_CLASS = "@container flex min-w-0 grow flex-col gap-1 px-2.5 pt-2 pb-2.5"
 /** A finger-high link on a phone. `CREDIT_ROW_CLASS` lets it reach into the caption's padding. */
 export const CREDIT_LINK_CLASS =
-  "text-muted-foreground hover:text-foreground text-2xs max-sm:text-control max-sm:min-h-control-lg relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm max-sm:[&_svg]:size-3.5"
+  "text-muted-foreground hover:text-foreground text-2xs max-sm:text-control max-sm:min-h-control-sm relative flex min-h-5 max-w-full items-center gap-1 self-start rounded-sm max-sm:[&_svg]:size-3.5"
 export const CREDIT_ROW_CLASS = "max-sm:-mb-2.5"
 export const POST_STATS_CLASS = cn(
   COUNT_TEXT_CLASS,
