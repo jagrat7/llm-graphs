@@ -5,7 +5,7 @@ import { DAY_MS, MAX_RUNS, MAX_SEEN, QUESTIONS_VERSION, RULES_VERSION } from "#/
 import { requireDatabase, type Database } from "../db/client"
 import { discoveryRuns, posts, seenPosts } from "../db/schema"
 import { judge, showsOutputOf, type Drop, type Evidence } from "./judge"
-import { knownDate } from "./releases"
+import { knownDate, type Entry } from "./releases"
 
 /** Of the new posts found for a model, how many show its output, and how many posts it got. */
 export type Coverage = { model: string; found: number; outputs: number; kept: number }
@@ -97,7 +97,7 @@ export function recordRejudged(db: Database, seen: ReadonlyArray<Pick<Seen, "id"
 export function recordRun(
   db: Database,
   run: Omit<typeof discoveryRuns.$inferInsert, "trending"> & {
-    trending: ReadonlyArray<Coverage & { released: string | null }> | null
+    trending: ReadonlyArray<Coverage & { released: string | null }>
   },
 ) {
   const latest = db
@@ -162,23 +162,24 @@ export async function replayLedger(): Promise<Array<Replayed>> {
     for (const { model, released } of covered) of(model, released).searched++
   }
 
+  const ofEntry = (entry: Entry) => of(entry.name, knownDate(entry) || null)
   const keptAt = new Map(kept.map((post) => [post.id, post]))
   for (const row of seen) {
     const [found] = row.evidence.models
-    const release = of(found.name, knownDate(found) || null)
+    const release = ofEntry(found)
     release.found++
     if (judged(row) && showsOutputOf(found, row.evidence.answers)) release.outputs++
     // What a user submitted for another model or category stays turned down, whatever Jev said.
     const ruling = judged(row) && row.ruling !== "not as submitted" ? judge(row.evidence) : null
     const drop = ruling ? ("drop" in ruling ? ruling.drop : null) : row.ruling
     const model = ruling && !("drop" in ruling) ? ruling.model : found
-    if (row.ruling === "kept") of(model.name, knownDate(model) || null).keptThen++
+    if (row.ruling === "kept") of(keptAt.get(row.id)?.model ?? found.name, null).keptThen++
     if (drop && drop !== "kept") {
       release.dropped[drop] = (release.dropped[drop] ?? 0) + 1
       keptAt.delete(row.id)
       continue
     }
-    of(model.name, knownDate(model) || null).kept++
+    ofEntry(model).kept++
     if (!keptAt.has(row.id)) keptAt.set(row.id, { id: row.id, model: model.name, at: row.seenAt })
   }
 

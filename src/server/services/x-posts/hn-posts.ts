@@ -35,7 +35,7 @@ export const hitSchema = z.object({
 type HnHit = z.infer<typeof hitSchema>
 
 export const hnKey = (id: string) => `hn:${id}`
-export const hnItemUrl = (id: string) => `https://news.ycombinator.com/item?id=${id}`
+const hnItemUrl = (id: string) => `https://news.ycombinator.com/item?id=${id}`
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }
 

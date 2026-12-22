@@ -2,7 +2,6 @@ import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
 import { blueskyLink } from "./bluesky"
-import { hnItemUrl } from "./hn-posts"
 import { leadTo } from "./sites"
 
 const xId = fc.stringMatching(/^[1-9]\d{4,18}$/)
@@ -52,7 +51,7 @@ const postForms = fc.oneof(
     })
     .map(({ item, host, tail, pad }) => ({
       input: `${pad}${host}/item?id=${item}${tail}${pad}`,
-      link: hnItemUrl(item),
+      link: `https://news.ycombinator.com/item?id=${item}`,
       id: `hn:${item}`,
     })),
 )

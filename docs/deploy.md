@@ -68,6 +68,8 @@ bun run db:generate
 DATABASE_URL=<the branch's pooled URL> bun run db:migrate
 ```
 
+Migrate first, then deploy: until the new build is up, the old one runs on the migrated tables, so a migration only adds columns that have a default or can be null. `0003_examples_ledger` is one of those. It gives `seen_posts` and `discovery_runs` the [ledger's](architecture.md#finding-posts) columns, and discovery and the MCP's `stats`, `list_models` and `submit_posts` fail in this build on a branch without them. Posts seen before it stay seen, with no answers to judge again.
+
 ### Moving production to Neon
 
 Production kept the examples in Redis before Neon. The switch happens once, outside 06:00 and 18:00 UTC. Between the copy and the deploy, don't submit, block or pin through the MCP: the build before Neon would save the change to Redis only, after the copy.

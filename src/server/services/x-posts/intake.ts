@@ -131,7 +131,6 @@ export async function openIntake(
     }
     accepted.push({ post, filing })
     report.accepted.push(reported({ ...post, ...filing }, post.author))
-    return "kept" as const
   }
 
   /**
@@ -241,10 +240,6 @@ export async function openIntake(
         ),
       ]
       const rows = await Promise.all(accepted.map(({ post, filing }) => rowOf(post, filing)))
-      const covered = searched.map((release) => ({
-        ...coverageOf(release.model),
-        released: knownDate(release.model) || null,
-      }))
       await connection.atomic([
         ...recordRun(db, {
           at,
@@ -255,7 +250,10 @@ export async function openIntake(
           screened: report.screened,
           accepted: report.accepted.length,
           errors: report.errors.length,
-          trending: covered.length > 0 ? covered : null,
+          trending: searched.map(({ model: entry }) => ({
+            ...coverageOf(entry),
+            released: knownDate(entry) || null,
+          })),
         }),
         ...recordSeen(db, seenNow, at),
         ...recordRejudged(db, rejudged),
