@@ -204,11 +204,7 @@ function UsageSection() {
         </h3>
         <ul className="grid gap-0.5 sm:mt-1.5">
           <li>
-            <Link
-              to="/usage"
-              onClick={() => sourcesDialog.close()}
-              className={GRAPH_LINK_CLASS}
-            >
+            <Link to="/usage" onClick={() => sourcesDialog.close()} className={GRAPH_LINK_CLASS}>
               <RiLineChartLine aria-hidden="true" className="mt-px size-3.5 shrink-0" />
               Usage board
             </Link>
@@ -258,7 +254,9 @@ export default function SourcesDialog() {
         showCornerCloseButton
         className="flex max-h-[min(52rem,calc(100dvh-2rem))] flex-col gap-0 p-0 sm:max-w-4xl"
       >
-        <DialogTitle className="border-border/60 border-b px-4 py-3.5 sm:sr-only">Benchmark sources</DialogTitle>
+        <DialogTitle className="border-border/60 border-b px-4 py-3.5 sm:sr-only">
+          Benchmark sources
+        </DialogTitle>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 sm:pt-4">
           {CATEGORIES.map((category) => {
             const members = sources.filter(

@@ -14,7 +14,7 @@ The Settings dialog changes how this browser's chart opens and looks: how many m
 
 ## How to get to it (user POV)
 
-- Choose `Settings` in the header. A dialog titled `Settings` opens with a `Chart` section (`Starting models`, `Pareto frontier`, `Log scale`, `Provider logos`, `Gridlines detail`) and a `Providers` section with `Search providers` and one checkbox per provider. Close it with `Done`.
+- Choose `Settings` in the header, or on a phone in the menu the header's `<page> menu` button opens. A dialog titled `Settings` opens with a `Chart` section (`Starting models`, `Pareto frontier`, `Log scale`, `Provider logos`, `Gridlines detail`) and a `Providers` section with `Search providers` and one checkbox per provider. Close it with `Done`.
 - Come back later in the same browser: the server reads the `settings` cookie.
 
 ## Driving it with llmg

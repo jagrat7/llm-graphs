@@ -19,6 +19,8 @@ export default async function phoneMenu({ page, step, check }) {
   const focused = (locator) => locator.evaluate((element) => element === document.activeElement)
   const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"))
   const settle = () => page.waitForTimeout(500)
+  /** The theme's view transition wipes across the page. */
+  const wiped = () => page.waitForTimeout(1200)
   const open = async () => {
     await trigger.tap()
     await menu.waitFor()
@@ -116,15 +118,15 @@ export default async function phoneMenu({ page, step, check }) {
     const before = await dark()
     check((await themeSwitch.isChecked()) === before, "the switch shows the theme on screen")
     await themeSwitch.tap()
-    await settle()
+    await wiped()
     check((await dark()) === !before, "the switch flips the theme")
     check((await themeSwitch.isChecked()) === !before, "the switch follows")
     await page.keyboard.press("d")
-    await settle()
+    await wiped()
     check((await dark()) === before, "one press of d flips it back once")
     check((await themeSwitch.isChecked()) === before, "the switch follows the key")
     await themeSwitch.tap()
-    await settle()
+    await wiped()
     return { dark: await dark() }
   })
 

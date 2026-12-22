@@ -85,7 +85,11 @@ function FeedbackForm({ watchtower }: { watchtower: Watchtower }) {
               {message.length}/{FEEDBACK_MAX_LENGTH}
             </span>
           )}
-          <Button type="submit" disabled={sending || !message.trim()} className="max-sm:h-control-lg">
+          <Button
+            type="submit"
+            disabled={sending || !message.trim()}
+            className="max-sm:h-control-lg"
+          >
             Send
           </Button>
         </div>

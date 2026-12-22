@@ -14,6 +14,10 @@ export default async function phoneDefaults({ page, context, step, check, cookie
   const pressed = async (button) => (await button.getAttribute("aria-pressed")) === "true"
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const logSwitch = dialog.getByRole("switch", { name: "Log scale" })
+  const openPhoneSettings = async () => {
+    await page.getByRole("button", { name: "Graphs menu" }).click()
+    await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Settings" }).click()
+  }
   const modelCount = async () =>
     Number(
       (await page.getByRole("button", { name: /^Models, \d+ selected/ }).first().getAttribute("aria-label")).match(
@@ -43,7 +47,7 @@ export default async function phoneDefaults({ page, context, step, check, cookie
   check(new URL(page.url()).searchParams.get("log") === null, "the default writes nothing into the link")
 
   const shown = await step("settings shows log on", async () => {
-    await page.getByRole("button", { name: "Settings" }).click()
+    await openPhoneSettings()
     await dialog.waitFor()
     await page.waitForTimeout(400)
     return { checked: await logSwitch.isChecked(), settings: (await cookies()).settings }
@@ -69,7 +73,7 @@ export default async function phoneDefaults({ page, context, step, check, cookie
   check(!kept.logCost, "the cookie keeps Task cost linear after a reload")
 
   const reset = await step("reset hands log back to the phone", async () => {
-    await page.getByRole("button", { name: "Settings" }).click()
+    await openPhoneSettings()
     await dialog.waitFor()
     await page.getByRole("button", { name: "Reset to defaults" }).click()
     await page.waitForTimeout(300)

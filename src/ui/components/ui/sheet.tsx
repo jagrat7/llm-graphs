@@ -62,7 +62,13 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
-            render={<Button variant="ghost" className="text-muted-foreground absolute top-[calc((var(--header-height)-var(--control-lg))/2)] right-[calc(1rem-(var(--control-lg)-1rem)/2)]" size="icon-lg" />}
+            render={
+              <Button
+                variant="ghost"
+                className="text-muted-foreground absolute top-[calc((var(--header-height)-var(--control-lg))/2)] right-[calc(1rem-(var(--control-lg)-1rem)/2)]"
+                size="icon-lg"
+              />
+            }
           >
             <RiCloseLine />
             <span className="sr-only">Close</span>

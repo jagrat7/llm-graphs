@@ -9,7 +9,11 @@ import { DataAge } from "./data-age"
 import FeedbackDialog from "./feedback-dialog"
 import SourcesDialog from "./sources-dialog"
 
-const FOOTER_LINK = cn(buttonVariants({ variant: "ghost", size: "sm" }), FOOTER_LINK_CLASS, "max-sm:hidden")
+const FOOTER_LINK = cn(
+  buttonVariants({ variant: "ghost", size: "sm" }),
+  FOOTER_LINK_CLASS,
+  "max-sm:hidden",
+)
 
 /**
  * Everything about the site rather than the page. It mirrors the app bar: where to read more
