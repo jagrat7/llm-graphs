@@ -57,7 +57,8 @@ export function AxesSheet({
         <div
           ref={onControlsSlot}
           data-slot="axes-sheet-controls"
-          className="*:h-control-lg flex flex-wrap items-center gap-2 pt-2 empty:hidden"
+          // Holds its line when the view has no switches, so the pickers stay put under the finger.
+          className="*:h-control-lg min-h-control-lg box-content flex flex-wrap items-center gap-2 pt-2"
         />
       </SheetContent>
     </Sheet>
