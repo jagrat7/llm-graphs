@@ -152,7 +152,7 @@ export function rowsFromRedis(redis: RedisExamples) {
       ...record.blockedPosts.map((key) => ({ kind: "post", key })),
       ...record.blockedAuthors.map((key) => ({ kind: "author", key: key.toLowerCase() })),
     ],
-    seen: record.seen.map((id) => ({ id, questions: record.filters })),
+    seen: record.seen.map((id) => ({ id, filters: record.filters })),
     runs: record.runs.map((run) => ({ ...run, model: run.model ?? null })),
     pins: readPins(redis.pins),
   }
@@ -216,7 +216,7 @@ export async function redisFromDatabase(connection: Connection) {
     db.select().from(discoveryRuns).orderBy(asc(discoveryRuns.id)),
     db.select().from(graphPins),
   ])
-  const filters = Math.max(0, ...seen.map((row) => row.questions))
+  const filters = Math.max(0, ...seen.map((row) => row.filters))
 
   return {
     record: {
@@ -228,7 +228,7 @@ export async function redisFromDatabase(connection: Connection) {
             : { likes: post.score }
         return { url, alt, model, modelName, category, pOutput, foundAt, ...standing }
       }),
-      seen: seen.filter((row) => row.questions === filters).map((row) => row.id),
+      seen: seen.filter((row) => row.filters === filters).map((row) => row.id),
       filters,
       blockedPosts: blockRows.filter((row) => row.kind === "post").map((row) => row.key),
       blockedAuthors: blockRows.filter((row) => row.kind === "author").map((row) => row.key),

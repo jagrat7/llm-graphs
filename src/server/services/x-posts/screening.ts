@@ -17,7 +17,7 @@ const JEV_MAX_SIDE = 1568
 /** The most of a post's own pictures and video posters shown to Jev. */
 const MAX_GALLERY_PREVIEWS = 4
 
-/** Changing these words, or the questions below, needs a new `QUESTIONS_VERSION`. */
+/** Changing these words, or the questions below, needs a new `FILTERS_VERSION`. */
 const CATEGORIES: Record<ExampleCategory, string> = {
   coding: "Source code, apps, games, sites, 3D or visuals written as code.",
   agents:

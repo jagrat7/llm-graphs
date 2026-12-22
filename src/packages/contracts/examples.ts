@@ -64,13 +64,8 @@ export const MIN_P_CATEGORY = 0.7
 export const CREDIT_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
-/** Bumped when what Jev is asked changes, so it's asked about every post again. */
-export const QUESTIONS_VERSION = 11
-/**
- * Bumped when the rules change, thresholds included. The next search judges the saved answers again
- * without Jev, and a post turned down before Jev was asked gets another look when it's found.
- */
-export const RULES_VERSION = 1
+/** Bumped whenever the filters change, so posts they rejected are screened again. */
+export const FILTERS_VERSION = 11
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
 export const MAX_SEEN = 20_000

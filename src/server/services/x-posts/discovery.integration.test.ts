@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm"
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
 import { fc, it } from "@fast-check/vitest"
@@ -8,19 +7,17 @@ import { z } from "zod"
 import {
   BROKEN_AFTER,
   DAY_MS,
+  FILTERS_VERSION,
   MIN_TEXT_CONFIDENCE,
   MIN_TEXT_LIKES,
-  QUESTIONS_VERSION,
-  RULES_VERSION,
   STARVED_OUTPUTS,
 } from "#/packages/contracts"
 import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { XPostsService } from "./index"
-import { leadTo } from "./sites"
 import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
 import type { Database } from "../db/client"
-import { posts, seenPosts } from "../db/schema"
+import { seenPosts } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { discover } from "./discovery"
 import { submit } from "./library"
@@ -532,54 +529,25 @@ it("doesn't blame the filters for posts that credit another model, and counts a 
   )
 })
 
-it("judges saved answers again when the rules changed, without asking Jev, and looks again at what it never asked about", async () => {
+it("looks again only at a post older filters turned down, and saves why each one was kept or not", async () => {
   network.bluesky.clear()
-  novaPosts(4)
-  const [kept, dropped, unasked, older] = [...network.bluesky.keys()].map((key) =>
-    key.replace(`${DID}/`, ""),
-  )
-  let asked = 0
-  network.jev = (body) => {
-    asked++
-    const coding = JSON.stringify(body).includes("a dud") ? 0.4 : 0.95
-    return novaAnswers({ coding, none: 1 - coding })(body)
-  }
-  const dud = z.looseObject({}).parse(network.bluesky.get(`${DID}/${dropped}`))
-  network.bluesky.set(`${DID}/${dropped}`, {
-    ...dud,
-    record: { text: "Nova 2 made this, a dud", createdAt: NOVA_DAY },
-  })
+  novaPosts(3)
+  const [fresh, older, seen] = [...network.bluesky.keys()].map((key) => key.replace(`${DID}/`, ""))
   // A build from before the ledger saves only these two columns.
-  await db.insert(seenPosts).values({ id: older, questions: QUESTIONS_VERSION })
-  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({ candidates: 3 })
-  expect(asked).toBe(3)
-
-  const rulings = async () =>
-    new Map((await db.select().from(seenPosts)).map((row) => [row.id, [row.rules, row.ruling]]))
-  const today = new Map([
-    [kept, [RULES_VERSION, "kept"]],
-    [dropped, [RULES_VERSION, "category unsure"]],
-    [unasked, [RULES_VERSION, "kept"]],
-    [older, [RULES_VERSION, null]],
+  await db.insert(seenPosts).values([
+    { id: older, filters: FILTERS_VERSION - 1 },
+    { id: seen, filters: FILTERS_VERSION },
   ])
-  expect(await rulings()).toEqual(today)
-
-  // Other rules had kept none of them, and turned one down before Jev was asked.
-  await db.delete(posts)
-  await db.update(seenPosts).set({ rules: RULES_VERSION - 1, ruling: "unsuitable" })
-  await db
-    .update(seenPosts)
-    .set({ evidence: { models: [runs[0]] } })
-    .where(eq(seenPosts.id, unasked))
-  await db.update(seenPosts).set({ rules: RULES_VERSION }).where(eq(seenPosts.id, older))
-  asked = 0
-  const report = await discover(releasesOf(runs), DISCOVERED_AT)
-  expect(new Set(report.accepted.map(({ url }) => leadTo(url)?.id))).toEqual(
-    new Set([kept, unasked]),
+  network.jev = novaAnswers({ coding: 0.4, none: 0.6 })
+  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({ candidates: 2 })
+  const rows = await db.select().from(seenPosts)
+  expect(new Map(rows.map(({ id, filters, ruling }) => [id, [filters, ruling]]))).toEqual(
+    new Map([
+      [fresh, [FILTERS_VERSION, "category unsure"]],
+      [older, [FILTERS_VERSION, "category unsure"]],
+      [seen, [FILTERS_VERSION, null]],
+    ]),
   )
-  expect(asked).toBe(1)
-  expect(await rulings()).toEqual(new Map(today).set(older, [RULES_VERSION, "unsuitable"]))
-  expect(await discover(releasesOf(runs), DISCOVERED_AT)).toMatchObject({ candidates: 0 })
 })
 
 it.prop(

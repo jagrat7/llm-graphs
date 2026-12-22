@@ -30,7 +30,7 @@ export type Answers = {
   credited: Record<string, number>
 }
 
-/** Everything a ruling is made from, so a change of rules can judge the post again without Jev. */
+/** Everything a ruling is made from, so a replay can judge the post by other rules without Jev. */
 export type Evidence = {
   /** The model it was found for, then the others it names. */
   models: ReadonlyArray<Entry>

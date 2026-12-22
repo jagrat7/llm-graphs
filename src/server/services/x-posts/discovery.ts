@@ -66,7 +66,6 @@ export async function searchSite(
 export async function discover(releases: Releases, now = Date.now()): Promise<DiscoveryReport> {
   const intake = await openIntake("search", releases, now)
   const { report, steps } = intake
-  await intake.rejudge()
   const trending = await trendingReleases(releases.all, now, async (words) => {
     try {
       const posts = await blueskyCount(words, now - MENTIONS_MS, now)

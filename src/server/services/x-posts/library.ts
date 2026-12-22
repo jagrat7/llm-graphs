@@ -15,7 +15,7 @@ import { blocks, discoveryRuns, posts } from "../db/schema"
 import { resolveBlueskyHandle } from "./bluesky"
 import type { ExampleCategory } from "./examples"
 import { openIntake, reported } from "./intake"
-import { selectSeen } from "./ledger"
+import { countSeen } from "./ledger"
 import type { Releases } from "./releases"
 import { blocklist, shownPosts } from "./shown"
 import type { Lead } from "./site"
@@ -184,10 +184,10 @@ export async function discoveryStats() {
   const [kept, seen, runs] = db
     ? await Promise.all([
         keptPosts(db),
-        selectSeen(db),
+        countSeen(db),
         db.select().from(discoveryRuns).orderBy(desc(discoveryRuns.id)).limit(10),
       ])
-    : [NOTHING_KEPT, [], []]
+    : [NOTHING_KEPT, 0, []]
   const live = kept.posts.filter((post) => !post.gone)
   const shown = shownPosts(showable(kept.posts), kept.blocks)
   const perModel = new Map<
@@ -213,7 +213,7 @@ export async function discoveryStats() {
     shown: shown.length,
     gone: kept.posts.length - live.length,
     notLoaded: live.filter((post) => !post.loaded).length,
-    seen: seen.length,
+    seen,
     limits: {
       perModelAndCategory: KEEP_PER_MODEL,
       perAuthor: KEEP_PER_AUTHOR,

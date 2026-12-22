@@ -137,12 +137,9 @@ A post keeps the model id and name it was found under. When a board later lists 
 
 X, Bluesky and Hacker News each implement one `Site` (`site.ts`): read a link, give the ways to ask for a release, search, load a post, load kept posts again. A free site is asked every way; one with an allowance, as X is, only until a search finds enough. Discovery, the MCP's tools and the refresh use only that, so a new site is one more adapter in `sites.ts`. A search run (`discovery.ts`) and a submitted one (`library.ts`) take posts in the same way (`intake.ts`).
 
-**The ledger** (`ledger.ts`) is what `seen_posts` and `discovery_runs` keep. Each post discovery looked at has the ruling, "kept" or why not, and what it was made from: the models asked about, Jev's answers, the post's date and whether it has a clip to play. Each run has the counts of step 5. Two versions in the contracts say when a post gets another look:
+**The ledger** (`ledger.ts`) is what `seen_posts` and `discovery_runs` keep. Each post discovery looked at has the ruling, "kept" or why not, and what it was made from: the models asked about, Jev's answers, the post's date and whether it has a clip to play. Each run has the counts of step 5. Bump `FILTERS_VERSION` in the contracts with any change to what Jev is asked, to `judge.ts` or to its thresholds: a post turned down before then gets another look when a search finds it.
 
-- **`RULES_VERSION`**: bump it with any change to `judge.ts` or its thresholds. The next search judges the saved answers again, and loads and keeps the posts that now pass, without asking Jev. A post turned down before Jev was asked, for too few likes say, gets another look when a search finds it.
-- **`QUESTIONS_VERSION`**: bump it with any change to what Jev is asked. Every post is asked about again.
-
-`bun scripts/replay-examples.ts` judges the whole ledger by the rules in your checkout, writes nothing, and prints for each release the days to its first kept post, the posts found, showing its output and kept, and why the rest were dropped. Run it before and after changing a rule.
+`bun scripts/replay-examples.ts` judges the whole ledger by the rules in your checkout, writes nothing, and prints for each release the days to its first kept post, the posts found, showing its output and kept, and why the rest were dropped. Run it before and after changing a rule, and before deploying it: the first run after a new `FILTERS_VERSION` forgets the older posts.
 
 ### Refreshing the posts
 

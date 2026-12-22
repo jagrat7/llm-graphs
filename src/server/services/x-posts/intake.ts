@@ -3,22 +3,14 @@ import { CHANGE_RECORDS, SCREENS_AT_ONCE, STARVED_OUTPUTS } from "#/packages/con
 import { bumpRevision } from "../db/revisions"
 import { posts } from "../db/schema"
 import type { ExampleCategory } from "./examples"
-import { judge, showsOutputOf, unfit, type Evidence } from "./judge"
-import {
-  recordRejudged,
-  recordRun,
-  recordSeen,
-  selectSeen,
-  selectStale,
-  type Coverage,
-  type Seen,
-} from "./ledger"
+import { judge, showsOutputOf, unfit } from "./judge"
+import { recordRun, recordSeen, selectSeen, type Coverage, type Seen } from "./ledger"
 import { PostGoneError } from "./post"
 import { knownDate, type Entry, type Release, type Releases } from "./releases"
 import { requireJev, screen } from "./screening"
 import { blocklist, type KeptPost } from "./shown"
 import type { Candidate, Lead } from "./site"
-import { leadTo, SITES } from "./sites"
+import { SITES } from "./sites"
 import { limited, messageOf, stepTally } from "./steps"
 import { readBlockRows, requireCopied, selectBlocks } from "./store"
 import { refreshView } from "./view"
@@ -100,7 +92,6 @@ export async function openIntake(
   const blocked = blocklist(readBlockRows(blockRows))
   const known = new Set([...[...seen, ...kept].map(({ id }) => id), ...blocked.posts])
   const seenNow: Array<Seen> = []
-  const rejudged: Array<Pick<Seen, "id" | "ruling">> = []
   const accepted: Array<{ post: Candidate; filing: Filing }> = []
   const pool = limited(SCREENS_AT_ONCE)
   const steps = stepTally()
@@ -133,14 +124,10 @@ export async function openIntake(
     report.accepted.push(reported({ ...post, ...filing }, post.author))
   }
 
-  /**
-   * What becomes of a post found for `model`, or null to look at it again another day. With `saved`
-   * evidence, Jev isn't asked.
-   */
+  /** What becomes of a post found for `model`, or null to look at it again another day. */
   async function consider(
     lead: Lead,
     model: Entry,
-    saved?: Evidence,
   ): Promise<Pick<Seen, "ruling" | "evidence"> | null> {
     const loading = `Loading posts from ${SITES[lead.source].name}`
     let post: Candidate
@@ -158,7 +145,7 @@ export async function openIntake(
     }
 
     const { postedAt, plays } = post
-    const models = saved?.models ?? [model, ...releases.rivals(post.text, model)]
+    const models = [model, ...releases.rivals(post.text, model)]
     const drop = unfit(post, models, blocked, picked != null)
     // A growing post of words alone gets another chance on the next search.
     if (drop === "few likes" && post.words != null) return null
@@ -170,8 +157,8 @@ export async function openIntake(
       return { ruling: "kept", evidence: { models, postedAt, plays } }
     }
     try {
-      const answers = saved?.answers ?? (await screen(post, models))
-      if (!saved) steps.worked("Screening")
+      const answers = await screen(post, models)
+      steps.worked("Screening")
       if (showsOutputOf(model, answers)) coverageOf(model).outputs++
       const evidence = { models, postedAt, plays, answers }
       const ruling = judge(evidence)
@@ -188,15 +175,14 @@ export async function openIntake(
     }
   }
 
-  function queue(lead: Lead, model: Entry, saved?: Evidence) {
+  function queue(lead: Lead, model: Entry) {
     if (known.has(lead.id)) return
     known.add(lead.id)
     report.candidates++
     coverageOf(model).found++
     pool.run(async () => {
-      const { id, url } = lead
-      const seenAs = await consider(lead, model, saved)
-      if (seenAs) seenNow.push({ id, url, ...seenAs })
+      const seenAs = await consider(lead, model)
+      if (seenAs) seenNow.push({ id: lead.id, ...seenAs })
     })
   }
 
@@ -208,21 +194,6 @@ export async function openIntake(
     /** Queues the posts not seen before, found for `model`. */
     offer(leads: ReadonlyArray<Lead>, model: Entry) {
       for (const lead of leads) queue(lead, model)
-    },
-    /**
-     * Judges the saved answers again when the rules have changed since, without asking Jev, and
-     * queues the posts they now keep.
-     */
-    async rejudge() {
-      for (const { id, url, ruling: before, evidence } of await selectStale(db)) {
-        const ruling = judge(evidence)
-        const lead = leadTo(url)
-        if (known.has(id)) rejudged.push({ id, ruling: before })
-        else if ("drop" in ruling) {
-          known.add(id)
-          rejudged.push({ id, ruling: ruling.drop })
-        } else if (lead) queue(lead, evidence.models[0], evidence)
-      }
     },
     /**
      * Saves the accepted posts with their content, the posts seen, and the run, in one step. A
@@ -256,7 +227,6 @@ export async function openIntake(
           })),
         }),
         ...recordSeen(db, seenNow, at),
-        ...recordRejudged(db, rejudged),
         ...(rows.length > 0
           ? [
               db.insert(posts).values(rows).onConflictDoNothing(),

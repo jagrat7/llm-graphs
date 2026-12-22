@@ -369,19 +369,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "rules": {
-          "name": "rules",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "ruling": {
           "name": "ruling",
           "type": "text",

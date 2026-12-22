@@ -77,16 +77,12 @@ export const blocks = pgTable(
 )
 
 /**
- * Every post discovery looked at and what it ruled, with what it ruled from. The rows from before
- * the ledger, and a build from before it, have only an id and a questions version.
+ * Every post discovery looked at, under the filters version that ruled on it. A row from a build
+ * before the ledger has no ruling.
  */
 export const seenPosts = pgTable("seen_posts", {
   id: text().primaryKey(),
-  /** The version of the questions Jev was asked, `QUESTIONS_VERSION`. */
-  questions: smallint("filters").notNull(),
-  /** The version of the rules it was judged by, `RULES_VERSION`. */
-  rules: smallint().notNull().default(1),
-  url: text(),
+  filters: smallint().notNull(),
   /** "kept", or why it wasn't. */
   ruling: text(),
   /** The models it was judged for and, when Jev was asked, its answers. */
