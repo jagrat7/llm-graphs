@@ -4,7 +4,7 @@ import { expect } from "vitest"
 import type { RankedBoard, UsageSourceName, UsageView } from "#/server/api"
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
-import { chooseBoard } from "#/ui/lib/usage"
+import { chooseBoard, fitRows } from "#/ui/lib/usage"
 
 const CATEGORIES = ["coding", "image", "video"] as const satisfies ReadonlyArray<CategoryKey>
 const API_SOURCES = ["openRouter", "vercel"] as const satisfies ReadonlyArray<UsageSourceName>
@@ -77,5 +77,27 @@ it.prop([
       if (own.some((each) => each.source === choice.via)) expect(shown.source).toBe(choice.via)
       else if (own.some((each) => each.source === "all")) expect(shown.source).toBe("all")
     }
+  },
+)
+
+const heightsArbitrary = fc.array(fc.integer({ min: 20, max: 200 }), {
+  minLength: 1,
+  maxLength: 40,
+})
+
+it.prop([heightsArbitrary, fc.integer({ min: 0, max: 3000 }), fc.nat({ max: 8 })])(
+  "the cap holds as many whole rows of any height as the room takes, and no more",
+  (heights, room, fewest) => {
+    const { rows, height } = fitRows(heights, room, fewest)
+    const tall = (index: number) => heights[index] ?? heights.at(-1)!
+    const shown = Array.from({ length: rows }, (_, index) => tall(index))
+    const whole = shown.reduce((sum, each) => sum + each, 0)
+
+    expect(rows).toBeGreaterThanOrEqual(fewest)
+    // The cut falls inside the next row, so every row counted is whole.
+    expect(height).toBeGreaterThan(whole)
+    expect(height).toBeLessThan(whole + tall(rows))
+    if (rows > fewest) expect(height).toBeLessThanOrEqual(room)
+    expect(fitRows(heights, room, rows + 1).height).toBeGreaterThan(room)
   },
 )

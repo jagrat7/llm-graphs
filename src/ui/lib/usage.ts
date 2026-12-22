@@ -101,6 +101,26 @@ export function chooseBoard(view: UsageView | null, search: UsageSearch): UsageC
   }
 }
 
+/** How much of the next row shows under the fade, so the cut reads as more to come. */
+export const PEEK = 0.4
+
+/**
+ * How many whole rows, and the peek under them, fit in `room`, and their height together. Rows
+ * may differ in height. Rows past the last one measured are taken to be as tall as it.
+ */
+export function fitRows(heights: ReadonlyArray<number>, room: number, fewest = 0) {
+  const last = heights.at(-1) ?? 0
+  if (last <= 0) return { rows: fewest, height: 0 }
+  const heightOf = (index: number) => heights[index] ?? last
+  let rows = 0
+  let whole = 0
+  while (rows < fewest || whole + heightOf(rows) + PEEK * heightOf(rows + 1) <= room) {
+    whole += heightOf(rows)
+    rows++
+  }
+  return { rows, height: whole + PEEK * heightOf(rows) }
+}
+
 /** The categories with no API board, whose chips the page shows disabled. */
 export function categoriesWithout(view: UsageView | null, keys: ReadonlyArray<CategoryKey>) {
   return keys.filter(

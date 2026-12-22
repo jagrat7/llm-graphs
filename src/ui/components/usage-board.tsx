@@ -11,11 +11,13 @@ import { SeriesChart, Sparkline } from "#/ui/components/usage-chart"
 import { seriesLabelColor } from "#/ui/lib/plot-labels"
 import {
   changeTitle,
+  fitRows,
   formatChange,
   formatCount,
   formatDay,
   formatUsage,
   formatWhole,
+  PEEK,
   valueTitle,
 } from "#/ui/lib/usage"
 import { USAGE_WINDOW_DAYS } from "#/packages/contracts"
@@ -27,9 +29,10 @@ export type RowLook = { color: string; logoUrl: string | null; vendorLabel: stri
 /**
  * The columns: rank, maker, name, then the bar, and with a series its sparkline and change. A
  * screen narrower than a tablet stacks the name over the bar and the change over the sparkline.
+ * On a phone the name also takes the part of the sparkline's width that the change leaves.
  */
 const GRID_CLASS =
-  "grid items-center gap-x-3.5 md:grid-cols-[1.5rem_1.5rem_minmax(0,18rem)_minmax(8rem,1fr)_8.75rem_5.5rem] max-md:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)_4.5rem] max-md:gap-x-2.5"
+  "grid items-center gap-x-3.5 md:grid-cols-[1.5rem_1.5rem_minmax(0,18rem)_minmax(8rem,1fr)_8.75rem_5.5rem] max-md:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)_4.5rem] max-md:gap-x-2.5 max-sm:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)_0.875rem_3rem]"
 const FLAT_GRID_CLASS =
   "grid items-center gap-x-3.5 md:grid-cols-[1.5rem_1.5rem_minmax(0,18rem)_minmax(0,1fr)] max-md:grid-cols-[1.25rem_1.5rem_minmax(0,1fr)] max-md:gap-x-2.5"
 
@@ -40,46 +43,65 @@ const FLAT_GRID_CLASS =
 const FIRST_ROWS = 24
 
 /** What the board shows before it can measure the screen, as on the server. */
-const FALLBACK_FIT: Fit = { rows: 15, row: null }
+const FALLBACK_FIT: Fit = { rows: 15, height: null }
 
-/** The fewest rows the closed board shows, however short the screen. */
+/** The fewest rows the closed board shows, on any screen that can hold them and the toggle. */
 const MIN_FIT = 5
-
-/** How much of the next row shows under the fade, so the cut reads as more to come. */
-const PEEK = 0.4
+/** The fewest rows it shows however short the screen. */
+const MIN_ROWS = 3
 
 /**
- * Holds `--fit` rows of `--fit-row` each, the whole ones and the peek, and `--fit-open`, an open
- * row's panel. Before a row is measured, a row is `h-11` on a wide screen and its two lines take
- * 3.625rem on a narrow one, each with a 1px rule. The box's `p-2` adds 1rem.
+ * Holds `--fit-height`, the whole rows and the peek, and `--fit-open`, an open row's panel. Before
+ * the rows are measured it holds `--fit` of them: a row is `h-11` on a wide screen and its two
+ * lines take 3.625rem on a narrow one, each with a 1px rule. The box's `p-2` adds 1rem.
  */
 const CAP_CLASS =
-  "max-h-[calc(var(--fit)*var(--fit-row,calc(2.75rem_+_1px))_+_var(--fit-open,0px)_+_1rem)] max-md:max-h-[calc(var(--fit)*var(--fit-row,calc(3.625rem_+_1px))_+_var(--fit-open,0px)_+_1rem)]"
+  "max-h-[calc(var(--fit-height,var(--fit)*(2.75rem_+_1px))_+_var(--fit-open,0px)_+_1rem)] max-md:max-h-[calc(var(--fit-height,var(--fit)*(3.625rem_+_1px))_+_var(--fit-open,0px)_+_1rem)]"
 
-/** Under the board: the box's bottom padding, the gap and the toggle, and room below it. */
-const TOGGLE_ROOM_REM = 0.5 + 1 + 2.75 + 1
+/** Room below the toggle, given up when that is what the fewest rows need. */
+const MARGIN_REM = 1.5
+
+/** Under the rows: the gap and the toggle, and room below it. */
+const TOGGLE_ROOM_REM = 1 + 2.75 + MARGIN_REM
+
+/** The whole rows the closed board shows, and their height with the peek, in px once measured. */
+type Fit = { rows: number; height: number | null }
 
 /**
- * The whole rows that fit above the bottom of the screen: from where the list sits on the page
- * when that leaves room for the fewest, as the first board does, or else from just under the
- * header once the reader scrolls the board up, as a later board would be.
+ * The heights the rows may fill above the bottom of the screen: from where the list sits on the
+ * page, and from just under the header, where the reader can scroll the board to. Both leave
+ * `margin` below the toggle.
  */
-/** The whole rows the closed board shows, and a closed row's measured height in px. */
-type Fit = { rows: number; row: number | null }
+type Room = { onPage: number; scrolledTo: number; margin: number }
 
-function rowsThatFit(list: HTMLOListElement): Fit | null {
-  const closed = list.querySelector(":scope > li:not(:has([aria-expanded=true]))")
-  const row = closed?.getBoundingClientRect().height ?? 0
-  if (row <= 0) return null
+function roomFor(list: HTMLOListElement): Room {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const below = TOGGLE_ROOM_REM * rem
+  const bottom = window.innerHeight - TOGGLE_ROOM_REM * rem
   const listTop = list.getBoundingClientRect().top
-  const onPage = listTop + window.scrollY
   const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0
   const sectionTop = list.closest("section")?.getBoundingClientRect().top ?? listTop
-  const scrolledTo = header + listTop - sectionTop
-  const fits = (top: number) => Math.floor((window.innerHeight - top - below) / row - PEEK)
-  return { rows: Math.max(MIN_FIT, fits(onPage) >= MIN_FIT ? fits(onPage) : fits(scrolledTo)), row }
+  return {
+    onPage: bottom - (listTop + window.scrollY),
+    scrolledTo: bottom - (header + listTop - sectionTop),
+    margin: MARGIN_REM * rem,
+  }
+}
+
+/**
+ * The rows that fit where the list sits when enough of them do, as on the first board, or else the
+ * ones that fit once the board is scrolled up, as a later board would be.
+ */
+function rowsThatFit(list: HTMLOListElement, room: Room): Fit | null {
+  // Each row as it is closed: without its open panel, the button's sibling.
+  const heights = [...list.children].map(
+    (row) =>
+      row.getBoundingClientRect().height - (row.children[1]?.getBoundingClientRect().height ?? 0),
+  )
+  if (heights.length === 0 || heights.some((height) => height <= 0)) return null
+  const onPage = fitRows(heights, room.onPage)
+  if (onPage.rows >= MIN_FIT) return onPage
+  const holdsFewest = fitRows(heights, room.scrolledTo + room.margin).rows >= MIN_FIT
+  return fitRows(heights, room.scrolledTo, holdsFewest ? MIN_FIT : MIN_ROWS)
 }
 
 /** Sets `--c`, the colour a row's bar, mark and lines draw in. */
@@ -91,7 +113,7 @@ function colorVar(color: string): CSSProperties {
 function fitVar(fit: Fit, opened: number): CSSProperties {
   return Object.fromEntries([
     ["--fit", fit.rows + PEEK],
-    ...(fit.row == null ? [] : [["--fit-row", `${fit.row}px`]]),
+    ...(fit.height == null ? [] : [["--fit-height", `${fit.height}px`]]),
     ["--fit-open", `${opened}px`],
   ])
 }
@@ -233,7 +255,7 @@ function Change({ row }: { row: RankedRow }) {
   return (
     <span
       className={cn(
-        "flex items-center justify-end gap-1 font-mono text-2xs whitespace-nowrap",
+        "flex items-center justify-end gap-1 font-mono text-2xs whitespace-nowrap max-sm:leading-[inherit]",
         direction === "up" && "text-success",
         direction === "down" && "text-destructive",
         direction === "new" && "text-muted-foreground",
@@ -263,7 +285,7 @@ function MakerMark({ look, name }: { look: RowLook; name: string }) {
     <span
       aria-hidden="true"
       title={look.vendorLabel ?? undefined}
-      className="grid size-6 place-items-center text-xs font-bold max-md:row-span-2"
+      className="grid size-6 place-items-center text-xs font-bold max-md:row-span-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:self-start"
       style={{ color: seriesLabelColor("var(--c)") }}
     >
       {look.logoUrl ? (
@@ -307,19 +329,34 @@ export function UsageBoard({
   const range =
     board.days.length > 0 ? `${formatDay(board.days[0])} – ${formatDay(board.days.at(-1)!)}` : null
 
-  // Measured as the list mounts, and on a width change, not as a phone's address bar comes and
-  // goes. The list remounts when the board takes a new place among the open boards.
+  // The room is measured as the list mounts, and on a width change, not as a phone's address bar
+  // comes and goes. The rows are measured again whenever they change height, as names wrap in a
+  // new font or a search leaves other rows. The list remounts when the board takes a new place
+  // among the open boards.
   const fitScreen = useCallback((list: HTMLOListElement) => {
     let width = window.innerWidth
-    const measure = () => setFit((current) => rowsThatFit(list) ?? current)
+    let room = roomFor(list)
+    const measure = () => {
+      const next = rowsThatFit(list, room)
+      if (next == null) return
+      setFit((current) =>
+        current.rows === next.rows && current.height === next.height ? current : next,
+      )
+    }
     const resize = () => {
       if (window.innerWidth === width) return
       width = window.innerWidth
+      room = roomFor(list)
       measure()
     }
     measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(list)
     window.addEventListener("resize", resize)
-    return () => window.removeEventListener("resize", resize)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", resize)
+    }
   }, [])
 
   const openAt = rows.findIndex((row) => row.rank === open)
@@ -355,19 +392,25 @@ export function UsageBoard({
             "pointer-fine:hover:bg-accent/40 aria-expanded:bg-accent/40 h-11 w-full px-2 text-start -outline-offset-2 max-md:h-auto max-md:min-h-14 max-md:gap-y-1 max-md:px-1 max-md:py-2",
           )}
         >
-          <span className="text-muted-foreground text-2xs text-end font-mono max-md:row-span-2">
+          <span className="text-muted-foreground text-2xs text-end font-mono max-md:row-span-2 max-sm:col-start-1 max-sm:row-start-1 max-sm:self-start max-sm:leading-6">
             {row.rank}
           </span>
           <MakerMark look={look} name={row.name} />
-          <span className="text-field flex min-w-0 items-center gap-1.5 font-medium">
-            <span className="truncate">{row.name}</span>
+          {/* A phone wraps the name and version as one text. The sources are in the open row. */}
+          <span
+            className={cn(
+              "text-field flex min-w-0 items-center gap-1.5 font-medium max-sm:col-start-3 max-sm:row-start-1 max-sm:block max-sm:text-pretty max-sm:wrap-break-word",
+              flat ? null : "max-sm:col-span-2",
+            )}
+          >
+            <span className="sm:truncate">{row.name}</span>{" "}
             {row.version == null ? null : (
-              <small className="text-muted-foreground shrink-0 font-mono text-[0.625rem]">
+              <small className="text-muted-foreground max-sm:text-2xs shrink-0 font-mono text-[0.625rem]">
                 {row.version}
               </small>
             )}
             {counted.length > 0 ? (
-              <span className="text-muted-foreground ms-0.5 flex shrink-0 gap-1.5">
+              <span className="text-muted-foreground ms-0.5 flex shrink-0 gap-1.5 max-sm:hidden">
                 {counted.map((name) => (
                   <SourceLogo
                     key={name}
@@ -398,12 +441,12 @@ export function UsageBoard({
               {row.series ? (
                 <Sparkline
                   series={row.series}
-                  className="max-md:col-start-4 max-md:row-start-2 max-md:h-4.5 max-md:w-18"
+                  className="max-md:col-start-4 max-md:row-start-2 max-md:h-4.5 max-md:w-18 max-sm:col-span-2"
                 />
               ) : (
                 <span />
               )}
-              <span className="max-md:col-start-4 max-md:row-start-1">
+              <span className="max-md:col-start-4 max-md:row-start-1 max-sm:col-start-5 max-sm:self-start max-sm:leading-6">
                 <Change row={row} />
               </span>
             </>
@@ -424,16 +467,18 @@ export function UsageBoard({
       <div
         className={cn(
           grid,
-          "text-muted-foreground text-control border-border border-b px-2 pb-1.5 max-md:flex max-md:justify-between max-md:px-1",
+          "text-muted-foreground text-control border-border border-b px-2 pb-1.5 max-md:flex max-md:justify-between max-md:px-1 max-sm:items-end max-sm:gap-x-4 max-sm:text-xs",
         )}
       >
-        <span className="col-start-4 truncate">
+        <span className="col-start-4 max-sm:text-pretty sm:truncate">
           {valueTitle(board, (name) => bySource.get(name)?.displayName ?? name)}
         </span>
         {flat ? null : (
           <>
             <span className="col-start-5 truncate max-md:hidden">{range}</span>
-            <span className="col-start-6 truncate text-end">{changeTitle(board)}</span>
+            <span className="col-start-6 text-end max-sm:shrink-0 sm:truncate">
+              {changeTitle(board)}
+            </span>
           </>
         )}
       </div>

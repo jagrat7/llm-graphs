@@ -85,6 +85,13 @@ function niceCeiling(max: number) {
 
 const PAD = { left: 44, right: 10, top: 20, bottom: 18 }
 
+/** A chart this narrow is on a phone, where its text is `text-2xs` rather than 10px. */
+const NARROW = 560
+/** Half a character of `text-2xs` in the mono face. */
+const HALF_CHARACTER = 3.9
+/** The least space between two dates on a phone's axis. */
+const TICK_GAP = 8
+
 /**
  * A row's whole series, larger, with a crosshair that reads out the day under the pointer or
  * finger. Its labels are the caller's, so it doesn't need to know what a value is.
@@ -111,18 +118,32 @@ export function SeriesChart({
 }) {
   const [at, setAt] = useState<number | null>(null)
   const top = niceCeiling(maxOf(series))
-  const span = width - PAD.left - PAD.right - 6
+  const narrow = width < NARROW
+  const left = narrow ? 50 : PAD.left
+  const span = width - left - PAD.right - 6
   const step = span / Math.max(1, series.length - 1)
-  const x = (index: number) => PAD.left + 6 + index * step
+  const x = (index: number) => left + 6 + index * step
   const y = (value: number) => PAD.top + (1 - value / top) * (height - PAD.top - PAD.bottom)
   const points = series.map((value, index): Point => (value == null ? null : [x(index), y(value)]))
-  const ticks = days.flatMap((day, index) =>
+  const dates = days.flatMap((day, index) =>
     days.length > 20 ? (/-(01|15)$/.test(day) ? [index] : []) : index % 4 === 0 ? [index] : [],
   )
+  const halfDate = (index: number) => formatDay(days[index]).length * HALF_CHARACTER
+  const ticks = narrow
+    ? dates.reduce<Array<number>>((kept, index) => {
+        const previous = kept.at(-1)
+        // A date with no room under its own day goes: moved aside, it would name another day.
+        const fits =
+          x(index) + halfDate(index) <= width &&
+          (previous == null ||
+            x(index) - halfDate(index) >= x(previous) + halfDate(previous) + TICK_GAP)
+        return fits ? [...kept, index] : kept
+      }, [])
+    : dates
 
   function follow(event: PointerEvent<SVGSVGElement>) {
-    const left = event.currentTarget.getBoundingClientRect().left
-    const index = Math.round((event.clientX - left - PAD.left - 6) / step)
+    const start = event.currentTarget.getBoundingClientRect().left
+    const index = Math.round((event.clientX - start - left - 6) / step)
     setAt(Math.max(0, Math.min(series.length - 1, index)))
   }
 
@@ -133,6 +154,7 @@ export function SeriesChart({
       : [formatDay(days[at]), reading == null ? "no data" : formatValue(reading), extra?.(at)]
           .filter((part) => part != null)
           .join(" · ")
+  const readoutRoom = narrow ? (readout?.length ?? 0) * HALF_CHARACTER : 90
 
   return (
     <svg
@@ -142,13 +164,16 @@ export function SeriesChart({
       height={height}
       onPointerMove={follow}
       onPointerDown={follow}
-      onPointerLeave={() => setAt(null)}
-      className="touch-pan-y overflow-visible font-mono text-[10px]"
+      // A lifted finger leaves the day it picked on show.
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "touch") setAt(null)
+      }}
+      className={cn("touch-pan-y overflow-visible font-mono", narrow ? "text-2xs" : "text-[10px]")}
     >
       {[top / 2, top].map((value) => (
         <line
           key={value}
-          x1={PAD.left}
+          x1={left}
           x2={width - PAD.right}
           y1={y(value)}
           y2={y(value)}
@@ -158,7 +183,7 @@ export function SeriesChart({
       {[0, top / 2, top].map((value) => (
         <text
           key={value}
-          x={PAD.left - 6}
+          x={left - 6}
           y={y(value) + 3.5}
           textAnchor="end"
           className="fill-muted-foreground"
@@ -167,7 +192,7 @@ export function SeriesChart({
         </text>
       ))}
       <line
-        x1={PAD.left}
+        x1={left}
         x2={width - PAD.right}
         y1={y(0)}
         y2={y(0)}
@@ -210,7 +235,7 @@ export function SeriesChart({
             />
           )}
           <text
-            x={Math.max(90, Math.min(width - 90, x(at)))}
+            x={Math.max(readoutRoom, Math.min(width - readoutRoom, x(at)))}
             y={11}
             textAnchor="middle"
             className="fill-foreground font-semibold"
