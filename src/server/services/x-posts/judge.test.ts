@@ -219,6 +219,21 @@ it.prop([
 )
 
 // Regression: 034e60b, a Star Wars film clip was filed under MAGI-2 without crediting it.
+it.prop([screened, fc.constantFrom(...TEXT_CATEGORIES, ...MEDIA)])(
+  "keeps what a user submitted only for the model and category they gave, and otherwise rules the same",
+  ({ screen, searched, versions }, picked) => {
+    const evidence = {
+      models: [searched, ...versions],
+      postedAt: "2026-12-01T00:00:00Z",
+      plays: true,
+      answers: assured(screen),
+    }
+    const ruling = judge(evidence)
+    const suits = "drop" in ruling || (ruling.model === searched && ruling.category === picked)
+    expect(judge({ ...evidence, picked })).toEqual(suits ? ruling : { drop: "not as submitted" })
+  },
+)
+
 it("drops a post that doesn't credit the model it was found for", () => {
   const magi = model("magi-2", "MAGI-2", "2026-11-28", { makes: "video" })
   const filmClip = {

@@ -7,6 +7,8 @@ import { discoveryRuns, seenPosts } from "../db/schema"
 import { judge, showsOutputOf, type Drop, type Evidence } from "./judge"
 import { knownDate, type Entry } from "./releases"
 
+type Dates = Pick<Entry, "releaseDate" | "listedAt">
+
 /** Of the new posts found for a model, how many show its output, and how many posts it got. */
 export type Coverage = { model: string; found: number; outputs: number; kept: number }
 
@@ -14,8 +16,8 @@ export type Coverage = { model: string; found: number; outputs: number; kept: nu
 export type Seen = {
   id: string
   ruling: Drop | "kept"
-  /** Without answers when something other than `judge` settled it. */
-  evidence: Pick<Evidence, "models"> & Partial<Evidence>
+  /** Without answers when something other than `judge` settled it. A kept post was `filed` under. */
+  evidence: Pick<Evidence, "models"> & Partial<Evidence> & { filed?: Entry }
 }
 
 const judged = <Row extends Seen>(row: Row): row is Row & { evidence: Evidence } =>
@@ -69,7 +71,7 @@ export function recordSeen(db: Database, seen: ReadonlyArray<Seen>, at: string) 
 export function recordRun(
   db: Database,
   run: Omit<typeof discoveryRuns.$inferInsert, "trending"> & {
-    trending: ReadonlyArray<Coverage & { released: string | null }>
+    trending: ReadonlyArray<Coverage & Dates>
   },
 ) {
   const latest = db
@@ -113,11 +115,13 @@ export async function replayLedger(): Promise<Array<Replayed>> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `recordSeen` writes these
   const seen = rows as Array<Seen & { seenAt: string }>
 
-  const releases = new Map<string, Replayed>()
-  const of = (model: string, released: string | null) => {
+  const releases = new Map<string, Replayed & Dates & { firstKept?: string }>()
+  const of = (model: string, { releaseDate, listedAt }: Dates) => {
     const held = releases.get(model) ?? {
       model,
-      released,
+      releaseDate,
+      listedAt,
+      released: null,
       daysToFirst: null,
       searched: 0,
       found: 0,
@@ -126,38 +130,50 @@ export async function replayLedger(): Promise<Array<Replayed>> {
       keptThen: 0,
       dropped: {},
     }
-    held.released ??= released
+    // A board can date a model after OpenRouter listed it.
+    held.releaseDate ??= releaseDate
+    held.listedAt ??= listedAt
     releases.set(model, held)
     return held
   }
   for (const { trending } of runs) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `recordRun` writes these
     const covered = (trending ?? []) as NonNullable<Parameters<typeof recordRun>[1]["trending"]>
-    for (const { model, released } of covered) of(model, released).searched++
+    for (const { model, ...dates } of covered) of(model, dates).searched++
   }
 
-  const ofEntry = (entry: Entry) => of(entry.name, knownDate(entry) || null)
+  const ofEntry = (entry: Entry) => of(entry.name, entry)
   for (const row of seen) {
-    const [found] = row.evidence.models
-    const release = ofEntry(found)
+    const { models, filed = models[0] } = row.evidence
+    const release = ofEntry(models[0])
     release.found++
-    if (judged(row) && showsOutputOf(found, row.evidence.answers)) release.outputs++
-    // What a user submitted for another model or category stays turned down, whatever Jev said.
-    const ruling = judged(row) && row.ruling !== "not as submitted" ? judge(row.evidence) : null
-    const drop = ruling ? ("drop" in ruling ? ruling.drop : null) : row.ruling
-    if (row.ruling === "kept") release.keptThen++
-    if (drop && drop !== "kept") {
-      release.dropped[drop] = (release.dropped[drop] ?? 0) + 1
+    if (judged(row) && showsOutputOf(models[0], row.evidence.answers)) release.outputs++
+    if (row.ruling === "kept") ofEntry(filed).keptThen++
+    const ruling = judged(row)
+      ? judge(row.evidence)
+      : row.ruling === "kept"
+        ? { model: filed }
+        : { drop: row.ruling }
+    if ("drop" in ruling) {
+      release.dropped[ruling.drop] = (release.dropped[ruling.drop] ?? 0) + 1
       continue
     }
-    const credited = ruling && !("drop" in ruling) ? ofEntry(ruling.model) : release
+    const credited = ofEntry(ruling.model)
     credited.kept++
-    if (!credited.released) continue
-    const days = Math.floor((Date.parse(row.seenAt) - Date.parse(credited.released)) / DAY_MS)
-    credited.daysToFirst = Math.min(credited.daysToFirst ?? days, days)
+    if (row.seenAt < (credited.firstKept ?? "~")) credited.firstKept = row.seenAt
   }
-  return [...releases.values()].toSorted(
-    (left, right) =>
-      (right.released ?? "").localeCompare(left.released ?? "") || right.found - left.found,
-  )
+
+  return [...releases.values()]
+    .map(({ releaseDate, listedAt, firstKept, ...counts }) => {
+      const released = knownDate({ releaseDate, listedAt }) || null
+      const days =
+        released && firstKept
+          ? Math.floor((Date.parse(firstKept) - Date.parse(released)) / DAY_MS)
+          : null
+      return { ...counts, released, daysToFirst: days }
+    })
+    .toSorted(
+      (left, right) =>
+        (right.released ?? "").localeCompare(left.released ?? "") || right.found - left.found,
+    )
 }

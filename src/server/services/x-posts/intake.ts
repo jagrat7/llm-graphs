@@ -6,7 +6,7 @@ import type { ExampleCategory } from "./examples"
 import { judge, showsOutputOf, unfit } from "./judge"
 import { recordRun, recordSeen, selectSeen, type Coverage, type Seen } from "./ledger"
 import { PostGoneError } from "./post"
-import { knownDate, type Entry, type Release, type Releases } from "./releases"
+import { type Entry, type Release, type Releases } from "./releases"
 import { requireJev, screen } from "./screening"
 import { blocklist, type KeptPost } from "./shown"
 import type { Candidate, Lead } from "./site"
@@ -144,30 +144,28 @@ export async function openIntake(
       return null
     }
 
-    const { postedAt, plays } = post
     const models = [model, ...releases.rivals(post.text, model)]
+    const from = { models, postedAt: post.postedAt, plays: post.plays, picked }
     const drop = unfit(post, models, blocked, picked != null)
     // A growing post of words alone gets another chance on the next search.
     if (drop === "few likes" && post.words != null) return null
-    if (drop) return { ruling: drop, evidence: { models, postedAt, plays } }
+    if (drop) return { ruling: drop, evidence: from }
 
     report.screened++
     if (picked && post.words == null) {
       accept(post, model, picked, 1)
-      return { ruling: "kept", evidence: { models, postedAt, plays } }
+      return { ruling: "kept", evidence: { ...from, filed: model } }
     }
     try {
       const answers = await screen(post, models)
       steps.worked("Screening")
       if (showsOutputOf(model, answers)) coverageOf(model).outputs++
-      const evidence = { models, postedAt, plays, answers }
+      const evidence = { ...from, answers }
       const ruling = judge(evidence)
       if ("drop" in ruling) return { ruling: ruling.drop, evidence }
-      if (picked && (ruling.category !== picked || ruling.model !== model))
-        return { ruling: "not as submitted", evidence }
       coverageOf(ruling.model).kept++
       accept(post, ruling.model, ruling.category, answers.pOutput)
-      return { ruling: "kept", evidence }
+      return { ruling: "kept", evidence: { ...evidence, filed: ruling.model } }
     } catch (error) {
       steps.failed("Screening", error)
       report.errors.push(`${lead.url}: ${messageOf(error)}`)
@@ -223,7 +221,8 @@ export async function openIntake(
           errors: report.errors.length,
           trending: searched.map(({ model: entry }) => ({
             ...coverageOf(entry),
-            released: knownDate(entry) || null,
+            releaseDate: entry.releaseDate,
+            listedAt: entry.listedAt,
           })),
         }),
         ...recordSeen(db, seenNow, at),

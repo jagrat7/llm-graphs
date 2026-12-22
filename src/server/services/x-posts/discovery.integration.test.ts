@@ -589,3 +589,32 @@ it.prop(
     )
   },
 )
+
+it("replays a post under the release that got it, and times a release from its launch, not its listing", async () => {
+  network.bluesky.clear()
+  network.jev = novaAnswers({ coding: 0.95 })
+  const listed = { ...runs[0], releaseDate: null, listedAt: "2026-11-30" }
+  await discover(releasesOf([listed]), DISCOVERED_AT)
+
+  novaPosts(1)
+  const [key, post] = [...network.bluesky][0]
+  const view = z.looseObject({ record: z.looseObject({}) }).parse(post)
+  const text = "I asked Nova 2 and Vega 3, and Vega 3 made this game"
+  network.bluesky.set(key, { ...view, record: { ...view.record, text } })
+  network.jev = (body) => {
+    const { answers } = novaAnswers({ coding: 0.95 })(body)
+    return { answers: { ...answers, [`credited:${runs[0].id}`]: { noul: 0.1 } } }
+  }
+  const vega = { ...runs[0], id: "vega-3", name: "Vega 3" }
+  await discover(
+    releasesOf([listed, { ...vega, releaseDate: null, listedAt: "2026-11-30" }]),
+    DISCOVERED_AT,
+  )
+  const replayed = async () =>
+    new Map((await XPostsService.replay()).map((release) => [release.model, release]))
+  expect((await replayed()).get("Vega 3")).toMatchObject({ kept: 1, keptThen: 1, daysToFirst: 2 })
+  expect((await replayed()).get("Claude Nova 2")).toMatchObject({ found: 1, kept: 0, keptThen: 0 })
+
+  await discover(releasesOf([runs[0], { ...vega, releaseDate: "2026-11-25" }]), DISCOVERED_AT)
+  expect((await replayed()).get("Vega 3")).toMatchObject({ released: "2026-11-25", daysToFirst: 7 })
+})

@@ -36,6 +36,8 @@ export type Evidence = {
   models: ReadonlyArray<Entry>
   postedAt: string
   plays: boolean
+  /** The category a user submitted it for, along with the first of `models`. */
+  picked?: ExampleCategory
   answers: Answers
 }
 
@@ -112,7 +114,7 @@ export const showsOutputOf = (model: Entry, answers: Answers) =>
   showsOutput(answers) && (answers.credited[model.id] ?? 0) >= MIN_P_CREDITED
 
 /** The model whose output a post shows and the category it belongs in, or why it isn't kept. */
-export function judge({ models, postedAt, plays, answers }: Evidence): Ruling {
+export function judge({ models, postedAt, plays, picked, answers }: Evidence): Ruling {
   const { pOutput, pSuitable, pSample } = answers
   if (!showsOutput(answers)) return { drop: "not an output" }
   if (pSuitable < MIN_P_SUITABLE) return { drop: "unsuitable" }
@@ -151,5 +153,6 @@ export function judge({ models, postedAt, plays, answers }: Evidence): Ruling {
   }
   if (predates(postedAt, model)) return { drop: "older than the model" }
   if (category === "video" && !plays) return { drop: "no clip" }
+  if (picked && (category !== picked || model !== models[0])) return { drop: "not as submitted" }
   return { model, category }
 }

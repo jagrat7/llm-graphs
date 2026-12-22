@@ -72,7 +72,8 @@ export function looseNames({ says }: Release) {
 }
 
 /** When a model came out, or else when OpenRouter first listed it. */
-export const knownDate = (entry: Entry) => entry.releaseDate ?? entry.listedAt ?? ""
+export const knownDate = (entry: Pick<Entry, "releaseDate" | "listedAt">) =>
+  entry.releaseDate ?? entry.listedAt ?? ""
 
 /** A dated entry before one without a date, then the shorter id. */
 function filesBefore(left: Entry, right: Entry) {
