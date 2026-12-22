@@ -6,12 +6,17 @@ import type { ProviderName, ProvidersInfo } from "#/server/api"
 import type { ChartArea } from "#/ui/lib/chart-marks"
 import type { PlotData, PlotPoint } from "#/ui/lib/comparison-plot-data"
 
-import { modelLabelsMark, modelRunsMark } from "#/ui/lib/chart-marks"
+import { markerHalf, modelLabelsMark, modelRunsMark, positionsOf } from "#/ui/lib/chart-marks"
 import { CHART_AXIS_TITLE_SIZE, CHART_GRID_MINOR_OPACITY, CHART_THEME } from "#/ui/lib/chart-styles"
 import { chartTooltip } from "#/ui/lib/chart-tooltip"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { METRIC_CONFIG } from "#/ui/lib/metrics"
-import { LABEL_WIDTH_RATIO, type LabelBounds } from "#/ui/lib/plot-labels"
+import {
+  boxesOverlap,
+  LABEL_WIDTH_RATIO,
+  markerBoxes,
+  type LabelBounds,
+} from "#/ui/lib/plot-labels"
 import { paddedScale } from "#/ui/lib/scatter-definition"
 
 /** Ring drawn around the active marker; clears a logo's box with a little air. */
@@ -51,43 +56,76 @@ type QuadrantWord = {
   box: LabelBounds
 }
 
+/** The cross's two lines, for names to keep off. */
+function crossLines({ x, y, width, height }: ChartArea) {
+  const center = { x: x + width / 2, y: y + height / 2 }
+
+  return [
+    { key: "x", from: { x, y: center.y }, to: { x: x + width, y: center.y } },
+    { key: "y", from: { x: center.x, y }, to: { x: center.x, y: y + height } },
+  ]
+}
+
+/** How far a word slides in from its tip, in steps, while a marker sits on every nearer place. */
+const QUADRANT_WORD_SLIDES = [0, 16, 32, 48, 64]
+
 /**
  * Where the cross and its words sit: the axes meet in the middle of the plot, the vertical
  * axis's words hang beside its top and bottom, and the horizontal axis's ride above its ends.
+ * A word a marker would cover crosses to the axis's other side, or else slides in from the tip.
  */
-function quadrantLayout(chart: ChartArea, ends: QuadrantEnds) {
+function quadrantLayout(chart: ChartArea, ends: QuadrantEnds, markers: ReadonlyArray<LabelBounds>) {
   const centerX = chart.x + chart.width / 2
   const centerY = chart.y + chart.height / 2
+  const right = chart.x + chart.width
+  const bottom = chart.y + chart.height
   const inset = QUADRANT_WORD_INSET
   const size = QUADRANT_WORD_SIZE
+  const under = size + inset - 2
   const word = (
     key: string,
     text: string,
-    x: number,
-    y: number,
-    anchor: "start" | "end",
+    places: (slide: number) => ReadonlyArray<[x: number, y: number, anchor: "start" | "end"]>,
   ): QuadrantWord => {
     const width = text.length * size * LABEL_WIDTH_RATIO
-    const left = anchor === "start" ? x : x - width
+    const spots = QUADRANT_WORD_SLIDES.flatMap(places).map(([x, y, anchor]) => {
+      const left = anchor === "start" ? x : x - width
 
-    return {
-      key,
-      text,
-      x,
-      y,
-      anchor,
-      box: { left, right: left + width, top: y - size, bottom: y + 3 },
-    }
+      return {
+        key,
+        text,
+        x,
+        y,
+        anchor,
+        box: { left, right: left + width, top: y - size, bottom: y + 3 },
+      }
+    })
+
+    return (
+      spots.find(({ box }) => !markers.some((marker) => boxesOverlap(box, marker, 1))) ?? spots[0]
+    )
   }
 
   return {
     centerX,
     centerY,
     words: [
-      word("up", ends.y.high, centerX + inset, chart.y + size + 2, "start"),
-      word("down", ends.y.low, centerX + inset, chart.y + chart.height - inset, "start"),
-      word("left", ends.x.low, chart.x + inset, centerY - inset, "start"),
-      word("right", ends.x.high, chart.x + chart.width - inset, centerY - inset, "end"),
+      word("up", ends.y.high, (slide) => [
+        [centerX + inset, chart.y + size + 2 + slide, "start"],
+        [centerX - inset, chart.y + size + 2 + slide, "end"],
+      ]),
+      word("down", ends.y.low, (slide) => [
+        [centerX + inset, bottom - inset - slide, "start"],
+        [centerX - inset, bottom - inset - slide, "end"],
+      ]),
+      word("left", ends.x.low, (slide) => [
+        [chart.x + inset + slide, centerY - inset, "start"],
+        [chart.x + inset + slide, centerY + under, "start"],
+      ]),
+      word("right", ends.x.high, (slide) => [
+        [right - inset - slide, centerY - inset, "end"],
+        [right - inset - slide, centerY + under, "end"],
+      ]),
     ],
   }
 }
@@ -97,7 +135,7 @@ function quadrantLayout(chart: ChartArea, ends: QuadrantEnds) {
  * word at each tip, so each corner reads as a kind of model, over faint gridlines that split
  * each quadrant into equal bands.
  */
-function quadrantMark(ends: QuadrantEnds) {
+function quadrantMark(data: PlotData, ends: QuadrantEnds) {
   return createMark<PlotPoint, number, number>(({ markIndex }) => {
     const id = `quadrant-${markIndex}`
 
@@ -107,8 +145,10 @@ function quadrantMark(ends: QuadrantEnds) {
         x: { scale: "x", values: [] },
         y: { scale: "y", values: [] },
       },
-      render({ chart }) {
-        const { centerX, centerY, words } = quadrantLayout(chart, ends)
+      render(context) {
+        const { chart } = context
+        const markers = markerBoxes(data.points, positionsOf(data, context), markerHalf)
+        const { centerX, centerY, words } = quadrantLayout(chart, ends, markers)
         const reach = QUADRANT_ARROW_LENGTH
         const spread = QUADRANT_ARROW_SPREAD
         const right = chart.x + chart.width
@@ -263,26 +303,33 @@ export function quadrantDefinition(
     logoClass,
     sources,
     pinnable = false,
+    reach = 0,
   }: {
     highlight: string | null
     info: ProvidersInfo
     logoClass: Map<string, string>
     sources: Record<"x" | "y", ProviderName | null>
     pinnable?: boolean
+    /** How far past a mark the pointer still inspects it; see `usePointReach`. */
+    reach?: number
   },
 ) {
   const ends = { x: METRIC_CONFIG[data.metrics.x!].ends, y: METRIC_CONFIG[data.metrics.y!].ends }
 
   return defineChart({
     marks: [
-      quadrantMark(ends),
+      quadrantMark(data, ends),
       modelRunsMark(data, { highlight, logoClass }),
       modelLabelsMark(
         data,
         { highlight },
         {
           efforts: false,
-          obstacles: (chart) => quadrantLayout(chart, ends).words.map((word) => word.box),
+          obstacles: (chart, positions) =>
+            quadrantLayout(chart, ends, markerBoxes(data.points, positions, markerHalf)).words.map(
+              (word) => word.box,
+            ),
+          rules: crossLines,
         },
       ),
     ],
@@ -292,8 +339,7 @@ export function quadrantDefinition(
     },
     theme: CHART_THEME,
     focusRing: { radius: FOCUS_RING_RADIUS, strokeWidth: 1.5, fill: "none" },
-    // Inspect only what is under the pointer: a marker's own dot or logo box, no reach.
-    maxFocusDistance: 0,
+    maxFocusDistance: reach,
     svgAnimation: true,
     tooltip: chartTooltip(data, sources, info, pinnable),
   })

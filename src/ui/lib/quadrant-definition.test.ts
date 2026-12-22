@@ -6,9 +6,11 @@ import { fc, it } from "@fast-check/vitest"
 import type { Metric } from "#/ui/lib/metrics"
 
 import { ProvidersService } from "#/server/services/providers"
+import { POINT_RADIUS } from "#/ui/lib/chart-marks"
 import { modelsArb } from "#/ui/lib/chart-test-arbitraries"
 import { buildPlotData } from "#/ui/lib/comparison-plot-data"
 import { METRIC_CONFIG, metricAxisLabel } from "#/ui/lib/metrics"
+import { boxesOverlap, LABEL_WIDTH_RATIO } from "#/ui/lib/plot-labels"
 import { bestEffortData, quadrantDefinition } from "#/ui/lib/quadrant-definition"
 
 const info = ProvidersService.info()
@@ -123,6 +125,36 @@ describe("quadrantDefinition", () => {
       for (const axis of ["x", "y"] as const)
         expect(svg).not.toContain(metricAxisLabel(data.metrics[axis]!, "terminalBench", info))
       expect(nodes.some((node) => node.key.startsWith("model-runs-1:line"))).toBe(false)
+    },
+  )
+
+  // A point far enough along an axis lands where its word usually sits.
+  it.prop([modelsArb(METRICS, { minLength: 1, maxLength: 2 }), metric, metric, size])(
+    "keeps a couple of markers off the words, and the words off each other",
+    (models, x, y, chartSize) => {
+      const best = bestEffortData(buildPlotData(models, { x, y }))
+      const scene = createChartScene(quadrantDefinition(best, options), chartSize)
+      const words = flatten(scene.nodes).flatMap((node) => {
+        if (node.kind !== "label" || !node.key.startsWith("quadrant-0:")) return []
+        const size = node.fontSize ?? 0
+        const width = node.text.length * size * LABEL_WIDTH_RATIO
+        const left = node.anchor === "end" ? node.x - width : node.x
+
+        return [{ left, right: left + width, top: node.y - size, bottom: node.y }]
+      })
+
+      for (const [index, word] of words.entries()) {
+        for (const { x: left, y: top } of scene.points)
+          expect(
+            boxesOverlap(word, {
+              left: left - POINT_RADIUS,
+              right: left + POINT_RADIUS,
+              top: top - POINT_RADIUS,
+              bottom: top + POINT_RADIUS,
+            }),
+          ).toBe(false)
+        for (const other of words.slice(index + 1)) expect(boxesOverlap(word, other)).toBe(false)
+      }
     },
   )
 })

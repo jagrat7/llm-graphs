@@ -53,6 +53,7 @@ export function scatterDefinition(
     frontier = true,
     paperGrid = true,
     pinnable = false,
+    reach = 0,
   }: {
     highlight: string | null
     info: ProvidersInfo
@@ -63,6 +64,8 @@ export function scatterDefinition(
     /** Whether to rule graph paper between the gridlines. */
     paperGrid?: boolean
     pinnable?: boolean
+    /** How far past a mark the pointer still inspects it; see `usePointReach`. */
+    reach?: number
   },
 ) {
   const xMetric = data.metrics.x!
@@ -123,8 +126,7 @@ export function scatterDefinition(
     },
     theme: CHART_THEME,
     focusRing: { radius: FOCUS_RING_RADIUS, strokeWidth: 1.5, fill: "none" },
-    // Inspect only what is under the pointer: a marker's own dot or logo box, no reach.
-    maxFocusDistance: 0,
+    maxFocusDistance: reach,
     svgAnimation: true,
     tooltip: chartTooltip(data, sources, info, pinnable),
   })

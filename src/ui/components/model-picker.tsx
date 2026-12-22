@@ -75,8 +75,6 @@ type ModelPickerProps = {
    * emphasise it. Given, the picks are that chart's key.
    */
   onHighlightChange?: (model: string | null) => void
-  /** Whether the chart shows a highlight, so a phone's key offers it. The 3D chart doesn't. */
-  highlights?: boolean
   className?: string
   disabled?: boolean
   /** Focuses the search on `/`. Only one picker on a page should claim the key. */
@@ -96,7 +94,6 @@ export function ModelPicker({
   onChange,
   onReset,
   onHighlightChange,
-  highlights = true,
   className,
   disabled = false,
   shortcut = false,
@@ -159,8 +156,7 @@ export function ModelPicker({
   const keyEntry = (model: string) => ({
     inKey: isKey,
     held: heldModel === model,
-    onHeldChange:
-      isKey && highlights ? (next: boolean) => setHeldModel(next ? model : null) : undefined,
+    onHeldChange: isKey ? (next: boolean) => setHeldModel(next ? model : null) : undefined,
   })
 
   // An unmounted entry never reports leaving or blurring — whether it was deselected or

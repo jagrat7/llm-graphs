@@ -8,9 +8,7 @@ import type { ProviderName, ProvidersInfo } from "#/server/api"
 
 import { CHART_TOOLTIP_GAP } from "#/ui/lib/chart-styles"
 import { formatMetric, metricPresentation } from "#/ui/lib/metrics"
-
-/** Below this width the card stops chasing the pointer and pins to the plot's right edge. */
-export const PINNED_TOOLTIP_WIDTH = 640
+import { NARROW_CHART_WIDTH } from "#/ui/lib/plot-labels"
 
 /**
  * The text model behind the tooltip. The React card renders on top of it, but the
@@ -62,6 +60,8 @@ export function chartTooltip(
   sources: Record<"x" | "y", ProviderName | null>,
   info: ProvidersInfo,
   pinnable = false,
+  /** A width at or under which the plot scrolls sideways, so its right edge may be out of sight. */
+  scrollWidth = 0,
 ) {
   return {
     use: tooltip,
@@ -71,10 +71,10 @@ export function chartTooltip(
 
       return point == null ? { rows: [] } : pointTooltipContent(point, data, sources, info)
     },
-    // Narrow screens pin the card to the plot's right edge, level with the focused point,
+    // Narrow charts pin the card to the plot's right edge, level with the focused point,
     // opening below or above it so the point stays in sight.
     anchor: (_points, { focus, plot, surface }) =>
-      surface.width < PINNED_TOOLTIP_WIDTH
+      surface.width < NARROW_CHART_WIDTH && surface.width > scrollWidth
         ? { x: plot.x + plot.width, y: focus.primary.y }
         : { x: focus.primary.x, y: focus.primary.y },
     placement: ["right", "bottom-left", "top-left", "left"],

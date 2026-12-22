@@ -625,21 +625,22 @@ const openLink = registerCustomAction("openLink", async (_document, window, link
   window.location.assign(link)
 })
 
-/** Up to a dozen of the plot's marks, as places to click to pin a point's card. */
-const plotMarks = extract((state) =>
-  Array.from(state.document.querySelectorAll(".ts-chart__marks [data-ts-key]"))
-    .slice(0, 12)
+/**
+ * Up to a dozen of the plot's marks, as places to click to pin a point's card. A mark scrolled out
+ * of sight has none, and Bombadil fails the run over a point left of or above the page.
+ */
+const plotMarks = extract(({ document, window }) =>
+  Array.from(document.querySelectorAll(".ts-chart__marks [data-ts-key]"))
     .flatMap((mark) => {
       const { left, top, width, height } = mark.getBoundingClientRect()
-      if (width <= 0 || height <= 0) return []
+      const point = { x: left + width / 2, y: top + height / 2 }
+      const inSight =
+        point.x >= 0 && point.y >= 0 && point.x < window.innerWidth && point.y < window.innerHeight
+      if (width <= 0 || height <= 0 || !inSight) return []
 
-      return [
-        {
-          fingerprint: getFingerprint(mark),
-          point: { x: left + width / 2, y: top + height / 2 },
-        },
-      ]
-    }),
+      return [{ fingerprint: getFingerprint(mark), point }]
+    })
+    .slice(0, 12),
 )
 
 const SCREENS = [

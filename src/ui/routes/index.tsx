@@ -606,7 +606,6 @@ function ComparePage() {
       onChange={pickModels}
       onReset={search.models || pickedModels ? resetModels : undefined}
       onHighlightChange={setHighlightedModel}
-      highlights={search.z == null}
       disabled={controlsDisabled}
       shortcut
     />
@@ -743,6 +742,7 @@ function ComparePage() {
                 getShareLink={shareLink}
                 logMetrics={logMetrics}
                 examples={examples}
+                highlight={highlight}
               />
             </ChartChunkErrorBoundary>
           ) : (
