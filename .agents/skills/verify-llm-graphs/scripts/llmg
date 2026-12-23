@@ -98,7 +98,8 @@ cmd_up() {
     [ $SECONDS -lt $deadline ] || die "snapshot not ready after 180s; see $state/server.log"
     sleep 1
   done
-  curl -sfL "$base/" | grep -q 'Compare language models' || die "page did not render"
+  # Not `grep -q`: it hangs up at the first match, which fails curl and, with pipefail, the check.
+  curl -sfL "$base/" | grep 'Compare language models' >/dev/null || die "page did not render"
 
   echo "LLMG_RUN=$run"
   echo "url=$base"
