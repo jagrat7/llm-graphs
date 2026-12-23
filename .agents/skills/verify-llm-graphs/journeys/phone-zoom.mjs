@@ -35,6 +35,11 @@ export default async function ({ page, step, check }) {
     for (const [name, path] of [["Graphs", "/"], ["Examples", "/examples"], ["Usage", "/usage"]]) {
       await step(`menu-${name.toLowerCase()}-${width}`, async () => {
         await open(path)
+        await page.getByRole("contentinfo").locator("button").first().waitFor()
+        // Anything wider than the screen widens every sheet with it, and their right side goes.
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        const reach = await page.evaluate(() => document.documentElement.scrollWidth)
+        check(wide <= 0 && reach <= width, `the page is ${reach}px wide on a ${width}px screen`)
         const button = page.getByRole("button", { name: `${name} menu` })
         const icon = await button.locator("svg").last().boundingBox()
         check(icon.x >= 0 && icon.x + icon.width <= width, `the menu icon is on screen (${icon.x} of ${width})`)

@@ -26,7 +26,12 @@ export default function AppFooter() {
   return (
     <footer className="mt-auto pt-8">
       <div className="footer-ruler">
-        <div className={cn(PAGE_COLUMN_CLASS, "h-footer flex items-center gap-1 sm:gap-2")}>
+        <div
+          className={cn(
+            PAGE_COLUMN_CLASS,
+            "h-footer flex items-center gap-1 sm:gap-2 max-[18rem]:h-auto max-[18rem]:flex-wrap",
+          )}
+        >
           <nav aria-label="About" className="-ml-2 flex items-center gap-1">
             <SourcesDialog />
             <a href="/llms.txt" className={FOOTER_LINK}>

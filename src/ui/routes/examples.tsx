@@ -331,7 +331,7 @@ function CategoryExamples({
     >
       <div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
         <div className="flex items-center gap-2">
-          <h2 id={headingId} className="text-title font-medium">
+          <h2 id={headingId} className="text-title min-w-0 font-medium">
             <a
               href={`#${graph.key}`}
               className="max-sm:min-h-control-sm flex items-center gap-2 underline-offset-4 hover:underline"
