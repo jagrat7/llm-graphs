@@ -85,7 +85,7 @@ export async function openIntake(
   const connection = await requireCopied()
   const { db } = connection
   const [kept, seen, blockRows] = await Promise.all([
-    db.select({ id: posts.id, model: posts.model }).from(posts),
+    db.select({ id: posts.id, model: posts.model, goneAt: posts.goneAt }).from(posts),
     picked ? [] : selectSeen(db),
     selectBlocks(db),
   ])
@@ -187,8 +187,9 @@ export async function openIntake(
   return {
     report,
     steps,
-    /** How many posts are kept for a release already. */
-    keptFor: ({ model }: Release) => kept.filter((post) => post.model === model.id).length,
+    /** How many posts are kept for a release already, besides those gone from their sites. */
+    keptFor: ({ model }: Release) =>
+      kept.filter((post) => post.model === model.id && post.goneAt == null).length,
     /** When a run last searched for each model, by name. */
     searchedAt: () => lastSearched(db),
     /** Queues the posts not seen before, found for `model`. */

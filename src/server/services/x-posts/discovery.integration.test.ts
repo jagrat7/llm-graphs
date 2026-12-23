@@ -18,7 +18,7 @@ import { XPostsService } from "./index"
 import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
 import type { Database } from "../db/client"
-import { seenPosts } from "../db/schema"
+import { posts, seenPosts } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { discover } from "./discovery"
 import { submit } from "./library"
@@ -495,7 +495,7 @@ function skipSearchGaps() {
   onTestFinished(() => void vi.useRealTimers())
 }
 
-it("searches for speech models that 20 others outrank, a different one each run", async () => {
+it("searches for speech models with under 3 live examples that 20 others outrank, a different one each run", async () => {
   skipSearchGaps()
   network.bluesky.clear()
   const crowd = Array.from({ length: 20 }, (_, index) => {
@@ -508,7 +508,7 @@ it("searches for speech models that 20 others outrank, a different one each run"
     })
     return { ...runs[0], id: `nova-${index + 10}`, name: `Nova ${index + 10}` }
   })
-  const voices = ["Voice 2", "Voice 3"].map((name) => ({
+  const voices = ["Voice 2", "Voice 3", "Voice 4"].map((name) => ({
     ...magi,
     id: name,
     name,
@@ -516,6 +516,24 @@ it("searches for speech models that 20 others outrank, a different one each run"
     makes: "text-to-speech" as const,
   }))
   const scribe = { ...voices[0], id: "scribe", name: "Scribe 3", makes: "speech-to-text" as const }
+  const foundAt = new Date(DISCOVERED_AT).toISOString()
+  const examples = ["Voice 2", "Voice 4"].flatMap((name) =>
+    [0, 1, 2].map((index) => ({
+      id: `${name} ${index}`,
+      source: "x",
+      url: `https://x.com/i/status/${name} ${index}`,
+      authorKey: "maker",
+      model: name,
+      modelName: name,
+      category: "text-to-speech",
+      alt: "",
+      pOutput: 1,
+      score: 20,
+      foundAt,
+      goneAt: name === "Voice 2" && index === 0 ? foundAt : null,
+    })),
+  )
+  await db.insert(posts).values(examples)
   const releases = releasesOf([...crowd, ...voices, scribe])
   const searched = async (day: number) => {
     const { trending } = await discover(releases, DISCOVERED_AT + day * DAY_MS)
