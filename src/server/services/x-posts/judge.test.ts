@@ -3,6 +3,7 @@ import { expect } from "vitest"
 
 import {
   CREDIT_MARGIN,
+  MAX_P_SEXUALISED,
   MIN_P_CATEGORY,
   MIN_P_CREDITED,
   MIN_P_OUTPUT,
@@ -125,6 +126,7 @@ const unsureBy = fc.oneof(
   fc
     .double({ min: 0, max: MIN_P_SUITABLE, maxExcluded: true, noNaN: true })
     .map((pSuitable) => ({ pSuitable })),
+  fc.double({ min: MAX_P_SEXUALISED, max: 1, noNaN: true }).map((pSexualised) => ({ pSexualised })),
 )
 
 it.prop([screened, unsureBy])(

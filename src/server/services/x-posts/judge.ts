@@ -1,6 +1,7 @@
 import {
   CREDIT_MARGIN,
   DAY_MS,
+  MAX_P_SEXUALISED,
   MIN_P_AGENT_SHOWN,
   MIN_P_CATEGORY,
   MIN_P_CREDITED,
@@ -21,6 +22,8 @@ export type Answers = {
   verdict: string
   pOutput: number
   pSuitable: number
+  /** Missing from posts screened before Jev was asked it. */
+  pSexualised?: number
   /** Asked only of a post with nothing but words. */
   pSample?: number
   pWriting?: number
@@ -52,6 +55,7 @@ export type Drop =
   | "blocked"
   | "not an output"
   | "unsuitable"
+  | "sexualised"
   | "unsure text"
   | "credit unsure"
   | "credit shared"
@@ -115,9 +119,10 @@ export const showsOutputOf = (model: Entry, answers: Answers) =>
 
 /** The model whose output a post shows and the category it belongs in, or why it isn't kept. */
 export function judge({ models, postedAt, plays, picked, answers }: Evidence): Ruling {
-  const { pOutput, pSuitable, pSample } = answers
+  const { pOutput, pSuitable, pSexualised = 0, pSample } = answers
   if (!showsOutput(answers)) return { drop: "not an output" }
   if (pSuitable < MIN_P_SUITABLE) return { drop: "unsuitable" }
+  if (pSexualised >= MAX_P_SEXUALISED) return { drop: "sexualised" }
   const textOnly = pSample != null
   if (textOnly && Math.min(pSample, pOutput, pSuitable) < MIN_TEXT_CONFIDENCE)
     return { drop: "unsure text" }

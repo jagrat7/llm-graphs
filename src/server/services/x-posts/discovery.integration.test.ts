@@ -8,6 +8,7 @@ import {
   BROKEN_AFTER,
   DAY_MS,
   FILTERS_VERSION,
+  MAX_P_SEXUALISED,
   MIN_TEXT_CONFIDENCE,
   MIN_TEXT_LIKES,
   STARVED_OUTPUTS,
@@ -148,6 +149,7 @@ it("shows Jev each post's cover refitted to its limits, from the resize the site
           verdict: { choice: "output", probabilities: { output: 0.95 } },
           category: { choice: "video", probabilities: { video: 0.9 } },
           suitable: { noul: 0.2 },
+          sexualised: { noul: 0 },
           "m:magi-2": { noul: 0.9 },
         },
       }
@@ -170,6 +172,7 @@ function textAnswers() {
     verdict: { choice: "output", probabilities: { output: MIN_TEXT_CONFIDENCE } },
     category: { choice: "chat", probabilities: { chat: MIN_TEXT_CONFIDENCE } },
     suitable: { noul: MIN_TEXT_CONFIDENCE },
+    sexualised: { noul: 0 },
     sample: { noul: MIN_TEXT_CONFIDENCE },
     "credited:writer": { noul: MIN_TEXT_CONFIDENCE },
   }
@@ -222,6 +225,7 @@ it("requires strong independent evidence for text even on directly submitted lin
   for (const change of [
     { sample: { noul: weak } },
     { suitable: { noul: weak } },
+    { sexualised: { noul: MAX_P_SEXUALISED } },
     { "credited:writer": { noul: weak } },
     { verdict: { choice: "output", probabilities: { output: weak } } },
     { category: { choice: "chat", probabilities: { chat: weak } } },
@@ -465,6 +469,7 @@ const novaAnswers =
         verdict: { choice: "output", probabilities: { output: 0.95 } },
         category: { choice: "coding", probabilities: category },
         suitable: { noul: 0.9 },
+        sexualised: { noul: 0 },
         writing: { noul: 0 },
         automation: { noul: 0 },
         ...Object.fromEntries(credits.map((key) => [key, { noul: credit }])),
