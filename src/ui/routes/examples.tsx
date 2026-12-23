@@ -112,15 +112,17 @@ const loadPosts = createIsomorphicFn()
       search: ExamplesSearch,
     ) => {
       const everyPost = queryClient.query({ ...examplePostsQuery, staleTime: "static" })
+      const loaded = everyPost.catch(noop)
+      const index = await examples
+      if (index == null) return
       const opened = queryClient.getQueryData(openingPostsQuery.queryKey)
       if (opened == null) {
         await everyPost
         return
       }
 
-      const loaded = everyPost.catch(noop)
       const inHand = new Set(opened.map((post) => post.id))
-      const needed = openingPosts(await examples, search)
+      const needed = openingPosts(index, search)
       if ([...needed].some((id) => !inHand.has(id))) await loaded
     },
   )
