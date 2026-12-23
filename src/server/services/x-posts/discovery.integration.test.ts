@@ -1,7 +1,7 @@
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
 import { fc, it } from "@fast-check/vitest"
-import { beforeEach, expect, vi } from "vitest"
+import { beforeEach, expect, onTestFinished, vi } from "vitest"
 import { z } from "zod"
 
 import {
@@ -18,7 +18,7 @@ import { XPostsService } from "./index"
 import { releasesOf } from "./test-releases"
 import { forgetView } from "./view"
 import type { Database } from "../db/client"
-import { seenPosts } from "../db/schema"
+import { posts, seenPosts } from "../db/schema"
 import { useTestDatabase } from "../db/test-database"
 import { discover } from "./discovery"
 import { submit } from "./library"
@@ -488,6 +488,64 @@ it("finds a new model's posts by the name people use and keeps them, however man
     broken: [],
   })
   expect((await XPostsService.examples())?.posts).toHaveLength(1)
+})
+
+function skipSearchGaps() {
+  vi.useFakeTimers({ toFake: ["setTimeout"] }).setTimerTickMode("nextTimerAsync")
+  onTestFinished(() => void vi.useRealTimers())
+}
+
+it("searches for speech models with under 3 live examples that 20 others outrank, a different one each run", async () => {
+  skipSearchGaps()
+  network.bluesky.clear()
+  const crowd = Array.from({ length: 20 }, (_, index) => {
+    const view = blueskyView(DID, "artist.bsky.social", `crowd${index}`)
+    const text = `Nova ${index + 10} is out`
+    network.bluesky.set(`${DID}/crowd${index}`, {
+      ...view,
+      likeCount: 0,
+      record: { ...view.record, text },
+    })
+    return { ...runs[0], id: `nova-${index + 10}`, name: `Nova ${index + 10}` }
+  })
+  const voices = ["Voice 2", "Voice 3", "Voice 4"].map((name) => ({
+    ...magi,
+    id: name,
+    name,
+    releaseDate: null,
+    makes: "text-to-speech" as const,
+  }))
+  const scribe = { ...voices[0], id: "scribe", name: "Scribe 3", makes: "speech-to-text" as const }
+  const foundAt = new Date(DISCOVERED_AT).toISOString()
+  const examples = ["Voice 2", "Voice 4"].flatMap((name) =>
+    [0, 1, 2].map((index) => ({
+      id: `${name} ${index}`,
+      source: "x",
+      url: `https://x.com/i/status/${name} ${index}`,
+      authorKey: "maker",
+      model: name,
+      modelName: name,
+      category: "text-to-speech",
+      alt: "",
+      pOutput: 1,
+      score: 20,
+      foundAt,
+      goneAt: name === "Voice 2" && index === 0 ? foundAt : null,
+    })),
+  )
+  await db.insert(posts).values(examples)
+  const releases = releasesOf([...crowd, ...voices, scribe])
+  const searched = async (day: number) => {
+    const { trending } = await discover(releases, DISCOVERED_AT + day * DAY_MS)
+    expect(trending).toHaveLength(22)
+    return trending.slice(0, 2).map(({ model }) => model)
+  }
+
+  expect([await searched(0), await searched(1), await searched(2)]).toEqual([
+    ["Voice 2", "Scribe 3"],
+    ["Voice 3", "Scribe 3"],
+    ["Voice 2", "Scribe 3"],
+  ])
 })
 
 it("says a run is broken when a model's posts show its output and every one is dropped", async () => {

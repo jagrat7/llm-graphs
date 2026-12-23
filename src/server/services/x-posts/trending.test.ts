@@ -1,9 +1,9 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import { knownDate, type Entry } from "./releases"
+import { knownDate, type Entry, type Release } from "./releases"
 import { releasesOf } from "./test-releases"
-import { trendingReleases } from "./trending"
+import { releasesToSearch, trendingReleases } from "./trending"
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse("2026-12-22")
@@ -81,5 +81,59 @@ it.prop([modelsArb, mentionsArb])(
       expect(before).toBeGreaterThanOrEqual(posts)
       if (before === posts) expect(dateBefore >= date).toBe(true)
     })
+  },
+)
+
+const SPEECH = ["text-to-speech", "speech-to-speech", "speech-to-text"] as const
+
+const rankedArb = (makes: fc.Arbitrary<Entry["makes"]>, length: fc.ArrayConstraints) =>
+  fc.array(
+    fc.record({
+      makes,
+      kept: fc.nat(5),
+      searchedAt: fc.option(fc.nat(5).map(isoDay), { nil: undefined }),
+    }),
+    { ...length, size: "max" },
+  )
+
+it.prop([
+  rankedArb(fc.constantFrom(null, "image", "video"), { minLength: 17, maxLength: 20 }),
+  rankedArb(fc.constantFrom(null, ...SPEECH), { maxLength: 15 }),
+])(
+  "searches for the 20 most mentioned, after the speech model due a turn of each kind they lack",
+  (crowd, rest) => {
+    const models = [...crowd, ...rest]
+    const trending = models.map(
+      ({ makes }, index) =>
+        releasesOf([
+          { id: `m${index}`, name: `Nova ${index}`, vendor: null, releaseDate: null, makes },
+        ]).all[0],
+    )
+    const about = new Map(trending.map((release, index) => [release, models[index]]))
+    const kept = (release: Release) => about.get(release)?.kept ?? 0
+    const searchedAt = (release: Release) => about.get(release)?.searchedAt
+    const searched = releasesToSearch(trending, kept, searchedAt)
+
+    const top = trending.slice(0, 20)
+    const turns = searched.slice(0, searched.length - top.length)
+    expect(searched.slice(turns.length)).toEqual(top)
+    expect(new Set(searched).size).toBe(searched.length)
+    for (const kind of SPEECH) {
+      const makes = (release: Release) => release.model.makes === kind
+      const due = trending.filter((release) => makes(release) && kept(release) < 3)
+      const [turn, ...more] = turns.filter(makes)
+      expect(more).toEqual([])
+      expect(turn != null).toBe(!top.some(makes) && due.length > 0)
+      if (!turn) continue
+      expect(due).toContain(turn)
+      const last = searchedAt(turn) ?? ""
+      for (const other of due) {
+        const otherLast = searchedAt(other) ?? ""
+        expect(last <= otherLast).toBe(true)
+        if (last === otherLast)
+          expect(trending.indexOf(turn)).toBeLessThanOrEqual(trending.indexOf(other))
+      }
+    }
+    expect(turns.every(({ model }) => SPEECH.some((kind) => kind === model.makes))).toBe(true)
   },
 )

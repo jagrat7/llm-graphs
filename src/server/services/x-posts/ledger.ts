@@ -85,6 +85,22 @@ export function recordRun(
   ] as const
 }
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `recordRun` writes these
+const coveredBy = (trending: unknown) => (trending ?? []) as ReadonlyArray<Coverage & Dates>
+
+/** When each model was last searched for, by name, in the runs still kept. */
+export async function lastSearched(db: Database): Promise<ReadonlyMap<string, string>> {
+  const runs = await db
+    .select({ at: discoveryRuns.at, trending: discoveryRuns.trending })
+    .from(discoveryRuns)
+    .orderBy(discoveryRuns.id)
+  return new Map(
+    runs.flatMap(({ at, trending }) =>
+      coveredBy(trending).map(({ model }) => [model, at] as const),
+    ),
+  )
+}
+
 /** How a release's posts fare under today's rules. */
 export type Replayed = {
   model: string
@@ -137,9 +153,7 @@ export async function replayLedger(): Promise<Array<Replayed>> {
     return held
   }
   for (const { trending } of runs) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `recordRun` writes these
-    const covered = (trending ?? []) as NonNullable<Parameters<typeof recordRun>[1]["trending"]>
-    for (const { model, ...dates } of covered) of(model, dates).searched++
+    for (const { model, ...dates } of coveredBy(trending)) of(model, dates).searched++
   }
 
   const ofEntry = (entry: Entry) => of(entry.name, entry)

@@ -5,7 +5,6 @@ import {
   LOOK_BACK_MS,
   MENTIONS_MS,
   THIN_SEARCH,
-  TRENDING_MODELS,
 } from "#/packages/contracts"
 
 import { blueskyCount } from "../usage/mentions/mentions"
@@ -14,7 +13,7 @@ import { knownDate, type Release, type Releases } from "./releases"
 import type { Site } from "./site"
 import { SITES } from "./sites"
 import { messageOf } from "./steps"
-import { trendingReleases } from "./trending"
+import { releasesToSearch, trendingReleases } from "./trending"
 
 /** From the day before a model came out, but a month back at most. */
 function searchSince({ model }: Release, now: number) {
@@ -60,8 +59,9 @@ export async function searchSite(
 }
 
 /**
- * Searches X, Bluesky and Hacker News for the most mentioned new models, screens new posts with
- * Jev, and keeps the sure outputs. X is searched only with a Firecrawl key.
+ * Searches X, Bluesky and Hacker News for the most mentioned new models and a speech model of each
+ * kind, screens new posts with Jev, and keeps the sure outputs. X is searched only with a Firecrawl
+ * key.
  */
 export async function discover(releases: Releases, now = Date.now()): Promise<DiscoveryReport> {
   const intake = await openIntake("search", releases, now)
@@ -76,7 +76,10 @@ export async function discover(releases: Releases, now = Date.now()): Promise<Di
       return 0
     }
   })
-  const ranked = trending.slice(0, TRENDING_MODELS)
+  const searchedAt = await intake.searchedAt()
+  const ranked = releasesToSearch(trending, intake.keptFor, ({ model }) =>
+    searchedAt.get(model.name),
+  )
 
   const { x, ...free } = SITES
   if (!env.FIRECRAWL_API_KEY) report.errors.push("No FIRECRAWL_API_KEY, so X wasn't searched")

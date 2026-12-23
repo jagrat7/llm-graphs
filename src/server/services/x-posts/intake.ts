@@ -4,7 +4,7 @@ import { bumpRevision } from "../db/revisions"
 import { posts } from "../db/schema"
 import type { ExampleCategory } from "./examples"
 import { judge, showsOutputOf, unfit } from "./judge"
-import { recordRun, recordSeen, selectSeen, type Coverage, type Seen } from "./ledger"
+import { lastSearched, recordRun, recordSeen, selectSeen, type Coverage, type Seen } from "./ledger"
 import { PostGoneError } from "./post"
 import { type Entry, type Release, type Releases } from "./releases"
 import { requireJev, screen } from "./screening"
@@ -32,7 +32,7 @@ export type DiscoveryReport = {
   errors: Array<string>
   /** Each site or service that failed every time, and each model whose every output was dropped. */
   broken: Array<string>
-  /** The models a search run looked for, most mentioned first, and what became of their posts. */
+  /** The models a search run looked for, in the order it did, and what became of their posts. */
   trending: Array<Coverage>
 }
 
@@ -85,7 +85,7 @@ export async function openIntake(
   const connection = await requireCopied()
   const { db } = connection
   const [kept, seen, blockRows] = await Promise.all([
-    db.select({ id: posts.id, model: posts.model }).from(posts),
+    db.select({ id: posts.id, model: posts.model, goneAt: posts.goneAt }).from(posts),
     picked ? [] : selectSeen(db),
     selectBlocks(db),
   ])
@@ -187,8 +187,11 @@ export async function openIntake(
   return {
     report,
     steps,
-    /** How many posts are kept for a release already. */
-    keptFor: ({ model }: Release) => kept.filter((post) => post.model === model.id).length,
+    /** How many posts are kept for a release already, besides those gone from their sites. */
+    keptFor: ({ model }: Release) =>
+      kept.filter((post) => post.model === model.id && post.goneAt == null).length,
+    /** When a run last searched for each model, by name. */
+    searchedAt: () => lastSearched(db),
     /** Queues the posts not seen before, found for `model`. */
     offer(leads: ReadonlyArray<Lead>, model: Entry) {
       for (const lead of leads) queue(lead, model)
