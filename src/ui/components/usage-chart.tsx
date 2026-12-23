@@ -155,6 +155,8 @@ export function SeriesChart({
           .filter((part) => part != null)
           .join(" · ")
   const readoutRoom = narrow ? (readout?.length ?? 0) * HALF_CHARACTER : 90
+  // Larger text on a narrow chart would touch the top tick's number, so it stays right of it.
+  const readoutStart = narrow ? left + readoutRoom : readoutRoom
 
   return (
     <svg
@@ -235,7 +237,7 @@ export function SeriesChart({
             />
           )}
           <text
-            x={Math.max(readoutRoom, Math.min(width - readoutRoom, x(at)))}
+            x={Math.min(width - readoutRoom, Math.max(readoutStart, x(at)))}
             y={11}
             textAnchor="middle"
             className="fill-foreground font-semibold"
