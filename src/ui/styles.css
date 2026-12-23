@@ -336,23 +336,26 @@
  */
 @media (width < 40rem) {
   [data-slot="chart-scroll"] {
-    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-more)), transparent);
     animation: fade-more linear both;
     animation-timeline: scroll(self inline);
   }
 }
 
-/* Nothing to scroll, or no support for scroll timelines, leaves it at zero: no fade. */
-@property --fade-more {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
+/* The mask is part of the animation, so a chart with nothing to scroll, or a browser without
+   scroll timelines, never pays for one. At the end it grows until its fade is past the edge. */
 @keyframes fade-more {
   from,
+  to {
+    mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+  }
+
+  from,
   80% {
-    --fade-more: 3rem;
+    mask-size: 100% 100%;
+  }
+
+  to {
+    mask-size: calc(100% + 3rem) 100%;
   }
 }
 
