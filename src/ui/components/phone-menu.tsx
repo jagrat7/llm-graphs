@@ -37,7 +37,8 @@ export default function PhoneMenu() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      {/* The page's name is part of the button, so a tap on it opens the menu too. */}
+      {/* The page's name is part of the button, so a tap on it opens the menu too. On a phone
+          zoomed in past the narrowest screen it is only read out, or it pushes the icon off. */}
       <SheetTrigger
         ref={trigger}
         render={
@@ -49,7 +50,7 @@ export default function PhoneMenu() {
         }
       >
         {page ? (
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5 max-[20rem]:sr-only">
             <page.icon aria-hidden="true" className="size-4" />
             {page.label}
           </span>
