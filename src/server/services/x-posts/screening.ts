@@ -71,7 +71,12 @@ const choiceSchema = z.object({
 const noulSchema = z.object({ noul: z.number() })
 const jevSchema = z.object({
   answers: z
-    .object({ verdict: choiceSchema, category: choiceSchema, suitable: noulSchema })
+    .object({
+      verdict: choiceSchema,
+      category: choiceSchema,
+      suitable: noulSchema,
+      sexualised: noulSchema,
+    })
     .and(z.record(z.string(), z.unknown())),
 })
 
@@ -148,6 +153,12 @@ function questionsFor(
       type: "noul",
       instructions:
         "The post is fine to show on a public gallery: not sexualised, graphic, hateful, a scam or engagement bait.",
+    },
+    // Asked on its own: among the other faults above, Jev lets skin-tight outfits through.
+    sexualised: {
+      type: "noul",
+      instructions:
+        "A viewer would call the images or text sexy, suggestive or fan service: a character, real, drawn or 3D, whose body is shown off by a skin-tight, low-cut or skimpy outfit or a seductive pose. Ordinary clothes, sportswear, armour, chibi and cartoon figures, faces, animals and objects do not count.",
     },
   }
   if (post.words != null) {
@@ -236,6 +247,7 @@ export async function screen(post: Candidate, models: ReadonlyArray<Entry>): Pro
     verdict: answers.verdict.choice,
     pOutput: answers.verdict.probabilities.output ?? 0,
     pSuitable: answers.suitable.noul,
+    pSexualised: answers.sexualised.noul,
     categories: answers.category.probabilities,
     credited,
   }

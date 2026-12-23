@@ -54,6 +54,8 @@ export const MIN_VISIBLE_EVIDENCE = 0.9
 /** How sure the screen must be that a post shows a model's output and suits the page. */
 export const MIN_P_OUTPUT = 0.7
 export const MIN_P_SUITABLE = 0.5
+/** From this up, a post counts as sexualised and is dropped, however suitable it otherwise is. */
+export const MAX_P_SEXUALISED = 0.5
 /** How sure it must be that the post credits the model it's filed under. */
 export const MIN_P_CREDITED = 0.7
 /** Below this, no agent is seen at work, so the post can't be an agent run. */
@@ -65,7 +67,7 @@ export const CREDIT_MARGIN = 0.1
 /** How many posts are screened at the same time. */
 export const SCREENS_AT_ONCE = 6
 /** Bumped whenever the filters change, so posts they rejected are screened again. */
-export const FILTERS_VERSION = 11
+export const FILTERS_VERSION = 12
 /** How many discovery runs, and how many screened posts, Neon keeps. */
 export const MAX_RUNS = 30
 export const MAX_SEEN = 10_000
