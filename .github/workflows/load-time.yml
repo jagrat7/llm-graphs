@@ -1,0 +1,37 @@
+name: Load time
+
+# Opens every page of the production build in Chrome and fails when one takes longer than 1.5 s to
+# load.
+#
+# No paths filter: GitHub leaves a required check pending forever on a PR its filter skips.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: load-time-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Pages load within 1.5 s
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+        env:
+          NITRO_PRESET: node-server
+      # No secrets: the server runs without Redis or keys and fetches the open sources live.
+      - run: bun run test:load-time

@@ -36,7 +36,10 @@ Sources are fetched on the server, cached, and refreshed in the background once 
 | `bun run fmt`             | oxfmt                                                                               |
 | `bun run build`           | Production build: a Nitro Node server, deployed on Railway ([deploy.md](deploy.md)) |
 | `bun run start`           | Runs the production build on `PORT` (default 3000), as Railway does                 |
+| `bun run test:load-time`  | Opens every page of the production build in Chrome and fails if one takes over 1.5 s |
 | `bun run fixtures:models` | Refreshes the first-party data snapshots used by tests (needs `AA_API_KEY`)         |
+
+The load time check times each page twice: alone on an ordinary connection, and with 15 other readers opening it, since the server builds one page at a time. CI runs it on every PR and on `main`. [`run.ts`](../dev/load-time/run.ts) says what counts as loaded.
 
 Code layout:
 
