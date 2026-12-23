@@ -1,5 +1,11 @@
-import { MENTIONS_AT_ONCE, NEW_MODEL_MS } from "#/packages/contracts"
+import {
+  ENOUGH_EXAMPLES,
+  MENTIONS_AT_ONCE,
+  NEW_MODEL_MS,
+  TRENDING_MODELS,
+} from "#/packages/contracts"
 
+import { MEDIA_CATEGORIES } from "./examples"
 import { furtherVersion, knownDate, type Release } from "./releases"
 
 /** The arenas date few of the media models they rank, so one without a date may be new. */
@@ -41,4 +47,26 @@ export async function trendingReleases(
       (own.get(right) ?? 0) - (own.get(left) ?? 0) ||
       knownDate(right.model).localeCompare(knownDate(left.model)),
   )
+}
+
+const SPEECH = MEDIA_CATEGORIES.filter((kind) => kind.includes("speech"))
+
+/**
+ * The most mentioned of the `trending` releases, after one for each kind of speech none of them
+ * makes: of that kind's releases short of examples, the one searched for longest ago or never.
+ */
+export function releasesToSearch(
+  trending: ReadonlyArray<Release>,
+  kept: (release: Release) => number,
+  searchedAt: (release: Release) => string | undefined,
+): Array<Release> {
+  const top = trending.slice(0, TRENDING_MODELS)
+  const turns = SPEECH.filter((kind) => top.every(({ model }) => model.makes !== kind)).flatMap(
+    (kind) =>
+      trending
+        .filter((release) => release.model.makes === kind && kept(release) < ENOUGH_EXAMPLES)
+        .toSorted((a, b) => (searchedAt(a) ?? "").localeCompare(searchedAt(b) ?? ""))
+        .slice(0, 1),
+  )
+  return [...turns, ...top]
 }

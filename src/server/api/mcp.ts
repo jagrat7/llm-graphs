@@ -197,7 +197,7 @@ function examplesServer() {
     "run_discovery",
     {
       description:
-        "Runs the daily search now. It counts a week of Bluesky posts naming each new model, then searches for the 20 most mentioned: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits), and free Bluesky and Show HN searches. About 3 minutes. `trending` is what it searched for, and of the new posts found for each, how many show its output and how many were kept.",
+        "Runs the daily search now. It counts a week of Bluesky posts naming each new model, then searches for the 20 most mentioned, and for one speech model of each kind none of them makes: 15 Firecrawl searches of X (about 30 of the 1,000 free monthly credits), and free Bluesky and Show HN searches. About 3 minutes. `trending` is what it searched for, and of the new posts found for each, how many show its output and how many were kept.",
     },
     async () => reply(await XPostsService.discover(await currentReleases())),
   )

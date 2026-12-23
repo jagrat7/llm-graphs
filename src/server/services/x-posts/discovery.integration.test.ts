@@ -1,7 +1,7 @@
 import { encode } from "jpeg-js"
 import { PNG } from "pngjs"
 import { fc, it } from "@fast-check/vitest"
-import { beforeEach, expect, vi } from "vitest"
+import { beforeEach, expect, onTestFinished, vi } from "vitest"
 import { z } from "zod"
 
 import {
@@ -488,6 +488,46 @@ it("finds a new model's posts by the name people use and keeps them, however man
     broken: [],
   })
   expect((await XPostsService.examples())?.posts).toHaveLength(1)
+})
+
+function skipSearchGaps() {
+  vi.useFakeTimers({ toFake: ["setTimeout"] }).setTimerTickMode("nextTimerAsync")
+  onTestFinished(() => void vi.useRealTimers())
+}
+
+it("searches for speech models that 20 others outrank, a different one each run", async () => {
+  skipSearchGaps()
+  network.bluesky.clear()
+  const crowd = Array.from({ length: 20 }, (_, index) => {
+    const view = blueskyView(DID, "artist.bsky.social", `crowd${index}`)
+    const text = `Nova ${index + 10} is out`
+    network.bluesky.set(`${DID}/crowd${index}`, {
+      ...view,
+      likeCount: 0,
+      record: { ...view.record, text },
+    })
+    return { ...runs[0], id: `nova-${index + 10}`, name: `Nova ${index + 10}` }
+  })
+  const voices = ["Voice 2", "Voice 3"].map((name) => ({
+    ...magi,
+    id: name,
+    name,
+    releaseDate: null,
+    makes: "text-to-speech" as const,
+  }))
+  const scribe = { ...voices[0], id: "scribe", name: "Scribe 3", makes: "speech-to-text" as const }
+  const releases = releasesOf([...crowd, ...voices, scribe])
+  const searched = async (day: number) => {
+    const { trending } = await discover(releases, DISCOVERED_AT + day * DAY_MS)
+    expect(trending).toHaveLength(22)
+    return trending.slice(0, 2).map(({ model }) => model)
+  }
+
+  expect([await searched(0), await searched(1), await searched(2)]).toEqual([
+    ["Voice 2", "Scribe 3"],
+    ["Voice 3", "Scribe 3"],
+    ["Voice 2", "Scribe 3"],
+  ])
 })
 
 it("says a run is broken when a model's posts show its output and every one is dropped", async () => {

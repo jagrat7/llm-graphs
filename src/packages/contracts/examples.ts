@@ -29,14 +29,14 @@ export const HN_AT_ONCE = 50
 export const NEW_MODEL_MS = 90 * DAY_MS
 export const MENTIONS_MS = 7 * DAY_MS
 export const MENTIONS_AT_ONCE = 4
-/** How many of the most mentioned models each run searches for, and how far back. */
+/** How many of the most mentioned models each run searches for, besides speech models, and how far back. */
 export const TRENDING_MODELS = 20
 export const LOOK_BACK_MS = 30 * DAY_MS
 /** On X, fewer: Firecrawl's free plan allows 500 searches a month. */
 export const DAILY_SEARCHES = 15
 /** An X search that finds this many posts or fewer, of 10, is followed by one in other words. */
 export const THIN_SEARCH = 5
-/** Models with fewer kept posts than this get the X searches first. */
+/** Models with fewer kept posts than this get the X searches first, and speech models a turn. */
 export const ENOUGH_EXAMPLES = 3
 export const SEARCH_GAP_MS = 7 * SECOND_MS
 export const BLUESKY_GAP_MS = 3 * SECOND_MS
