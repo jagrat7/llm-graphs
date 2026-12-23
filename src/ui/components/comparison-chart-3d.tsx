@@ -1822,7 +1822,8 @@ export function ComparisonChart3D({
                     item.kind === "point"
                       ? "font-semibold"
                       : item.kind === "axis"
-                        ? "text-muted-foreground pointer-events-auto font-medium"
+                        ? // Hovering shows its full name; under a finger it would only stop a swipe.
+                          "text-muted-foreground font-medium pointer-fine:pointer-events-auto"
                         : "text-muted-foreground font-mono tabular-nums"
                   }`}
                   style={{
