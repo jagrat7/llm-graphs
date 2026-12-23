@@ -23,6 +23,7 @@ export const api = {
   },
   xPosts: {
     examples: xPosts.examples,
+    taggedPosts: xPosts.taggedPosts,
   },
 }
 
@@ -31,7 +32,9 @@ export type ModelSnapshot = Awaited<ReturnType<typeof api.models.snapshot>>
 export type SnapshotIndex = Awaited<ReturnType<typeof api.models.snapshotIndex>>
 export type ProvidersInfo = Awaited<ReturnType<typeof api.providers.info>>
 export type ModelExamples = NonNullable<Awaited<ReturnType<typeof api.xPosts.examples>>>
-export type ExamplePost = ModelExamples["posts"][number]
+export type ExamplePost = NonNullable<
+  Awaited<ReturnType<typeof api.xPosts.taggedPosts>>
+>["posts"][number]
 export type XPost = Exclude<ExamplePost, { source: "hn" }>
 export type HnPost = Extract<ExamplePost, { source: "hn" }>
 export type GraphPins = Awaited<ReturnType<typeof api.graphs.pins>>

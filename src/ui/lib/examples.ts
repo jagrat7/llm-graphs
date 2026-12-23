@@ -1,8 +1,10 @@
-import { queryOptions } from "@tanstack/react-query"
+import { queryOptions, skipToken } from "@tanstack/react-query"
 
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
-import { api, type ModelExamples } from "#/server/api"
+import { api, type ExamplePost, type ModelExamples } from "#/server/api"
+import { EXAMPLE_POSTS_PATH } from "#/packages/contracts"
+import { CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 
 /** Verbatim passages from the screenshots. Key by image so a replacement never inherits a quote. */
 export const WRITING_EXCERPTS = new Map([
@@ -24,6 +26,26 @@ export const examplesQuery = queryOptions({
   queryKey: ["x-posts", "examples"],
   queryFn: () => api.xPosts.examples(),
   staleTime: 5 * 60 * 1000,
+})
+
+export const examplePostsQuery = queryOptions({
+  queryKey: ["x-posts", "posts"],
+  queryFn: async (): Promise<Array<ExamplePost>> => {
+    const response = await fetch(EXAMPLE_POSTS_PATH)
+    if (!response.ok) throw new Error(`Example posts request failed: ${response.status}`)
+
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- our own route serializes this type
+    return (await response.json()) as Array<ExamplePost>
+  },
+  staleTime: 5 * 60 * 1000,
+})
+
+/** The posts the server drew the page with, which it puts here and nothing fetches. */
+export const openingPostsQuery = queryOptions<Array<ExamplePost>>({
+  queryKey: ["x-posts", "opening"],
+  queryFn: skipToken,
+  staleTime: Infinity,
+  gcTime: Infinity,
 })
 
 type ModelPosts = { posts: ReadonlySet<string>; categories: ReadonlySet<string> }
@@ -99,21 +121,80 @@ export function isExampleSort(value: unknown): value is ExampleSort {
   return EXAMPLE_SORTS.some((sort) => sort === value)
 }
 
-type SortablePost = { postedAt: string } & (
-  | { source: "hn"; points: number }
-  | { source: "x" | "bluesky"; likes: number }
-)
+type SortablePost = Pick<ModelExamples["order"][number], "postedAt" | "score">
 
-const scoreOf = (post: SortablePost) => (post.source === "hn" ? post.points : post.likes)
-
-/** Posts newest first, or most liked first, with Hacker News points counted as likes. */
-export function sortPosts<Entry extends { post: SortablePost }>(
-  entries: ReadonlyArray<Entry>,
+/** Posts newest first, or most liked first. */
+export function sortPosts<Post extends SortablePost>(
+  posts: ReadonlyArray<Post>,
   sort: ExampleSort,
-): Array<Entry> {
-  return entries.toSorted(({ post: left }, { post: right }) =>
+): Array<Post> {
+  return posts.toSorted((left, right) =>
     sort === "liked"
-      ? scoreOf(right) - scoreOf(left)
+      ? right.score - left.score
       : Date.parse(right.postedAt) - Date.parse(left.postedAt),
+  )
+}
+
+export type ExamplesSearch = {
+  /** The open chips in the order they were picked; absent, every subject is shown. */
+  category?: Array<CategoryKey>
+  models?: Array<string>
+  sort?: ExampleSort
+}
+
+/** The link's models by their current ids, without the ones no post is about. */
+export function pickedModels(examples: ModelExamples | null, { models = [] }: ExamplesSearch) {
+  const ids = new Set(examples?.models.map((model) => model.id))
+  const current = new Map(examples?.models.map((model) => [model.formerId, model.id]))
+
+  return [
+    ...new Set(models.map((id) => (ids.has(id) ? id : current.get(id))).filter((id) => id != null)),
+  ]
+}
+
+/** The groups with posts about any picked model, or every group with posts when none is picked. */
+export function groupsAbout(examples: ModelExamples | null, picked: ReadonlyArray<string>) {
+  return (examples?.groups ?? []).filter(
+    (group) =>
+      group.posts.length > 0 &&
+      (picked.length === 0 || group.models.some((model) => picked.includes(model))),
+  )
+}
+
+/**
+ * The page's sections for a search, each with its posts in order. Every model's posts are sorted
+ * together, so a new post never waits below another model's old ones.
+ */
+export function exampleSections(examples: ModelExamples | null, search: ExamplesSearch) {
+  const open = search.category ?? []
+  const groups = groupsAbout(examples, pickedModels(examples, search))
+  const order = new Map(examples?.order.map((post) => [post.id, post]))
+
+  return CATEGORY_GRAPHS.flatMap((graph) => {
+    if (open.length > 0 && !open.includes(graph.key)) return []
+    const own = groups.filter((group) => group.category === graph.key)
+    if (own.length === 0) return []
+    const posts = own.flatMap((group) =>
+      group.posts.flatMap((id) => {
+        const post = order.get(id)
+        return post ? [{ ...post, group }] : []
+      }),
+    )
+
+    return [{ graph, posts: sortPosts(posts, search.sort ?? "newest") }]
+  })
+}
+
+const WIDEST_ROW_OF_CARDS = 8
+const ROWS_ABOVE_THE_CUT = 2
+/** How many of a section's cards the server draws: more than fit above its "Show more". */
+export const FIRST_CARDS = WIDEST_ROW_OF_CARDS * (ROWS_ABOVE_THE_CUT + 1)
+
+/** The posts the page opens with, by id. */
+export function openingPosts(examples: ModelExamples | null, search: ExamplesSearch) {
+  return new Set(
+    exampleSections(examples, search).flatMap(({ posts }) =>
+      posts.slice(0, FIRST_CARDS).map((post) => post.id),
+    ),
   )
 }

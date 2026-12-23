@@ -26,6 +26,7 @@ import {
 import { attachHls, isHlsPlaylist } from "#/ui/lib/hls"
 import { seriesLabelColor } from "#/ui/lib/plot-labels"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
+import { formatWhole } from "#/ui/lib/usage"
 import { cn } from "#/ui/lib/utils"
 
 export type PostModel = Pick<PickableModel, "displayName" | "logoUrl" | "chartColor">
@@ -139,13 +140,15 @@ function clock(durationMs: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
+const POSTED_ON = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+})
+
 export function postedOn(postedAt: string) {
-  return new Date(postedAt).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  return POSTED_ON.format(new Date(postedAt))
 }
 
 export function PostModels({
@@ -436,7 +439,7 @@ export function XPostCard({
               <time dateTime={post.postedAt}>{postedOn(post.postedAt)}</time>
               <span className="flex items-center gap-1">
                 <RiHeart3Line aria-label="Likes" className="size-3" />
-                {post.likes.toLocaleString("en-US")}
+                {formatWhole(post.likes)}
               </span>
             </p>
             <a

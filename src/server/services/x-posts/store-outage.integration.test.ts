@@ -87,6 +87,8 @@ it("says the examples aren't loading, not that there are none, when it starts wi
   store.unreachable = true
 
   expect(await XPostsService.examples()).toBeNull()
+  // Null rather than an empty list, which would take the posts off a page that has some.
+  expect(await XPostsService.taggedPosts()).toBeNull()
 })
 
 it("starts from the copy in Redis, then checks only the database's revision, in the background", async () => {

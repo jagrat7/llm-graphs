@@ -55,6 +55,7 @@ export default async function usageBoards({ page, step, check }) {
     await page.waitForURL((url) => !url.searchParams.has("measure"), { timeout: 5_000 })
     await page.locator('nav[aria-label="Usage by category"] [data-category="image"]').click()
     await page.waitForURL(/category=/, { timeout: 5_000 })
+    await page.locator('main section[aria-label*="image" i]').first().waitFor({ timeout: 5_000 })
     await rows.first().waitFor()
     return { heading: await heading(), rows: await rows.count() }
   })

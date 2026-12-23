@@ -4,6 +4,10 @@ import { XPostsService, type RefreshScope } from "../services/x-posts"
 import { bestReadings } from "./example-readings"
 import { snapshot } from "./models"
 
+/**
+ * What the examples page is laid out from: which posts each model has, what orders them, and the
+ * models themselves. The posts' own content is `taggedPosts`.
+ */
 export const examples = createServerFn({ method: "GET" }).handler(async () => {
   const [payload, modelSnapshot] = await Promise.all([XPostsService.examples(), snapshot()])
   if (payload == null) return null
@@ -11,8 +15,26 @@ export const examples = createServerFn({ method: "GET" }).handler(async () => {
   const shown = (await XPostsService.releases(modelSnapshot)).onPage(payload.groups)
   const best = bestReadings(modelSnapshot.variants, new Set(shown.map((model) => model.id)))
   const models = shown.map((model) => ({ ...model, best: best.get(model.id) ?? {} }))
-  return { ...payload, models }
+  const vendors = new Set(models.flatMap((model) => model.vendor ?? []))
+  return {
+    groups: payload.groups,
+    order: payload.posts.map((post) => ({
+      id: post.id,
+      postedAt: post.postedAt,
+      score: post.source === "hn" ? post.points : post.likes,
+    })),
+    models,
+    logos: Object.fromEntries(
+      Object.entries(modelSnapshot.logos).filter(([vendor]) => vendors.has(vendor)),
+    ),
+  }
 })
+
+/**
+ * Every post on the examples page, as its card and dialog show it, with a tag for HTTP caching.
+ * Null while the examples can't be read. Server-only: the browser fetches them as plain JSON.
+ */
+export const taggedPosts = createServerOnlyFn(() => XPostsService.taggedPosts())
 
 /** Every model posts can be filed under: the app's own, then those only OpenRouter lists so far. */
 export const currentReleases = createServerOnlyFn(async () =>

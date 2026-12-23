@@ -146,7 +146,7 @@ function grouped(entries: ReadonlyArray<Entry>) {
 }
 
 function build(board: Board, listed: ReadonlyArray<OpenRouterModel>) {
-  const { entries: ours, logos } = board
+  const { entries: ours } = board
   const match = matcherFor(board)
   const vendors = vendorTable(board)
   const known = new Set(ours.map((entry) => entry.id))
@@ -181,7 +181,6 @@ function build(board: Board, listed: ReadonlyArray<OpenRouterModel>) {
   ]
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const listings = new Map(listed.map((row) => [nameId(row.name), row]))
-  const logoOf = (vendor: string | null) => (vendor == null ? null : (logos[vendor] ?? null))
   const { all, rivals } = grouped(entries)
 
   return {
@@ -221,7 +220,6 @@ function build(board: Board, listed: ReadonlyArray<OpenRouterModel>) {
                   releaseDate,
                   hue,
                   ...(shade == null ? {} : { shade }),
-                  logo: logoOf(vendor),
                   /** The id it had while only OpenRouter listed it, for links made then. */
                   formerId: nameId(name),
                 },
@@ -239,7 +237,6 @@ function build(board: Board, listed: ReadonlyArray<OpenRouterModel>) {
               vendor,
               releaseDate: row?.listedAt ?? null,
               ...vendors.style(vendor),
-              logo: logoOf(vendor),
               formerId: id,
             },
           ]

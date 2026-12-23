@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
 import { env } from "#/env"
@@ -30,6 +31,17 @@ import type { XPostsPayload } from "./post"
 const openRouterModels = new OpenRouterModels()
 const NONE_LISTED: ReadonlyArray<OpenRouterModel> = []
 
+/** Each payload stays the same object until the examples change, so its posts are hashed once. */
+const postTags = new WeakMap<XPostsPayload, string>()
+
+function postsTag(payload: XPostsPayload) {
+  const known = postTags.get(payload)
+  if (known) return known
+  const tag = createHash("sha256").update(JSON.stringify(payload.posts)).digest("hex").slice(0, 32)
+  postTags.set(payload, tag)
+  return tag
+}
+
 export const XPostsService = {
   async examples() {
     if (env.X_POSTS_FIXTURE) {
@@ -37,6 +49,12 @@ export const XPostsService = {
       return fixture
     }
     return examplesView()
+  },
+
+  /** Every post on the page, with a tag that changes only when one of them does. */
+  async taggedPosts() {
+    const payload = await XPostsService.examples()
+    return payload && { tag: postsTag(payload), posts: payload.posts }
   },
 
   /**

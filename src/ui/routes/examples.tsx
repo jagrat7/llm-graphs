@@ -1,11 +1,14 @@
 import { RiCloseLine, RiHeart3Line, RiLineChartLine, RiTimeLine } from "@remixicon/react"
-import { useSuspenseQuery } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/react-query"
+
+import { noop, useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { Link, createFileRoute } from "@tanstack/react-router"
+import { createIsomorphicFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import type { PickableModel } from "#/ui/lib/model-view"
 
-import type { ExamplePost, ModelExamples } from "#/server/api"
+import { api, type ExamplePost, type ModelExamples } from "#/server/api"
 import { CategoryIcon, CategoryTabs } from "#/ui/components/category-tabs"
 import { DataState } from "#/ui/components/data-state"
 import { HnPostCard } from "#/ui/components/hn-post-card"
@@ -32,13 +35,20 @@ import {
   type CategoryKey,
 } from "#/ui/lib/category-graphs"
 import {
+  FIRST_CARDS,
   WRITING_EXCERPTS,
+  examplePostsQuery,
+  exampleSections,
   examplesQuery,
   filterOptions,
+  groupsAbout,
   isExampleSort,
+  openingPosts,
+  openingPostsQuery,
+  pickedModels,
   postsByModel,
-  sortPosts,
   type ExampleSort,
+  type ExamplesSearch,
 } from "#/ui/lib/examples"
 import { axisSettings } from "#/ui/lib/graph-state"
 import { CHECK_ROW_CLASS } from "#/ui/lib/layout-styles"
@@ -49,10 +59,6 @@ import { sourceLabel } from "#/ui/lib/sources"
 import { COUNT_TEXT_CLASS } from "#/ui/lib/text-styles"
 import { useProvidersInfo } from "#/ui/lib/use-providers-info"
 import { cn } from "#/ui/lib/utils"
-
-const WIDEST_ROW_OF_CARDS = 8
-const ROWS_ABOVE_THE_CUT = 2
-const FIRST_CARDS = WIDEST_ROW_OF_CARDS * (ROWS_ABOVE_THE_CUT + 1)
 
 const examplesSearchSchema = z.object({
   /** The open chips in the order they were picked; absent, every subject is shown. */
@@ -78,10 +84,55 @@ const SORT_OPTIONS = [
   { sort: "liked", label: "Most liked", Icon: RiHeart3Line },
 ] as const
 
+/**
+ * The HTML carries only the posts it draws, and the browser fetches every post once it has
+ * hydrated. Until then a filter waits only for posts the page didn't open with, and if they
+ * can't be fetched it shows the ones it has. A move here from another page has none yet, so it
+ * fetches them all, alongside the index.
+ */
+const loadPosts = createIsomorphicFn()
+  .server(
+    async (
+      queryClient: QueryClient,
+      examples: Promise<ModelExamples | null>,
+      search: ExamplesSearch,
+    ) => {
+      const [index, tagged] = await Promise.all([examples, api.xPosts.taggedPosts()])
+      const opening = openingPosts(index, search)
+      queryClient.setQueryData(
+        openingPostsQuery.queryKey,
+        (tagged?.posts ?? []).filter((post) => opening.has(post.id)),
+      )
+    },
+  )
+  .client(
+    async (
+      queryClient: QueryClient,
+      examples: Promise<ModelExamples | null>,
+      search: ExamplesSearch,
+    ) => {
+      const everyPost = queryClient.query({ ...examplePostsQuery, staleTime: "static" })
+      const loaded = everyPost.catch(noop)
+      const index = await examples
+      if (index == null) return
+      const opened = queryClient.getQueryData(openingPostsQuery.queryKey)
+      if (opened == null) {
+        await everyPost
+        return
+      }
+
+      const inHand = new Set(opened.map((post) => post.id))
+      const needed = openingPosts(index, search)
+      if ([...needed].some((id) => !inHand.has(id))) await loaded
+    },
+  )
+
 export const Route = createFileRoute("/examples")({
   validateSearch: (search) => examplesSearchSchema.parse(search),
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(examplesQuery)
+  loaderDeps: ({ search: { category, models, sort } }) => ({ category, models, sort }),
+  loader: async ({ context: { queryClient }, deps }) => {
+    const examples = queryClient.query({ ...examplesQuery, staleTime: "static" })
+    await Promise.all([loadPosts(queryClient, examples, deps), examples])
   },
   head: () => ({
     meta: [
@@ -111,6 +162,8 @@ function shownModels(group: ExampleGroup, models: ReadonlyMap<string, ExampleMod
 function ExamplesPage() {
   useMarkRouteHydrated()
   const { data: examples } = useSuspenseQuery(examplesQuery)
+  const { data: opening = [] } = useQuery(openingPostsQuery)
+  const { data: everyPost } = useQuery(examplePostsQuery)
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const options: Array<ExampleModel> = (examples?.models ?? []).map((model) => ({
@@ -119,19 +172,12 @@ function ExamplesPage() {
     vendor: model.vendor,
     releaseDate: model.releaseDate,
     chartColor: vendorColor(model),
-    logoUrl: logoDataUrl(model.logo ?? undefined),
+    logoUrl: logoDataUrl(model.vendor == null ? undefined : examples?.logos[model.vendor]),
     best: model.best,
   }))
   const models = new Map(options.map((option) => [option.model, option]))
-  const posts = new Map((examples?.posts ?? []).map((post) => [post.id, post]))
-  const current = new Map((examples?.models ?? []).map((model) => [model.formerId, model.id]))
-  const picked = [
-    ...new Set(
-      (search.models ?? [])
-        .map((id) => (models.has(id) ? id : current.get(id)))
-        .filter((id) => id != null),
-    ),
-  ]
+  const posts = new Map((everyPost ?? opening).map((post) => [post.id, post]))
+  const picked = pickedModels(examples, search)
   const pick = (next: ReadonlyArray<string>) =>
     void navigate({
       search: (previous) => ({ ...previous, models: next.length > 0 ? [...next] : undefined }),
@@ -140,19 +186,13 @@ function ExamplesPage() {
     })
   const sort = search.sort ?? "newest"
   const open = search.category ?? []
-  const withPosts = (examples?.groups ?? []).filter((group) => group.posts.length > 0)
+  const withPosts = groupsAbout(examples, [])
   // Open chips' filter lists only their own models; every subject together would be too many
   // to scan.
   const offered = filterOptions(options, postsByModel(examples), open, picked)
 
-  const groups = withPosts.filter(
-    (group) => picked.length === 0 || group.models.some((model) => picked.includes(model)),
-  )
-  const shown = CATEGORY_GRAPHS.filter(
-    (graph) =>
-      (open.length === 0 || open.includes(graph.key)) &&
-      groups.some((group) => group.category === graph.key),
-  )
+  const groups = groupsAbout(examples, picked)
+  const sections = exampleSections(examples, search)
   return (
     <PageShell className="flex flex-col pt-5 pb-12 max-sm:pt-3">
       <h1 className="sr-only">Examples</h1>
@@ -234,7 +274,7 @@ function ExamplesPage() {
       </div>
       {examples == null ? (
         <DataState className="min-h-80" title="The examples aren't loading right now." />
-      ) : shown.length === 0 ? (
+      ) : sections.length === 0 ? (
         <DataState className="min-h-80" title="No examples for these models yet.">
           <Link
             to="/examples"
@@ -245,11 +285,11 @@ function ExamplesPage() {
           </Link>
         </DataState>
       ) : (
-        shown.map((graph) => (
+        sections.map(({ graph, posts: listed }) => (
           <CategoryExamples
             key={graph.key}
             graph={graph}
-            groups={groups.filter((group) => group.category === graph.key)}
+            listed={listed}
             ranked={[
               ...new Set(
                 withPosts.flatMap((group) => (group.category === graph.key ? group.models : [])),
@@ -263,7 +303,6 @@ function ExamplesPage() {
             }
             models={models}
             posts={posts}
-            sort={sort}
           />
         ))
       )}
@@ -273,22 +312,20 @@ function ExamplesPage() {
 
 function CategoryExamples({
   graph,
-  groups,
+  listed,
   ranked,
   picked,
   onToggle,
   models,
   posts,
-  sort,
 }: {
   graph: (typeof CATEGORY_GRAPHS)[number]
-  groups: ReadonlyArray<ExampleGroup>
+  listed: ReadonlyArray<{ id: string; group: ExampleGroup }>
   ranked: ReadonlyArray<ExampleModel>
   picked: ReadonlyArray<string>
   onToggle: (model: string) => void
   models: ReadonlyMap<string, ExampleModel>
   posts: ReadonlyMap<string, ExamplePost>
-  sort: ExampleSort
 }) {
   const info = useProvidersInfo()
   const search = categoryGraphSearch(graph, info)
@@ -298,16 +335,12 @@ function CategoryExamples({
   // A model no board has scored can't be drawn; with none that can, the chart opens on its own picks.
   const charted = ranked.flatMap(({ model, best }) => (Object.keys(best).length > 0 ? [model] : []))
   const headingId = `examples-${graph.key}`
-  // Every model's posts together, so a new post never waits below another model's old ones.
-  const entries = groups.flatMap((group) =>
-    group.posts.flatMap((id) => {
-      const post = posts.get(id)
+  const cardOf = ({ id, group }: (typeof listed)[number]) => {
+    const post = posts.get(id)
+    if (!post) return null
+    const shown = shownModels(group, models)
 
-      return post ? [{ post, models: shownModels(group, models) }] : []
-    }),
-  )
-  const cards = sortPosts(entries, sort).map(({ post, models: shown }) =>
-    post.source === "hn" ? (
+    return post.source === "hn" ? (
       <HnPostCard key={post.id} post={post} models={shown} />
     ) : (
       <XPostCard
@@ -320,8 +353,8 @@ function CategoryExamples({
             : undefined
         }
       />
-    ),
-  )
+    )
+  }
 
   return (
     <section
@@ -399,8 +432,8 @@ function CategoryExamples({
       </div>
       <ShowMore className="max-sm:max-h-[49rem]">
         <div className={X_POST_ROW_CLASS}>
-          {cards.slice(0, FIRST_CARDS)}
-          <ShowMoreRest>{cards.slice(FIRST_CARDS)}</ShowMoreRest>
+          {listed.slice(0, FIRST_CARDS).map(cardOf)}
+          <ShowMoreRest>{listed.slice(FIRST_CARDS).map(cardOf)}</ShowMoreRest>
         </div>
       </ShowMore>
     </section>

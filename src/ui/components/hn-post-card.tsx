@@ -33,6 +33,7 @@ import {
   type PostModel,
   type RatioStyle,
 } from "#/ui/components/x-post-card"
+import { formatWhole } from "#/ui/lib/usage"
 import { cn } from "#/ui/lib/utils"
 
 /** Hacker News's mark, a Y on a square, in the text colour. */
@@ -109,11 +110,11 @@ export function HnPostCard({
               <time dateTime={post.postedAt}>{postedOn(post.postedAt)}</time>
               <span className="flex items-center gap-1">
                 <RiArrowUpLine aria-label="Points" className="size-3" />
-                {post.points.toLocaleString("en-US")}
+                {formatWhole(post.points)}
               </span>
               <span className="flex items-center gap-1">
                 <RiChat3Line aria-label="Comments" className="size-3" />
-                {post.comments.toLocaleString("en-US")}
+                {formatWhole(post.comments)}
               </span>
             </p>
             <div className="flex flex-wrap gap-2">
