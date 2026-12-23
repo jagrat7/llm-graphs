@@ -438,7 +438,8 @@ export const viewSwitchIsCentred = always(() => {
 
 const examplesFilterMatchesLink = () => {
   const { path, examples } = page.current
-  if (path !== "/examples" || examples.list == null) return true
+  const examplesOnScreen = path === "/examples" && examples.sort != null
+  if (!examplesOnScreen || examples.list == null) return true
   if (examples.clear !== examples.filteredInLink) return false
 
   return examples.modelsInLink || examples.list === "Models, all shown"
