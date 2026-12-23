@@ -24,7 +24,7 @@ export default function AppHeader() {
           to="/"
           search={{ x: "cost", y: "score" }}
           aria-label={`${APP_NAME} home`}
-          className="text-foreground min-h-control-lg -ml-1 flex items-center rounded-md px-1"
+          className="text-foreground min-h-control-lg -ml-1 flex items-center rounded-md px-1 max-[20rem]:min-w-0 max-[20rem]:overflow-hidden"
         >
           <TokenWordmark />
         </Link>

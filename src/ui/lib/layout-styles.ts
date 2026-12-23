@@ -33,8 +33,12 @@ export const CHART_PLOT_CLASS = `relative min-h-0 flex-1 ${PHONE_PLOT_CLASS}`
  */
 export const CHART_TOOLBAR_CLASS =
   "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pb-2 max-sm:contents"
-/** The chart's views on a phone, at the start of the row the Axes button ends. */
-const PHONE_VIEWS_CLASS = "max-sm:col-start-1 max-sm:row-start-2 max-sm:flex-nowrap"
+/**
+ * The chart's views on a phone, at the start of the row the Axes button ends. Zoomed in far
+ * enough, the row can't hold them all, so they scroll rather than run under that button.
+ */
+const PHONE_VIEWS_CLASS =
+  "max-sm:col-start-1 max-sm:row-start-2 max-sm:flex-nowrap max-[18rem]:no-scrollbar max-[18rem]:overflow-x-auto"
 export const CHART_TOOLBAR_CONTROLS_CLASS = `flex flex-wrap items-center gap-2 ${PHONE_VIEWS_CLASS}`
 export const CHART_TOOLBAR_ACTIONS_CLASS =
   "ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:col-span-2 max-sm:row-start-6 max-sm:ml-0 max-sm:justify-center"

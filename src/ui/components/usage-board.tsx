@@ -467,16 +467,16 @@ export function UsageBoard({
       <div
         className={cn(
           grid,
-          "text-muted-foreground text-control border-border border-b px-2 pb-1.5 max-md:flex max-md:justify-between max-md:px-1 max-sm:items-end max-sm:gap-x-4 max-sm:text-xs",
+          "text-muted-foreground text-control border-border border-b px-2 pb-1.5 max-md:flex max-md:justify-between max-md:px-1 items-end max-sm:gap-x-4 max-sm:text-xs",
         )}
       >
-        <span className="col-start-4 max-sm:text-pretty sm:truncate">
+        <span className="col-start-4 text-pretty">
           {valueTitle(board, (name) => bySource.get(name)?.displayName ?? name)}
         </span>
         {flat ? null : (
           <>
             <span className="col-start-5 truncate max-md:hidden">{range}</span>
-            <span className="col-start-6 text-end max-sm:shrink-0 sm:truncate">
+            <span className="col-start-6 text-end text-pretty max-md:shrink-0">
               {changeTitle(board)}
             </span>
           </>
