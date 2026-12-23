@@ -465,7 +465,8 @@ export function ModelPicker({
         ) : null}
         <ComboboxContent anchor={anchor} className="text-field">
           <ComboboxEmpty>No models found.</ComboboxEmpty>
-          <ComboboxList className="max-h-56">
+          {/* Capped by the room left as well: over a phone's keyboard there is less than this. */}
+          <ComboboxList className="max-h-[min(--spacing(56),var(--available-height))]">
             <ComboboxCollection>
               {(model: PickableModel) => (
                 // Says what a click will do, so the row needs no check of its own.
