@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "#/ui/components/ui/select"
 import { tabSources } from "#/ui/lib/category-graphs"
-import { METRIC_CONFIG, metricProviders } from "#/ui/lib/metrics"
+import { isTaskMetric, METRIC_CONFIG, metricProviders } from "#/ui/lib/metrics"
 import { isSource, sourceLabel } from "#/ui/lib/sources"
 import { cn } from "#/ui/lib/utils"
 
@@ -55,11 +55,7 @@ export function SourceSelect({
     graphs,
     info,
   ).filter((id) => info.sources[id].archived)
-  if (
-    metric === "cost" ||
-    metric === "duration" ||
-    (sources.length + previous.length < 2 && sources.includes(value))
-  ) {
+  if (isTaskMetric(metric) || (sources.length + previous.length < 2 && sources.includes(value))) {
     return (
       <p className={cn(VIA_ROW_CLASS, className)}>
         <span aria-hidden="true">via</span>

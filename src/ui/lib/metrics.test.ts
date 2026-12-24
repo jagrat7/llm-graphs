@@ -5,6 +5,7 @@ import { ProvidersService } from "#/server/services/providers"
 import {
   formatMetric,
   isRatioMetric,
+  isTaskMetric,
   METRIC_CONFIG,
   METRICS,
   metricAxisLabel,
@@ -54,7 +55,7 @@ describe("resolveSource", () => {
         answered.metricProviders[METRIC_CONFIG[chosen].dataKey].some((item) => item === each)
 
       expect(isSource(resolved, answered)).toBe(true)
-      if (chosen === "cost" || chosen === "duration") return
+      if (isTaskMetric(chosen)) return
       expect(resolved).toBe(
         reports(source) ? source : reports(scoreSource) ? scoreSource : offered[0],
       )

@@ -81,7 +81,7 @@ $V page '/' --name six --cookie 'settings={"openingModels":6}'
 $V page '/' --name picks --cookie 'picked-models=["claude-opus-5","grok-4-6"]'
 ```
 
-Metric keys: `score cost price speed duration inputPrice outputPrice context votes dynamics`. Source keys are the snapshot's `variants` keys, such as `artificialAnalysis arena automationBench terminalBench terminalBenchScience arcPrize cursorBench frontierCode reactBench`. Entry ids come from `jq -r '.entries[].id' <evidence>/<name>.body` after an `api` snapshot fetch.
+Metric keys: `score cost price speed duration tokens inputPrice outputPrice context votes dynamics`. Source keys are the snapshot's `variants` keys, such as `artificialAnalysis arena automationBench terminalBench terminalBenchScience arcPrize cursorBench frontierCode reactBench`. Entry ids come from `jq -r '.entries[].id' <evidence>/<name>.body` after an `api` snapshot fetch.
 
 ### API
 

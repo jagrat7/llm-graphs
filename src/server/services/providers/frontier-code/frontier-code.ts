@@ -130,6 +130,11 @@ export class FrontierCodeProvider
       note: `FrontierCode ${VERSION}; published mean $/rollout at list API prices, same harness and effort`,
       describe: (row) => this.describe(row),
     },
+    outputTokensPerTask: {
+      read: (row) => row.tokens,
+      note: `FrontierCode ${VERSION}; published mean output tokens per rollout, same harness and effort`,
+      describe: (row) => this.describe(row),
+    },
   }
   private describe(row: FrontierCodeRow) {
     return {

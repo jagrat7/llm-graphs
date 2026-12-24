@@ -107,8 +107,8 @@ So AI Empirically pulls those sources into one place and plots them against each
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [Artificial Analysis](https://artificialanalysis.ai/)                                                                                           | Intelligence Index, task cost, token prices, output speed |
 | [Terminal-Bench 4.1](https://www.tbench.ai/) and [Terminal-Bench Science](https://www.terminal-bench-science.ai/) | Terminal task scores, task cost, task duration            |
-| [CursorBench](https://cursor.com/evals)                                                                                                         | Coding scores in Cursor, task cost                        |
-| [FrontierCode](https://cognition.com/frontiercode)                                                                                              | Coding scores, task cost                                  |
+| [CursorBench](https://cursor.com/evals)                                                                                                         | Coding scores in Cursor, task cost, output tokens per task |
+| [FrontierCode](https://cognition.com/frontiercode)                                                                                              | Coding scores, task cost, output tokens per task          |
 | [ARC Prize · ARC-AGI-2](https://arcprize.org/leaderboard)                                                                                       | Reasoning scores, task cost                               |
 | [AutomationBench](https://zapier.com/benchmarks)                                                                                                | Workflow reliability (pass^5), task cost                  |
 | [Arena Text](https://arena.ai/leaderboard/text)                                                                                                 | Human preference ratings, vote counts                     |

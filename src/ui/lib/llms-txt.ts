@@ -2,11 +2,14 @@ import type { ModelSnapshot, ProviderName, ProvidersInfo } from "#/server/api"
 import type { GraphSearch } from "#/ui/lib/graph-state"
 
 import { APP_DESCRIPTION, APP_NAME } from "#/ui/lib/app-meta"
-import { METRICS, METRIC_CONFIG, metricAxisLabel, metricProviders } from "#/ui/lib/metrics"
+import {
+  isTaskMetric,
+  METRICS,
+  METRIC_CONFIG,
+  metricAxisLabel,
+  metricProviders,
+} from "#/ui/lib/metrics"
 import { vendorLabel } from "#/ui/lib/model-view"
-
-/** Task cost and duration read the Score axis's benchmark, so a link never names their source. */
-const FOLLOWS_SCORE = new Set(["cost", "duration"])
 
 /** Charts the guide links to as a starting point. */
 export const EXAMPLES: Array<{ title: string; purpose: string; search: GraphSearch }> = [
@@ -43,7 +46,7 @@ function metricLines(info: ProvidersInfo) {
     // Each benchmark reports its score in its own unit, which Sources gives.
     const name = metric === "score" ? label : metricAxisLabel(metric, null, info)
     const direction = better == null ? "" : `, ${better} is better`
-    const sources = FOLLOWS_SCORE.has(metric)
+    const sources = isTaskMetric(metric)
       ? "always the Score axis's benchmark, or the one it names when it measures none"
       : metricProviders(metric, info)
           .map((source) => `\`${source}\``)
@@ -127,7 +130,7 @@ export function llmsTxt(
     "- `x` and `y` are the horizontal and vertical axes. They default to `cost` and `score`.",
     "- `z` is optional. Setting it turns the chart into a 3D cube.",
     "- `xSource`, `ySource` and `zSource` pick which source an axis reads. Leave one out to use the metric's first source listed below.",
-    "- `cost` (task cost) and `duration` (task duration) always describe the Score axis's benchmark, so give them no source of their own. Pick the benchmark on the `score` axis instead.",
+    "- `cost` (task cost), `duration` (task duration) and `tokens` (output tokens per task) always describe the Score axis's benchmark, so give them no source of their own. Pick the benchmark on the `score` axis instead.",
     "- `models` names one model by its id from the Models list below. Repeat it once per model. Leave it out and the chart shows the reader's saved picks, or the site's default picks of strong recent models, fewer of them on a phone.",
     "- `log` puts a metric on a log scale, on whichever axis it sits. Repeat it once per metric. It only affects metrics a log scale fits, such as `cost`, `price` and `speed`; others stay linear. Every axis is linear by default on larger screens, and log-capable axes open on log on a phone, unless the reader put it on log or linear on that graph or changed the log scale setting.",
     "- `linear` keeps a metric linear for a reader who would otherwise see it on log. Repeat it once per metric.",

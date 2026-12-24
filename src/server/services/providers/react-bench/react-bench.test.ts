@@ -142,6 +142,7 @@ it.prop({
         metrics: {
           score: entry.passRate * 100,
           costPerTask: entry.hasEstimatedUsage ? null : entry.avgCost,
+          outputTokensPerTask: entry.hasEstimatedUsage ? null : 131659.4,
         },
         metadata: { creator: MODELS[entry.model] },
       })

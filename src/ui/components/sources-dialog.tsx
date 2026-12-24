@@ -31,6 +31,7 @@ const SECTIONS: ReadonlyArray<{
     graphs: [
       ["score", "cost"],
       ["score", "duration"],
+      ["score", "tokens"],
     ],
   },
   {

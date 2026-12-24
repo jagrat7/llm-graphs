@@ -181,6 +181,12 @@ export class ReactBenchProvider
       note: `ReactBench ${VERSION}; published mean $/rollout, same model and effort`,
       describe: (row) => this.describe(row),
     },
+    outputTokensPerTask: {
+      // An estimate by the source, not a measurement; keep it unavailable like the cost.
+      read: (row) => (row.hasEstimatedUsage ? null : row.avgOutTokens),
+      note: `ReactBench ${VERSION}; published mean output tokens per rollout, same model and effort`,
+      describe: (row) => this.describe(row),
+    },
   }
   private describe(row: ReactBenchRow) {
     return {

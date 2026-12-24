@@ -13,7 +13,14 @@ import {
 } from "./category-graphs"
 import { defaultPicks, offeredVariants } from "./model-view"
 import { buildPlotData, plotQuality } from "./comparison-plot-data"
-import { METRICS, METRIC_CONFIG, resolveSource, metricProviders, type Metric } from "./metrics"
+import {
+  isTaskMetric,
+  METRICS,
+  METRIC_CONFIG,
+  resolveSource,
+  metricProviders,
+  type Metric,
+} from "./metrics"
 
 export type GraphSearch = {
   x: Metric
@@ -25,27 +32,53 @@ export type GraphSearch = {
 }
 export const AXIS_SOURCE_KEY = { x: "xSource", y: "ySource", z: "zSource" } as const
 
+/**
+ * The one benchmark the task metrics on a chart are read from when no score names it: the linked
+ * one if it publishes them all, else, for output tokens, the first that does. Tokens no benchmark
+ * publishes beside the rest keep their own source, so the chart says what is missing rather than
+ * joining two benchmarks' runs. Null leaves cost and duration to `resolveSource`.
+ */
+function sharedTaskSource(
+  taskMetrics: ReadonlyArray<Metric>,
+  linked: string | undefined,
+  info: ProvidersInfo,
+): ProviderName | null {
+  const hasTokens = taskMetrics.includes("tokens")
+  const needed: ReadonlyArray<Metric> = hasTokens ? taskMetrics : ["cost", "duration"]
+  const publishesAll = (id: ProviderName) =>
+    needed.every((metric) => info.metricProviders[METRIC_CONFIG[metric].dataKey].includes(id))
+  const linkedSource = info.metricProviders[METRIC_CONFIG[needed[0]].dataKey].find(
+    (id) => id === linked && publishesAll(id),
+  )
+  if (linkedSource != null || !hasTokens) return linkedSource ?? null
+  const offered = metricProviders("tokens", info)
+
+  return offered.find(publishesAll) ?? offered[0]
+}
+
 export function axisSettings(search: GraphSearch, info: ProvidersInfo): AxisState {
   const scoreAxis = (["x", "y", "z"] as const).find((axis) => search[axis] === "score")
-  // A link with a retired benchmark still needs a score source that can supply its duration.
-  const needsDuration =
-    search.x === "duration" || search.y === "duration" || search.z === "duration"
-  const taskAxis = (["x", "y", "z"] as const).find(
-    (axis) =>
-      (search[axis] === "cost" || search[axis] === "duration") &&
-      search[AXIS_SOURCE_KEY[axis]] != null,
-  )
-  const linkedTaskSource = taskAxis && search[AXIS_SOURCE_KEY[taskAxis]]
+  const taskAxes = (["x", "y", "z"] as const).flatMap((axis) => {
+    const metric = search[axis]
+    return metric != null && isTaskMetric(metric)
+      ? [{ metric, source: search[AXIS_SOURCE_KEY[axis]] }]
+      : []
+  })
+  const taskMetrics = taskAxes.map(({ metric }) => metric)
+  const linkedTaskSource = taskAxes.find(({ source }) => source != null)?.source
   const scoreSource =
     scoreAxis == null
-      ? (info.metricProviders.costPerTask.find(
-          (id) => id === linkedTaskSource && info.metricProviders.durationSeconds.includes(id),
-        ) ?? null)
+      ? sharedTaskSource(taskMetrics, linkedTaskSource, info)
       : resolveSource(
           "score",
           search[AXIS_SOURCE_KEY[scoreAxis]],
           info,
-          needsDuration ? resolveSource("duration", undefined, info) : null,
+          // A link with a retired benchmark still needs a score source that can supply these.
+          taskMetrics.includes("tokens")
+            ? sharedTaskSource(taskMetrics, undefined, info)
+            : taskMetrics.includes("duration")
+              ? resolveSource("duration", undefined, info)
+              : null,
         )
   const setting = (metric: Metric | null, source?: string) => ({
     metric,
@@ -77,7 +110,7 @@ export function upgradeLegacySearch<T extends GraphSearch>(search: T): T {
 
 /**
  * Each axis's resolved source, for a link that should keep its benchmarks when the
- * defaults change. Cost and duration follow a pinned score. Without a score axis
+ * defaults change. Task metrics follow a pinned score. Without a score axis
  * pin their shared benchmark directly.
  */
 export function shareSources(search: GraphSearch, info: ProvidersInfo) {
@@ -85,8 +118,7 @@ export function shareSources(search: GraphSearch, info: ProvidersInfo) {
   const pinned = (axis: "x" | "y" | "z") => {
     const metric = axes[axis].metric
 
-    return metric == null ||
-      (scoreSourceOf(axes) != null && (metric === "cost" || metric === "duration"))
+    return metric == null || (scoreSourceOf(axes) != null && isTaskMetric(metric))
       ? undefined
       : (axes[axis].source ?? undefined)
   }
@@ -214,13 +246,7 @@ export function graphCases(info: ProvidersInfo, { allOrders = true, allSources =
             if (allSources)
               for (const axis of ["x", "y", "z"] as const) {
                 const metric = search[axis]
-                if (
-                  metric == null ||
-                  metric === "score" ||
-                  metric === "cost" ||
-                  metric === "duration"
-                )
-                  continue
+                if (metric == null || metric === "score" || isTaskMetric(metric)) continue
                 const sources = metricProviders(metric, info)
                 if (sources.length > 1)
                   searches = searches.flatMap((item) =>

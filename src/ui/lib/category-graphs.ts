@@ -2,7 +2,7 @@ import type { AxisState } from "#/ui/components/axis-controls"
 import type { GraphPins, ProviderName, ProvidersInfo } from "#/server/api"
 import type { GraphSearch } from "./graph-state"
 
-import { metricProviders, type Metric } from "./metrics"
+import { isTaskMetric, metricProviders, type Metric } from "./metrics"
 
 type SourceCategory = ProvidersInfo["sources"][ProviderName]["category"]
 
@@ -65,12 +65,9 @@ export const UPCOMING_CATEGORIES = [] as const
 /** Every subject the row shows, so each can be given its own mark. */
 export type CategoryKey = (typeof CATEGORY_GRAPHS | typeof UPCOMING_CATEGORIES)[number]["key"]
 
-/** Task cost and duration follow the Score benchmark, so only the other axes name a source. */
-const FOLLOWS_SCORE: ReadonlyArray<Metric> = ["cost", "duration"]
-
 /**
  * The axes a graph reads: the first of `candidates` that publishes both, or else each axis from
- * the first that publishes it. Task cost and duration only ever come with their score. Null when
+ * the first that publishes it. Task metrics only ever come with their score. Null when
  * the candidates can't draw it.
  */
 export function graphSources(
@@ -83,11 +80,11 @@ export function graphSources(
     candidates.filter((candidate) => metricProviders(metric, info).includes(candidate))
   const both = publishing(y).find((candidate) => publishing(x).includes(candidate))
   if (both != null) {
-    return { x, y, xSource: FOLLOWS_SCORE.includes(x) ? undefined : both, ySource: both }
+    return { x, y, xSource: isTaskMetric(x) ? undefined : both, ySource: both }
   }
   const [ySource] = publishing(y)
   const [xSource] = publishing(x)
-  if (ySource == null || xSource == null || FOLLOWS_SCORE.includes(x)) return null
+  if (ySource == null || xSource == null || isTaskMetric(x)) return null
 
   return { x, y, xSource, ySource }
 }
