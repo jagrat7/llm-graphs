@@ -37,6 +37,7 @@ Preconditions:
 - **Swapped link.** Run `llmg page '/?x=score&y=cost' --name axes-swap`. `axes.x.metric` is `score` with `source` `frontierCode`, `axes.y.metric` is `cost`, and `models.count` is above 0.
 - **Legacy link.** Run `llmg page '/?x=cost&xSource=artificialAnalysis&y=score' --name axes-legacy`. `url` has `x=price`, and `axes.x.metric` is `price` with source `artificialAnalysis`.
 - **Unavailable metric.** Run `llmg page '/?x=duration&y=score&ySource=artificialAnalysis' --name axes-unavailable`. `emptyState` is `Task duration unavailable for this score benchmark`, `emptyActions` is `["Compare token price"]`, and `models.count` is 0.
+- **Output tokens.** Run `llmg page '/?x=tokens&y=score&ySource=cursorBench' --name axes-tokens`. `axes.x.metric` is `tokens` with `via` `CursorBench 4.1`. With `/?x=tokens&y=duration`, which no benchmark measures together, `emptyState` is `Task duration unavailable for this benchmark`.
 - **Unknown metric.** Run `llmg page '/?x=bogus&y=score' --name axes-invalid`. `axes.x.metric` is `cost`, the default.
 - **Interactive changes (browser).** Choose a metric from `X-axis metric`, a benchmark from `Y-axis data source`, `Swap the X and Y axes`, `Add Z axis`, then `Remove Z axis and return to the 2D chart`. After each step the URL params match the control, `[data-chart-frame="loaded"]` redraws, and the Z steps animate between 2D and the cube. Choosing `Compare token price` on the unavailable state lands on `x=price`.
 - **Category row (browser).** Run `CHIP=Video SOURCE=designArenaVideo llmg browse category-row.mjs`. On a 390px phone the row is one line wider than it shows and the page doesn't scroll sideways; choosing the chip lands on `ySource=<SOURCE>` with the chip filled and in view, still after a reload. The Examples page's row (`Examples by category`) is checked for one line too.
@@ -47,7 +48,7 @@ Preconditions:
 
 ## Gotchas
 
-- Task cost and Task duration have no source select. They always read the score axis's benchmark, so `axes.x.source` is null and only `via` names it.
+- Task cost, Task duration and Output tokens have no source select. They always read the score axis's benchmark, so `axes.x.source` is null and only `via` names it.
 - Changing a metric in the browser drops that axis's `*Source` param. A link that sets both keeps both.
 - Votes come from Arena. When doctor lists `arena` as empty (the 403 from this machine), `x=votes` shows `No models have all selected metrics` instead of a chart. Report that as blocked by the source, not as an axes bug.
 - The Examples row lists only subjects with posts, and posts live in Redis, which `up` blanks. In an isolated run that row is empty, so check it with posts on a deployment.
