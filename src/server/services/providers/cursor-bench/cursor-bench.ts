@@ -109,6 +109,11 @@ export class CursorBenchProvider
       note: `CursorBench ${VERSION}; published average $/task, same Cursor agent and effort`,
       describe: (row) => this.describe(row),
     },
+    outputTokensPerTask: {
+      read: (row) => row.tokens,
+      note: `CursorBench ${VERSION}; published output tokens per task, same Cursor agent and effort`,
+      describe: (row) => this.describe(row),
+    },
   }
   private describe(row: CursorBenchRow) {
     return {

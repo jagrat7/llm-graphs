@@ -622,8 +622,11 @@ function ComparePage() {
 
     if (unavailable.length > 0) {
       return {
-        title: `${unavailable.map(({ metric }) => METRIC_CONFIG[metric!].label).join(" and ")} unavailable for this score benchmark`,
-        hint: "Pick another score source, or compare token price.",
+        title: `${unavailable.map(({ metric }) => METRIC_CONFIG[metric!].label).join(" and ")} unavailable for this ${scoreSourceOf(axes) == null ? "" : "score "}benchmark`,
+        hint:
+          scoreSourceOf(axes) == null
+            ? "No benchmark measures both. Change an axis, or compare token price."
+            : "Pick another score source, or compare token price.",
         action: "Compare token price",
         onAction: () =>
           updateSearch({

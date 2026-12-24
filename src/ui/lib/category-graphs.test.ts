@@ -17,7 +17,7 @@ import {
 } from "./category-graphs"
 import { graphSearchArbitrary, providerNames } from "./graph-arbitraries"
 import { axisSettings } from "./graph-state"
-import { METRICS, metricProviders } from "./metrics"
+import { isTaskMetric, METRICS, metricProviders } from "./metrics"
 
 const info = ProvidersService.info()
 const TABS = CATEGORY_GRAPHS.map((graph) => graph.key)
@@ -142,8 +142,6 @@ it.prop([
   ])
 })
 
-const FOLLOWS_SCORE = new Set(["cost", "duration"])
-
 it.prop([
   fc.uniqueArray(fc.constantFrom(...METRICS), { minLength: 2, maxLength: 2 }),
   fc.shuffledSubarray(providerNames(info)),
@@ -157,7 +155,7 @@ it.prop([
 
     if (
       both.length === 0 &&
-      (publishes(y).length === 0 || publishes(x).length === 0 || FOLLOWS_SCORE.has(x))
+      (publishes(y).length === 0 || publishes(x).length === 0 || isTaskMetric(x))
     ) {
       expect(search).toBeNull()
       return
@@ -165,7 +163,7 @@ it.prop([
     expect(search).not.toBeNull()
     const { xSource, ySource } = search!
     // Task cost and duration follow the score's benchmark, so they never name their own.
-    expect(xSource === undefined).toBe(FOLLOWS_SCORE.has(x))
+    expect(xSource === undefined).toBe(isTaskMetric(x))
     if (both.length > 0) {
       expect(ySource).toBe(both[0])
       if (xSource !== undefined) expect(xSource).toBe(ySource)
@@ -174,7 +172,7 @@ it.prop([
       expect(xSource).toBe(publishes(x)[0])
     }
     // Without a Score axis, task cost and duration have no benchmark to follow; no graph asks that.
-    if (FOLLOWS_SCORE.has(y) || (FOLLOWS_SCORE.has(x) && y !== "score")) return
+    if (isTaskMetric(y) || (isTaskMetric(x) && y !== "score")) return
     const axes = axisSettings(search!, info)
     expect(axes.y.source).toBe(ySource)
     expect(axes.x.source).toBe(xSource ?? ySource)

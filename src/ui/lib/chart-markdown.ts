@@ -5,7 +5,13 @@ import { buildPlotData, plotQuality } from "#/ui/lib/comparison-plot-data"
 import { comparisonModels } from "#/ui/lib/comparison-view"
 import { AXIS_SOURCE_KEY, axisSettings, scoreSourceOf } from "#/ui/lib/graph-state"
 import { llmsTxt } from "#/ui/lib/llms-txt"
-import { isMetric, isRatioMetric, metricAxisLabel, type Metric } from "#/ui/lib/metrics"
+import {
+  isMetric,
+  isRatioMetric,
+  isTaskMetric,
+  metricAxisLabel,
+  type Metric,
+} from "#/ui/lib/metrics"
 
 const AXIS_NAMES = { x: "Horizontal axis", y: "Vertical axis", z: "Depth axis" } as const
 
@@ -83,7 +89,7 @@ export function chartMarkdown(
 
     const sourceKey = AXIS_SOURCE_KEY[axis]
     const rawSource = params.get(sourceKey)
-    const followsScore = metric === "cost" || metric === "duration"
+    const followsScore = isTaskMetric(metric)
     if (rawSource != null && (followsScore || rawSource !== source))
       notes.push(
         followsScore

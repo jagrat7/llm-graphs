@@ -119,6 +119,7 @@ export const METRIC_KEYS = [
   "costPerMTokens",
   "tokensPerSecond",
   "durationSeconds",
+  "outputTokensPerTask",
   "inputPricePerMTokens",
   "outputPricePerMTokens",
   "contextTokens",

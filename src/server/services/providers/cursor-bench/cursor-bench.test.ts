@@ -114,7 +114,10 @@ describe("CursorBench page", () => {
           mode: effort?.[1] ?? "unknown",
           level: effort?.[2] ?? "unknown",
           harness: "Cursor agent · CursorBench 4.1",
-          metrics: { score: kept[index].hundredths / 100 },
+          metrics: {
+            score: kept[index].hundredths / 100,
+            outputTokensPerTask: kept[index].tokens,
+          },
           metadata: { creator: model[2] },
         })
         // Every run shares the agent: it keeps the run apart from other harnesses but isn't shown.

@@ -143,7 +143,11 @@ describe("FrontierCode feed", () => {
           mode: effort[1],
           level: effort[2],
           configuration: `${entry.harness![1]} · FrontierCode 2.0`,
-          metrics: { score: expect.closeTo(measured.score / 100), costPerTask: measured.cost },
+          metrics: {
+            score: expect.closeTo(measured.score / 100),
+            costPerTask: measured.cost,
+            outputTokensPerTask: 41233,
+          },
           metadata: { name: entry.model[0], creator: entry.model[2] },
         })
         expect(row.configurationKnown).toBe(effort[1] === "unknown" ? false : undefined)

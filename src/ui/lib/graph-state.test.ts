@@ -14,11 +14,12 @@ import {
   scoreSourceOf,
   shareSources,
   switchedGraph,
+  unavailableMetrics,
   upgradeLegacySearch,
 } from "#/ui/lib/graph-state"
 import { activeCategoryGraph, CATEGORY_GRAPHS } from "#/ui/lib/category-graphs"
 import { graphSearchArbitrary } from "#/ui/lib/graph-arbitraries"
-import { METRIC_CONFIG } from "#/ui/lib/metrics"
+import { isTaskMetric, METRIC_CONFIG, metricProviders } from "#/ui/lib/metrics"
 import { offeredVariants } from "#/ui/lib/model-view"
 
 const info = ProvidersService.info()
@@ -62,6 +63,9 @@ describe("shared link sources", () => {
     "pins task axes directly only without a score and sharing again changes nothing",
     (search) => {
       const sources = shareSources(search, info)
+      const unavailable = unavailableMetrics(axisSettings(search, info), info).map(
+        ({ metric }) => metric,
+      )
 
       for (const axis of ["x", "y", "z"] as const) {
         const metric = search[axis]
@@ -69,11 +73,12 @@ describe("shared link sources", () => {
 
         if (
           metric == null ||
-          ([search.x, search.y, search.z].includes("score") &&
-            (metric === "cost" || metric === "duration"))
+          ([search.x, search.y, search.z].includes("score") && isTaskMetric(metric))
         )
           expect(source).toBeUndefined()
-        else expect(info.metricProviders[METRIC_CONFIG[metric].dataKey]).toContain(source)
+        // No benchmark times its runs and counts their tokens, so that chart explains itself instead.
+        else if (!unavailable.includes(metric))
+          expect(info.metricProviders[METRIC_CONFIG[metric].dataKey]).toContain(source)
       }
       expect(shareSources(openShared(search), info)).toEqual(sources)
     },
@@ -99,6 +104,32 @@ describe("shared link sources", () => {
       expect(upgradeLegacySearch({ ...upgraded })).toEqual(upgraded)
     },
   )
+})
+
+describe("output tokens without a score axis", () => {
+  const publishers = metricProviders("tokens", info)
+
+  it.prop([fc.constantFrom(...publishers), fc.boolean()])(
+    "share task cost's benchmark, the linked one when it publishes both",
+    (source, onX) => {
+      const search: GraphSearch = onX
+        ? { x: "tokens", y: "cost", xSource: source }
+        : { x: "cost", y: "tokens", ySource: source }
+      const { x, y } = axisSettings(search, info)
+
+      expect([x.source, y.source]).toEqual([source, source])
+      expect(hasMeaningfulComparison(search, info, snapshot)).toBe(true)
+    },
+  )
+
+  it.prop([searchArbitrary])("never join another benchmark's cost or duration", (search) => {
+    const task = Object.values(axisSettings(search, info)).filter(
+      ({ metric }) => metric != null && isTaskMetric(metric),
+    )
+    if (!task.some(({ metric }) => metric === "tokens")) return
+
+    expect(new Set(task.map(({ source }) => source)).size).toBe(1)
+  })
 })
 
 describe("the points a chart offers", () => {

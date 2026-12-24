@@ -7,6 +7,7 @@ export const METRICS = [
   "price",
   "speed",
   "duration",
+  "tokens",
   "inputPrice",
   "outputPrice",
   "context",
@@ -15,6 +16,13 @@ export const METRICS = [
 ] as const
 
 export type Metric = (typeof METRICS)[number]
+
+/** What a benchmark's own runs took, so these always describe the Score axis's benchmark. */
+const TASK_METRICS: ReadonlyArray<Metric> = ["cost", "duration", "tokens"]
+
+export function isTaskMetric(metric: Metric) {
+  return TASK_METRICS.includes(metric)
+}
 
 export function isMetric(value: string): value is Metric {
   return (METRICS as ReadonlyArray<string>).includes(value)
@@ -91,6 +99,16 @@ export const METRIC_CONFIG: Record<
     better: "lower",
     ratio: true,
     ends: { low: "Quicker", high: "Slower" },
+  },
+  tokens: {
+    label: "Output tokens",
+    shortLabel: "Output tokens/task",
+    unit: "tokens/task",
+    dataKey: "outputTokensPerTask",
+    format: "tokens",
+    better: "lower",
+    ratio: true,
+    ends: { low: "Fewer tokens", high: "More tokens" },
   },
   inputPrice: {
     label: "Input token price",
@@ -196,6 +214,7 @@ export function isRatioMetric(metric: Metric, source: ProviderName | null, info:
 const AXIS_UNITS: Record<string, string> = {
   "$/M tokens": "$/M",
   "tokens/s": "tok/s",
+  "tokens/task": "per task",
 }
 
 /**
@@ -239,7 +258,7 @@ export function metricProviders(metric: Metric, info: ProvidersInfo) {
 }
 
 /**
- * Task cost describes the Score benchmark, or, when that benchmark rates without measuring cost,
+ * A task metric describes the Score benchmark, or, when that benchmark rates without measuring it,
  * the source it names for its costs. Other metrics choose their own source.
  */
 export function resolveSource(
@@ -248,7 +267,7 @@ export function resolveSource(
   info: ProvidersInfo,
   scoreSource?: ProviderName | null,
 ): ProviderName {
-  if (metric === "cost" || metric === "duration") {
+  if (isTaskMetric(metric)) {
     if (scoreSource != null) {
       const borrowed = info.sources[scoreSource].taskCostsFrom
       return borrowed != null &&
@@ -256,6 +275,7 @@ export function resolveSource(
         ? borrowed
         : scoreSource
     }
+    if (metric === "tokens") return metricProviders(metric, info)[0]
     // Without a score axis, cost and duration share the first benchmark that publishes both,
     // so a chart of one against the other compares the same runs.
     const durations = metricProviders("duration", info)
