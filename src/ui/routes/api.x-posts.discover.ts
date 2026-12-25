@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { refuseUnscheduled } from "#/server/api/cron"
+import { logErrors, refuseUnscheduled } from "#/server/api/cron"
 import { claimScheduledRun, discoverPosts } from "#/server/api/x-posts"
 
 /**
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/x-posts/discover")({
         console.info(
           `[x-posts] searched for (found/outputs/kept): ${report.trending.map(({ model, found, outputs, kept }) => `${model} ${found}/${outputs}/${kept}`).join(", ")}`,
         )
+        logErrors("discovery", report.errors)
         if (report.broken.length > 0) {
           console.error(`[x-posts] discovery is broken: ${report.broken.join("; ")}`)
         }

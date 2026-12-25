@@ -1,7 +1,10 @@
 import { BROKEN_AFTER } from "#/packages/contracts"
 
-export const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
+/** What went wrong, with the cause: Node's fetch says only "fetch failed" by itself. */
+export function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error)
+  return error.cause instanceof Error ? `${error.message} (${error.cause.message})` : error.message
+}
 
 /** Counts how each site or service answered in one run, to tell one that is down from a bad post. */
 export function stepTally() {
