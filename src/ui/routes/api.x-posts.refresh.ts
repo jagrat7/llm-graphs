@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { refuseUnscheduled } from "#/server/api/cron"
+import { logErrors, refuseUnscheduled } from "#/server/api/cron"
 import { claimScheduledRun, refreshExamples } from "#/server/api/x-posts"
 
 /**
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/api/x-posts/refresh")({
         console.info(
           `[x-posts] refresh (${scope}): ${report.checked} checked, ${report.updated} updated, ${report.failed} failed, ${report.gone} gone, ${report.skipped} skipped, ${report.refiled} models moved`,
         )
+        logErrors(`refresh (${scope})`, report.errors)
         if (report.broken.length > 0) {
           console.error(`[x-posts] refresh is broken: ${report.broken.join("; ")}`)
         }

@@ -11,3 +11,12 @@ export function refuseUnscheduled(request: Request) {
   }
   return null
 }
+
+const ERRORS_LOGGED = 50
+
+/** Logs what failed in a run: its caller drops the report, and only the count is saved. */
+export function logErrors(job: string, errors: ReadonlyArray<string>) {
+  for (const error of errors.slice(0, ERRORS_LOGGED)) console.warn(`[x-posts] ${job}: ${error}`)
+  const more = errors.length - ERRORS_LOGGED
+  if (more > 0) console.warn(`[x-posts] ${job}: and ${more} more errors`)
+}
