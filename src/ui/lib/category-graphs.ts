@@ -23,7 +23,14 @@ export type CategoryGraph = {
 /** One graph per subject a reader asks "which model is best at…" about, in tab order. */
 export const CATEGORY_GRAPHS = [
   { key: "coding", label: "Coding", category: "coding", y: "score", x: "cost" },
-  { key: "image", label: "Image", category: "image", y: "score", x: "cost" },
+  {
+    key: "image",
+    label: "Image",
+    category: "image",
+    y: "score",
+    x: "cost",
+    pinned: ["krea-2-turbo", "flux-3-image-klein"],
+  },
   {
     key: "video",
     label: "Video",
