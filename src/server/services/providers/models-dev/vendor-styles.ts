@@ -23,6 +23,7 @@ import stepfunLogo from "./logos/stepfun.svg?raw"
 import upstageLogo from "./logos/upstage.svg?raw"
 import heygenLogo from "./logos/heygen.svg?raw"
 import klingLogo from "./logos/kling.svg?raw"
+import kreaLogo from "./logos/krea.svg?raw"
 import lightricksLogo from "./logos/lightricks.svg?raw"
 import lumaLogo from "./logos/luma.svg?raw"
 import midjourneyLogo from "./logos/midjourney.svg?raw"
@@ -79,7 +80,7 @@ export type VendorStyle = {
  * keeps the hue hashed from its slug and its models.dev logo. Video labs take theSVG's marks, Runway's
  * lifted off its black tile and HeyGen's traced from the petals in its PNG lockup; Kling, Vidu and
  * HeyGen take their logos' colours, and Luma its gradient's violet as a tint; Midjourney takes
- * svgl's sailboat in ink. Speech labs take
+ * svgl's sailboat in ink, and Krea theSVG's mark in ink. Speech labs take
  * svgl's Hume mark, theSVG's ElevenLabs and Deepgram, and otherwise their own sites' icons:
  * Cartesia's and Maya Research's glyphs lifted off their favicon tiles, and traced from raster
  * the marks of Inworld, Resemble (its waveform), Smallest.ai, Murf, Rumik, Kalpa, HiThink (the
@@ -130,6 +131,7 @@ export const VENDOR_STYLES: Readonly<Record<string, VendorStyle>> = {
   "luma-ai": { color: "#FFFFFF", tint: "#A78DFF", logo: lumaLogo },
   pika: { color: "#FFFFFF", logo: pikaLogo },
   midjourney: { color: "#FFFFFF", logo: midjourneyLogo },
+  krea: { color: "#FFFFFF", logo: kreaLogo },
   lightricks: { color: "#FFFFFF", logo: lightricksLogo },
   runway: { color: "#FFFFFF", logo: runwayLogo },
   vidu: { color: "#22D5FF", logo: viduLogo },
