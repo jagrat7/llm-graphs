@@ -722,10 +722,10 @@
 {"id":"kokoro-82m-v1-0","name":"Kokoro 82M v1.0","vendor":"hexgrad","hue":66,"releaseDate":null,"shade":0,"logo":true,"runs":{"artificialAnalysisTts":["off/default"]}}
 {"id":"kokoro-tts","name":"Kokoro TTS","vendor":"hexgrad","hue":66,"releaseDate":null,"shade":1,"logo":true,"runs":{"designArenaTts":["off/default"]}}
 {"id":"kolibri-1","name":"Kolibri 1","vendor":"aleph-alpha","hue":310,"releaseDate":"2026-10-03","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
-{"id":"krea-2-large","name":"Krea 2 Large","vendor":"krea","hue":42,"releaseDate":null,"logo":false,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
-{"id":"krea-2-medium","name":"Krea 2 Medium","vendor":"krea","hue":52,"releaseDate":null,"logo":false,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
-{"id":"krea-2-medium-turbo","name":"Krea 2 Medium Turbo","vendor":"krea","hue":32,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisImage":["off/default"]}}
-{"id":"krea-2-turbo","name":"Krea 2 Turbo","vendor":"krea","hue":62,"releaseDate":null,"logo":false,"runs":{"designArena":["off/default"]}}
+{"id":"krea-2-large","name":"Krea 2 Large","vendor":"krea","hue":42,"releaseDate":null,"shade":0,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"krea-2-medium","name":"Krea 2 Medium","vendor":"krea","hue":42,"releaseDate":null,"shade":1,"logo":true,"runs":{"designArena":["off/default"],"artificialAnalysisImage":["off/default"]}}
+{"id":"krea-2-medium-turbo","name":"Krea 2 Medium Turbo","vendor":"krea","hue":42,"releaseDate":null,"shade":2,"logo":true,"runs":{"artificialAnalysisImage":["off/default"]}}
+{"id":"krea-2-turbo","name":"Krea 2 Turbo","vendor":"krea","hue":42,"releaseDate":null,"shade":0,"logo":true,"runs":{"designArena":["off/default"]}}
 {"id":"kugel-3","name":"Kugel 3","vendor":"kugelaudio","hue":107,"releaseDate":null,"logo":false,"runs":{"artificialAnalysisTts":["off/default"]}}
 {"id":"l3-1-euryale-70b","name":"Llama 3.1 Euryale 70B v2.2","vendor":"sao10k","hue":106,"releaseDate":"2024-08-28","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
 {"id":"l3-3-euryale-70b","name":"Llama 3.3 Euryale 70B","vendor":"sao10k","hue":96,"releaseDate":"2024-12-18","logo":false,"runs":{"modelsDevListing":["unknown/unknown"]}}
