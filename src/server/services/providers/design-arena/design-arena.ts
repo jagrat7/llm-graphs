@@ -16,6 +16,8 @@ export type DesignArenaBoard = {
   readonly name: ProviderName
   /** The board's slug in DesignArena's URLs and page data. */
   readonly board: string
+  /** The section DesignArena files the board under in its URLs. */
+  readonly section: string
   readonly displayName: string
   readonly category: SourceCategory
   /** What one generation makes, as its costs and times are labelled: "image", "video". */
@@ -28,6 +30,7 @@ export type DesignArenaBoard = {
 export const DESIGN_ARENA_IMAGE: DesignArenaBoard = {
   name: "designArena",
   board: "image",
+  section: "image",
   displayName: "DesignArena Image",
   category: "image",
   unit: "image",
@@ -39,6 +42,7 @@ export const DESIGN_ARENA_IMAGE: DesignArenaBoard = {
 export const DESIGN_ARENA_VIDEO: DesignArenaBoard = {
   name: "designArenaVideo",
   board: "video",
+  section: "video",
   displayName: "DesignArena Video",
   category: "video",
   unit: "video",
@@ -49,6 +53,7 @@ export const DESIGN_ARENA_VIDEO: DesignArenaBoard = {
 export const DESIGN_ARENA_TTS: DesignArenaBoard = {
   name: "designArenaTts",
   board: "tts",
+  section: "audio",
   displayName: "DesignArena Text to Speech",
   category: "text-to-speech",
   unit: "clip",
@@ -57,8 +62,8 @@ export const DESIGN_ARENA_TTS: DesignArenaBoard = {
   priced: false,
 }
 
-function boardPage(board: string) {
-  return `https://www.designarena.ai/leaderboard?section=${board}&board=${board}`
+function boardPage({ section, board }: DesignArenaBoard) {
+  return `https://intelligence.ai/leaderboard/${section}/${board}`
 }
 /** How the page streams its React flight data, one call per script element. */
 const FLIGHT_PUSH = "self.__next_f.push("
@@ -253,7 +258,7 @@ export class DesignArenaProvider
     const { unit } = board
     this.name = board.name
     this.displayName = board.displayName
-    this.href = boardPage(board.board)
+    this.href = boardPage(board)
     this.category = board.category
     this.summary = board.summary
     this.cacheKey = sourceCacheKey(`designArena:${board.board}:v1`)
