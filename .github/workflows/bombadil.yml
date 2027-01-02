@@ -81,6 +81,9 @@ jobs:
         with:
           node-version: 26
       - run: bun install --frozen-lockfile
+      # A failed run uploads screenshots and traces anyone can download. Republishing T3 Code's usage
+      # shares isn't cleared, so this server can't read them. Remove this once it is.
+      - run: echo "0.0.0.0 mypriors.com" | sudo tee -a /etc/hosts
       # No secrets: the server runs without Redis or Artificial Analysis and fetches the other
       # sources live, so forks' PRs run it too and CI never touches the dev Redis.
       - run: mkdir -p "$TRACES" && bun run test:bombadil --output-path "$TRACES/run.bin"
