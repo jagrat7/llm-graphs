@@ -116,6 +116,8 @@ The view is built once and kept until the snapshot or a source's payload changes
 
 Vercel's text export supplies token, request and spend shares in one response. The Usage page downloads all three with the Vercel text board and keeps the chosen metric in the link. Each board averages its own daily shares over up to seven published UTC days. The daily charts leave gaps for unlisted shares, which contribute zero to the ranking average. Request and spend changes require two complete weeks of reported shares for that model.
 
+T3 Code's board is one 30-day share of turns per model, read from the Priors API, which takes it from Slopalytics. It has no daily series, so it draws no trend and stays out of the combined board. Slopalytics scales every day to the same total before publishing, so the turn counts in the feed are not volumes and the server drops them. Its queries count every finished turn, including failed and interrupted ones.
+
 ## Crawlers
 
 `public/robots.txt` keeps crawlers off `/examples?…`. The page's filters combine into endless addresses for the same posts, and in December 2026 crawlers following them made up nine in ten requests and slowed every page. The model filters on Examples are buttons, not links, for the same reason. The bots that preview a shared link are still let in.

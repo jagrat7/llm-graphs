@@ -3,7 +3,7 @@ import type { VERCEL_TEXT_USAGE_UNITS } from "#/packages/contracts"
 import type { SourceDefinition } from "../providers"
 
 /** Every usage source the page knows how to credit and draw. */
-export type UsageSourceName = "openRouter" | "vercel" | "bluesky" | "hackerNews"
+export type UsageSourceName = "openRouter" | "vercel" | "t3Code" | "bluesky" | "hackerNews"
 
 export type UsageKind = "api" | "mentions"
 
@@ -13,6 +13,7 @@ export type UsageCategory = "coding" | "image" | "video" | "text-to-speech" | "s
 export type UsageUnit =
   | (typeof VERCEL_TEXT_USAGE_UNITS)[keyof typeof VERCEL_TEXT_USAGE_UNITS]
   | "generationShare"
+  | "turnShare"
   | "posts"
 
 export type UsageRow = {

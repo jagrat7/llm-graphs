@@ -46,3 +46,5 @@ export const OPENROUTER_USAGE_KEY = "llm-scores:source:openRouter:usage:v1"
 export const OPENROUTER_MODELS_KEY = "llm-scores:source:openRouter:models:v1"
 /** Vercel AI Gateway's public leaderboard export, as the Usage page reads it. */
 export const VERCEL_USAGE_KEY = "llm-scores:source:vercel:leaderboard:v1"
+/** T3 Code's share of turns per model, as Priors publishes it. */
+export const T3_CODE_USAGE_KEY = "llm-scores:source:t3Code:usage:v1"

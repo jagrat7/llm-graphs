@@ -13,6 +13,7 @@ import {
   type UsageUnit,
 } from "#/server/api"
 import {
+  DAY_MS,
   USAGE_WINDOW_DAYS,
   VERCEL_TEXT_USAGE_UNITS,
   type VercelTextUsageMetric,
@@ -204,10 +205,29 @@ export function valueTitle(board: RankedBoard, displayName: (source: UsageSource
     requestShare: `Share of ${of} requests`,
     spendShare: `Share of ${of} spend`,
     generationShare: `Share of ${of} generations`,
+    turnShare: `Share of ${of} turns`,
     posts: "Posts",
   }[board.unit]
 
   return isVercelTextBoard(board) ? what : `${what}, ${over}`
+}
+
+/** The lines above a board that credits its source: what it averages, and what that counts. */
+export function boardNote(board: RankedBoard) {
+  const { from, to } = board.window
+  if (isVercelTextBoard(board)) {
+    return {
+      average: `Daily average · ${formatDay(from)} – ${formatDay(to)}`,
+      counts: "Unlisted shares count as zero in the average.",
+    }
+  }
+  if (board.unit === "turnShare") {
+    return {
+      average: `${(Date.parse(to) - Date.parse(from)) / DAY_MS + 1}-day average`,
+      counts: "Counts every finished turn, including failed and interrupted ones.",
+    }
+  }
+  return null
 }
 
 /** The column title over the changes. */
