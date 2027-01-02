@@ -19,6 +19,7 @@ Every registered benchmark has an official source mark in `SourceLogo`. Images a
 | Bluesky (usage mentions) | [Bluesky](https://bsky.social) butterfly (Remix Icon path) | `public/benchmarks/bluesky.svg`, in #1185FE |
 | Hacker News (usage mentions) | [Hacker News](https://news.ycombinator.com) Y square | `public/benchmarks/hacker-news.svg`, in #FF6600 |
 | BudgetPixel Arena | [Site icon](https://budgetpixel.com/favicon/icon.svg) | Original SVG; its tile and glyph follow the browser colour scheme |
+| T3 Code (usage turns) | [T3 Code](https://t3.codes) header mark | Inline path; black/white theme variants |
 | Vercel AI Gateway | [Vercel brand guidelines](https://vercel.com/geist/brands) | Inline triangle path; black/white theme variants |
 | Big Bench Audio, Full Duplex Bench, τ-Voice | [Artificial Analysis](https://artificialanalysis.ai/speech-to-speech) | The Artificial Analysis mark above |
 

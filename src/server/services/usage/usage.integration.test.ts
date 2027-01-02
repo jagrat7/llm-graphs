@@ -14,6 +14,7 @@ import { MemoryStore, SourceCache, useSourceCache } from "../cache/cache"
 import { CountingStore } from "../cache/counting-store"
 import { seededStore, service, start } from "../model-aggregator/fixture-service"
 import { UsageService, type UsageCatalog, type UsageSource, type UsageSourceName } from "."
+import { T3CodeUsage } from "./t3-code/t3-code"
 import type { UsageBoard } from "./usage.types"
 import { VercelUsage } from "./vercel/vercel"
 
@@ -260,6 +261,61 @@ describe("UsageService.board", () => {
     const combined = await UsageService.board({ ...request, key: { ...key, source: "all" } })
     expect(combined).toMatchObject({ unit: "tokenShare", rows: [{ value: 12 }] })
     expect(requested).toEqual([url("text"), url("image"), url("video")])
+  })
+})
+
+describe("T3 Code's turns", () => {
+  const url = "https://mypriors.com/api/v1/benchmarks/t3-usage-share"
+  const publish = (share: number) =>
+    site.set(url, {
+      description: "Made-up shares of turns (2026-11-04 to 2026-12-03).",
+      unit: "percent",
+      updated: "2026-12-04",
+      scores: [
+        { model: "quokka-2-mini", name: "Quokka 2 Mini", score: 11 },
+        { model: "claude-sonnet-5.5", name: "Sonnet 5.5", score: share },
+      ],
+    })
+  const key = { source: "t3Code", kind: "api", category: null } as const
+
+  it("ranks the app's models by share and stays out of the combined token board", async () => {
+    publish(44)
+    site.set("https://usage.test/openrouter/ranking.json", {
+      days: DAYS,
+      models: [{ slug: "kimi-k3", name: "Kimi K3", maker: null, share: 12 }],
+    })
+    const request = { catalog, sources: [openRouter, new T3CodeUsage()] }
+
+    const board = await UsageService.board({ ...request, key })
+    const all = await UsageService.board({ ...request, key: { ...key, source: "all" } })
+
+    expect(board?.rows.map((row) => [row.rank, row.model, row.value, row.change])).toEqual([
+      [1, "claude-sonnet-5-5", 44, null],
+      [2, "quokka-2-mini", 11, null],
+    ])
+    expect(all?.sources).toEqual(["openRouter"])
+    expect(all?.rows.map((row) => row.model)).toEqual(["kimi-k3"])
+  })
+
+  it("keeps the last good copy when a refresh fails, then takes the next good one", async () => {
+    const clock = { now: Date.parse("2026-12-04T00:00:00Z") }
+    useSourceCache(new SourceCache(new MemoryStore(() => clock.now), () => clock.now))
+    const t3Code = new T3CodeUsage()
+    const request = { catalog, sources: [t3Code] }
+    const topShare = async () => (await UsageService.board({ ...request, key }))?.rows[0].value
+    publish(44)
+    expect(await topShare()).toBe(44)
+
+    site.delete(url)
+    clock.now += t3Code.refreshWindowMs + 1
+    expect(await topShare()).toBe(44)
+    await vi.waitFor(() => expect(requested).toHaveLength(2))
+    clock.now += COLD_FAILURE_RETRY_MS
+    expect(await topShare()).toBe(44)
+
+    publish(55)
+    clock.now += t3Code.refreshWindowMs + 1
+    await vi.waitFor(async () => expect(await topShare()).toBe(55))
   })
 })
 

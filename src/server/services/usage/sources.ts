@@ -1,5 +1,6 @@
 import { OpenRouterUsage } from "./open-router/open-router"
 import { BlueskyMentions, HackerNewsMentions } from "./mentions/mentions"
+import { T3CodeUsage } from "./t3-code/t3-code"
 import type { UsageSource } from "./usage.types"
 import { VercelUsage } from "./vercel/vercel"
 
@@ -10,6 +11,7 @@ import { VercelUsage } from "./vercel/vercel"
 export const USAGE_SOURCES: ReadonlyArray<UsageSource<unknown>> = [
   new OpenRouterUsage(),
   new VercelUsage(),
+  new T3CodeUsage(),
   new BlueskyMentions(),
   new HackerNewsMentions(),
 ]

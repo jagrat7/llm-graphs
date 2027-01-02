@@ -1,10 +1,10 @@
 import { fc, it } from "@fast-check/vitest"
 import { expect } from "vitest"
 
-import type { UsageIndex, UsageSourceName } from "#/server/api"
+import type { RankedBoard, UsageIndex, UsageSourceName } from "#/server/api"
 import type { CategoryKey } from "#/ui/lib/category-graphs"
 
-import { chooseBoard, fitRows, OPENING_BOARD } from "#/ui/lib/usage"
+import { boardNote, chooseBoard, fitRows, OPENING_BOARD, valueTitle } from "#/ui/lib/usage"
 
 const CATEGORIES = ["coding", "image", "video"] as const satisfies ReadonlyArray<CategoryKey>
 const API_SOURCES = ["openRouter", "vercel"] as const satisfies ReadonlyArray<UsageSourceName>
@@ -93,5 +93,29 @@ it.prop([heightsArbitrary, fc.integer({ min: 0, max: 3000 }), fc.nat({ max: 8 })
     expect(height).toBeLessThan(whole + tall(rows))
     if (rows > fewest) expect(height).toBeLessThanOrEqual(room)
     expect(fitRows(heights, room, rows + 1).height).toBeGreaterThan(room)
+  },
+)
+
+it.prop([fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 1, max: 90 })])(
+  "a board of turns says turns, its dates and how many days they span",
+  (start, length) => {
+    const iso = (day: number) =>
+      new Date(Date.UTC(2026, 0, 1 + start + day)).toISOString().slice(0, 10)
+    const board: RankedBoard = {
+      source: "t3Code",
+      sources: ["t3Code"],
+      kind: "api",
+      category: null,
+      unit: "turnShare",
+      cadence: null,
+      days: [],
+      window: { from: iso(0), to: iso(length - 1) },
+      asOf: iso(length),
+      rows: [],
+    }
+    const title = valueTitle(board, () => "T3 Code")
+
+    expect(title).toMatch(/^Share of T3 Code turns, [A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+$/)
+    expect(boardNote(board)?.average).toBe(`${length}-day average`)
   },
 )
